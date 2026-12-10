@@ -1,78 +1,55 @@
+import { ChevronLeft, ChevronRight, ListTree, Wallet } from 'lucide-react';
+import { Segmented } from '../components/ui';
 import { formatMoney, unitLabel } from '../lib/format';
-import { useSettings, type Theme, type Unit } from '../lib/settings';
 import type { Lang } from '../lib/i18n';
+import { useSettings, type Theme, type Unit } from '../lib/settings';
 
-function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={value === o.value}
-          className={value === o.value ? 'is-on' : ''}
-          onClick={() => onChange(o.value)}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function More() {
-  const { t, lang, unit, theme, set } = useSettings();
+export function More({ onWallets, onCategories }: { onWallets: () => void; onCategories: () => void }) {
+  const { t, lang, unit, theme, set, dir } = useSettings();
+  const Go = dir === 'rtl' ? ChevronLeft : ChevronRight;
 
   return (
     <div className="screen">
       <h1 className="screen-title">{t('more.title')}</h1>
 
+      <section className="card list">
+        <h2 className="list-title">{t('more.manage')}</h2>
+        <button type="button" className="list-row" onClick={onWallets}>
+          <span className="list-icon"><Wallet size={20} /></span>
+          <span className="list-main"><b>{t('wallets.title')}</b></span>
+          <Go size={18} className="muted" />
+        </button>
+        <button type="button" className="list-row" onClick={onCategories}>
+          <span className="list-icon"><ListTree size={20} /></span>
+          <span className="list-main"><b>{t('cats.title')}</b></span>
+          <Go size={18} className="muted" />
+        </button>
+      </section>
+
       <section className="card settings">
         <h2>{t('more.settings')}</h2>
-
         <div className="setting">
           <span className="setting-label">{t('more.language')}</span>
           <Segmented<Lang>
             label={t('more.language')}
             value={lang}
             onChange={(v) => set({ lang: v })}
-            options={[
-              { value: 'fa', label: 'فارسی' },
-              { value: 'en', label: 'English' },
-            ]}
+            options={[{ value: 'fa', label: 'فارسی' }, { value: 'en', label: 'English' }]}
           />
         </div>
-
         <div className="setting">
           <span className="setting-label">{t('more.unit')}</span>
           <Segmented<Unit>
             label={t('more.unit')}
             value={unit}
             onChange={(v) => set({ unit: v })}
-            options={[
-              { value: 'toman', label: t('unit.toman') },
-              { value: 'rial', label: t('unit.rial') },
-            ]}
+            options={[{ value: 'toman', label: t('unit.toman') }, { value: 'rial', label: t('unit.rial') }]}
           />
           <p className="setting-hint">
             {t('more.unitHint')} {t('more.preview')}:{' '}
-            <b>
-              <span className="num">{formatMoney(1_250_000, unit, lang)}</span> {unitLabel(unit, lang)}
-            </b>
+            <b><span className="num">{formatMoney(1_250_000, unit, lang)}</span> {unitLabel(unit, lang)}</b>
           </p>
         </div>
-
         <div className="setting">
           <span className="setting-label">{t('more.theme')}</span>
           <Segmented<Theme>

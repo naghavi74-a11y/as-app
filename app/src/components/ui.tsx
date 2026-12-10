@@ -1,0 +1,220 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { useSettings } from '../lib/settings';
+
+// ---------------- Toast with optional action (e.g. Undo) ----------------
+interface ToastMsg {
+  text: string;
+  action?: { label: string; run: () => void };
+}
+const ToastCtx = createContext<(m: ToastMsg | string) => void>(() => {});
+export const useToast = () => useContext(ToastCtx);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [msg, setMsg] = useState<ToastMsg | null>(null);
+  const timer = useRef<number>(undefined);
+  const show = useCallback((m: ToastMsg | string) => {
+    const next = typeof m === 'string' ? { text: m } : m;
+    setMsg(next);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setMsg(null), next.action ? 5000 : 2400);
+  }, []);
+  return (
+    <ToastCtx.Provider value={show}>
+      {children}
+      <div className={'toast' + (msg ? ' is-on' : '')} role="status" aria-live="polite">
+        <span>{msg?.text}</span>
+        {msg?.action && (
+          <button
+            type="button"
+            className="toast-action"
+            onClick={() => {
+              msg.action!.run();
+              setMsg(null);
+            }}
+          >
+            {msg.action.label}
+          </button>
+        )}
+      </div>
+    </ToastCtx.Provider>
+  );
+}
+
+// ---------------- Sheet / dialog ----------------
+/** Bottom sheet on phones, centred dialog on wide screens. Traps focus and closes with Escape. */
+export function Sheet({
+  open,
+  onClose,
+  title,
+  children,
+  full = false,
+  footer,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  full?: boolean;
+  footer?: ReactNode;
+}) {
+  const { t } = useSettings();
+  const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const returnTo = document.activeElement as HTMLElement | null;
+    const first = ref.current?.querySelector<HTMLElement>('[data-autofocus]') ?? ref.current?.querySelector<HTMLElement>('button, input, textarea, select');
+    first?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        closeRef.current();
+      }
+      if (e.key === 'Tab' && ref.current) {
+        const items = [...ref.current.querySelectorAll<HTMLElement>('button, input, textarea, select, [tabindex="0"]')].filter((el) => !el.hasAttribute('disabled'));
+        if (!items.length) return;
+        const a = items[0];
+        const b = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === a) {
+          e.preventDefault();
+          b.focus();
+        } else if (!e.shiftKey && document.activeElement === b) {
+          e.preventDefault();
+          a.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.body.style.overflow = '';
+      returnTo?.focus?.();
+    };
+  }, [open]);
+
+  if (!open) return null;
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div
+        ref={ref}
+        className={'sheet' + (full ? ' is-full' : '')}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sheet-head">
+          <h2>{title}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('close')} title={t('close')}>
+            <X size={20} />
+          </button>
+        </div>
+        <div className="sheet-body">{children}</div>
+        {footer && <div className="sheet-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Small text prompt (replaces window.prompt) ----------------
+export function PromptSheet({
+  open,
+  title,
+  label,
+  initial = '',
+  onSubmit,
+  onClose,
+  extra,
+}: {
+  open: boolean;
+  title: string;
+  label: string;
+  initial?: string;
+  onSubmit: (value: string) => void;
+  onClose: () => void;
+  extra?: ReactNode;
+}) {
+  const { t } = useSettings();
+  const [value, setValue] = useState(initial);
+  useEffect(() => setValue(initial), [initial, open]);
+  const submit = () => {
+    if (value.trim()) onSubmit(value.trim());
+  };
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={title}
+      footer={
+        <button type="button" className="btn-primary is-block" onClick={submit} disabled={!value.trim()}>
+          {t('save')}
+        </button>
+      }
+    >
+      <label className="field">
+        <span className="field-label">{label}</span>
+        <input
+          data-autofocus
+          className="input"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && submit()}
+        />
+      </label>
+      {extra}
+    </Sheet>
+  );
+}
+
+// ---------------- Segmented control ----------------
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  tone,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string; tone?: string }[];
+  onChange: (v: T) => void;
+  tone?: boolean;
+}) {
+  return (
+    <div className={'segmented' + (tone ? ' is-toned' : '')} role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          className={(value === o.value ? 'is-on ' : '') + (o.tone ? 'tone-' + o.tone : '')}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A screen that slides over the tabs, with a back button. */
+export function SubScreen({ title, onBack, children, action }: { title: string; onBack: () => void; children: ReactNode; action?: ReactNode }) {
+  const { t, dir } = useSettings();
+  return (
+    <div className="screen">
+      <header className="sub-head">
+        <button type="button" className="icon-btn" onClick={onBack} aria-label={t('back')} title={t('back')}>
+          {dir === 'rtl' ? <ChevronRight size={22} /> : <ChevronLeft size={22} />}
+        </button>
+        <h1 className="screen-title">{title}</h1>
+        <div className="sub-action">{action}</div>
+      </header>
+      {children}
+    </div>
+  );
+}

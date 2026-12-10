@@ -1,0 +1,430 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Archive, Banknote, Landmark, Pencil, Plus, RefreshCw, Trash2, Wallet as WalletIcon } from 'lucide-react';
+import { AmountInput } from '../components/Inputs';
+import { PromptSheet, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
+import { ASSETS, assetByCode } from '../data/assets';
+import { BANKS, bankByCode } from '../data/banks';
+import { readAddresses, detectNetwork, NETWORKS } from '../lib/chains';
+import { db, newId, type Network, type Wallet, type WalletType } from '../lib/db';
+import { formatMoney, unitLabel } from '../lib/format';
+import { formatAmount, fromRials, parseDecimal, toRials, digitsOnly, localDigits } from '../lib/money';
+import { refreshPrices, setManualPrice, unitPrice } from '../lib/prices';
+import { useSettings } from '../lib/settings';
+import { archiveWallet, assetSymbol, computeBalances, digitalHoldings, digitalValue, saveWallet, useAllTxs, usePrices, useWallets, walletName } from '../lib/store';
+
+// ---------------- list ----------------
+export function WalletsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id: string) => void }) {
+  const { t, lang, unit } = useSettings();
+  const wallets = useWallets();
+  const txs = useAllTxs();
+  const prices = usePrices();
+  const balances = useMemo(() => computeBalances(wallets, txs), [wallets, txs]);
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <SubScreen
+      title={t('wallets.title')}
+      onBack={onBack}
+      action={
+        <button type="button" className="btn-primary is-small" onClick={() => setAdding(true)}>
+          <Plus size={18} /> {t('add')}
+        </button>
+      }
+    >
+      <ul className="card list">
+        {wallets.map((w) => {
+          const v = w.type === 'digital' ? digitalValue(w, prices).rials : balances.get(w.id) ?? 0;
+          const bank = bankByCode(w.bankCode);
+          return (
+            <li key={w.id}>
+              <button type="button" className="list-row" onClick={() => onOpen(w.id)}>
+                <span className="wallet-badge" style={{ background: w.type === 'digital' ? 'var(--purple)' : bank?.color ?? 'var(--mint)' }}>
+                  {w.type === 'digital' ? <WalletIcon size={18} /> : w.type === 'bank' ? <Landmark size={18} /> : <Banknote size={18} />}
+                </span>
+                <span className="list-main">
+                  <b>{walletName(w, lang)}</b>
+                  <small>
+                    {w.type === 'bank' ? (lang === 'fa' ? bank?.fa : bank?.en) : w.type === 'digital' ? t('wallets.typeDigital') : t('wallets.cash')}
+                    {w.cardLast4 ? ` · ${localDigits(w.cardLast4, lang)}` : ''}
+                  </small>
+                </span>
+                <span className={'num list-amount' + (v < 0 ? ' is-out' : '')}>
+                  {v < 0 ? '−' : ''}{formatMoney(v, unit, lang)} <small>{unitLabel(unit, lang)}</small>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <AddWalletSheet open={adding} onClose={() => setAdding(false)} onCreated={onOpen} />
+    </SubScreen>
+  );
+}
+
+// ---------------- add / edit ----------------
+function AddWalletSheet({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
+  const { t } = useSettings();
+  const [type, setType] = useState<WalletType | null>(null);
+  useEffect(() => {
+    if (open) setType(null);
+  }, [open]);
+  if (type) return <WalletForm open={open} type={type} onClose={onClose} onSaved={(id) => { onClose(); onCreated(id); }} />;
+  const opt = (k: WalletType, icon: ReactNode, title: string, hint: string, cls: string) => (
+    <button type="button" className={'choice ' + cls} onClick={() => setType(k)}>
+      <span className="choice-icon">{icon}</span>
+      <span className="choice-text"><strong>{title}</strong><small>{hint}</small></span>
+    </button>
+  );
+  return (
+    <Sheet open={open} onClose={onClose} title={t('wallets.add')}>
+      <div className="choices">
+        {opt('bank', <Landmark size={22} />, t('wallets.typeBank'), t('wallets.typeBankHint'), 'is-income')}
+        {opt('digital', <WalletIcon size={22} />, t('wallets.typeDigital'), t('wallets.typeDigitalHint'), 'is-transfer')}
+        {opt('cash', <Banknote size={22} />, t('wallets.typeCash'), t('wallets.typeCashHint'), 'is-neutral')}
+      </div>
+    </Sheet>
+  );
+}
+
+function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; type: WalletType; wallet?: Wallet; onClose: () => void; onSaved: (id: string) => void }) {
+  const { t, lang, unit } = useSettings();
+  const toast = useToast();
+  const [name, setName] = useState(wallet ? walletName(wallet, lang) : '');
+  const [bankCode, setBankCode] = useState(wallet?.bankCode ?? '');
+  const [last4, setLast4] = useState(wallet?.cardLast4 ?? '');
+  const [opening, setOpening] = useState(wallet ? fromRials(wallet.initialBalance, unit) : 0);
+  const [error, setError] = useState('');
+
+  const save = async () => {
+    const bank = bankByCode(bankCode);
+    const finalName = name.trim() || (type === 'bank' && bank ? (lang === 'fa' ? `بانک ${bank.fa}` : `${bank.en} Bank`) : '');
+    if (type === 'bank' && !bankCode) return setError(t('wallets.needBank'));
+    if (!finalName && !wallet?.builtin) return setError(t('wallets.needName'));
+    const id = await saveWallet({
+      id: wallet?.id,
+      type,
+      name: wallet?.builtin && !name.trim() ? '' : finalName,
+      bankCode: type === 'bank' ? bankCode : undefined,
+      cardLast4: type === 'bank' ? digitsOnly(last4).slice(-4) || undefined : undefined,
+      initialBalance: type === 'digital' ? 0 : toRials(opening, unit),
+    });
+    toast(t('wallets.saved'));
+    onSaved(id);
+  };
+
+  const title = type === 'bank' ? t('wallets.typeBank') : type === 'digital' ? t('wallets.typeDigital') : t('wallets.typeCash');
+  return (
+    <Sheet open={open} onClose={onClose} title={title} full footer={<button type="button" className="btn-primary is-block" onClick={save}>{t('save')}</button>}>
+      {type === 'bank' && (
+        <div className="field">
+          <span className="field-label">{t('wallets.bank')}</span>
+          <div className="bank-grid">
+            {BANKS.map((b) => (
+              <button key={b.code} type="button" className={'bank-chip' + (bankCode === b.code ? ' is-on' : '')} onClick={() => { setBankCode(b.code); setError(''); }}>
+                <span className="dot" style={{ background: b.color }} />
+                {lang === 'fa' ? b.fa : b.en}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <label className="field">
+        <span className="field-label">{t('name')}</span>
+        <input
+          className="input"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={type === 'bank' ? t('wallets.bankNamePh') : type === 'digital' ? t('wallets.digitalNamePh') : t('wallets.cashNamePh')}
+        />
+      </label>
+      {type === 'bank' && (
+        <label className="field">
+          <span className="field-label">{t('wallets.card4')} <small>({t('optional')})</small></span>
+          <input className="input num-input" inputMode="numeric" maxLength={4} value={last4} onChange={(e) => setLast4(digitsOnly(e.target.value).slice(0, 4))} />
+        </label>
+      )}
+      {type !== 'digital' && (
+        <div className="field">
+          <span className="field-label">{t('wallets.opening')}</span>
+          <AmountInput value={opening} onChange={setOpening} label={t('wallets.opening')} big={false} />
+          <p className="hint">{t('wallets.openingHint')}</p>
+        </div>
+      )}
+      {type === 'digital' && <p className="hint">{t('wallets.readOnlyNote')}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </Sheet>
+  );
+}
+
+// ---------------- detail ----------------
+export function WalletDetail({ id, onBack }: { id: string; onBack: () => void }) {
+  const { t, lang, unit } = useSettings();
+  const toast = useToast();
+  const wallets = useWallets(true);
+  const txs = useAllTxs();
+  const w = wallets.find((x) => x.id === id);
+  const [editing, setEditing] = useState(false);
+  const balances = useMemo(() => computeBalances(wallets, txs), [wallets, txs]);
+  if (!w) return null;
+
+  const archive = async () => {
+    await archiveWallet(w.id);
+    toast({ text: t('wallets.archived'), action: { label: t('undo'), run: () => db.wallets.update(w.id, { archived: false }) } });
+    onBack();
+  };
+
+  return (
+    <SubScreen
+      title={walletName(w, lang)}
+      onBack={onBack}
+      action={
+        <button type="button" className="icon-btn" onClick={() => setEditing(true)} aria-label={t('edit')} title={t('edit')}>
+          <Pencil size={18} />
+        </button>
+      }
+    >
+      {w.type === 'digital' ? (
+        <DigitalWallet w={w} />
+      ) : (
+        <section className="card">
+          <p className="muted small">{t('wallets.balance')}</p>
+          <p className={'balance-value' + ((balances.get(w.id) ?? 0) < 0 ? ' is-out' : '')}>
+            <span className="num">{(balances.get(w.id) ?? 0) < 0 ? '−' : ''}{formatMoney(balances.get(w.id) ?? 0, unit, lang)}</span> <span className="unit">{unitLabel(unit, lang)}</span>
+          </p>
+        </section>
+      )}
+      {w.builtin !== 'cash' && (
+        <button type="button" className="btn-ghost is-danger" onClick={archive}>
+          <Archive size={18} /> {t('wallets.archive')}
+        </button>
+      )}
+      <WalletForm open={editing} type={w.type} wallet={w} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
+    </SubScreen>
+  );
+}
+
+function DigitalWallet({ w }: { w: Wallet }) {
+  const { t, lang, unit } = useSettings();
+  const prices = usePrices();
+  const [busy, setBusy] = useState(false);
+  const [priceErr, setPriceErr] = useState(false);
+  const [addingAddr, setAddingAddr] = useState(false);
+  const [addingHolding, setAddingHolding] = useState(false);
+  const [pricing, setPricing] = useState<string | null>(null);
+
+  const refresh = async (force: boolean) => {
+    setBusy(true);
+    const p = await refreshPrices(force);
+    setPriceErr(!p.ok);
+    if (w.addresses?.length && (force || !w.chainCache || Date.now() - w.chainCache.at > 5 * 60 * 1000)) {
+      const r = await readAddresses(w.addresses);
+      await db.wallets.update(w.id, { chainCache: { at: Date.now(), items: r.items, errors: r.errors } });
+    }
+    setBusy(false);
+  };
+  useEffect(() => {
+    refresh(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [w.id, w.addresses?.length]);
+
+  const showIn = w.showIn ?? 'local';
+  const usdt = unitPrice('usdt', prices).rials;
+  const show = (rials: number) =>
+    showIn === 'usdt'
+      ? usdt ? `${formatAmount(rials / usdt, lang)} USDT` : '—'
+      : `${formatMoney(rials, unit, lang)} ${unitLabel(unit, lang)}`;
+
+  const holdings = digitalHoldings(w);
+  const total = digitalValue(w, prices);
+  const newestPrice = Math.max(0, ...[...prices.values()].map((p) => p.at ?? 0));
+  const time = (ms: number) => new Intl.DateTimeFormat(lang === 'fa' ? 'fa-IR' : 'en-US', { hour: '2-digit', minute: '2-digit' }).format(ms);
+
+  const removeHolding = (hid: string) => db.wallets.update(w.id, { holdings: (w.holdings ?? []).filter((h) => h.id !== hid) });
+  const removeAddress = (aid: string) => db.wallets.update(w.id, { addresses: (w.addresses ?? []).filter((a) => a.id !== aid), chainCache: undefined });
+
+  return (
+    <>
+      <section className="card">
+        <div className="card-head">
+          <p className="muted small">{t('wallets.value')}</p>
+          <button type="button" className="icon-btn" onClick={() => refresh(true)} disabled={busy} aria-label={t('refresh')} title={t('refresh')}>
+            <RefreshCw size={18} className={busy ? 'spin' : ''} />
+          </button>
+        </div>
+        <p className="balance-value num-mixed">{show(total.rials)}</p>
+        <Segmented<'local' | 'usdt'>
+          label={t('wallets.showIn')}
+          value={showIn}
+          onChange={(v) => db.wallets.update(w.id, { showIn: v })}
+          options={[{ value: 'local', label: unitLabel(unit, lang) }, { value: 'usdt', label: 'USDT' }]}
+        />
+        <p className="hint">
+          {t('wallets.priceSource')}{newestPrice ? ` · ${time(newestPrice)}` : ''}
+          {w.chainCache ? ` · ${t('wallets.lastRead')} ${time(w.chainCache.at)}` : ''}
+        </p>
+        {priceErr && <p className="hint is-warn">{t('wallets.priceError')}</p>}
+        {!!w.chainCache?.errors.length && <p className="hint is-warn">{t('wallets.readError')}: {w.chainCache.errors.map((e) => { const [n, ...rest] = e.split(': '); return `${NETWORKS.find((x) => x.id === n)?.[lang === 'fa' ? 'fa' : 'en'] ?? n} (${rest.join(': ')})`; }).join('، ')}</p>}
+      </section>
+
+      <section className="card">
+        {holdings.length === 0 ? (
+          <p className="muted">{t('wallets.emptyDigital')}</p>
+        ) : (
+          <ul className="holdings">
+            {holdings.map((h, i) => {
+              const a = assetByCode(h.asset);
+              const p = unitPrice(h.asset, prices);
+              const manualId = h.source === 'manual' ? (w.holdings ?? [])[i - (holdings.length - (w.holdings ?? []).length)]?.id : undefined;
+              return (
+                <li key={h.source + h.asset + i} className="holding">
+                  <span className="holding-main">
+                    <b>{formatAmount(h.amount, lang)} <span className="sym">{assetSymbol(h.asset)}</span></b>
+                    <small>{(lang === 'fa' ? a?.fa : a?.en) ?? h.asset} · {h.source === 'manual' ? t('wallets.priceManual') : h.source}</small>
+                  </span>
+                  <span className="holding-value">
+                    {p.rials ? <b className="num-mixed">{show(h.amount * p.rials)}</b> : <button type="button" className="chip is-warn" onClick={() => setPricing(h.asset)}>{t('wallets.setPrice')}</button>}
+                    {p.rials ? (
+                      <button type="button" className="link-btn is-tiny" onClick={() => setPricing(h.asset)}>
+                        {p.manual ? t('wallets.priceManual') : p.approx ? t('wallets.priceApprox') : t('wallets.pricePerUnit')}
+                      </button>
+                    ) : null}
+                  </span>
+                  {manualId && (
+                    <button type="button" className="icon-btn is-quiet" onClick={() => removeHolding(manualId)} aria-label={t('delete')} title={t('delete')}>
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="row-actions">
+          <button type="button" className="chip" onClick={() => setAddingAddr(true)}><Plus size={16} /> {t('wallets.addAddress')}</button>
+          <button type="button" className="chip" onClick={() => setAddingHolding(true)}><Plus size={16} /> {t('wallets.addHolding')}</button>
+        </div>
+      </section>
+
+      {!!w.addresses?.length && (
+        <section className="card">
+          <h2>{t('wallets.addresses')}</h2>
+          <ul className="addr-list">
+            {w.addresses.map((a) => (
+              <li key={a.id}>
+                <span className="addr-net">{NETWORKS.find((n) => n.id === a.network)?.[lang === 'fa' ? 'fa' : 'en']}</span>
+                <code className="addr">{a.address}</code>
+                <button type="button" className="icon-btn is-quiet" onClick={() => removeAddress(a.id)} aria-label={t('delete')} title={t('delete')}><Trash2 size={16} /></button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p className="hint">{t('wallets.readOnlyNote')}</p>
+
+      <AddressSheet open={addingAddr} onClose={() => setAddingAddr(false)} onAdd={async (network, address) => {
+        await db.wallets.update(w.id, { addresses: [...(w.addresses ?? []), { id: newId(), network, address }], chainCache: undefined });
+        setAddingAddr(false);
+      }} />
+      <HoldingSheet open={addingHolding} onClose={() => setAddingHolding(false)} onAdd={async (asset, amount) => {
+        await db.wallets.update(w.id, { holdings: [...(w.holdings ?? []), { id: newId(), asset, amount }] });
+        setAddingHolding(false);
+        refreshPrices(false);
+      }} />
+      <PriceSheet asset={pricing} onClose={() => setPricing(null)} />
+    </>
+  );
+}
+
+function AddressSheet({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (n: Network, a: string) => void }) {
+  const { t, lang } = useSettings();
+  const [address, setAddress] = useState('');
+  const [network, setNetwork] = useState<Network | ''>('');
+  useEffect(() => { if (open) { setAddress(''); setNetwork(''); } }, [open]);
+  const detected = detectNetwork(address);
+  const net = network || detected;
+  return (
+    <Sheet open={open} onClose={onClose} title={t('wallets.addAddress')} footer={
+      <button type="button" className="btn-primary is-block" disabled={!address.trim() || !net} onClick={() => net && onAdd(net, address.trim())}>{t('add')}</button>
+    }>
+      <label className="field">
+        <span className="field-label">{t('wallets.addresses')}</span>
+        <input data-autofocus className="input addr-input" dir="ltr" value={address} placeholder={t('wallets.addressPh')} onChange={(e) => setAddress(e.target.value)} />
+      </label>
+      <div className="field">
+        <span className="field-label">{t('wallets.network')}</span>
+        <div className="chips">
+          {NETWORKS.map((n) => (
+            <button key={n.id} type="button" className={'chip is-select' + (net === n.id ? ' is-on' : '')} onClick={() => setNetwork(n.id)}>
+              {lang === 'fa' ? n.fa : n.en}
+            </button>
+          ))}
+        </div>
+        {address.trim() && !detected && !network && <p className="hint is-warn">{t('wallets.unknownNetwork')}</p>}
+      </div>
+      <p className="hint">{t('wallets.readOnlyNote')}</p>
+    </Sheet>
+  );
+}
+
+function HoldingSheet({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (asset: string, amount: string) => void }) {
+  const { t, lang } = useSettings();
+  const [asset, setAsset] = useState('usdt');
+  const [amount, setAmount] = useState('');
+  useEffect(() => { if (open) { setAsset('usdt'); setAmount(''); } }, [open]);
+  const value = parseDecimal(amount);
+  return (
+    <Sheet open={open} onClose={onClose} title={t('wallets.addHolding')} footer={
+      <button type="button" className="btn-primary is-block" disabled={!value} onClick={() => onAdd(asset, String(value))}>{t('add')}</button>
+    }>
+      <label className="field">
+        <span className="field-label">{t('wallets.asset')}</span>
+        <select className="input" value={asset} onChange={(e) => setAsset(e.target.value)}>
+          {ASSETS.map((a) => <option key={a.code} value={a.code}>{(lang === 'fa' ? a.fa : a.en)} ({a.symbol})</option>)}
+        </select>
+      </label>
+      <label className="field">
+        <span className="field-label">{t('wallets.qty')}</span>
+        <input data-autofocus className="input num-input" inputMode="decimal" value={amount} placeholder="0.0" onChange={(e) => setAmount(e.target.value)} />
+      </label>
+    </Sheet>
+  );
+}
+
+function PriceSheet({ asset, onClose }: { asset: string | null; onClose: () => void }) {
+  const { t, lang, unit } = useSettings();
+  const prices = usePrices();
+  const a = asset ? assetByCode(asset) : undefined;
+  const current = asset ? unitPrice(asset, prices) : undefined;
+  const [manual, setManual] = useState(false);
+  useEffect(() => setManual(false), [asset]);
+  if (!asset) return null;
+  if (manual)
+    return (
+      <PromptSheet
+        open
+        title={`${t('wallets.pricePerUnit')} · ${a?.symbol ?? asset}`}
+        label={`${t('wallets.pricePerUnit')} (${unitLabel(unit, lang)})`}
+        initial={current?.rials ? String(Math.round(fromRials(current.rials, unit))) : ''}
+        onClose={onClose}
+        onSubmit={async (v) => {
+          const n = Number(digitsOnly(v));
+          await setManualPrice(asset, n ? toRials(n, unit) : undefined);
+          onClose();
+        }}
+      />
+    );
+  return (
+    <Sheet open onClose={onClose} title={`${t('wallets.pricePerUnit')} · ${a?.symbol ?? asset}`}>
+      <p className="balance-value num-mixed">
+        {current?.rials ? `${formatMoney(current.rials, unit, lang)} ${unitLabel(unit, lang)}` : t('wallets.noPrice')}
+      </p>
+      <p className="hint">{current?.manual ? t('wallets.priceManual') : current?.approx ? t('wallets.priceApprox') : a?.nobitex ? t('wallets.priceSource') : ''}</p>
+      <div className="row-actions">
+        <button type="button" className="chip" onClick={() => setManual(true)}><Pencil size={16} /> {t('wallets.setPrice')}</button>
+        {current?.manual && (
+          <button type="button" className="chip" onClick={async () => { await setManualPrice(asset, undefined); onClose(); }}>{t('wallets.priceClear')}</button>
+        )}
+      </div>
+    </Sheet>
+  );
+}

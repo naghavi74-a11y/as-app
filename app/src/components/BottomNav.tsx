@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
+import { ChartPie, Ellipsis, House, List, Plus } from 'lucide-react';
 import { useSettings } from '../lib/settings';
-import { ChartIcon, HomeIcon, ListIcon, MoreIcon, PlusIcon } from './Icons';
 
 export type Tab = 'home' | 'transactions' | 'reports' | 'more';
 
@@ -23,16 +23,16 @@ export function BottomNav({ tab, onTab, onAdd }: { tab: Tab; onTab: (t: Tab) => 
       <div className="nav-brand" aria-hidden="true">
         A<span>&amp;</span>S
       </div>
-      {item('home', t('nav.home'), <HomeIcon />)}
-      {item('transactions', t('nav.transactions'), <ListIcon />)}
+      {item('home', t('nav.home'), <House size={22} strokeWidth={1.8} />)}
+      {item('transactions', t('nav.transactions'), <List size={22} strokeWidth={1.8} />)}
       <button type="button" className="nav-add" onClick={onAdd} aria-label={t('nav.add')}>
         <span className="nav-add-circle">
-          <PlusIcon />
+          <Plus size={26} />
         </span>
         <span className="nav-label">{t('nav.add')}</span>
       </button>
-      {item('reports', t('nav.reports'), <ChartIcon />)}
-      {item('more', t('nav.more'), <MoreIcon />)}
+      {item('reports', t('nav.reports'), <ChartPie size={22} strokeWidth={1.8} />)}
+      {item('more', t('nav.more'), <Ellipsis size={22} strokeWidth={1.8} />)}
     </nav>
   );
 }
