@@ -1,0 +1,178 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Plus, Trash2, X } from 'lucide-react';
+import type { Entry, Leg } from '../lib/db';
+import { newId } from '../lib/db';
+import { todayISO } from '../lib/jalali';
+import { formatNumber, fromRials, toRials } from '../lib/money';
+import { useSettings } from '../lib/settings';
+import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
+import { AmountInput, CategoryField, DateField, PersonField, TimeField, WalletSelect } from './Inputs';
+import { Segmented, Sheet, useToast } from './ui';
+
+/** A leg as edited on screen: amount in the display unit (Toman or Rial). */
+type Row = Omit<Leg, 'amount'> & { value: number };
+
+const blank = (side: Leg['side'], type: Leg['type'] = 'wallet'): Row => ({ id: newId(), side, type, ref: '', value: 0 });
+
+/**
+ * One operation with many sources and many destinations, e.g. a 100M purchase paid from three accounts to two sellers.
+ * Saved only when the sources and destinations add up to exactly the same total.
+ */
+export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: Entry; onClose: () => void }) {
+  const { t, lang, unit } = useSettings();
+  const toast = useToast();
+  const wallets = useWallets();
+  const cats = useCategories();
+  const people = usePeople();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [date, setDate] = useState(todayISO());
+  const [time, setTime] = useState<string | undefined>();
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setError('');
+    if (edit && edit.meta.form === 'combined') {
+      setRows(edit.meta.legs.map((l) => ({ ...l, value: fromRials(l.amount, unit) })));
+      setDate(edit.date);
+      setTime(edit.time);
+      setNote(edit.note ?? '');
+    } else {
+      setRows([blank('from'), blank('from'), blank('to', 'person')]);
+      setDate(todayISO());
+      setTime(undefined);
+      setNote('');
+    }
+  }, [open, edit, unit]);
+
+  const sum = (side: Leg['side']) => rows.filter((r) => r.side === side).reduce((s, r) => s + (r.value || 0), 0);
+  const totalFrom = sum('from');
+  const totalTo = sum('to');
+  const diff = totalFrom - totalTo;
+
+  const update = (id: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const remove = (id: string) => setRows((rs) => rs.filter((r) => r.id !== id));
+  const fillRest = (r: Row) => {
+    const other = r.side === 'from' ? totalTo - (totalFrom - r.value) : totalFrom - (totalTo - r.value);
+    if (other > 0) update(r.id, { value: other });
+  };
+
+  const submit = async () => {
+    const used = rows.filter((r) => r.value > 0);
+    if (!used.some((r) => r.side === 'from') || !used.some((r) => r.side === 'to')) return setError(t('cmb.needLegs'));
+    if (used.some((r) => !r.ref)) return setError(t('cmb.needRef'));
+    if (diff !== 0) return setError(t('cmb.needBalance'));
+    const legs: Leg[] = used.map(({ value, ...r }) => ({ ...r, amount: toRials(value, unit), forCategory: r.type === 'person' ? r.forCategory : undefined }));
+    await saveEntry({ id: edit?.id, kind: 'combined', date, time, note: note.trim(), meta: { form: 'combined', legs } });
+    toast(edit ? t('tx.updated') : t('tx.saved'));
+    onClose();
+  };
+
+  const del = async () => {
+    if (!edit) return;
+    const old = await deleteEntry(edit.id);
+    onClose();
+    if (old) toast({ text: t('tx.deleted'), action: { label: t('undo'), run: () => restoreEntry(old) } });
+  };
+
+  const n = (v: number) => formatNumber(v, lang);
+  const unitName = t(unit === 'toman' ? 'unit.toman' : 'unit.rial');
+
+  const section = (side: Leg['side']) => {
+    const list = rows.filter((r) => r.side === side);
+    const typeOptions =
+      side === 'from'
+        ? [
+            { value: 'wallet' as const, label: t('cmb.typeWallet') },
+            { value: 'person' as const, label: t('cmb.typePerson') },
+            { value: 'category' as const, label: t('cmb.typeIncome') },
+          ]
+        : [
+            { value: 'wallet' as const, label: t('cmb.typeWallet') },
+            { value: 'person' as const, label: t('cmb.typePerson') },
+            { value: 'category' as const, label: t('cmb.typeExpense') },
+          ];
+    return (
+      <section className={'cmb-side is-' + side}>
+        <div className="cmb-head">
+          <h3>{side === 'from' ? t('cmb.from') : t('cmb.to')}</h3>
+          <b className="num">{n(side === 'from' ? totalFrom : totalTo)}</b>
+        </div>
+        {list.map((r) => (
+          <div key={r.id} className="cmb-row">
+            <div className="cmb-row-top">
+              <Segmented<Leg['type']> label={t('cmb.typeWallet')} value={r.type} onChange={(v) => update(r.id, { type: v, ref: '', forCategory: undefined })} options={typeOptions} />
+              {list.length > 1 && (
+                <button type="button" className="icon-btn is-quiet" onClick={() => remove(r.id)} aria-label={t('cmb.remove')} title={t('cmb.remove')}>
+                  <X size={18} />
+                </button>
+              )}
+            </div>
+            {r.type === 'wallet' && <WalletSelect wallets={wallets} value={r.ref} onChange={(v) => update(r.id, { ref: v })} />}
+            {r.type === 'person' && <PersonField people={people} value={r.ref} onChange={(v) => update(r.id, { ref: v })} />}
+            {r.type === 'category' && (
+              <CategoryField cats={cats} kind={side === 'from' ? 'income' : 'expense'} value={r.ref || undefined} onChange={(v) => update(r.id, { ref: v })} path={categoryPath(cats, r.ref, lang)} />
+            )}
+            <AmountInput value={r.value} onChange={(v) => update(r.id, { value: v })} tone={side === 'from' ? 'expense' : undefined} label={t('tx.amount')} big={false} />
+            {diff !== 0 && (
+              <button type="button" className="link-btn is-tiny" onClick={() => fillRest(r)}>{t('cmb.fill')}</button>
+            )}
+            {side === 'to' && r.type === 'person' && (
+              <div className="field">
+                <span className="field-label">{t('cmb.forCategory')}</span>
+                <div className="select-row">
+                  <CategoryField cats={cats} kind="expense" value={r.forCategory} onChange={(v) => update(r.id, { forCategory: v })} path={categoryPath(cats, r.forCategory, lang)} />
+                  {r.forCategory && (
+                    <button type="button" className="icon-btn is-quiet" onClick={() => update(r.id, { forCategory: undefined })} aria-label={t('delete')}><X size={16} /></button>
+                  )}
+                </div>
+                <p className="hint">{t('cmb.forHint')}</p>
+              </div>
+            )}
+          </div>
+        ))}
+        <button type="button" className="chip" onClick={() => setRows((rs) => [...rs, blank(side)])}><Plus size={16} /> {t('cmb.add')}</button>
+      </section>
+    );
+  };
+
+  const balanceState = useMemo(() => (diff === 0 && totalFrom > 0 ? 'ok' : 'off'), [diff, totalFrom]);
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={t('cmb.title')}
+      full
+      footer={
+        <div className="cmb-foot">
+          <div className={'cmb-balance is-' + balanceState}>
+            <span>{t('cmb.totalFrom')} <b className="num">{n(totalFrom)}</b></span>
+            <span>{t('cmb.totalTo')} <b className="num">{n(totalTo)}</b></span>
+            <span>{balanceState === 'ok' ? t('cmb.balanced') : <>{t('cmb.diff')} <b className="num">{n(Math.abs(diff))}</b> <small>{unitName}</small></>}</span>
+          </div>
+          <div className="foot-row">
+            {edit && (
+              <button type="button" className="btn-ghost is-danger" onClick={del} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
+            )}
+            <button type="button" className="btn-primary is-block" onClick={submit} disabled={balanceState !== 'ok'}>{t('save')}</button>
+          </div>
+        </div>
+      }
+    >
+      {section('from')}
+      {section('to')}
+      <div className="field">
+        <span className="field-label">{t('tx.date')}</span>
+        <DateField value={date} onChange={setDate} />
+        <TimeField value={time} onChange={setTime} />
+      </div>
+      <label className="field">
+        <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
+        <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </Sheet>
+  );
+}

@@ -1,7 +1,6 @@
 import Dexie, { type Table } from 'dexie';
-import { EXPENSE_TREE, INCOME_TREE, type CatSeed } from '../data/categories';
+import { EXPENSE_TREE, INCOME_TREE, TRANSFER_FEE_CATEGORY, type CatSeed } from '../data/categories';
 
-export type TxKind = 'expense' | 'income' | 'transfer';
 export type WalletType = 'cash' | 'bank' | 'digital';
 export type Network = 'tron' | 'ton' | 'evm' | 'btc';
 
@@ -24,13 +23,17 @@ export interface Wallet {
   builtin?: 'cash';
   name: string;
   bankCode?: string;
+  /** Full 16-digit card number (bank wallets). Stored only on this device. */
+  cardNumber?: string;
+  /** Kept for wallets created before card numbers were required. */
   cardLast4?: string;
+  accountNumber?: string;
+  sheba?: string;
   /** Opening balance in rials (cash and bank wallets). */
   initialBalance: number;
   archived: boolean;
   order: number;
   createdAt: number;
-  /** Digital wallets: addresses read from blockchains, and amounts typed by hand. */
   addresses?: { id: string; network: Network; address: string }[];
   holdings?: Holding[];
   chainCache?: { at: number; items: ChainItem[]; errors: string[] };
@@ -41,7 +44,6 @@ export interface Category {
   id: string;
   parentId: string | null;
   kind: 'expense' | 'income';
-  /** Built-in names; a user rename goes in `name` and wins in both languages. */
   fa?: string;
   en?: string;
   name?: string;
@@ -51,36 +53,93 @@ export interface Category {
   builtin: boolean;
 }
 
-export interface Tx {
+/** A person (or business) the user has a running account with: customer, supplier, friend, family. */
+export interface Person {
   id: string;
-  kind: TxKind;
-  /** Whole rials, always positive. */
-  amount: number;
-  walletId: string;
-  toWalletId?: string;
-  /** Transfer fee in rials, paid from `walletId`. */
-  fee?: number;
-  categoryId?: string;
+  name: string;
+  role: 'customer' | 'supplier' | 'other';
+  phone?: string;
   note?: string;
+  archived: boolean;
+  createdAt: number;
+}
+
+/**
+ * Double-entry: every entry is a set of lines; total debits always equal total credits.
+ * Account keys: "w:<walletId>" (money accounts), "p:<personId>" (receivable/payable),
+ * "c:<categoryId>" (income and expense).
+ *   Wallet balance  = opening + debits − credits
+ *   Person balance  = debits − credits  (> 0 they owe you, < 0 you owe them)
+ *   Expense total   = debits − credits;  Income total = credits − debits
+ */
+export interface Line {
+  a: string;
+  dr: number;
+  cr: number;
+}
+
+export type EntryKind = 'expense' | 'income' | 'transfer' | 'combined' | 'person';
+export type PersonOp = 'theyOwe' | 'iOwe' | 'receive' | 'pay';
+
+export interface Leg {
+  id: string;
+  side: 'from' | 'to';
+  type: 'wallet' | 'person' | 'category';
+  ref: string;
+  amount: number;
+  /** For a "to person" leg: the expense category of what was bought (records the bill and its payment together). */
+  forCategory?: string;
+}
+
+/** The form that produced an entry, kept so it can be edited the same way. Lines are the accounting truth. */
+export type EntryMeta =
+  | { form: 'simple'; amount: number; walletId: string; toWalletId?: string; categoryId?: string; fee?: number }
+  | { form: 'combined'; legs: Leg[] }
+  | { form: 'person'; op: PersonOp; personId: string; amount: number; counter: string };
+
+export interface Entry {
+  id: string;
+  kind: EntryKind;
   /** Gregorian 'YYYY-MM-DD'; shown in Jalali. */
   date: string;
+  /** Optional 'HH:MM'. */
+  time?: string;
+  note?: string;
+  lines: Line[];
+  /** Every account key in `lines`, for fast statements. */
+  accts: string[];
+  meta: EntryMeta;
   createdAt: number;
   updatedAt: number;
 }
 
 export interface Price {
   asset: string;
-  /** Price of one unit in rials, from Nobitex. */
   rials?: number;
   at?: number;
-  /** Price typed by the user; wins over the fetched one. */
   manualRials?: number;
+}
+
+/** Part 1 transaction shape, kept only to convert old data. */
+interface LegacyTx {
+  id: string;
+  kind: 'expense' | 'income' | 'transfer';
+  amount: number;
+  walletId: string;
+  toWalletId?: string;
+  fee?: number;
+  categoryId?: string;
+  note?: string;
+  date: string;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export class ASDatabase extends Dexie {
   wallets!: Table<Wallet, string>;
   categories!: Table<Category, string>;
-  txs!: Table<Tx, string>;
+  entries!: Table<Entry, string>;
+  people!: Table<Person, string>;
   prices!: Table<Price, string>;
 
   constructor() {
@@ -91,6 +150,20 @@ export class ASDatabase extends Dexie {
       txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
       prices: 'asset',
     });
+    this.version(2)
+      .stores({
+        wallets: 'id, type, order',
+        categories: 'id, parentId, kind, order',
+        txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+        entries: 'id, date, kind, *accts, createdAt',
+        people: 'id, name',
+        prices: 'asset',
+      })
+      .upgrade(async (tx) => {
+        const old = (await tx.table('txs').toArray()) as LegacyTx[];
+        const converted = old.map(legacyToEntry);
+        if (converted.length) await tx.table('entries').bulkAdd(converted);
+      });
     this.on('populate', (tx) => {
       tx.table('wallets').add({
         id: 'cash',
@@ -107,21 +180,29 @@ export class ASDatabase extends Dexie {
   }
 }
 
+function legacyToEntry(t: LegacyTx): Entry {
+  const meta: EntryMeta = { form: 'simple', amount: t.amount, walletId: t.walletId, toWalletId: t.toWalletId, categoryId: t.categoryId, fee: t.fee };
+  const lines = simpleLines(t.kind, meta);
+  return { id: t.id, kind: t.kind, date: t.date, note: t.note, lines, accts: acctsOf(lines), meta, createdAt: t.createdAt, updatedAt: t.updatedAt };
+}
+
+/** Lines for the simple forms (expense, income, transfer with optional fee). */
+export function simpleLines(kind: 'expense' | 'income' | 'transfer', m: Extract<EntryMeta, { form: 'simple' }>): Line[] {
+  const w = (id: string) => 'w:' + id;
+  if (kind === 'expense') return [{ a: 'c:' + m.categoryId, dr: m.amount, cr: 0 }, { a: w(m.walletId), dr: 0, cr: m.amount }];
+  if (kind === 'income') return [{ a: w(m.walletId), dr: m.amount, cr: 0 }, { a: 'c:' + m.categoryId, dr: 0, cr: m.amount }];
+  const lines: Line[] = [{ a: w(m.toWalletId!), dr: m.amount, cr: 0 }, { a: w(m.walletId), dr: 0, cr: m.amount }];
+  if (m.fee) lines.push({ a: 'c:' + TRANSFER_FEE_CATEGORY, dr: m.fee, cr: 0 }, { a: w(m.walletId), dr: 0, cr: m.fee });
+  return lines;
+}
+
+export const acctsOf = (lines: Line[]) => [...new Set(lines.map((l) => l.a))];
+
 function seedCategories(): Category[] {
   const out: Category[] = [];
   const walk = (list: CatSeed[], kind: Category['kind'], parentId: string | null, parentIcon?: string) => {
     list.forEach((c, i) => {
-      out.push({
-        id: c.id,
-        parentId,
-        kind,
-        fa: c.fa,
-        en: c.en,
-        icon: c.icon ?? parentIcon,
-        order: i,
-        archived: false,
-        builtin: true,
-      });
+      out.push({ id: c.id, parentId, kind, fa: c.fa, en: c.en, icon: c.icon ?? parentIcon, order: i, archived: false, builtin: true });
       if (c.children) walk(c.children, kind, c.id, c.icon ?? parentIcon);
     });
   };

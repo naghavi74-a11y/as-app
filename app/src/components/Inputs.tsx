@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { bankByCode } from '../data/banks';
-import type { Category, Wallet } from '../lib/db';
+import { Check, ChevronLeft, ChevronRight, Clock, Plus, X } from 'lucide-react';
+import type { Category, Person, Wallet } from '../lib/db';
 import {
   addDaysISO, isoToJalali, jalaliMonthLength, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO, weekdayOf,
 } from '../lib/jalali';
 import { amountInWords, digitsOnly, formatNumber, localDigits } from '../lib/money';
 import { useSettings } from '../lib/settings';
-import { addCategory, catName, childrenOf, walletName } from '../lib/store';
+import { addCategory, catName, childrenOf, savePerson, walletName } from '../lib/store';
+import { CardTail, WalletMark } from './Bank';
 import { CatIcon, PICKABLE_ICONS } from './CatIcon';
 import { PromptSheet, Sheet, useToast } from './ui';
 
@@ -86,23 +86,20 @@ export function WalletChips({
     <div className="chips" role="radiogroup" aria-label={label}>
       {wallets
         .filter((w) => w.type !== 'digital' && w.id !== exclude)
-        .map((w) => {
-          const bank = bankByCode(w.bankCode);
-          return (
-            <button
-              key={w.id}
-              type="button"
-              role="radio"
-              aria-checked={value === w.id}
-              className={'chip is-select' + (value === w.id ? ' is-on' : '')}
-              onClick={() => onChange(w.id)}
-            >
-              <span className="dot" style={{ background: bank?.color ?? 'var(--mint)' }} />
-              {walletName(w, lang)}
-              {w.cardLast4 ? <small className="num"> {localDigits(w.cardLast4, lang)}</small> : null}
-            </button>
-          );
-        })}
+        .map((w) => (
+          <button
+            key={w.id}
+            type="button"
+            role="radio"
+            aria-checked={value === w.id}
+            className={'chip is-select has-mark' + (value === w.id ? ' is-on' : '')}
+            onClick={() => onChange(w.id)}
+          >
+            <WalletMark w={w} size={26} />
+            {walletName(w, lang)}
+            <CardTail w={w} />
+          </button>
+        ))}
     </div>
   );
 }
@@ -357,5 +354,81 @@ export function IconChooser({ value, onChange }: { value: string; onChange: (v: 
         ))}
       </div>
     </div>
+  );
+}
+
+// ---------------- Time (optional) ----------------
+export function TimeField({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
+  const { t } = useSettings();
+  if (!value) {
+    const now = () => {
+      const d = new Date();
+      onChange(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+    };
+    return (
+      <div className="chips">
+        <button type="button" className="chip" onClick={now}>
+          <Clock size={16} /> {t('tx.addTime')}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="time-row">
+      <input type="time" className="input time-input" value={value} onChange={(e) => onChange(e.target.value || undefined)} aria-label={t('tx.time')} />
+      <button type="button" className="icon-btn" onClick={() => onChange(undefined)} aria-label={t('tx.removeTime')} title={t('tx.removeTime')}>
+        <X size={18} />
+      </button>
+    </div>
+  );
+}
+
+// ---------------- Person picker (with quick add) ----------------
+export function PersonField({ people, value, onChange }: { people: Person[]; value: string; onChange: (id: string) => void }) {
+  const { t } = useSettings();
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <div className="select-row">
+        <select className="input" value={value} onChange={(e) => (e.target.value === '__new' ? setAdding(true) : onChange(e.target.value))} aria-label={t('people.pick')}>
+          <option value="">{t('people.pick')}</option>
+          {people.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+          <option value="__new">+ {t('people.add')}</option>
+        </select>
+      </div>
+      <PromptSheet
+        open={adding}
+        title={t('people.add')}
+        label={t('people.name')}
+        onClose={() => setAdding(false)}
+        onSubmit={async (name) => {
+          const id = await savePerson({ name });
+          setAdding(false);
+          onChange(id);
+        }}
+      />
+    </>
+  );
+}
+
+/** Native select of money accounts (cash and bank), used in rows where chips would not fit. */
+export function WalletSelect({ wallets, value, onChange }: { wallets: Wallet[]; value: string; onChange: (id: string) => void }) {
+  const { t, lang } = useSettings();
+  return (
+    <select className="input" value={value} onChange={(e) => onChange(e.target.value)} aria-label={t('cmb.typeWallet')}>
+      <option value="">{t('cmb.pick')}</option>
+      {wallets
+        .filter((w) => w.type !== 'digital')
+        .map((w) => {
+          const tail = w.cardNumber?.slice(-4) ?? w.cardLast4;
+          return (
+            <option key={w.id} value={w.id}>
+              {walletName(w, lang)}{tail ? ` •${localDigits(tail, lang)}` : ''}
+            </option>
+          );
+        })}
+    </select>
   );
 }

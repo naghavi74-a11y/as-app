@@ -2,50 +2,55 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { formatJalali } from '../components/Inputs';
 import { Mascot } from '../components/Mascot';
-import { TxRow } from '../components/TxRow';
+import { TxRow, type Lookups } from '../components/TxRow';
 import { Segmented } from '../components/ui';
-import type { Tx, TxKind } from '../lib/db';
+import type { Entry, EntryKind } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { isoToJalali, jalaliMonthRange, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO } from '../lib/jalali';
 import { formatNumber } from '../lib/money';
+import { periodTotals, sortKey, walletNet } from '../lib/ledger';
 import { useSettings } from '../lib/settings';
-import { categoryPath, useCategories, useTxsBetween, useWallets, walletName } from '../lib/store';
-import { monthTotals } from './Home';
+import { categoryPath, useCategories, useEntriesBetween, usePeople, useWallets, walletName } from '../lib/store';
 
-export function Transactions({ onAdd, onOpenTx }: { onAdd: () => void; onOpenTx: (tx: Tx) => void }) {
+export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e: Entry) => void }) {
   const { t, lang, unit, dir } = useSettings();
   const [ty, tm] = isoToJalali(todayISO());
   const [ym, setYm] = useState<[number, number]>([ty, tm]);
   const [q, setQ] = useState('');
-  const [kind, setKind] = useState<'all' | TxKind>('all');
+  const [kind, setKind] = useState<'all' | 'expense' | 'income' | 'transfer' | 'other'>('all');
   const [from, to] = jalaliMonthRange(ym[0], ym[1]);
-  const txs = useTxsBetween(from, to);
+  const txs = useEntriesBetween(from, to);
   const cats = useCategories();
   const wallets = useWallets(true);
-  const catMap = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats]);
-  const walletMap = useMemo(() => new Map(wallets.map((w) => [w.id, w])), [wallets]);
+  const people = usePeople(true);
+  const look: Lookups = useMemo(
+    () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])) }),
+    [cats, wallets, people],
+  );
+  const matchKind = (k: EntryKind) => kind === 'all' || (kind === 'other' ? k === 'combined' || k === 'person' : k === kind);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return txs
-      .filter((x) => kind === 'all' || x.kind === kind)
+      .filter((x) => matchKind(x.kind))
       .filter((x) => {
         if (!needle) return true;
-        const hay = [x.note, categoryPath(cats, x.categoryId, lang), walletName(walletMap.get(x.walletId), lang), walletName(walletMap.get(x.toWalletId ?? ''), lang)]
-          .join(' ')
-          .toLowerCase();
-        return hay.includes(needle);
+        const names = x.accts.map((a) =>
+          a.startsWith('c:') ? categoryPath(cats, a.slice(2), lang) : a.startsWith('w:') ? walletName(look.wallets.get(a.slice(2)), lang) : look.people.get(a.slice(2))?.name ?? '',
+        );
+        return [x.note, ...names].join(' ').toLowerCase().includes(needle);
       })
-      .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
-  }, [txs, q, kind, cats, lang, walletMap]);
+      .sort((a, b) => sortKey(b).localeCompare(sortKey(a)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [txs, q, kind, cats, lang, look]);
 
   const groups = useMemo(() => {
-    const m = new Map<string, Tx[]>();
+    const m = new Map<string, Entry[]>();
     for (const x of filtered) m.set(x.date, [...(m.get(x.date) ?? []), x]);
     return [...m.entries()];
   }, [filtered]);
 
-  const totals = monthTotals(txs, from, to);
+  const totals = periodTotals(txs, look.cats, from, to);
   const step = (n: number) => {
     let [y, mm] = ym;
     mm += n;
@@ -59,8 +64,7 @@ export function Transactions({ onAdd, onOpenTx }: { onAdd: () => void; onOpenTx:
   const monthName = `${(lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN)[ym[1] - 1]} ${formatNumber(ym[0], lang).replace(/٬|,/g, '')}`;
   const money = (r: number) => formatMoney(r, unit, lang);
 
-  const dayNet = (list: Tx[]) =>
-    list.reduce((s, x) => s + (x.kind === 'income' ? x.amount : x.kind === 'expense' ? -x.amount : -(x.fee ?? 0)), 0);
+  const dayNet = (list: Entry[]) => list.reduce((s, x) => s + walletNet(x), 0);
 
   return (
     <div className="screen">
@@ -82,7 +86,7 @@ export function Transactions({ onAdd, onOpenTx }: { onAdd: () => void; onOpenTx:
         <Search size={18} aria-hidden="true" />
         <input className="input" type="search" value={q} placeholder={t('tx.searchPh')} onChange={(e) => setQ(e.target.value)} aria-label={t('tx.searchPh')} />
       </label>
-      <Segmented<'all' | TxKind>
+      <Segmented<'all' | 'expense' | 'income' | 'transfer' | 'other'>
         label={t('tx.title')}
         value={kind}
         onChange={setKind}
@@ -92,6 +96,7 @@ export function Transactions({ onAdd, onOpenTx }: { onAdd: () => void; onOpenTx:
           { value: 'expense', label: t('kind.expense'), tone: 'expense' },
           { value: 'income', label: t('kind.income'), tone: 'income' },
           { value: 'transfer', label: t('kind.transfer'), tone: 'transfer' },
+          { value: 'other', label: lang === 'fa' ? 'سایر' : 'Other' },
         ]}
       />
 
@@ -119,7 +124,7 @@ export function Transactions({ onAdd, onOpenTx }: { onAdd: () => void; onOpenTx:
               </div>
               <ul className="tx-list">
                 {list.map((x) => (
-                  <TxRow key={x.id} tx={x} cats={catMap} wallets={walletMap} onOpen={onOpenTx} />
+                  <TxRow key={x.id} entry={x} look={look} onOpen={onOpen} />
                 ))}
               </ul>
             </section>

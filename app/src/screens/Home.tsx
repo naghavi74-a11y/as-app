@@ -1,56 +1,60 @@
 import { useMemo } from 'react';
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
+import { CardTail, WalletMark } from '../components/Bank';
 import { Mascot } from '../components/Mascot';
-import { TxRow } from '../components/TxRow';
-import { bankByCode } from '../data/banks';
-import type { Tx } from '../lib/db';
+import { TxRow, type Lookups } from '../components/TxRow';
+import type { Entry } from '../lib/db';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
 import { isoToJalali, jalaliMonthRange, todayISO } from '../lib/jalali';
+import { accountTotals, periodTotals, sortKey, walletBalances } from '../lib/ledger';
 import { useSettings } from '../lib/settings';
-import { computeBalances, digitalValue, useAllTxs, useCategories, usePrices, useWallets, walletName } from '../lib/store';
-
-export function monthTotals(txs: Tx[], from: string, to: string) {
-  let income = 0;
-  let expense = 0;
-  for (const t of txs) {
-    if (t.date < from || t.date > to) continue;
-    if (t.kind === 'income') income += t.amount;
-    else if (t.kind === 'expense') expense += t.amount;
-    else if (t.fee) expense += t.fee;
-  }
-  return { income, expense };
-}
+import { digitalValue, useCategories, useEntries, usePeople, usePrices, useWallets, walletName } from '../lib/store';
 
 export function Home({
   onSeeAll,
-  onOpenTx,
+  onOpen,
   onWallets,
   onWallet,
+  onPeople,
 }: {
   onSeeAll: () => void;
-  onOpenTx: (tx: Tx) => void;
+  onOpen: (e: Entry) => void;
   onWallets: () => void;
   onWallet: (id: string) => void;
+  onPeople: () => void;
 }) {
   const { t, lang, unit } = useSettings();
   const wallets = useWallets();
-  const txs = useAllTxs();
+  const entries = useEntries();
   const cats = useCategories();
+  const people = usePeople();
   const prices = usePrices();
   const money = (r: number) => formatMoney(r, unit, lang);
   const u = unitLabel(unit, lang);
 
-  const balances = useMemo(() => computeBalances(wallets, txs), [wallets, txs]);
+  const totals = useMemo(() => accountTotals(entries), [entries]);
+  const balances = useMemo(() => walletBalances(wallets, totals), [wallets, totals]);
+  const look: Lookups = useMemo(
+    () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])) }),
+    [cats, wallets, people],
+  );
   const digital = wallets.filter((w) => w.type === 'digital').map((w) => ({ w, v: digitalValue(w, prices) }));
-  const total = [...balances.values()].reduce((a, b) => a + b, 0) + digital.reduce((a, d) => a + d.v.rials, 0);
+  const cashBank = wallets.filter((w) => w.type !== 'digital').reduce((s, w) => s + (balances.get(w.id) ?? 0), 0);
+  const total = cashBank + digital.reduce((a, d) => a + d.v.rials, 0);
 
   const [jy, jm] = isoToJalali(todayISO());
   const [from, to] = jalaliMonthRange(jy, jm);
-  const { income, expense } = monthTotals(txs, from, to);
+  const { income, expense } = periodTotals(entries, look.cats, from, to);
 
-  const recent = [...txs].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)).slice(0, 5);
-  const catMap = new Map(cats.map((c) => [c.id, c]));
-  const walletMap = new Map(wallets.map((w) => [w.id, w]));
+  let receivable = 0;
+  let payable = 0;
+  for (const p of people) {
+    const b = totals.get('p:' + p.id) ?? 0;
+    if (b > 0) receivable += b;
+    else payable -= b;
+  }
+
+  const recent = [...entries].sort((a, b) => sortKey(b).localeCompare(sortKey(a))).slice(0, 5);
 
   return (
     <div className="screen">
@@ -59,10 +63,10 @@ export function Home({
           <h1 className="hello">{t('home.greeting')}</h1>
           <p className="date">{todayJalali(lang)}</p>
         </div>
-        <Mascot size={56} mood={txs.length ? 'wink' : 'hopeful'} />
+        <Mascot size={56} mood={entries.length ? 'wink' : 'hopeful'} />
       </header>
 
-      {!txs.length && <p className="bubble">{t('home.mascotLine')}</p>}
+      {!entries.length && <p className="bubble">{t('home.mascotLine')}</p>}
 
       <section className="card balance-card" aria-label={t('home.totalBalance')}>
         <p className="muted small">{t('home.totalBalance')}</p>
@@ -73,17 +77,11 @@ export function Home({
         <div className="balance-split">
           <div className="stat is-in">
             <span className="stat-icon"><ArrowDown size={16} /></span>
-            <span>
-              <small>{t('home.income')}</small>
-              <b className="num">{money(income)}</b>
-            </span>
+            <span><small>{t('home.income')}</small><b className="num">{money(income)}</b></span>
           </div>
           <div className="stat is-out">
             <span className="stat-icon"><ArrowUp size={16} /></span>
-            <span>
-              <small>{t('home.expense')}</small>
-              <b className="num">{money(expense)}</b>
-            </span>
+            <span><small>{t('home.expense')}</small><b className="num">{money(expense)}</b></span>
           </div>
         </div>
       </section>
@@ -95,12 +93,10 @@ export function Home({
         </div>
         <div className="wallet-strip">
           {wallets.map((w) => {
-            const isDigital = w.type === 'digital';
-            const v = isDigital ? digital.find((d) => d.w.id === w.id)!.v.rials : balances.get(w.id) ?? 0;
-            const bank = bankByCode(w.bankCode);
+            const v = w.type === 'digital' ? digital.find((d) => d.w.id === w.id)!.v.rials : balances.get(w.id) ?? 0;
             return (
               <button key={w.id} type="button" className="wallet-tile" onClick={() => onWallet(w.id)}>
-                <span className="dot" style={{ background: isDigital ? 'var(--purple)' : bank?.color ?? 'var(--mint)' }} />
+                <span className="wallet-tile-top"><WalletMark w={w} size={28} /><CardTail w={w} /></span>
                 <span className="wallet-tile-name">{walletName(w, lang)}</span>
                 <b className={'num' + (v < 0 ? ' is-out' : '')}>{v < 0 ? '−' : ''}{money(v)}</b>
               </button>
@@ -113,16 +109,24 @@ export function Home({
         </div>
       </section>
 
+      {people.length > 0 && (
+        <button type="button" className="card people-sum" onClick={onPeople}>
+          <h2>{t('home.people')}</h2>
+          <div className="balance-split">
+            <div className="stat is-in"><span><small>{t('people.totalReceivable')}</small><b className="num">{money(receivable)}</b></span></div>
+            <div className="stat is-out"><span><small>{t('people.totalPayable')}</small><b className="num">{money(payable)}</b></span></div>
+          </div>
+        </button>
+      )}
+
       <section className="card">
         <div className="card-head">
           <h2>{t('home.recent')}</h2>
-          {txs.length > 0 && <button type="button" className="link-btn" onClick={onSeeAll}>{t('home.seeAll')}</button>}
+          {entries.length > 0 && <button type="button" className="link-btn" onClick={onSeeAll}>{t('home.seeAll')}</button>}
         </div>
         {recent.length ? (
           <ul className="tx-list">
-            {recent.map((tx) => (
-              <TxRow key={tx.id} tx={tx} cats={catMap} wallets={walletMap} onOpen={onOpenTx} showDate />
-            ))}
+            {recent.map((e) => <TxRow key={e.id} entry={e} look={look} onOpen={onOpen} showDate />)}
           </ul>
         ) : (
           <p className="muted">{t('home.emptyRecent')}</p>

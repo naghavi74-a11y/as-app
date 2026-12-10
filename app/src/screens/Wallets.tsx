@@ -1,24 +1,28 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Archive, Banknote, Landmark, Pencil, Plus, RefreshCw, Trash2, Wallet as WalletIcon } from 'lucide-react';
+import { Archive, Banknote, Copy, Eye, EyeOff, Landmark, Pencil, Plus, RefreshCw, Trash2, Wallet as WalletIcon } from 'lucide-react';
+import { BankBadge, lastDigits, WalletMark } from '../components/Bank';
+import { formatJalali } from '../components/Inputs';
 import { AmountInput } from '../components/Inputs';
 import { PromptSheet, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { ASSETS, assetByCode } from '../data/assets';
-import { BANKS, bankByCode } from '../data/banks';
+import { BANKS, bankByCard, bankByCode } from '../data/banks';
+import { cleanCard, cleanSheba, groupCard, luhnOk, maskCard, shebaOk } from '../lib/card';
+import { accountTotals, statement, walletBalances } from '../lib/ledger';
 import { readAddresses, detectNetwork, NETWORKS } from '../lib/chains';
-import { db, newId, type Network, type Wallet, type WalletType } from '../lib/db';
+import { db, newId, type Entry, type Network, type Wallet, type WalletType } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { formatAmount, fromRials, parseDecimal, toRials, digitsOnly, localDigits } from '../lib/money';
 import { refreshPrices, setManualPrice, unitPrice } from '../lib/prices';
 import { useSettings } from '../lib/settings';
-import { archiveWallet, assetSymbol, computeBalances, digitalHoldings, digitalValue, saveWallet, useAllTxs, usePrices, useWallets, walletName } from '../lib/store';
+import { archiveWallet, assetSymbol, digitalHoldings, digitalValue, saveWallet, useEntries, usePrices, useWallets, walletName } from '../lib/store';
 
 // ---------------- list ----------------
 export function WalletsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id: string) => void }) {
   const { t, lang, unit } = useSettings();
   const wallets = useWallets();
-  const txs = useAllTxs();
+  const entries = useEntries();
   const prices = usePrices();
-  const balances = useMemo(() => computeBalances(wallets, txs), [wallets, txs]);
+  const balances = useMemo(() => walletBalances(wallets, accountTotals(entries)), [wallets, entries]);
   const [adding, setAdding] = useState(false);
 
   return (
@@ -38,14 +42,12 @@ export function WalletsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: 
           return (
             <li key={w.id}>
               <button type="button" className="list-row" onClick={() => onOpen(w.id)}>
-                <span className="wallet-badge" style={{ background: w.type === 'digital' ? 'var(--purple)' : bank?.color ?? 'var(--mint)' }}>
-                  {w.type === 'digital' ? <WalletIcon size={18} /> : w.type === 'bank' ? <Landmark size={18} /> : <Banknote size={18} />}
-                </span>
+                <WalletMark w={w} size={40} />
                 <span className="list-main">
                   <b>{walletName(w, lang)}</b>
                   <small>
                     {w.type === 'bank' ? (lang === 'fa' ? bank?.fa : bank?.en) : w.type === 'digital' ? t('wallets.typeDigital') : t('wallets.cash')}
-                    {w.cardLast4 ? ` · ${localDigits(w.cardLast4, lang)}` : ''}
+                    {lastDigits(w) ? ` · •${localDigits(lastDigits(w), lang)}` : ''}
                   </small>
                 </span>
                 <span className={'num list-amount' + (v < 0 ? ' is-out' : '')}>
@@ -90,22 +92,37 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   const [name, setName] = useState(wallet ? walletName(wallet, lang) : '');
-  const [bankCode, setBankCode] = useState(wallet?.bankCode ?? '');
-  const [last4, setLast4] = useState(wallet?.cardLast4 ?? '');
+  const [card, setCard] = useState(wallet?.cardNumber ?? '');
+  const [manualBank, setManualBank] = useState(wallet?.bankCode ?? '');
+  const [accountNumber, setAccountNumber] = useState(wallet?.accountNumber ?? '');
+  const [sheba, setSheba] = useState(wallet?.sheba ?? '');
   const [opening, setOpening] = useState(wallet ? fromRials(wallet.initialBalance, unit) : 0);
   const [error, setError] = useState('');
 
+  const detected = bankByCard(card);
+  const bankCode = detected?.code ?? manualBank;
+  const bank = bankByCode(bankCode);
+  const cardComplete = card.length === 16;
+  const cardValid = cardComplete && luhnOk(card);
+
   const save = async () => {
-    const bank = bankByCode(bankCode);
+    if (type === 'bank') {
+      if (!cardComplete) return setError(t('wallets.cardNeed'));
+      if (!cardValid) return setError(t('wallets.cardInvalid'));
+      if (!bankCode) return setError(t('wallets.cardUnknown'));
+      if (sheba && !shebaOk(sheba)) return setError(t('wallets.shebaInvalid'));
+    }
     const finalName = name.trim() || (type === 'bank' && bank ? (lang === 'fa' ? `بانک ${bank.fa}` : `${bank.en} Bank`) : '');
-    if (type === 'bank' && !bankCode) return setError(t('wallets.needBank'));
     if (!finalName && !wallet?.builtin) return setError(t('wallets.needName'));
     const id = await saveWallet({
       id: wallet?.id,
       type,
       name: wallet?.builtin && !name.trim() ? '' : finalName,
       bankCode: type === 'bank' ? bankCode : undefined,
-      cardLast4: type === 'bank' ? digitsOnly(last4).slice(-4) || undefined : undefined,
+      cardNumber: type === 'bank' ? card : undefined,
+      cardLast4: undefined,
+      accountNumber: type === 'bank' ? digitsOnly(accountNumber) || undefined : undefined,
+      sheba: type === 'bank' ? sheba || undefined : undefined,
       initialBalance: type === 'digital' ? 0 : toRials(opening, unit),
     });
     toast(t('wallets.saved'));
@@ -116,32 +133,62 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
   return (
     <Sheet open={open} onClose={onClose} title={title} full footer={<button type="button" className="btn-primary is-block" onClick={save}>{t('save')}</button>}>
       {type === 'bank' && (
-        <div className="field">
-          <span className="field-label">{t('wallets.bank')}</span>
-          <div className="bank-grid">
-            {BANKS.map((b) => (
-              <button key={b.code} type="button" className={'bank-chip' + (bankCode === b.code ? ' is-on' : '')} onClick={() => { setBankCode(b.code); setError(''); }}>
-                <span className="dot" style={{ background: b.color }} />
-                {lang === 'fa' ? b.fa : b.en}
-              </button>
-            ))}
+        <>
+          <div className="field">
+            <span className="field-label">{t('wallets.cardNumber')}</span>
+            <div className="card-input">
+              {bank ? <BankBadge code={bank.code} size={40} /> : <span className="bank-badge is-empty" style={{ width: 40, height: 40 }} />}
+              <input
+                data-autofocus
+                className={'input num-input card-number' + (cardComplete && !cardValid ? ' is-bad' : '')}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="•••• •••• •••• ••••"
+                value={groupCard(card)}
+                onChange={(e) => { setCard(cleanCard(e.target.value)); setError(''); }}
+                aria-label={t('wallets.cardNumber')}
+              />
+            </div>
+            {bank && <p className="hint">{t('wallets.bank')}: <b>{lang === 'fa' ? bank.fa : bank.en}</b></p>}
+            {cardComplete && !cardValid && <p className="hint is-bad">{t('wallets.cardInvalid')}</p>}
+            {card.length >= 6 && !detected && (
+              <>
+                <p className="hint is-warn">{t('wallets.cardUnknown')}</p>
+                <div className="bank-grid">
+                  {BANKS.map((b) => (
+                    <button key={b.code} type="button" className={'bank-chip' + (manualBank === b.code ? ' is-on' : '')} onClick={() => setManualBank(b.code)}>
+                      <BankBadge code={b.code} size={26} />
+                      {lang === 'fa' ? b.fa : b.en}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <p className="hint">{t('wallets.cardStoredNote')}</p>
           </div>
-        </div>
+        </>
       )}
       <label className="field">
-        <span className="field-label">{t('name')}</span>
+        <span className="field-label">{t('name')}{type === 'bank' ? <small> ({t('optional')})</small> : null}</span>
         <input
           className="input"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={type === 'bank' ? t('wallets.bankNamePh') : type === 'digital' ? t('wallets.digitalNamePh') : t('wallets.cashNamePh')}
+          placeholder={type === 'bank' ? (bank ? (lang === 'fa' ? `بانک ${bank.fa}` : `${bank.en} Bank`) : t('wallets.bankNamePh')) : type === 'digital' ? t('wallets.digitalNamePh') : t('wallets.cashNamePh')}
         />
       </label>
       {type === 'bank' && (
-        <label className="field">
-          <span className="field-label">{t('wallets.card4')} <small>({t('optional')})</small></span>
-          <input className="input num-input" inputMode="numeric" maxLength={4} value={last4} onChange={(e) => setLast4(digitsOnly(e.target.value).slice(0, 4))} />
-        </label>
+        <>
+          <label className="field">
+            <span className="field-label">{t('wallets.accountNumber')} <small>({t('optional')})</small></span>
+            <input className="input num-input" inputMode="numeric" value={localDigits(accountNumber, lang)} onChange={(e) => setAccountNumber(e.target.value.replace(/[^0-9۰-۹٠-٩.\-]/g, ''))} />
+          </label>
+          <label className="field">
+            <span className="field-label">{t('wallets.sheba')} <small>({t('optional')})</small></span>
+            <input className="input num-input" inputMode="numeric" placeholder="IR" value={sheba} onChange={(e) => setSheba(cleanSheba(e.target.value))} />
+            {sheba.length === 26 && !shebaOk(sheba) && <p className="hint is-bad">{t('wallets.shebaInvalid')}</p>}
+          </label>
+        </>
       )}
       {type !== 'digital' && (
         <div className="field">
@@ -157,15 +204,17 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
 }
 
 // ---------------- detail ----------------
-export function WalletDetail({ id, onBack }: { id: string; onBack: () => void }) {
+export function WalletDetail({ id, onBack, onOpenEntry }: { id: string; onBack: () => void; onOpenEntry: (e: Entry) => void }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   const wallets = useWallets(true);
-  const txs = useAllTxs();
+  const entries = useEntries();
   const w = wallets.find((x) => x.id === id);
   const [editing, setEditing] = useState(false);
-  const balances = useMemo(() => computeBalances(wallets, txs), [wallets, txs]);
+  const rows = useMemo(() => statement(entries, 'w:' + id, w?.initialBalance ?? 0), [entries, id, w?.initialBalance]);
   if (!w) return null;
+  const bal = rows.length ? rows[rows.length - 1].balance : w.initialBalance;
+  const entryLabel = (e: Entry) => t(`kind.${e.kind === 'person' ? 'person' : e.kind}`);
 
   const archive = async () => {
     await archiveWallet(w.id);
@@ -186,12 +235,38 @@ export function WalletDetail({ id, onBack }: { id: string; onBack: () => void })
       {w.type === 'digital' ? (
         <DigitalWallet w={w} />
       ) : (
-        <section className="card">
-          <p className="muted small">{t('wallets.balance')}</p>
-          <p className={'balance-value' + ((balances.get(w.id) ?? 0) < 0 ? ' is-out' : '')}>
-            <span className="num">{(balances.get(w.id) ?? 0) < 0 ? '−' : ''}{formatMoney(balances.get(w.id) ?? 0, unit, lang)}</span> <span className="unit">{unitLabel(unit, lang)}</span>
-          </p>
-        </section>
+        <>
+          <section className="card">
+            <p className="muted small">{t('wallets.balance')}</p>
+            <p className={'balance-value' + (bal < 0 ? ' is-out' : '')}>
+              <span className="num">{bal < 0 ? '−' : ''}{formatMoney(bal, unit, lang)}</span> <span className="unit">{unitLabel(unit, lang)}</span>
+            </p>
+            {w.type === 'bank' && <BankDetails w={w} />}
+          </section>
+          <section className="card">
+            <h2>{t('wallets.statement')}</h2>
+            {rows.length === 0 ? (
+              <p className="muted">{t('people.noRows')}</p>
+            ) : (
+              <ul className="stmt-list">
+                {[...rows].reverse().slice(0, 100).map((r) => (
+                  <li key={r.entry.id}>
+                    <button type="button" className="stmt-row" onClick={() => onOpenEntry(r.entry)}>
+                      <span className="list-main">
+                        <b>{r.entry.note || entryLabel(r.entry)}</b>
+                        <small>{formatJalali(r.entry.date, lang, false, false)}{r.entry.time ? ' · ' + localDigits(r.entry.time, lang) : ''}</small>
+                      </span>
+                      <span className="stmt-amt">
+                        <b className={'num ' + (r.dr - r.cr < 0 ? 'is-out' : 'is-in')}>{r.dr - r.cr < 0 ? '−' : '+'}{formatMoney(Math.abs(r.dr - r.cr), unit, lang)}</b>
+                        <small className="num muted">{formatMoney(r.balance, unit, lang)}</small>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
       )}
       {w.builtin !== 'cash' && (
         <button type="button" className="btn-ghost is-danger" onClick={archive}>
@@ -426,5 +501,42 @@ function PriceSheet({ asset, onClose }: { asset: string | null; onClose: () => v
         )}
       </div>
     </Sheet>
+  );
+}
+
+function BankDetails({ w }: { w: Wallet }) {
+  const { t, lang } = useSettings();
+  const toast = useToast();
+  const [show, setShow] = useState(false);
+  const copy = async (v: string) => {
+    try {
+      await navigator.clipboard.writeText(v);
+      toast(t('wallets.copied'));
+    } catch {
+      /* clipboard not available on this address */
+    }
+  };
+  const row = (label: string, value: string, shown: string) => (
+    <div className="bank-row">
+      <span className="muted small">{label}</span>
+      <span className="bank-val num">{localDigits(shown, lang)}</span>
+      <button type="button" className="icon-btn is-quiet" onClick={() => copy(value)} aria-label={t('wallets.copy')} title={t('wallets.copy')}><Copy size={16} /></button>
+    </div>
+  );
+  return (
+    <div className="bank-details">
+      {w.cardNumber && (
+        <div className="bank-row">
+          <BankBadge code={w.bankCode} size={28} />
+          <span className="bank-val num">{localDigits(show ? groupCard(w.cardNumber) : maskCard(w.cardNumber), lang)}</span>
+          <button type="button" className="icon-btn is-quiet" onClick={() => setShow(!show)} aria-label={show ? t('wallets.hideNum') : t('wallets.show')} title={show ? t('wallets.hideNum') : t('wallets.show')}>
+            {show ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+          <button type="button" className="icon-btn is-quiet" onClick={() => copy(w.cardNumber!)} aria-label={t('wallets.copy')} title={t('wallets.copy')}><Copy size={16} /></button>
+        </div>
+      )}
+      {w.accountNumber && row(t('wallets.accountNumber'), w.accountNumber, w.accountNumber)}
+      {w.sheba && row(t('wallets.sheba'), w.sheba, w.sheba)}
+    </div>
   );
 }

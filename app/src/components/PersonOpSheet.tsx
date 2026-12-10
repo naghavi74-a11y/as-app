@@ -1,0 +1,172 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowDownLeft, ArrowUpRight, HandCoins, Handshake, Trash2 } from 'lucide-react';
+import type { Entry, PersonOp } from '../lib/db';
+import { todayISO } from '../lib/jalali';
+import { fromRials, toRials } from '../lib/money';
+import { useSettings } from '../lib/settings';
+import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
+import { AmountInput, CategoryField, DateField, PersonField, TimeField, WalletChips } from './Inputs';
+import { Segmented, Sheet, useToast } from './ui';
+
+export interface PersonSheetState {
+  open: boolean;
+  personId?: string;
+  op?: PersonOp;
+  edit?: Entry;
+}
+
+/** Records one debit or credit against a person's account, always balanced by a wallet or a category. */
+export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onClose: () => void }) {
+  const { t, lang, unit } = useSettings();
+  const toast = useToast();
+  const people = usePeople();
+  const wallets = useWallets();
+  const cats = useCategories();
+  const money = wallets.filter((w) => w.type !== 'digital');
+
+  const [op, setOp] = useState<PersonOp>('theyOwe');
+  const [personId, setPersonId] = useState('');
+  const [amount, setAmount] = useState(0);
+  const [via, setVia] = useState<'wallet' | 'category'>('wallet');
+  const [walletId, setWalletId] = useState('cash');
+  const [categoryId, setCategoryId] = useState<string | undefined>();
+  const [date, setDate] = useState(todayISO());
+  const [time, setTime] = useState<string | undefined>();
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!state.open) return;
+    setError('');
+    const e = state.edit;
+    if (e && e.meta.form === 'person') {
+      const m = e.meta;
+      setOp(m.op);
+      setPersonId(m.personId);
+      setAmount(fromRials(m.amount, unit));
+      const isWallet = m.counter.startsWith('w:');
+      setVia(isWallet ? 'wallet' : 'category');
+      if (isWallet) setWalletId(m.counter.slice(2));
+      else setCategoryId(m.counter.slice(2));
+      setDate(e.date);
+      setTime(e.time);
+      setNote(e.note ?? '');
+    } else {
+      setOp(state.op ?? 'theyOwe');
+      setPersonId(state.personId ?? '');
+      setAmount(0);
+      setVia('wallet');
+      setWalletId(money[0]?.id ?? 'cash');
+      setCategoryId(undefined);
+      setDate(todayISO());
+      setTime(undefined);
+      setNote('');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.open, state.edit, state.personId, state.op]);
+
+  const canUseCategory = op === 'theyOwe' || op === 'iOwe';
+  const useVia = canUseCategory ? via : 'wallet';
+
+  const submit = async () => {
+    if (!personId) return setError(t('op.needPerson'));
+    if (!amount) return setError(t('tx.needAmount'));
+    const counter = useVia === 'wallet' ? (walletId ? 'w:' + walletId : '') : categoryId ? 'c:' + categoryId : '';
+    if (!counter) return setError(t('op.needCounter'));
+    await saveEntry({
+      id: state.edit?.id,
+      kind: 'person',
+      date,
+      time,
+      note: note.trim(),
+      meta: { form: 'person', op, personId, amount: toRials(amount, unit), counter },
+    });
+    toast(state.edit ? t('tx.updated') : t('tx.saved'));
+    onClose();
+  };
+
+  const del = async () => {
+    if (!state.edit) return;
+    const old = await deleteEntry(state.edit.id);
+    onClose();
+    if (old) toast({ text: t('tx.deleted'), action: { label: t('undo'), run: () => restoreEntry(old) } });
+  };
+
+  // Money leaving the user (lending, paying) is red; money or credit coming in is green.
+  const tone = op === 'pay' || (op === 'theyOwe' && useVia === 'wallet') ? 'expense' : op === 'receive' || op === 'theyOwe' ? 'income' : 'expense';
+  const ops: { op: PersonOp; icon: ReactNode; cls: string }[] = [
+    { op: 'theyOwe', icon: <ArrowUpRight size={20} />, cls: 'is-income' },
+    { op: 'iOwe', icon: <ArrowDownLeft size={20} />, cls: 'is-expense' },
+    { op: 'receive', icon: <HandCoins size={20} />, cls: 'is-income' },
+    { op: 'pay', icon: <Handshake size={20} />, cls: 'is-expense' },
+  ];
+
+  return (
+    <Sheet
+      open={state.open}
+      onClose={onClose}
+      title={t('people.newOp')}
+      full
+      footer={
+        <div className="foot-row">
+          {state.edit && (
+            <button type="button" className="btn-ghost is-danger" onClick={del} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
+          )}
+          <button type="button" className={'btn-primary is-block tone-' + tone} onClick={submit}>{t('save')}</button>
+        </div>
+      }
+    >
+      <div className="field">
+        <span className="field-label">{t('people.pick')}</span>
+        <PersonField people={people} value={personId} onChange={(id) => { setPersonId(id); setError(''); }} />
+      </div>
+
+      <div className="op-grid" role="radiogroup" aria-label={t('people.newOp')}>
+        {ops.map((o) => (
+          <button key={o.op} type="button" role="radio" aria-checked={op === o.op} className={'op-tile ' + o.cls + (op === o.op ? ' is-on' : '')} onClick={() => setOp(o.op)}>
+            <span className="choice-icon">{o.icon}</span>
+            <strong>{t(`op.${o.op}`)}</strong>
+            <small>{t(`op.${o.op}Hint`)}</small>
+          </button>
+        ))}
+      </div>
+
+      <AmountInput value={amount} onChange={setAmount} tone={tone} label={t('tx.amount')} />
+
+      {canUseCategory && (
+        <div className="field">
+          <span className="field-label">{t('op.via')}</span>
+          <Segmented<'wallet' | 'category'>
+            label={t('op.via')}
+            value={via}
+            onChange={setVia}
+            options={[{ value: 'wallet', label: t('op.viaWallet') }, { value: 'category', label: t('op.viaCategory') }]}
+          />
+        </div>
+      )}
+
+      {useVia === 'wallet' ? (
+        <div className="field">
+          <span className="field-label">{op === 'theyOwe' || op === 'pay' ? t('op.walletFrom') : t('op.walletTo')}</span>
+          <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('op.walletFrom')} />
+        </div>
+      ) : (
+        <div className="field">
+          <span className="field-label">{op === 'theyOwe' ? t('op.saleCategory') : t('op.buyCategory')}</span>
+          <CategoryField cats={cats} kind={op === 'theyOwe' ? 'income' : 'expense'} value={categoryId} onChange={setCategoryId} path={categoryPath(cats, categoryId, lang)} />
+        </div>
+      )}
+
+      <div className="field">
+        <span className="field-label">{t('tx.date')}</span>
+        <DateField value={date} onChange={setDate} />
+        <TimeField value={time} onChange={setTime} />
+      </div>
+      <label className="field">
+        <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
+        <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </Sheet>
+  );
+}

@@ -1,10 +1,10 @@
-import { ChevronLeft, ChevronRight, ListTree, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ListTree, Users, Wallet } from 'lucide-react';
 import { Segmented } from '../components/ui';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Lang } from '../lib/i18n';
 import { useSettings, type Theme, type Unit } from '../lib/settings';
 
-export function More({ onWallets, onCategories }: { onWallets: () => void; onCategories: () => void }) {
+export function More({ onWallets, onCategories, onPeople }: { onWallets: () => void; onCategories: () => void; onPeople: () => void }) {
   const { t, lang, unit, theme, set, dir } = useSettings();
   const Go = dir === 'rtl' ? ChevronLeft : ChevronRight;
 
@@ -17,6 +17,11 @@ export function More({ onWallets, onCategories }: { onWallets: () => void; onCat
         <button type="button" className="list-row" onClick={onWallets}>
           <span className="list-icon"><Wallet size={20} /></span>
           <span className="list-main"><b>{t('wallets.title')}</b></span>
+          <Go size={18} className="muted" />
+        </button>
+        <button type="button" className="list-row" onClick={onPeople}>
+          <span className="list-icon"><Users size={20} /></span>
+          <span className="list-main"><b>{t('people.title')}</b></span>
           <Go size={18} className="muted" />
         </button>
         <button type="button" className="list-row" onClick={onCategories}>

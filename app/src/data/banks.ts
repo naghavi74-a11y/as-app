@@ -1,42 +1,52 @@
-/** Iranian banks and credit institutions the user can pick when adding a bank account. */
+/**
+ * Iranian banks and credit institutions.
+ * `bins` are the first 6 digits of the bank's 16-digit cards, used to recognise the bank from a card number.
+ * `short` / `abbr` appear inside the small round bank badge (Persian / English).
+ */
 export interface Bank {
   code: string;
   fa: string;
   en: string;
+  short: string;
+  abbr: string;
   color: string;
+  bins: string[];
 }
 
 export const BANKS: Bank[] = [
-  { code: 'melli', fa: 'ملی', en: 'Melli', color: '#1b4f9c' },
-  { code: 'mellat', fa: 'ملت', en: 'Mellat', color: '#c8102e' },
-  { code: 'saderat', fa: 'صادرات', en: 'Saderat', color: '#1d3a8a' },
-  { code: 'tejarat', fa: 'تجارت', en: 'Tejarat', color: '#1f4b99' },
-  { code: 'sepah', fa: 'سپه', en: 'Sepah', color: '#1b5e9e' },
-  { code: 'keshavarzi', fa: 'کشاورزی', en: 'Keshavarzi', color: '#2e7d32' },
-  { code: 'maskan', fa: 'مسکن', en: 'Maskan', color: '#e46c0a' },
-  { code: 'refah', fa: 'رفاه کارگران', en: 'Refah', color: '#0f6cbd' },
-  { code: 'postbank', fa: 'پست بانک', en: 'Post Bank', color: '#2e7d32' },
-  { code: 'tosee_saderat', fa: 'توسعه صادرات', en: 'EDBI', color: '#006b54' },
-  { code: 'sanat_madan', fa: 'صنعت و معدن', en: 'Sanat va Madan', color: '#0b3d91' },
-  { code: 'tosee_taavon', fa: 'توسعه تعاون', en: 'Tosee Taavon', color: '#00897b' },
-  { code: 'pasargad', fa: 'پاسارگاد', en: 'Pasargad', color: '#f2b705' },
-  { code: 'saman', fa: 'سامان', en: 'Saman', color: '#00a3e0' },
-  { code: 'parsian', fa: 'پارسیان', en: 'Parsian', color: '#8b1e3f' },
-  { code: 'eghtesad_novin', fa: 'اقتصاد نوین', en: 'Eghtesad Novin', color: '#6a1b9a' },
-  { code: 'karafarin', fa: 'کارآفرین', en: 'Karafarin', color: '#00897b' },
-  { code: 'sina', fa: 'سینا', en: 'Sina', color: '#1565c0' },
-  { code: 'shahr', fa: 'شهر', en: 'Shahr', color: '#d32f2f' },
-  { code: 'dey', fa: 'دی', en: 'Dey', color: '#00838f' },
-  { code: 'sarmayeh', fa: 'سرمایه', en: 'Sarmayeh', color: '#37474f' },
-  { code: 'khavarmianeh', fa: 'خاورمیانه', en: 'Middle East Bank', color: '#ad8b00' },
-  { code: 'gardeshgari', fa: 'گردشگری', en: 'Gardeshgari', color: '#c62828' },
-  { code: 'iranzamin', fa: 'ایران‌زمین', en: 'Iran Zamin', color: '#4e342e' },
-  { code: 'resalat', fa: 'قرض‌الحسنه رسالت', en: 'Resalat', color: '#2e7d32' },
-  { code: 'mehr_iran', fa: 'قرض‌الحسنه مهر ایران', en: 'Mehr Iran', color: '#43a047' },
-  { code: 'melal', fa: 'مؤسسه اعتباری ملل', en: 'Melal', color: '#1565c0' },
-  { code: 'noor', fa: 'مؤسسه اعتباری نور', en: 'Noor', color: '#f9a825' },
-  { code: 'blu', fa: 'بلو', en: 'Blu Bank', color: '#1e88e5' },
-  { code: 'other', fa: 'سایر', en: 'Other', color: '#6d6887' },
+  { code: 'melli', fa: 'ملی', en: 'Melli', short: 'ملی', abbr: 'BMI', color: '#1b4f9c', bins: ['603799', '170019'] },
+  { code: 'mellat', fa: 'ملت', en: 'Mellat', short: 'ملت', abbr: 'MLT', color: '#c8102e', bins: ['610433', '991975'] },
+  { code: 'saderat', fa: 'صادرات', en: 'Saderat', short: 'صادرات', abbr: 'BSI', color: '#1d3a8a', bins: ['603769'] },
+  { code: 'tejarat', fa: 'تجارت', en: 'Tejarat', short: 'تجارت', abbr: 'TJT', color: '#1f4b99', bins: ['627353', '585983'] },
+  { code: 'sepah', fa: 'سپه', en: 'Sepah', short: 'سپه', abbr: 'SPH', color: '#1b5e9e', bins: ['589210', '627381', '639599', '639370', '636949', '505801'] },
+  { code: 'keshavarzi', fa: 'کشاورزی', en: 'Keshavarzi', short: 'کشاورزی', abbr: 'BKI', color: '#2e7d32', bins: ['603770', '639217'] },
+  { code: 'maskan', fa: 'مسکن', en: 'Maskan', short: 'مسکن', abbr: 'MSK', color: '#e46c0a', bins: ['628023'] },
+  { code: 'refah', fa: 'رفاه کارگران', en: 'Refah', short: 'رفاه', abbr: 'RFH', color: '#0f6cbd', bins: ['589463'] },
+  { code: 'postbank', fa: 'پست بانک', en: 'Post Bank', short: 'پست', abbr: 'PST', color: '#2e7d32', bins: ['627760'] },
+  { code: 'tosee_saderat', fa: 'توسعه صادرات', en: 'EDBI', short: 'توسعه', abbr: 'EDB', color: '#006b54', bins: ['627648', '207177'] },
+  { code: 'sanat_madan', fa: 'صنعت و معدن', en: 'Sanat va Madan', short: 'معدن', abbr: 'BIM', color: '#0b3d91', bins: ['627961'] },
+  { code: 'tosee_taavon', fa: 'توسعه تعاون', en: 'Tosee Taavon', short: 'تعاون', abbr: 'TTB', color: '#00897b', bins: ['502908'] },
+  { code: 'pasargad', fa: 'پاسارگاد', en: 'Pasargad', short: 'پاسارگاد', abbr: 'BPI', color: '#b38f00', bins: ['502229', '639347'] },
+  { code: 'saman', fa: 'سامان', en: 'Saman', short: 'سامان', abbr: 'SMN', color: '#00a3e0', bins: ['621986'] },
+  { code: 'parsian', fa: 'پارسیان', en: 'Parsian', short: 'پارسیان', abbr: 'PRS', color: '#8b1e3f', bins: ['622106', '639194', '627884'] },
+  { code: 'eghtesad_novin', fa: 'اقتصاد نوین', en: 'Eghtesad Novin', short: 'نوین', abbr: 'ENB', color: '#6a1b9a', bins: ['627412'] },
+  { code: 'karafarin', fa: 'کارآفرین', en: 'Karafarin', short: 'کارآفرین', abbr: 'KAR', color: '#00897b', bins: ['627488', '502910'] },
+  { code: 'sina', fa: 'سینا', en: 'Sina', short: 'سینا', abbr: 'SIN', color: '#1565c0', bins: ['639346'] },
+  { code: 'shahr', fa: 'شهر', en: 'Shahr', short: 'شهر', abbr: 'SHR', color: '#d32f2f', bins: ['502806', '504706'] },
+  { code: 'dey', fa: 'دی', en: 'Dey', short: 'دی', abbr: 'DEY', color: '#00838f', bins: ['502938'] },
+  { code: 'sarmayeh', fa: 'سرمایه', en: 'Sarmayeh', short: 'سرمایه', abbr: 'SRM', color: '#37474f', bins: ['639607'] },
+  { code: 'khavarmianeh', fa: 'خاورمیانه', en: 'Middle East Bank', short: 'خاورمیانه', abbr: 'MEB', color: '#ad8b00', bins: ['585947'] },
+  { code: 'gardeshgari', fa: 'گردشگری', en: 'Gardeshgari', short: 'گردشگری', abbr: 'GRD', color: '#c62828', bins: ['505416'] },
+  { code: 'iranzamin', fa: 'ایران‌زمین', en: 'Iran Zamin', short: 'زمین', abbr: 'IZB', color: '#4e342e', bins: ['505785'] },
+  { code: 'ayandeh', fa: 'آینده', en: 'Ayandeh', short: 'آینده', abbr: 'AYN', color: '#5d4037', bins: ['636214'] },
+  { code: 'resalat', fa: 'قرض‌الحسنه رسالت', en: 'Resalat', short: 'رسالت', abbr: 'RSL', color: '#2e7d32', bins: ['504172'] },
+  { code: 'mehr_iran', fa: 'قرض‌الحسنه مهر ایران', en: 'Mehr Iran', short: 'مهر', abbr: 'MHR', color: '#43a047', bins: ['606373'] },
+  { code: 'melal', fa: 'مؤسسه اعتباری ملل', en: 'Melal', short: 'ملل', abbr: 'MLL', color: '#1565c0', bins: ['606256'] },
+  { code: 'noor', fa: 'مؤسسه اعتباری نور', en: 'Noor', short: 'نور', abbr: 'NUR', color: '#f9a825', bins: ['507677'] },
+  { code: 'other', fa: 'سایر', en: 'Other', short: 'بانک', abbr: 'BNK', color: '#6d6887', bins: [] },
 ];
 
 export const bankByCode = (code?: string) => BANKS.find((b) => b.code === code);
+
+/** Recognise the bank from the first 6 digits of a card number. */
+export const bankByCard = (digits: string) => (digits.length >= 6 ? BANKS.find((b) => b.bins.includes(digits.slice(0, 6))) : undefined);

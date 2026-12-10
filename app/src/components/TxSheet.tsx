@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
-import type { Tx, TxKind } from '../lib/db';
+import { Layers, Trash2, Users } from 'lucide-react';
+import type { Entry, EntryKind } from '../lib/db';
 import { todayISO } from '../lib/jalali';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
-import { categoryPath, deleteTx, restoreTx, saveTx, useCategories, useWallets } from '../lib/store';
-import { AmountInput, CategoryField, DateField, WalletChips } from './Inputs';
+import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useWallets } from '../lib/store';
+import { AmountInput, CategoryField, DateField, TimeField, WalletChips } from './Inputs';
 import { Segmented, Sheet, useToast } from './ui';
 
+type SimpleKind = 'expense' | 'income' | 'transfer';
 const LAST_KEY = 'as.lastPicks.v1';
-type LastPicks = Partial<Record<TxKind, { walletId?: string; categoryId?: string; toWalletId?: string }>>;
+type LastPicks = Partial<Record<SimpleKind, { walletId?: string; categoryId?: string; toWalletId?: string }>>;
 const loadLast = (): LastPicks => {
   try {
     return JSON.parse(localStorage.getItem(LAST_KEY) || '{}');
@@ -27,63 +28,75 @@ const saveLast = (p: LastPicks) => {
 
 export interface TxSheetState {
   open: boolean;
-  kind: TxKind;
-  edit?: Tx;
+  kind: SimpleKind;
+  edit?: Entry;
 }
 
-export function TxSheet({ state, onClose }: { state: TxSheetState; onClose: () => void }) {
+export function TxSheet({
+  state,
+  onClose,
+  onCombined,
+  onPerson,
+}: {
+  state: TxSheetState;
+  onClose: () => void;
+  onCombined: () => void;
+  onPerson: () => void;
+}) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   const wallets = useWallets();
   const cats = useCategories();
   const money = wallets.filter((w) => w.type !== 'digital');
 
-  const [kind, setKind] = useState<TxKind>('expense');
+  const [kind, setKind] = useState<SimpleKind>('expense');
   const [amount, setAmount] = useState(0);
   const [fee, setFee] = useState(0);
   const [walletId, setWalletId] = useState('cash');
   const [toWalletId, setToWalletId] = useState('');
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [date, setDate] = useState(todayISO());
+  const [time, setTime] = useState<string | undefined>();
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
-  // Fill the form when the sheet opens: an existing transaction, or smart defaults from last time.
   useEffect(() => {
     if (!state.open) return;
     setError('');
     const e = state.edit;
-    if (e) {
-      setKind(e.kind);
-      setAmount(fromRials(e.amount, unit));
-      setFee(fromRials(e.fee ?? 0, unit));
-      setWalletId(e.walletId);
-      setToWalletId(e.toWalletId ?? '');
-      setCategoryId(e.categoryId);
+    if (e && e.meta.form === 'simple') {
+      const m = e.meta;
+      setKind(e.kind as SimpleKind);
+      setAmount(fromRials(m.amount, unit));
+      setFee(fromRials(m.fee ?? 0, unit));
+      setWalletId(m.walletId);
+      setToWalletId(m.toWalletId ?? '');
+      setCategoryId(m.categoryId);
       setDate(e.date);
+      setTime(e.time);
       setNote(e.note ?? '');
     } else {
       setKind(state.kind);
       setAmount(0);
       setFee(0);
       setDate(todayISO());
+      setTime(undefined);
       setNote('');
       applyDefaults(state.kind);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.open, state.edit, state.kind]);
 
-  function applyDefaults(k: TxKind) {
+  function applyDefaults(k: SimpleKind) {
     const last = loadLast()[k] ?? {};
     const exists = (id?: string) => !!id && money.some((w) => w.id === id);
     const from = exists(last.walletId) ? last.walletId! : money[0]?.id ?? 'cash';
     setWalletId(from);
-    const to = exists(last.toWalletId) && last.toWalletId !== from ? last.toWalletId! : money.find((w) => w.id !== from)?.id ?? '';
-    setToWalletId(to);
+    setToWalletId(exists(last.toWalletId) && last.toWalletId !== from ? last.toWalletId! : money.find((w) => w.id !== from)?.id ?? '');
     setCategoryId(k === 'transfer' ? undefined : last.categoryId && cats.some((c) => c.id === last.categoryId && !c.archived) ? last.categoryId : undefined);
   }
 
-  const switchKind = (k: TxKind) => {
+  const switchKind = (k: SimpleKind) => {
     setKind(k);
     setError('');
     if (!state.edit) applyDefaults(k);
@@ -97,16 +110,20 @@ export function TxSheet({ state, onClose }: { state: TxSheetState; onClose: () =
       if (money.length < 2) return setError(t('tx.needTwoWallets'));
       if (!toWalletId || toWalletId === walletId) return setError(t('tx.sameWallet'));
     }
-    await saveTx({
+    await saveEntry({
       id: state.edit?.id,
-      kind,
-      amount: toRials(amount, unit),
-      walletId,
-      toWalletId: kind === 'transfer' ? toWalletId : undefined,
-      fee: kind === 'transfer' && fee ? toRials(fee, unit) : undefined,
-      categoryId: kind === 'transfer' ? undefined : categoryId,
-      note: note.trim() || undefined,
+      kind: kind as EntryKind,
       date,
+      time,
+      note: note.trim(),
+      meta: {
+        form: 'simple',
+        amount: toRials(amount, unit),
+        walletId,
+        toWalletId: kind === 'transfer' ? toWalletId : undefined,
+        categoryId: kind === 'transfer' ? undefined : categoryId,
+        fee: kind === 'transfer' && fee ? toRials(fee, unit) : undefined,
+      },
     });
     const last = loadLast();
     last[kind] = { walletId, categoryId, toWalletId };
@@ -117,19 +134,16 @@ export function TxSheet({ state, onClose }: { state: TxSheetState; onClose: () =
 
   const remove = async () => {
     if (!state.edit) return;
-    const old = await deleteTx(state.edit.id);
+    const old = await deleteEntry(state.edit.id);
     onClose();
-    if (old) toast({ text: t('tx.deleted'), action: { label: t('undo'), run: () => restoreTx(old) } });
+    if (old) toast({ text: t('tx.deleted'), action: { label: t('undo'), run: () => restoreEntry(old) } });
   };
-
-  const title = state.edit ? t('tx.editTitle') : t(`tx.new.${kind}`);
-  const tone = kind;
 
   return (
     <Sheet
       open={state.open}
       onClose={onClose}
-      title={title}
+      title={state.edit ? t('tx.editTitle') : t(`tx.new.${kind}`)}
       full
       footer={
         <div className="foot-row">
@@ -138,13 +152,13 @@ export function TxSheet({ state, onClose }: { state: TxSheetState; onClose: () =
               <Trash2 size={20} />
             </button>
           )}
-          <button type="button" className={'btn-primary is-block tone-' + tone} onClick={submit}>
+          <button type="button" className={'btn-primary is-block tone-' + kind} onClick={submit}>
             {t('save')}
           </button>
         </div>
       }
     >
-      <Segmented<TxKind>
+      <Segmented<SimpleKind>
         label={t('tx.title')}
         value={kind}
         onChange={switchKind}
@@ -155,23 +169,20 @@ export function TxSheet({ state, onClose }: { state: TxSheetState; onClose: () =
           { value: 'transfer', label: t('kind.transfer'), tone: 'transfer' },
         ]}
       />
+      {!state.edit && (
+        <div className="chips">
+          <button type="button" className="chip" onClick={onCombined}><Layers size={16} /> {t('tx.combinedLink')}</button>
+          <button type="button" className="chip" onClick={onPerson}><Users size={16} /> {t('tx.personLink')}</button>
+        </div>
+      )}
 
-      <AmountInput value={amount} onChange={setAmount} tone={tone} label={t('tx.amount')} />
+      <AmountInput value={amount} onChange={setAmount} tone={kind} label={t('tx.amount')} />
 
       {kind !== 'transfer' ? (
         <>
           <div className="field">
             <span className="field-label">{t('tx.category')}</span>
-            <CategoryField
-              cats={cats}
-              kind={kind}
-              value={categoryId}
-              onChange={(id) => {
-                setCategoryId(id);
-                setError('');
-              }}
-              path={categoryPath(cats, categoryId, lang)}
-            />
+            <CategoryField cats={cats} kind={kind} value={categoryId} onChange={(id) => { setCategoryId(id); setError(''); }} path={categoryPath(cats, categoryId, lang)} />
           </div>
           <div className="field">
             <span className="field-label">{kind === 'expense' ? t('tx.walletExpense') : t('tx.walletIncome')}</span>
@@ -189,9 +200,7 @@ export function TxSheet({ state, onClose }: { state: TxSheetState; onClose: () =
             <WalletChips wallets={wallets} value={toWalletId} onChange={setToWalletId} label={t('tx.to')} exclude={walletId} />
           </div>
           <div className="field">
-            <span className="field-label">
-              {t('tx.fee')} <small>({t('optional')})</small>
-            </span>
+            <span className="field-label">{t('tx.fee')} <small>({t('optional')})</small></span>
             <AmountInput value={fee} onChange={setFee} tone="expense" label={t('tx.fee')} big={false} />
             <p className="hint">{t('tx.feeHint')}</p>
           </div>
@@ -201,20 +210,15 @@ export function TxSheet({ state, onClose }: { state: TxSheetState; onClose: () =
       <div className="field">
         <span className="field-label">{t('tx.date')}</span>
         <DateField value={date} onChange={setDate} />
+        <TimeField value={time} onChange={setTime} />
       </div>
 
       <label className="field">
-        <span className="field-label">
-          {t('tx.note')} <small>({t('optional')})</small>
-        </span>
+        <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
         <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />
       </label>
 
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
     </Sheet>
   );
 }

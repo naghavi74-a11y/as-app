@@ -1,28 +1,34 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BottomNav, type Tab } from './components/BottomNav';
+import { CombinedSheet } from './components/CombinedSheet';
+import { PersonOpSheet, type PersonSheetState } from './components/PersonOpSheet';
 import { TxSheet, type TxSheetState } from './components/TxSheet';
-import type { Tx } from './lib/db';
+import type { Entry } from './lib/db';
 import { refreshPrices } from './lib/prices';
 import { CategoriesScreen } from './screens/Categories';
 import { Home } from './screens/Home';
 import { More } from './screens/More';
+import { PeopleScreen, PersonDetail } from './screens/People';
 import { Reports } from './screens/Placeholders';
 import { Transactions } from './screens/Transactions';
 import { WalletDetail, WalletsScreen } from './screens/Wallets';
 
-/** Routes are kept in the address hash so the browser Back button works. */
-type Route = Tab | 'wallets' | 'categories' | `wallet:${string}`;
+/** Routes live in the address hash so the browser Back button works. */
+type Route = Tab | 'wallets' | 'categories' | 'people' | `wallet:${string}` | `person:${string}`;
 const TABS: Tab[] = ['home', 'transactions', 'reports', 'more'];
+const SUB = ['wallets', 'categories', 'people'];
 
 const readRoute = (): Route => {
   const h = decodeURIComponent(window.location.hash.replace('#', ''));
-  if (TABS.includes(h as Tab) || h === 'wallets' || h === 'categories' || h.startsWith('wallet:')) return h as Route;
+  if (TABS.includes(h as Tab) || SUB.includes(h) || h.startsWith('wallet:') || h.startsWith('person:')) return h as Route;
   return 'home';
 };
 
 export function App() {
   const [route, setRoute] = useState<Route>(readRoute);
-  const [sheet, setSheet] = useState<TxSheetState>({ open: false, kind: 'expense' });
+  const [txSheet, setTxSheet] = useState<TxSheetState>({ open: false, kind: 'expense' });
+  const [combined, setCombined] = useState<{ open: boolean; edit?: Entry }>({ open: false });
+  const [personSheet, setPersonSheet] = useState<PersonSheetState>({ open: false });
 
   useEffect(() => {
     const onHash = () => {
@@ -35,32 +41,51 @@ export function App() {
   }, []);
 
   const go = (r: Route) => {
-    if (r === route) return;
-    window.location.hash = r;
+    if (r !== route) window.location.hash = r;
   };
   const back = () => (history.length > 1 ? history.back() : go('home'));
 
-  const openNew = () => setSheet({ open: true, kind: 'expense' });
-  const openTx = (tx: Tx) => setSheet({ open: true, kind: tx.kind, edit: tx });
-  const closeSheet = useCallback(() => setSheet((s) => ({ ...s, open: false, edit: undefined })), []);
+  const openNew = () => setTxSheet({ open: true, kind: 'expense' });
+  /** Opens the right form for any entry. */
+  const openEntry = (e: Entry) => {
+    if (e.meta.form === 'combined') setCombined({ open: true, edit: e });
+    else if (e.meta.form === 'person') setPersonSheet({ open: true, edit: e });
+    else setTxSheet({ open: true, kind: e.kind as TxSheetState['kind'], edit: e });
+  };
+  const closeTx = useCallback(() => setTxSheet((s) => ({ ...s, open: false, edit: undefined })), []);
 
-  const tab: Tab = TABS.includes(route as Tab) ? (route as Tab) : route === 'wallets' || route.startsWith('wallet:') ? 'home' : 'more';
+  const tab: Tab = TABS.includes(route as Tab)
+    ? (route as Tab)
+    : route === 'wallets' || route.startsWith('wallet:')
+      ? 'home'
+      : 'more';
 
   return (
     <div className="shell">
       <main className="content">
         {route === 'home' && (
-          <Home onSeeAll={() => go('transactions')} onOpenTx={openTx} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} />
+          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onPeople={() => go('people')} />
         )}
-        {route === 'transactions' && <Transactions onAdd={openNew} onOpenTx={openTx} />}
+        {route === 'transactions' && <Transactions onAdd={openNew} onOpen={openEntry} />}
         {route === 'reports' && <Reports />}
-        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} />}
+        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} />}
         {route === 'wallets' && <WalletsScreen onBack={back} onOpen={(id) => go(`wallet:${id}`)} />}
         {route === 'categories' && <CategoriesScreen onBack={back} />}
-        {route.startsWith('wallet:') && <WalletDetail id={route.slice(7)} onBack={back} />}
+        {route === 'people' && <PeopleScreen onBack={back} onOpen={(id) => go(`person:${id}`)} />}
+        {route.startsWith('wallet:') && <WalletDetail id={route.slice(7)} onBack={back} onOpenEntry={openEntry} />}
+        {route.startsWith('person:') && (
+          <PersonDetail id={route.slice(7)} onBack={back} onRecord={(s) => setPersonSheet({ open: true, ...s })} onOpenEntry={openEntry} />
+        )}
       </main>
       <BottomNav tab={tab} onTab={go} onAdd={openNew} />
-      <TxSheet state={sheet} onClose={closeSheet} />
+      <TxSheet
+        state={txSheet}
+        onClose={closeTx}
+        onCombined={() => { closeTx(); setCombined({ open: true }); }}
+        onPerson={() => { closeTx(); setPersonSheet({ open: true }); }}
+      />
+      <CombinedSheet open={combined.open} edit={combined.edit} onClose={() => setCombined({ open: false })} />
+      <PersonOpSheet state={personSheet} onClose={() => setPersonSheet({ open: false })} />
     </div>
   );
 }

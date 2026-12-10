@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { assetByCode } from '../data/assets';
 import { TRANSFER_FEE_CATEGORY } from '../data/categories';
-import { db, newId, type Category, type ChainItem, type Tx, type Wallet } from './db';
+import { db, newId, type Category, type ChainItem, type Entry, type EntryKind, type EntryMeta, type Person, type Wallet } from './db';
 import type { Lang } from './i18n';
+import { acctsOf, isBalanced, linesFor } from './ledger';
 import { unitPrice, type PriceMap } from './prices';
 
 // ---------------- names ----------------
@@ -27,33 +28,21 @@ export const useWallets = (includeArchived = false) =>
 
 export const useCategories = () => useLiveQuery(() => db.categories.orderBy('order').toArray(), []) ?? [];
 
+export const usePeople = (includeArchived = false) =>
+  useLiveQuery(async () => {
+    const all = await db.people.orderBy('name').toArray();
+    return includeArchived ? all : all.filter((p) => !p.archived);
+  }, [includeArchived]) ?? [];
+
 export const usePrices = (): PriceMap => {
   const list = useLiveQuery(() => db.prices.toArray(), []) ?? [];
   return new Map(list.map((p) => [p.asset, p]));
 };
 
-export const useAllTxs = () => useLiveQuery(() => db.txs.toArray(), []) ?? [];
+export const useEntries = () => useLiveQuery(() => db.entries.toArray(), []) ?? [];
 
-export const useTxsBetween = (from: string, to: string) =>
-  useLiveQuery(() => db.txs.where('date').between(from, to, true, true).toArray(), [from, to]) ?? [];
-
-/** Rial balance of every cash and bank wallet. */
-export function computeBalances(wallets: Wallet[], txs: Tx[]): Map<string, number> {
-  const bal = new Map<string, number>();
-  for (const w of wallets) bal.set(w.id, w.initialBalance || 0);
-  const add = (id: string | undefined, v: number) => {
-    if (id && bal.has(id)) bal.set(id, bal.get(id)! + v);
-  };
-  for (const t of txs) {
-    if (t.kind === 'expense') add(t.walletId, -t.amount);
-    else if (t.kind === 'income') add(t.walletId, t.amount);
-    else {
-      add(t.walletId, -t.amount - (t.fee || 0));
-      add(t.toWalletId, t.amount);
-    }
-  }
-  return bal;
-}
+export const useEntriesBetween = (from: string, to: string) =>
+  useLiveQuery(() => db.entries.where('date').between(from, to, true, true).toArray(), [from, to]) ?? [];
 
 /** Everything a digital wallet holds: chain readings plus amounts typed by hand. */
 export function digitalHoldings(w: Wallet): { asset: string; amount: number; source: string }[] {
@@ -63,7 +52,6 @@ export function digitalHoldings(w: Wallet): { asset: string; amount: number; sou
   return out;
 }
 
-/** Rial value of a digital wallet; `missing` lists assets that have no price yet. */
 export function digitalValue(w: Wallet, prices: PriceMap): { rials: number; missing: string[] } {
   let rials = 0;
   const missing: string[] = [];
@@ -97,32 +85,31 @@ export function categoryPath(cats: Category[], id: string | undefined, lang: Lan
   return names.join(' › ');
 }
 
-export function categoryIcon(cats: Category[], id: string | undefined): string | undefined {
-  return cats.find((c) => c.id === id)?.icon;
-}
-
-// ---------------- actions ----------------
-export async function saveTx(input: Omit<Tx, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }) {
+// ---------------- entries ----------------
+export async function saveEntry(input: { id?: string; kind: EntryKind; date: string; time?: string; note?: string; meta: EntryMeta }) {
+  const lines = linesFor(input.kind, input.meta);
+  if (!isBalanced(lines)) throw new Error('Unbalanced entry');
   const now = Date.now();
+  const base = { kind: input.kind, date: input.date, time: input.time || undefined, note: input.note || undefined, meta: input.meta, lines, accts: acctsOf(lines) };
   if (input.id) {
-    const old = await db.txs.get(input.id);
-    await db.txs.put({ ...old!, ...input, id: input.id, updatedAt: now } as Tx);
+    const old = await db.entries.get(input.id);
+    await db.entries.put({ ...old!, ...base, id: input.id, updatedAt: now });
     return input.id;
   }
   const id = newId();
-  await db.txs.add({ ...input, id, createdAt: now, updatedAt: now } as Tx);
+  await db.entries.add({ ...base, id, createdAt: now, updatedAt: now });
   return id;
 }
 
-/** Deletes and returns the transaction so it can be restored with Undo. */
-export async function deleteTx(id: string): Promise<Tx | undefined> {
-  const old = await db.txs.get(id);
-  await db.txs.delete(id);
+export async function deleteEntry(id: string): Promise<Entry | undefined> {
+  const old = await db.entries.get(id);
+  await db.entries.delete(id);
   return old;
 }
 
-export const restoreTx = (tx: Tx) => db.txs.put(tx);
+export const restoreEntry = (e: Entry) => db.entries.put(e);
 
+// ---------------- categories ----------------
 export async function addCategory(parentId: string | null, kind: Category['kind'], name: string, icon?: string) {
   const all = (await db.categories.toArray()).filter((c) => c.parentId === parentId && c.kind === kind);
   const parent = parentId ? await db.categories.get(parentId) : undefined;
@@ -143,6 +130,7 @@ export async function addCategory(parentId: string | null, kind: Category['kind'
 export const renameCategory = (id: string, name: string) => db.categories.update(id, { name });
 export const setCategoryHidden = (id: string, archived: boolean) => db.categories.update(id, { archived });
 
+// ---------------- wallets ----------------
 export async function saveWallet(w: Partial<Wallet> & Pick<Wallet, 'type'>) {
   if (w.id) {
     await db.wallets.update(w.id, w);
@@ -150,18 +138,21 @@ export async function saveWallet(w: Partial<Wallet> & Pick<Wallet, 'type'>) {
   }
   const count = await db.wallets.count();
   const id = newId();
-  await db.wallets.add({
-    initialBalance: 0,
-    archived: false,
-    name: '',
-    ...w,
-    id,
-    order: count,
-    createdAt: Date.now(),
-  } as Wallet);
+  await db.wallets.add({ initialBalance: 0, archived: false, name: '', ...w, id, order: count, createdAt: Date.now() } as Wallet);
   return id;
 }
 
 export const archiveWallet = (id: string) => db.wallets.update(id, { archived: true });
+
+// ---------------- people ----------------
+export async function savePerson(p: Partial<Person> & Pick<Person, 'name'>) {
+  if (p.id) {
+    await db.people.update(p.id, p);
+    return p.id;
+  }
+  const id = newId();
+  await db.people.add({ role: 'other', archived: false, ...p, id, createdAt: Date.now() } as Person);
+  return id;
+}
 
 export { TRANSFER_FEE_CATEGORY };

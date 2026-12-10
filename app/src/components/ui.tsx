@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useSettings } from '../lib/settings';
 
@@ -69,6 +70,8 @@ export function Sheet({
     const first = ref.current?.querySelector<HTMLElement>('[data-autofocus]') ?? ref.current?.querySelector<HTMLElement>('button, input, textarea, select');
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
+      const sheets = document.querySelectorAll('.sheet');
+      if (sheets[sheets.length - 1] !== ref.current) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         closeRef.current();
@@ -97,7 +100,8 @@ export function Sheet({
   }, [open]);
 
   if (!open) return null;
-  return (
+  // Rendered at the top of the page so a sheet opened from inside another sheet always sits on top of it.
+  return createPortal(
     <div className="sheet-backdrop" onClick={onClose}>
       <div
         ref={ref}
@@ -116,7 +120,8 @@ export function Sheet({
         <div className="sheet-body">{children}</div>
         {footer && <div className="sheet-foot">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -1,59 +1,82 @@
-import { ArrowLeftRight } from 'lucide-react';
-import type { Category, Tx, Wallet } from '../lib/db';
+import { ArrowLeftRight, Layers, UserRound } from 'lucide-react';
+import type { Category, Entry, Person, Wallet } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
+import { entryAmount, walletNet } from '../lib/ledger';
+import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { catName, walletName } from '../lib/store';
 import { CatIcon } from './CatIcon';
 import { formatJalali } from './Inputs';
 
-/** One transaction line. Expenses (and every withdrawal) are red, income green, transfers neutral. */
-export function TxRow({
-  tx,
-  cats,
-  wallets,
-  onOpen,
-  showDate = false,
-}: {
-  tx: Tx;
+export interface Lookups {
   cats: Map<string, Category>;
   wallets: Map<string, Wallet>;
-  onOpen: (tx: Tx) => void;
-  showDate?: boolean;
-}) {
+  people: Map<string, Person>;
+}
+
+/**
+ * One line in a list. Colour rule: anything that takes money out of the user's accounts,
+ * or adds to what the user owes, is red; money in or money owed to the user is green.
+ */
+export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry; look: Lookups; onOpen: (e: Entry) => void; showDate?: boolean }) {
   const { t, lang, unit } = useSettings();
-  const cat = tx.categoryId ? cats.get(tx.categoryId) : undefined;
-  const parent = cat?.parentId ? cats.get(cat.parentId) : undefined;
-  const from = walletName(wallets.get(tx.walletId), lang);
-  const to = walletName(wallets.get(tx.toWalletId ?? ''), lang);
+  const m = entry.meta;
+  const net = walletNet(entry);
+  let title = '';
+  let sub: string[] = [];
+  let tone: 'in' | 'out' | 'move' = net < 0 ? 'out' : net > 0 ? 'in' : 'move';
+  let icon = <Layers size={20} />;
+  let iconCls = 'kind-transfer';
 
-  const title =
-    tx.kind === 'transfer' ? `${from} ← ${to}`.replace('←', lang === 'fa' ? '←' : '→') : tx.note || catName(cat, lang);
-  const subParts =
-    tx.kind === 'transfer'
-      ? [t('kind.transfer'), tx.note]
-      : [tx.note ? (parent ? `${catName(parent, lang)} › ${catName(cat, lang)}` : catName(cat, lang)) : parent ? catName(parent, lang) : '', from];
-  if (showDate) subParts.push(formatJalali(tx.date, lang, false, false));
+  if (m.form === 'simple') {
+    const cat = m.categoryId ? look.cats.get(m.categoryId) : undefined;
+    const parent = cat?.parentId ? look.cats.get(cat.parentId) : undefined;
+    const from = walletName(look.wallets.get(m.walletId), lang);
+    if (entry.kind === 'transfer') {
+      const to = walletName(look.wallets.get(m.toWalletId ?? ''), lang);
+      title = `${from} ${lang === 'fa' ? '←' : '→'} ${to}`;
+      sub = [t('kind.transfer'), entry.note ?? ''];
+      tone = 'move';
+      icon = <ArrowLeftRight size={20} />;
+    } else {
+      title = entry.note || catName(cat, lang);
+      sub = [entry.note ? (parent ? `${catName(parent, lang)} › ${catName(cat, lang)}` : catName(cat, lang)) : parent ? catName(parent, lang) : '', from];
+      icon = <CatIcon name={cat?.icon} />;
+      iconCls = 'kind-' + entry.kind;
+    }
+  } else if (m.form === 'combined') {
+    const nf = m.legs.filter((l) => l.side === 'from').length;
+    const nt = m.legs.filter((l) => l.side === 'to').length;
+    title = entry.note || t('cmb.title');
+    sub = [`${formatNumber(nf, lang)} ${t('cmb.sources')} ${lang === 'fa' ? '←' : '→'} ${formatNumber(nt, lang)} ${t('cmb.dests')}`];
+    iconCls = tone === 'out' ? 'kind-expense' : tone === 'in' ? 'kind-income' : 'kind-transfer';
+  } else {
+    const p = look.people.get(m.personId);
+    title = `${p?.name ?? ''} · ${t(`op.${m.op}`)}`;
+    sub = [entry.note ?? ''];
+    if (net === 0) tone = m.op === 'iOwe' ? 'out' : 'in';
+    icon = <UserRound size={20} />;
+    iconCls = tone === 'out' ? 'kind-expense' : 'kind-income';
+  }
+  if (showDate) sub.push(formatJalali(entry.date, lang, false, false));
+  if (entry.time) sub.push(lang === 'fa' ? entry.time.replace(/\d/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[+c]) : entry.time);
 
-  const sign = tx.kind === 'income' ? '+' : tx.kind === 'expense' ? '−' : '';
-  const cls = tx.kind === 'income' ? 'is-in' : tx.kind === 'expense' ? 'is-out' : 'is-move';
+  const amount = entry.kind === 'combined' || entry.kind === 'person' ? (net !== 0 ? Math.abs(net) : entryAmount(entry)) : entryAmount(entry);
+  const sign = tone === 'in' ? '+' : tone === 'out' ? '−' : '';
+  const fee = m.form === 'simple' && entry.kind === 'transfer' ? m.fee : undefined;
 
   return (
     <li>
-      <button type="button" className="tx-row" onClick={() => onOpen(tx)}>
-        <span className={'tx-icon kind-' + tx.kind}>{tx.kind === 'transfer' ? <ArrowLeftRight size={20} /> : <CatIcon name={cat?.icon} />}</span>
+      <button type="button" className="tx-row" onClick={() => onOpen(entry)}>
+        <span className={'tx-icon ' + iconCls}>{icon}</span>
         <span className="tx-main">
           <b>{title}</b>
-          <small>{subParts.filter(Boolean).join(' · ')}</small>
+          <small>{sub.filter(Boolean).join(' · ')}</small>
         </span>
-        <span className={'tx-amount ' + cls}>
-          <span className="num">
-            {sign}
-            {formatMoney(tx.amount, unit, lang)}
-          </span>
-          {tx.kind === 'transfer' && tx.fee ? (
-            <small className="is-out">
-              {t('tx.fee')} <span className="num">−{formatMoney(tx.fee, unit, lang)}</span>
-            </small>
+        <span className={'tx-amount is-' + tone}>
+          <span className="num">{sign}{formatMoney(amount, unit, lang)}</span>
+          {fee ? (
+            <small className="is-out">{t('tx.fee')} <span className="num">−{formatMoney(fee, unit, lang)}</span></small>
           ) : (
             <small>{unitLabel(unit, lang)}</small>
           )}

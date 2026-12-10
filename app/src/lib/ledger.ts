@@ -1,0 +1,105 @@
+import { acctsOf, simpleLines, type Category, type Entry, type EntryMeta, type Leg, type Line, type PersonOp, type Wallet } from './db';
+
+/** Lines for one combined transaction. Sources are credited, destinations debited. */
+export function combinedLines(legs: Leg[]): Line[] {
+  const key = (l: Leg) => (l.type === 'wallet' ? 'w:' : l.type === 'person' ? 'p:' : 'c:') + l.ref;
+  const lines: Line[] = [];
+  for (const l of legs) {
+    if (!l.amount) continue;
+    if (l.side === 'from') lines.push({ a: key(l), dr: 0, cr: l.amount });
+    else {
+      lines.push({ a: key(l), dr: l.amount, cr: 0 });
+      // Paying a seller for a purchase: record the bill too (expense ↑, you owe the seller), so their balance nets out.
+      if (l.type === 'person' && l.forCategory) {
+        lines.push({ a: 'c:' + l.forCategory, dr: l.amount, cr: 0 }, { a: key(l), dr: 0, cr: l.amount });
+      }
+    }
+  }
+  return lines;
+}
+
+/**
+ * Person operations:
+ *  theyOwe — they now owe you (you lent from a wallet, or sold for an income category): Dr person / Cr counter
+ *  iOwe    — you now owe them (you borrowed into a wallet, or bought for an expense category): Dr counter / Cr person
+ *  receive — they paid you into a wallet: Dr wallet / Cr person
+ *  pay     — you paid them from a wallet: Dr person / Cr wallet
+ * `counter` is an account key: "w:<id>" or "c:<id>".
+ */
+export function personLines(op: PersonOp, personId: string, amount: number, counter: string): Line[] {
+  const p = 'p:' + personId;
+  if (op === 'theyOwe' || op === 'pay') return [{ a: p, dr: amount, cr: 0 }, { a: counter, dr: 0, cr: amount }];
+  return [{ a: counter, dr: amount, cr: 0 }, { a: p, dr: 0, cr: amount }];
+}
+
+export function linesFor(kind: Entry['kind'], meta: EntryMeta): Line[] {
+  if (meta.form === 'simple') return simpleLines(kind as 'expense' | 'income' | 'transfer', meta);
+  if (meta.form === 'combined') return combinedLines(meta.legs);
+  return personLines(meta.op, meta.personId, meta.amount, meta.counter);
+}
+
+export const isBalanced = (lines: Line[]) => lines.reduce((s, l) => s + l.dr - l.cr, 0) === 0;
+
+export { acctsOf };
+
+// ---------------- balances ----------------
+/** Debit − credit for every account key, over all entries. */
+export function accountTotals(entries: Entry[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const e of entries) for (const l of e.lines) m.set(l.a, (m.get(l.a) ?? 0) + l.dr - l.cr);
+  return m;
+}
+
+export function walletBalances(wallets: Wallet[], totals: Map<string, number>): Map<string, number> {
+  return new Map(wallets.map((w) => [w.id, (w.initialBalance || 0) + (totals.get('w:' + w.id) ?? 0)]));
+}
+
+/** Income and expense of a period, read from category lines (so transfer fees and purchase bills count too). */
+export function periodTotals(entries: Entry[], cats: Map<string, Category>, from: string, to: string) {
+  let income = 0;
+  let expense = 0;
+  for (const e of entries) {
+    if (e.date < from || e.date > to) continue;
+    for (const l of e.lines) {
+      if (!l.a.startsWith('c:')) continue;
+      const c = cats.get(l.a.slice(2));
+      if (c?.kind === 'expense') expense += l.dr - l.cr;
+      else if (c?.kind === 'income') income += l.cr - l.dr;
+    }
+  }
+  return { income, expense };
+}
+
+/** Net change of the user's money accounts in one entry: < 0 money left, > 0 money came in. */
+export const walletNet = (e: Entry) => e.lines.reduce((s, l) => (l.a.startsWith('w:') ? s + l.dr - l.cr : s), 0);
+
+/** Headline amount of an entry. */
+export function entryAmount(e: Entry): number {
+  const m = e.meta;
+  if (m.form === 'simple' || m.form === 'person') return m.amount;
+  return m.legs.filter((l) => l.side === 'from').reduce((s, l) => s + l.amount, 0);
+}
+
+export const sortKey = (e: Entry) => `${e.date} ${e.time ?? '99:99'} ${String(e.createdAt).padStart(15, '0')}`;
+
+// ---------------- statements ----------------
+export interface StatementRow {
+  entry: Entry;
+  dr: number;
+  cr: number;
+  balance: number;
+}
+
+/** Every entry touching one account, oldest first, with the running balance after each. */
+export function statement(entries: Entry[], account: string, opening = 0): StatementRow[] {
+  const rows: StatementRow[] = [];
+  let bal = opening;
+  for (const e of [...entries].filter((x) => x.accts.includes(account)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)))) {
+    let dr = 0;
+    let cr = 0;
+    for (const l of e.lines) if (l.a === account) { dr += l.dr; cr += l.cr; }
+    bal += dr - cr;
+    rows.push({ entry: e, dr, cr, balance: bal });
+  }
+  return rows;
+}
