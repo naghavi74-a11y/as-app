@@ -1,0 +1,67 @@
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { dirOf, translate, type Key, type Lang } from './i18n';
+
+export type Unit = 'toman' | 'rial';
+export type Theme = 'auto' | 'light' | 'dark';
+
+export interface Settings {
+  lang: Lang;
+  unit: Unit;
+  theme: Theme;
+}
+
+const DEFAULTS: Settings = { lang: 'fa', unit: 'toman', theme: 'auto' };
+const STORAGE_KEY = 'as.settings.v1';
+
+function load(): Settings {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULTS;
+    return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) };
+  } catch {
+    return DEFAULTS;
+  }
+}
+
+interface Ctx extends Settings {
+  set: (patch: Partial<Settings>) => void;
+  t: (key: Key) => string;
+  dir: 'rtl' | 'ltr';
+}
+
+const SettingsContext = createContext<Ctx | null>(null);
+
+export function SettingsProvider({ children }: { children: ReactNode }) {
+  const [settings, setSettings] = useState<Settings>(load);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      /* storage unavailable: settings last for this visit only */
+    }
+    const root = document.documentElement;
+    root.lang = settings.lang;
+    root.dir = dirOf(settings.lang);
+    if (settings.theme === 'auto') root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', settings.theme);
+  }, [settings]);
+
+  const value = useMemo<Ctx>(
+    () => ({
+      ...settings,
+      set: (patch) => setSettings((s) => ({ ...s, ...patch })),
+      t: (key) => translate(settings.lang, key),
+      dir: dirOf(settings.lang),
+    }),
+    [settings],
+  );
+
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
+}
+
+export function useSettings(): Ctx {
+  const ctx = useContext(SettingsContext);
+  if (!ctx) throw new Error('useSettings must be used inside SettingsProvider');
+  return ctx;
+}

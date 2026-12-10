@@ -1,0 +1,29 @@
+import type { Lang } from './i18n';
+import type { Unit } from './settings';
+
+const locale = (lang: Lang) => (lang === 'fa' ? 'fa-IR' : 'en-US');
+
+/**
+ * All money in the app is an integer number of rials.
+ * This turns it into text for the screen, in Toman or Rial.
+ */
+export function formatMoney(rials: number, unit: Unit, lang: Lang): string {
+  const value = unit === 'toman' ? Math.round(rials / 10) : rials;
+  return new Intl.NumberFormat(locale(lang), { maximumFractionDigits: 0 }).format(Math.abs(value));
+}
+
+export function unitLabel(unit: Unit, lang: Lang): string {
+  if (lang === 'fa') return unit === 'toman' ? 'تومان' : 'ریال';
+  return unit === 'toman' ? 'Toman' : 'Rial';
+}
+
+/** Today's date in the Jalali (Shamsi) calendar. */
+export function todayJalali(lang: Lang): string {
+  const loc = lang === 'fa' ? 'fa-IR-u-ca-persian' : 'en-US-u-ca-persian';
+  const parts = new Intl.DateTimeFormat(loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    .formatToParts(new Date())
+    .reduce<Record<string, string>>((acc, p) => ({ ...acc, [p.type]: p.value }), {});
+  // Persian order: weekday day month year  (e.g. پنجشنبه ۱۹ آذر ۱۴۰۵)
+  if (lang === 'fa') return `${parts.weekday} ${parts.day} ${parts.month} ${parts.year}`;
+  return `${parts.weekday}, ${parts.day} ${parts.month} ${parts.year}`;
+}
