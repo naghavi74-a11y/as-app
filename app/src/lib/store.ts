@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { assetByCode } from '../data/assets';
 import { TRANSFER_FEE_CATEGORY } from '../data/categories';
-import { db, newId, type Category, type ChainItem, type Entry, type EntryKind, type EntryMeta, type Person, type Wallet } from './db';
+import { db, newId, type Budget, type Category, type ChainItem, type Entry, type EntryKind, type EntryMeta, type Person, type Wallet } from './db';
+import { budgetStatus, monthOf } from './reports';
 import type { Lang } from './i18n';
 import { acctsOf, isBalanced, linesFor } from './ledger';
 import { unitPrice, type PriceMap } from './prices';
@@ -86,7 +87,29 @@ export function categoryPath(cats: Category[], id: string | undefined, lang: Lan
 }
 
 // ---------------- entries ----------------
-export async function saveEntry(input: { id?: string; kind: EntryKind; date: string; time?: string; note?: string; meta: EntryMeta }) {
+export const useBudgets = () => useLiveQuery(() => db.budgets.toArray(), []) ?? [];
+
+/** Budgets that are over their limit in the entry's month; used to warn only when a save pushes one over. */
+async function overBudgets(date: string): Promise<Set<string>> {
+  const budgets = await db.budgets.toArray();
+  if (!budgets.length) return new Set();
+  const { y, m } = monthOf(date);
+  const [entries, cats] = await Promise.all([db.entries.toArray(), db.categories.toArray()]);
+  return new Set(budgetStatus(budgets, entries, cats, y, m).filter((s) => s.over).map((s) => s.budget.id));
+}
+
+/** Saves an entry and returns the budgets this save pushed over their limit. */
+export async function saveEntry(input: { id?: string; kind: EntryKind; date: string; time?: string; note?: string; meta: EntryMeta }): Promise<{ id: string; newlyOver: string[] }> {
+  const before = await overBudgets(input.date);
+  const id = await writeEntry(input);
+  const after = await overBudgets(input.date);
+  return { id, newlyOver: [...after].filter((b) => !before.has(b)) };
+}
+
+export const setBudget = (id: string, amount: number) => db.budgets.put({ id, amount, createdAt: Date.now() } satisfies Budget);
+export const removeBudget = (id: string) => db.budgets.delete(id);
+
+async function writeEntry(input: { id?: string; kind: EntryKind; date: string; time?: string; note?: string; meta: EntryMeta }) {
   const lines = linesFor(input.kind, input.meta);
   if (!isBalanced(lines)) throw new Error('Unbalanced entry');
   const now = Date.now();

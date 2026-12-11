@@ -6,7 +6,7 @@ import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, DateField, TimeField, WalletChips } from './Inputs';
-import { Segmented, Sheet, useToast } from './ui';
+import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 type SimpleKind = 'expense' | 'income' | 'transfer';
 const LAST_KEY = 'as.lastPicks.v1';
@@ -45,6 +45,7 @@ export function TxSheet({
 }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
+  const savedToast = useSavedToast();
   const wallets = useWallets();
   const cats = useCategories();
   const money = wallets.filter((w) => w.type !== 'digital');
@@ -110,7 +111,7 @@ export function TxSheet({
       if (money.length < 2) return setError(t('tx.needTwoWallets'));
       if (!toWalletId || toWalletId === walletId) return setError(t('tx.sameWallet'));
     }
-    await saveEntry({
+    const res = await saveEntry({
       id: state.edit?.id,
       kind: kind as EntryKind,
       date,
@@ -128,7 +129,7 @@ export function TxSheet({
     const last = loadLast();
     last[kind] = { walletId, categoryId, toWalletId };
     saveLast(last);
-    toast(state.edit ? t('tx.updated') : t('tx.saved'));
+    savedToast(res, state.edit ? t('tx.updated') : t('tx.saved'));
     onClose();
   };
 

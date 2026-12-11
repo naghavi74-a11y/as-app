@@ -7,7 +7,7 @@ import { formatNumber, fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, DateField, PersonField, TimeField, WalletSelect } from './Inputs';
-import { Segmented, Sheet, useToast } from './ui';
+import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 /** A leg as edited on screen: amount in the display unit (Toman or Rial). */
 type Row = Omit<Leg, 'amount'> & { value: number };
@@ -21,6 +21,7 @@ const blank = (side: Leg['side'], type: Leg['type'] = 'wallet'): Row => ({ id: n
 export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: Entry; onClose: () => void }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
+  const savedToast = useSavedToast();
   const wallets = useWallets();
   const cats = useCategories();
   const people = usePeople();
@@ -64,8 +65,8 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
     if (used.some((r) => !r.ref)) return setError(t('cmb.needRef'));
     if (diff !== 0) return setError(t('cmb.needBalance'));
     const legs: Leg[] = used.map(({ value, ...r }) => ({ ...r, amount: toRials(value, unit), forCategory: r.type === 'person' ? r.forCategory : undefined }));
-    await saveEntry({ id: edit?.id, kind: 'combined', date, time, note: note.trim(), meta: { form: 'combined', legs } });
-    toast(edit ? t('tx.updated') : t('tx.saved'));
+    const res = await saveEntry({ id: edit?.id, kind: 'combined', date, time, note: note.trim(), meta: { form: 'combined', legs } });
+    savedToast(res, edit ? t('tx.updated') : t('tx.saved'));
     onClose();
   };
 

@@ -113,6 +113,13 @@ export interface Entry {
   updatedAt: number;
 }
 
+/** A monthly spending limit. id = 'total' for the overall limit, or 'c:<categoryId>' for one category (with its sub-categories). */
+export interface Budget {
+  id: string;
+  amount: number;
+  createdAt: number;
+}
+
 export interface Price {
   asset: string;
   rials?: number;
@@ -140,6 +147,7 @@ export class ASDatabase extends Dexie {
   categories!: Table<Category, string>;
   entries!: Table<Entry, string>;
   people!: Table<Person, string>;
+  budgets!: Table<Budget, string>;
   prices!: Table<Price, string>;
 
   constructor() {
@@ -164,6 +172,15 @@ export class ASDatabase extends Dexie {
         const converted = old.map(legacyToEntry);
         if (converted.length) await tx.table('entries').bulkAdd(converted);
       });
+    this.version(3).stores({
+      wallets: 'id, type, order',
+      categories: 'id, parentId, kind, order',
+      txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+      entries: 'id, date, kind, *accts, createdAt',
+      people: 'id, name',
+      budgets: 'id',
+      prices: 'asset',
+    });
     this.on('populate', (tx) => {
       tx.table('wallets').add({
         id: 'cash',

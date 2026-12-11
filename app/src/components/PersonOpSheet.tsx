@@ -6,7 +6,7 @@ import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, DateField, PersonField, TimeField, WalletChips } from './Inputs';
-import { Segmented, Sheet, useToast } from './ui';
+import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 export interface PersonSheetState {
   open: boolean;
@@ -19,6 +19,7 @@ export interface PersonSheetState {
 export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onClose: () => void }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
+  const savedToast = useSavedToast();
   const people = usePeople();
   const wallets = useWallets();
   const cats = useCategories();
@@ -73,7 +74,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
     if (!amount) return setError(t('tx.needAmount'));
     const counter = useVia === 'wallet' ? (walletId ? 'w:' + walletId : '') : categoryId ? 'c:' + categoryId : '';
     if (!counter) return setError(t('op.needCounter'));
-    await saveEntry({
+    const res = await saveEntry({
       id: state.edit?.id,
       kind: 'person',
       date,
@@ -81,7 +82,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
       note: note.trim(),
       meta: { form: 'person', op, personId, amount: toRials(amount, unit), counter },
     });
-    toast(state.edit ? t('tx.updated') : t('tx.saved'));
+    savedToast(res, state.edit ? t('tx.updated') : t('tx.saved'));
     onClose();
   };
 

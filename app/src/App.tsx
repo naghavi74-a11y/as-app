@@ -9,14 +9,15 @@ import { CategoriesScreen } from './screens/Categories';
 import { Home } from './screens/Home';
 import { More } from './screens/More';
 import { PeopleScreen, PersonDetail } from './screens/People';
-import { Reports } from './screens/Placeholders';
+import { BudgetsScreen } from './screens/Budgets';
+import { Reports } from './screens/Reports';
 import { Transactions } from './screens/Transactions';
 import { WalletDetail, WalletsScreen } from './screens/Wallets';
 
 /** Routes live in the address hash so the browser Back button works. */
-type Route = Tab | 'wallets' | 'categories' | 'people' | `wallet:${string}` | `person:${string}`;
+type Route = Tab | 'wallets' | 'categories' | 'people' | 'budgets' | `wallet:${string}` | `person:${string}`;
 const TABS: Tab[] = ['home', 'transactions', 'reports', 'more'];
-const SUB = ['wallets', 'categories', 'people'];
+const SUB = ['wallets', 'categories', 'people', 'budgets'];
 
 const readRoute = (): Route => {
   const h = decodeURIComponent(window.location.hash.replace('#', ''));
@@ -64,11 +65,12 @@ export function App() {
     <div className="shell">
       <main className="content">
         {route === 'home' && (
-          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onPeople={() => go('people')} />
+          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onPeople={() => go('people')} onBudgets={() => go('budgets')} />
         )}
         {route === 'transactions' && <Transactions onAdd={openNew} onOpen={openEntry} />}
-        {route === 'reports' && <Reports />}
-        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} />}
+        {route === 'reports' && <Reports onOpen={openEntry} onPeople={() => go('people')} />}
+        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} />}
+        {route === 'budgets' && <BudgetsScreen onBack={back} />}
         {route === 'wallets' && <WalletsScreen onBack={back} onOpen={(id) => go(`wallet:${id}`)} />}
         {route === 'categories' && <CategoriesScreen onBack={back} />}
         {route === 'people' && <PeopleScreen onBack={back} onOpen={(id) => go(`person:${id}`)} />}

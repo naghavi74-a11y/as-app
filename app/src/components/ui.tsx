@@ -6,6 +6,7 @@ import { useSettings } from '../lib/settings';
 // ---------------- Toast with optional action (e.g. Undo) ----------------
 interface ToastMsg {
   text: string;
+  tone?: 'warn';
   action?: { label: string; run: () => void };
 }
 const ToastCtx = createContext<(m: ToastMsg | string) => void>(() => {});
@@ -18,12 +19,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const next = typeof m === 'string' ? { text: m } : m;
     setMsg(next);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setMsg(null), next.action ? 5000 : 2400);
+    timer.current = window.setTimeout(() => setMsg(null), next.action || next.tone ? 5000 : 2400);
   }, []);
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      <div className={'toast' + (msg ? ' is-on' : '')} role="status" aria-live="polite">
+      <div className={'toast' + (msg ? ' is-on' : '') + (msg?.tone === 'warn' ? ' is-warn' : '')} role="status" aria-live="polite">
         <span>{msg?.text}</span>
         {msg?.action && (
           <button
@@ -222,4 +223,23 @@ export function SubScreen({ title, onBack, children, action }: { title: string; 
       {children}
     </div>
   );
+}
+
+/** After a save: warn about any budget the save pushed over its limit, otherwise confirm. */
+export function useSavedToast() {
+  const toast = useToast();
+  const { t, lang } = useSettings();
+  return async (res: { newlyOver: string[] }, okText: string) => {
+    if (!res.newlyOver.length) return toast(okText);
+    const { db } = await import('../lib/db');
+    const names: string[] = [];
+    for (const id of res.newlyOver) {
+      if (id === 'total') names.push(t('bud.totalName'));
+      else {
+        const c = await db.categories.get(id.slice(2));
+        names.push('«' + (c?.name || (lang === 'fa' ? c?.fa : c?.en) || '') + '»');
+      }
+    }
+    toast({ text: t('bud.overToast').replace('{name}', names.join('، ')), tone: 'warn' });
+  };
 }

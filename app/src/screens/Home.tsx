@@ -8,7 +8,9 @@ import { formatMoney, todayJalali, unitLabel } from '../lib/format';
 import { isoToJalali, jalaliMonthRange, todayISO } from '../lib/jalali';
 import { accountTotals, periodTotals, sortKey, walletBalances } from '../lib/ledger';
 import { useSettings } from '../lib/settings';
-import { digitalValue, useCategories, useEntries, usePeople, usePrices, useWallets, walletName } from '../lib/store';
+import { budgetStatus } from '../lib/reports';
+import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName } from '../lib/store';
+import { BudgetBar } from './Budgets';
 
 export function Home({
   onSeeAll,
@@ -16,12 +18,14 @@ export function Home({
   onWallets,
   onWallet,
   onPeople,
+  onBudgets,
 }: {
   onSeeAll: () => void;
   onOpen: (e: Entry) => void;
   onWallets: () => void;
   onWallet: (id: string) => void;
   onPeople: () => void;
+  onBudgets: () => void;
 }) {
   const { t, lang, unit } = useSettings();
   const wallets = useWallets();
@@ -29,6 +33,7 @@ export function Home({
   const cats = useCategories();
   const people = usePeople();
   const prices = usePrices();
+  const budgets = useBudgets();
   const money = (r: number) => formatMoney(r, unit, lang);
   const u = unitLabel(unit, lang);
 
@@ -53,6 +58,8 @@ export function Home({
     if (b > 0) receivable += b;
     else payable -= b;
   }
+
+  const over = budgetStatus(budgets, entries, cats, jy, jm).filter((b) => b.over);
 
   const recent = [...entries].sort((a, b) => sortKey(b).localeCompare(sortKey(a))).slice(0, 5);
 
@@ -85,6 +92,15 @@ export function Home({
           </div>
         </div>
       </section>
+
+      {over.length > 0 && (
+        <button type="button" className="card budget-alert" onClick={onBudgets}>
+          <h2 className="is-out">{t('bud.overTitle')}</h2>
+          {over.map((b) => (
+            <BudgetBar key={b.budget.id} s={b} name={b.budget.id === 'total' ? t('bud.totalName') : catName(look.cats.get(b.budget.id.slice(2)), lang)} icon={look.cats.get(b.budget.id.slice(2))?.icon} />
+          ))}
+        </button>
+      )}
 
       <section>
         <div className="section-head">
