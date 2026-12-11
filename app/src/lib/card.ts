@@ -20,9 +20,9 @@ export const cleanCard = (s: string) => digitsOnly(s).slice(0, 16);
 /** "6037991234567890" → "6037 9912 3456 7890" */
 export const groupCard = (digits: string) => digits.replace(/(\d{4})(?=\d)/g, '$1 ');
 
-/** "6037991234567890" → "6037 •••• •••• 7890" */
+/** "6037991234567890" → "6037 **** **** 7890" */
 export const maskCard = (digits: string) =>
-  digits.length === 16 ? `${digits.slice(0, 4)} •••• •••• ${digits.slice(12)}` : groupCard(digits);
+  digits.length === 16 ? `${digits.slice(0, 4)} **** **** ${digits.slice(12)}` : groupCard(digits);
 
 /** Sheba (IBAN): IR + 24 digits; standard ISO 7064 mod-97 check. */
 export function shebaOk(input: string): boolean {

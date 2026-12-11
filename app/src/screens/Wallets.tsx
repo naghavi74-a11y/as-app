@@ -47,7 +47,7 @@ export function WalletsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: 
                   <b>{walletName(w, lang)}</b>
                   <small>
                     {w.type === 'bank' ? (lang === 'fa' ? bank?.fa : bank?.en) : w.type === 'digital' ? t('wallets.typeDigital') : t('wallets.cash')}
-                    {lastDigits(w) ? ` · •${localDigits(lastDigits(w), lang)}` : ''}
+                    {lastDigits(w) ? ` · **${localDigits(lastDigits(w), lang)}` : ''}
                   </small>
                 </span>
                 <span className={'num list-amount' + (v < 0 ? ' is-out' : '')}>

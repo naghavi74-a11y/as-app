@@ -11,6 +11,8 @@ export interface Bank {
   abbr: string;
   color: string;
   bins: string[];
+  /** true when public/banks/<code>.svg exists (logo files supplied by Ali). */
+  logo?: boolean;
 }
 
 export const BANKS: Bank[] = [
@@ -18,7 +20,7 @@ export const BANKS: Bank[] = [
   { code: 'mellat', fa: 'ملت', en: 'Mellat', short: 'ملت', abbr: 'MLT', color: '#c8102e', bins: ['610433', '991975'] },
   { code: 'saderat', fa: 'صادرات', en: 'Saderat', short: 'صادرات', abbr: 'BSI', color: '#1d3a8a', bins: ['603769'] },
   { code: 'tejarat', fa: 'تجارت', en: 'Tejarat', short: 'تجارت', abbr: 'TJT', color: '#1f4b99', bins: ['627353', '585983'] },
-  { code: 'sepah', fa: 'سپه', en: 'Sepah', short: 'سپه', abbr: 'SPH', color: '#1b5e9e', bins: ['589210', '627381', '639599', '639370', '636949', '505801'] },
+  { code: 'sepah', fa: 'سپه', en: 'Sepah', short: 'سپه', abbr: 'SPH', color: '#1b5e9e', bins: ['589210'] },
   { code: 'keshavarzi', fa: 'کشاورزی', en: 'Keshavarzi', short: 'کشاورزی', abbr: 'BKI', color: '#2e7d32', bins: ['603770', '639217'] },
   { code: 'maskan', fa: 'مسکن', en: 'Maskan', short: 'مسکن', abbr: 'MSK', color: '#e46c0a', bins: ['628023'] },
   { code: 'refah', fa: 'رفاه کارگران', en: 'Refah', short: 'رفاه', abbr: 'RFH', color: '#0f6cbd', bins: ['589463'] },
@@ -43,8 +45,16 @@ export const BANKS: Bank[] = [
   { code: 'mehr_iran', fa: 'قرض‌الحسنه مهر ایران', en: 'Mehr Iran', short: 'مهر', abbr: 'MHR', color: '#43a047', bins: ['606373'] },
   { code: 'melal', fa: 'مؤسسه اعتباری ملل', en: 'Melal', short: 'ملل', abbr: 'MLL', color: '#1565c0', bins: ['606256'] },
   { code: 'noor', fa: 'مؤسسه اعتباری نور', en: 'Noor', short: 'نور', abbr: 'NUR', color: '#f9a825', bins: ['507677'] },
+  { code: 'ansar', fa: 'انصار (ادغام در سپه)', en: 'Ansar (now Sepah)', short: 'انصار', abbr: 'ANS', color: '#c62828', bins: ['627381'] },
+  { code: 'ghavamin', fa: 'قوامین (ادغام در سپه)', en: 'Ghavamin (now Sepah)', short: 'قوامین', abbr: 'GHV', color: '#1b7a3a', bins: ['639599'] },
+  { code: 'hekmat', fa: 'حکمت ایرانیان (ادغام در سپه)', en: 'Hekmat (now Sepah)', short: 'حکمت', abbr: 'HKM', color: '#2c3e7a', bins: ['636949'] },
+  { code: 'kosar', fa: 'کوثر (ادغام در سپه)', en: 'Kosar (now Sepah)', short: 'کوثر', abbr: 'KSR', color: '#8e1a5f', bins: ['505801'] },
+  { code: 'mehr_eghtesad', fa: 'مهر اقتصاد (ادغام در سپه)', en: 'Mehr Eghtesad (now Sepah)', short: 'مهر', abbr: 'MEG', color: '#1b8a4a', bins: ['639370'] },
   { code: 'other', fa: 'سایر', en: 'Other', short: 'بانک', abbr: 'BNK', color: '#6d6887', bins: [] },
 ];
+
+const WITH_LOGO = new Set(["ansar", "ayandeh", "blu", "dey", "eghtesad_novin", "gardeshgari", "ghavamin", "hekmat", "iranzamin", "karafarin", "keshavarzi", "khavarmianeh", "kosar", "maskan", "mehr_eghtesad", "mehr_iran", "mellat", "melli", "parsian", "pasargad", "postbank", "refah", "resalat", "saderat", "saman", "sanat_madan", "sarmayeh", "sepah", "shahr", "sina", "tejarat", "tosee_saderat", "tosee_taavon"]);
+for (const b of BANKS) b.logo = WITH_LOGO.has(b.code);
 
 export const bankByCode = (code?: string) => BANKS.find((b) => b.code === code);
 

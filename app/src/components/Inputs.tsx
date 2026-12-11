@@ -425,7 +425,7 @@ export function WalletSelect({ wallets, value, onChange }: { wallets: Wallet[]; 
           const tail = w.cardNumber?.slice(-4) ?? w.cardLast4;
           return (
             <option key={w.id} value={w.id}>
-              {walletName(w, lang)}{tail ? ` •${localDigits(tail, lang)}` : ''}
+              {walletName(w, lang)}{tail ? ` **${localDigits(tail, lang)}` : ''}
             </option>
           );
         })}
