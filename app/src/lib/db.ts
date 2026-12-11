@@ -94,15 +94,15 @@ export interface Leg {
 /** The form that produced an entry, kept so it can be edited the same way. Lines are the accounting truth. */
 export type EntryMeta =
   | { form: 'simple'; amount: number; walletId: string; toWalletId?: string; categoryId?: string; fee?: number }
-  | { form: 'combined'; legs: Leg[] }
-  | { form: 'person'; op: PersonOp; personId: string; amount: number; counter: string };
+  | { form: 'combined'; legs: Leg[]; fee?: number; feeWalletId?: string }
+  | { form: 'person'; op: PersonOp; personId: string; amount: number; counter: string; fee?: number };
 
 export interface Entry {
   id: string;
   kind: EntryKind;
   /** Gregorian 'YYYY-MM-DD'; shown in Jalali. */
   date: string;
-  /** Optional 'HH:MM'. */
+  /** 'HH:MM'. New entries always have one; entries from before Part 2b may not. */
   time?: string;
   note?: string;
   lines: Line[];
@@ -203,13 +203,22 @@ function legacyToEntry(t: LegacyTx): Entry {
   return { id: t.id, kind: t.kind, date: t.date, note: t.note, lines, accts: acctsOf(lines), meta, createdAt: t.createdAt, updatedAt: t.updatedAt };
 }
 
-/** Lines for the simple forms (expense, income, transfer with optional fee). */
+/** A bank fee: an expense ("bank fees › transfer fees") paid from a wallet. */
+export const feeLines = (walletId: string, fee: number): Line[] => [
+  { a: 'c:' + TRANSFER_FEE_CATEGORY, dr: fee, cr: 0 },
+  { a: 'w:' + walletId, dr: 0, cr: fee },
+];
+
+/** Lines for the simple forms (expense, income, transfer), each with an optional bank fee from the (source) wallet. */
 export function simpleLines(kind: 'expense' | 'income' | 'transfer', m: Extract<EntryMeta, { form: 'simple' }>): Line[] {
   const w = (id: string) => 'w:' + id;
-  if (kind === 'expense') return [{ a: 'c:' + m.categoryId, dr: m.amount, cr: 0 }, { a: w(m.walletId), dr: 0, cr: m.amount }];
-  if (kind === 'income') return [{ a: w(m.walletId), dr: m.amount, cr: 0 }, { a: 'c:' + m.categoryId, dr: 0, cr: m.amount }];
-  const lines: Line[] = [{ a: w(m.toWalletId!), dr: m.amount, cr: 0 }, { a: w(m.walletId), dr: 0, cr: m.amount }];
-  if (m.fee) lines.push({ a: 'c:' + TRANSFER_FEE_CATEGORY, dr: m.fee, cr: 0 }, { a: w(m.walletId), dr: 0, cr: m.fee });
+  const lines: Line[] =
+    kind === 'expense'
+      ? [{ a: 'c:' + m.categoryId, dr: m.amount, cr: 0 }, { a: w(m.walletId), dr: 0, cr: m.amount }]
+      : kind === 'income'
+        ? [{ a: w(m.walletId), dr: m.amount, cr: 0 }, { a: 'c:' + m.categoryId, dr: 0, cr: m.amount }]
+        : [{ a: w(m.toWalletId!), dr: m.amount, cr: 0 }, { a: w(m.walletId), dr: 0, cr: m.amount }];
+  if (m.fee) lines.push(...feeLines(m.walletId, m.fee));
   return lines;
 }
 

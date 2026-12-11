@@ -1,7 +1,7 @@
 import { ArrowLeftRight, Layers, UserRound } from 'lucide-react';
 import type { Category, Entry, Person, Wallet } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
-import { entryAmount, walletNet } from '../lib/ledger';
+import { entryAmount, entryFee, walletNet } from '../lib/ledger';
 import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { catName, walletName } from '../lib/store';
@@ -21,7 +21,9 @@ export interface Lookups {
 export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry; look: Lookups; onOpen: (e: Entry) => void; showDate?: boolean }) {
   const { t, lang, unit } = useSettings();
   const m = entry.meta;
-  const net = walletNet(entry);
+  const fee = entryFee(entry);
+  // Money in/out of the user's accounts, leaving out the bank fee (shown on its own line).
+  const net = walletNet(entry) + fee;
   let title = '';
   let sub: string[] = [];
   let tone: 'in' | 'out' | 'move' = net < 0 ? 'out' : net > 0 ? 'in' : 'move';
@@ -63,7 +65,6 @@ export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry;
 
   const amount = entry.kind === 'combined' || entry.kind === 'person' ? (net !== 0 ? Math.abs(net) : entryAmount(entry)) : entryAmount(entry);
   const sign = tone === 'in' ? '+' : tone === 'out' ? '−' : '';
-  const fee = m.form === 'simple' && entry.kind === 'transfer' ? m.fee : undefined;
 
   return (
     <li>

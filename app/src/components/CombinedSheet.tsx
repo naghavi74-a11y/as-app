@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import type { Entry, Leg } from '../lib/db';
 import { newId } from '../lib/db';
-import { todayISO } from '../lib/jalali';
 import { formatNumber, fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
-import { AmountInput, CategoryField, DateField, PersonField, TimeField, WalletSelect } from './Inputs';
+import { AmountInput, CategoryField, PersonField, WalletSelect } from './Inputs';
+import { FeeField, useWhen, WhenField } from './When';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 /** A leg as edited on screen: amount in the display unit (Toman or Rial). */
@@ -26,8 +26,10 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
   const cats = useCategories();
   const people = usePeople();
   const [rows, setRows] = useState<Row[]>([]);
-  const [date, setDate] = useState(todayISO());
-  const [time, setTime] = useState<string | undefined>();
+  const [fee, setFee] = useState(0);
+  const [feeOn, setFeeOn] = useState(false);
+  const [feeWalletId, setFeeWalletId] = useState('');
+  const when = useWhen();
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
@@ -36,16 +38,25 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
     setError('');
     if (edit && edit.meta.form === 'combined') {
       setRows(edit.meta.legs.map((l) => ({ ...l, value: fromRials(l.amount, unit) })));
-      setDate(edit.date);
-      setTime(edit.time);
+      setFee(fromRials(edit.meta.fee ?? 0, unit));
+      setFeeOn(!!edit.meta.fee);
+      setFeeWalletId(edit.meta.feeWalletId ?? '');
+      when.reset(edit);
       setNote(edit.note ?? '');
     } else {
       setRows([blank('from'), blank('from'), blank('to', 'person')]);
-      setDate(todayISO());
-      setTime(undefined);
+      setFee(0);
+      setFeeOn(false);
+      setFeeWalletId('');
+      when.reset();
       setNote('');
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, edit, unit]);
+
+  // The fee is paid by the first source account unless the user picks another.
+  const firstFromWallet = rows.find((r) => r.side === 'from' && r.type === 'wallet' && r.ref)?.ref ?? '';
+  const feeWallet = feeWalletId || firstFromWallet || wallets.find((w) => w.type !== 'digital')?.id || 'cash';
 
   const sum = (side: Leg['side']) => rows.filter((r) => r.side === side).reduce((s, r) => s + (r.value || 0), 0);
   const totalFrom = sum('from');
@@ -65,7 +76,17 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
     if (used.some((r) => !r.ref)) return setError(t('cmb.needRef'));
     if (diff !== 0) return setError(t('cmb.needBalance'));
     const legs: Leg[] = used.map(({ value, ...r }) => ({ ...r, amount: toRials(value, unit), forCategory: r.type === 'person' ? r.forCategory : undefined }));
-    const res = await saveEntry({ id: edit?.id, kind: 'combined', date, time, note: note.trim(), meta: { form: 'combined', legs } });
+    if (feeOn && !fee) return setError(t('fee.need'));
+    const feeR = feeOn && fee ? toRials(fee, unit) : undefined;
+    const { date, time } = when.commit();
+    const res = await saveEntry({
+      id: edit?.id,
+      kind: 'combined',
+      date,
+      time,
+      note: note.trim(),
+      meta: { form: 'combined', legs, fee: feeR, feeWalletId: feeR ? feeWallet : undefined },
+    });
     savedToast(res, edit ? t('tx.updated') : t('tx.saved'));
     onClose();
   };
@@ -162,13 +183,10 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
         </div>
       }
     >
+      <WhenField when={when} />
       {section('from')}
       {section('to')}
-      <div className="field">
-        <span className="field-label">{t('tx.date')}</span>
-        <DateField value={date} onChange={setDate} />
-        <TimeField value={time} onChange={setTime} />
-      </div>
+      <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} wallets={wallets} walletId={feeWallet} setWalletId={setFeeWalletId} />
       <label className="field">
         <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
         <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />

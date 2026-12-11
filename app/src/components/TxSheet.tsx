@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Layers, Trash2, Users } from 'lucide-react';
 import type { Entry, EntryKind } from '../lib/db';
-import { todayISO } from '../lib/jalali';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useWallets } from '../lib/store';
-import { AmountInput, CategoryField, DateField, TimeField, WalletChips } from './Inputs';
+import { AmountInput, CategoryField, WalletChips } from './Inputs';
+import { FeeField, useWhen, WhenField } from './When';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 type SimpleKind = 'expense' | 'income' | 'transfer';
@@ -53,11 +53,11 @@ export function TxSheet({
   const [kind, setKind] = useState<SimpleKind>('expense');
   const [amount, setAmount] = useState(0);
   const [fee, setFee] = useState(0);
+  const [feeOn, setFeeOn] = useState(false);
   const [walletId, setWalletId] = useState('cash');
   const [toWalletId, setToWalletId] = useState('');
   const [categoryId, setCategoryId] = useState<string | undefined>();
-  const [date, setDate] = useState(todayISO());
-  const [time, setTime] = useState<string | undefined>();
+  const when = useWhen();
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
@@ -70,18 +70,18 @@ export function TxSheet({
       setKind(e.kind as SimpleKind);
       setAmount(fromRials(m.amount, unit));
       setFee(fromRials(m.fee ?? 0, unit));
+      setFeeOn(!!m.fee);
       setWalletId(m.walletId);
       setToWalletId(m.toWalletId ?? '');
       setCategoryId(m.categoryId);
-      setDate(e.date);
-      setTime(e.time);
+      when.reset(e);
       setNote(e.note ?? '');
     } else {
       setKind(state.kind);
       setAmount(0);
       setFee(0);
-      setDate(todayISO());
-      setTime(undefined);
+      setFeeOn(false);
+      when.reset();
       setNote('');
       applyDefaults(state.kind);
     }
@@ -111,6 +111,8 @@ export function TxSheet({
       if (money.length < 2) return setError(t('tx.needTwoWallets'));
       if (!toWalletId || toWalletId === walletId) return setError(t('tx.sameWallet'));
     }
+    if (feeOn && !fee) return setError(t('fee.need'));
+    const { date, time } = when.commit();
     const res = await saveEntry({
       id: state.edit?.id,
       kind: kind as EntryKind,
@@ -123,7 +125,7 @@ export function TxSheet({
         walletId,
         toWalletId: kind === 'transfer' ? toWalletId : undefined,
         categoryId: kind === 'transfer' ? undefined : categoryId,
-        fee: kind === 'transfer' && fee ? toRials(fee, unit) : undefined,
+        fee: feeOn && fee ? toRials(fee, unit) : undefined,
       },
     });
     const last = loadLast();
@@ -179,6 +181,8 @@ export function TxSheet({
 
       <AmountInput value={amount} onChange={setAmount} tone={kind} label={t('tx.amount')} />
 
+      <WhenField when={when} />
+
       {kind !== 'transfer' ? (
         <>
           <div className="field">
@@ -200,19 +204,10 @@ export function TxSheet({
             <span className="field-label">{t('tx.to')}</span>
             <WalletChips wallets={wallets} value={toWalletId} onChange={setToWalletId} label={t('tx.to')} exclude={walletId} />
           </div>
-          <div className="field">
-            <span className="field-label">{t('tx.fee')} <small>({t('optional')})</small></span>
-            <AmountInput value={fee} onChange={setFee} tone="expense" label={t('tx.fee')} big={false} />
-            <p className="hint">{t('tx.feeHint')}</p>
-          </div>
         </>
       )}
 
-      <div className="field">
-        <span className="field-label">{t('tx.date')}</span>
-        <DateField value={date} onChange={setDate} />
-        <TimeField value={time} onChange={setTime} />
-      </div>
+      <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} />
 
       <label className="field">
         <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>

@@ -1,4 +1,4 @@
-import { acctsOf, simpleLines, type Category, type Entry, type EntryMeta, type Leg, type Line, type PersonOp, type Wallet } from './db';
+import { acctsOf, feeLines, simpleLines, type Category, type Entry, type EntryMeta, type Leg, type Line, type PersonOp, type Wallet } from './db';
 
 /** Lines for one combined transaction. Sources are credited, destinations debited. */
 export function combinedLines(legs: Leg[]): Line[] {
@@ -34,8 +34,14 @@ export function personLines(op: PersonOp, personId: string, amount: number, coun
 
 export function linesFor(kind: Entry['kind'], meta: EntryMeta): Line[] {
   if (meta.form === 'simple') return simpleLines(kind as 'expense' | 'income' | 'transfer', meta);
-  if (meta.form === 'combined') return combinedLines(meta.legs);
-  return personLines(meta.op, meta.personId, meta.amount, meta.counter);
+  if (meta.form === 'combined') {
+    const lines = combinedLines(meta.legs);
+    if (meta.fee && meta.feeWalletId) lines.push(...feeLines(meta.feeWalletId, meta.fee));
+    return lines;
+  }
+  const lines = personLines(meta.op, meta.personId, meta.amount, meta.counter);
+  if (meta.fee && meta.counter.startsWith('w:')) lines.push(...feeLines(meta.counter.slice(2), meta.fee));
+  return lines;
 }
 
 export const isBalanced = (lines: Line[]) => lines.reduce((s, l) => s + l.dr - l.cr, 0) === 0;
@@ -78,6 +84,14 @@ export function entryAmount(e: Entry): number {
   const m = e.meta;
   if (m.form === 'simple' || m.form === 'person') return m.amount;
   return m.legs.filter((l) => l.side === 'from').reduce((s, l) => s + l.amount, 0);
+}
+
+/** The bank fee of an entry, if any. */
+export function entryFee(e: Entry): number {
+  const m = e.meta;
+  if (m.form === 'combined') return m.feeWalletId ? m.fee ?? 0 : 0;
+  if (m.form === 'person') return m.counter.startsWith('w:') ? m.fee ?? 0 : 0;
+  return m.fee ?? 0;
 }
 
 export const sortKey = (e: Entry) => `${e.date} ${e.time ?? '99:99'} ${String(e.createdAt).padStart(15, '0')}`;

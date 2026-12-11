@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Clock, Plus, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import type { Category, Person, Wallet } from '../lib/db';
 import {
   addDaysISO, isoToJalali, jalaliMonthLength, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO, weekdayOf,
@@ -146,7 +146,7 @@ export function formatJalali(iso: string, lang: 'fa' | 'en', withWeekday = false
   return lang === 'fa' ? parts.replace(/\d/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[+c]) : parts;
 }
 
-function JalaliCalendar({ value, onPick }: { value: string; onPick: (iso: string) => void }) {
+export function JalaliCalendar({ value, onPick }: { value: string; onPick: (iso: string) => void }) {
   const { lang, dir } = useSettings();
   const [vy, vm] = isoToJalali(value || todayISO());
   const [y, setY] = useState(vy);
@@ -358,31 +358,6 @@ export function IconChooser({ value, onChange }: { value: string; onChange: (v: 
 }
 
 // ---------------- Time (optional) ----------------
-export function TimeField({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
-  const { t } = useSettings();
-  if (!value) {
-    const now = () => {
-      const d = new Date();
-      onChange(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
-    };
-    return (
-      <div className="chips">
-        <button type="button" className="chip" onClick={now}>
-          <Clock size={16} /> {t('tx.addTime')}
-        </button>
-      </div>
-    );
-  }
-  return (
-    <div className="time-row">
-      <input type="time" className="input time-input" value={value} onChange={(e) => onChange(e.target.value || undefined)} aria-label={t('tx.time')} />
-      <button type="button" className="icon-btn" onClick={() => onChange(undefined)} aria-label={t('tx.removeTime')} title={t('tx.removeTime')}>
-        <X size={18} />
-      </button>
-    </div>
-  );
-}
-
 // ---------------- Person picker (with quick add) ----------------
 export function PersonField({ people, value, onChange }: { people: Person[]; value: string; onChange: (id: string) => void }) {
   const { t } = useSettings();

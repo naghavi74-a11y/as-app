@@ -522,3 +522,27 @@ select.input { appearance: auto; }
 .budget-btn { border: 0; background: none; text-align: start; padding: 0; width: 100%; border-bottom: 1px solid var(--line); }
 .budget-btn:last-child { border-bottom: 0; }
 .budget-alert { display: grid; gap: 4px; text-align: start; width: 100%; border-color: var(--red); background: var(--surface); }
+
+/* ---------- Date & time, bank fee (Part 2b) ---------- */
+.when { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.when-btn {
+  display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 15px; cursor: pointer; text-align: start;
+}
+.when-btn svg { color: var(--muted); flex: none; }
+.when-btn.is-time { min-width: 110px; justify-content: center; }
+.when-btn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.when-note { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+.when-note .link-btn { display: inline-flex; align-items: center; gap: 4px; }
+.time-big { font-size: 40px; font-weight: 700; text-align: center; letter-spacing: 1px; margin: 4px 0 8px; }
+.chips.is-center { justify-content: center; margin-bottom: 12px; }
+.time-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 6px 0 14px; }
+.time-cell {
+  min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  color: var(--ink); font: inherit; font-size: 16px; cursor: pointer;
+}
+.time-cell.is-on { background: var(--purple); border-color: var(--purple); color: #fff; font-weight: 700; }
+.time-cell:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.check.is-strong { color: var(--ink); font-size: 15px; min-height: 40px; cursor: pointer; }
+.fee-field > .field { margin-top: 8px; }

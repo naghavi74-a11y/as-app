@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowDownLeft, ArrowUpRight, HandCoins, Handshake, Trash2 } from 'lucide-react';
 import type { Entry, PersonOp } from '../lib/db';
-import { todayISO } from '../lib/jalali';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
-import { AmountInput, CategoryField, DateField, PersonField, TimeField, WalletChips } from './Inputs';
+import { AmountInput, CategoryField, PersonField, WalletChips } from './Inputs';
+import { FeeField, useWhen, WhenField } from './When';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 export interface PersonSheetState {
@@ -31,8 +31,9 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
   const [via, setVia] = useState<'wallet' | 'category'>('wallet');
   const [walletId, setWalletId] = useState('cash');
   const [categoryId, setCategoryId] = useState<string | undefined>();
-  const [date, setDate] = useState(todayISO());
-  const [time, setTime] = useState<string | undefined>();
+  const [fee, setFee] = useState(0);
+  const [feeOn, setFeeOn] = useState(false);
+  const when = useWhen();
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
@@ -49,8 +50,9 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
       setVia(isWallet ? 'wallet' : 'category');
       if (isWallet) setWalletId(m.counter.slice(2));
       else setCategoryId(m.counter.slice(2));
-      setDate(e.date);
-      setTime(e.time);
+      setFee(fromRials(m.fee ?? 0, unit));
+      setFeeOn(!!m.fee);
+      when.reset(e);
       setNote(e.note ?? '');
     } else {
       setOp(state.op ?? 'theyOwe');
@@ -59,8 +61,9 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
       setVia('wallet');
       setWalletId(money[0]?.id ?? 'cash');
       setCategoryId(undefined);
-      setDate(todayISO());
-      setTime(undefined);
+      setFee(0);
+      setFeeOn(false);
+      when.reset();
       setNote('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,13 +77,16 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
     if (!amount) return setError(t('tx.needAmount'));
     const counter = useVia === 'wallet' ? (walletId ? 'w:' + walletId : '') : categoryId ? 'c:' + categoryId : '';
     if (!counter) return setError(t('op.needCounter'));
+    const withFee = feeOn && useVia === 'wallet';
+    if (withFee && !fee) return setError(t('fee.need'));
+    const { date, time } = when.commit();
     const res = await saveEntry({
       id: state.edit?.id,
       kind: 'person',
       date,
       time,
       note: note.trim(),
-      meta: { form: 'person', op, personId, amount: toRials(amount, unit), counter },
+      meta: { form: 'person', op, personId, amount: toRials(amount, unit), counter, fee: withFee && fee ? toRials(fee, unit) : undefined },
     });
     savedToast(res, state.edit ? t('tx.updated') : t('tx.saved'));
     onClose();
@@ -134,6 +140,8 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
 
       <AmountInput value={amount} onChange={setAmount} tone={tone} label={t('tx.amount')} />
 
+      <WhenField when={when} />
+
       {canUseCategory && (
         <div className="field">
           <span className="field-label">{t('op.via')}</span>
@@ -158,11 +166,8 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
         </div>
       )}
 
-      <div className="field">
-        <span className="field-label">{t('tx.date')}</span>
-        <DateField value={date} onChange={setDate} />
-        <TimeField value={time} onChange={setTime} />
-      </div>
+      {useVia === 'wallet' && <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} />}
+
       <label className="field">
         <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
         <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />
