@@ -5,7 +5,7 @@ import { formatJalali } from '../components/Inputs';
 import { AmountInput } from '../components/Inputs';
 import { PromptSheet, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { ASSETS, assetByCode } from '../data/assets';
-import { BANKS, bankByCard, bankByCode } from '../data/banks';
+import { BANKS, bankByCard, bankByCode, bankFamily, defaultBankName } from '../data/banks';
 import { cleanCard, cleanSheba, groupCard, luhnOk, maskCard, shebaOk } from '../lib/card';
 import { accountTotals, statement, walletBalances } from '../lib/ledger';
 import { readAddresses, detectNetwork, NETWORKS } from '../lib/chains';
@@ -100,7 +100,10 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
   const [error, setError] = useState('');
 
   const detected = bankByCard(card);
-  const bankCode = detected?.code ?? manualBank;
+  // A detected mother bank may really be one of its neo-banks (same card prefix): the user can pick it.
+  const family = detected ? bankFamily(detected.code) : [];
+  const pickedInFamily = family.some((b) => b.code === manualBank) ? manualBank : undefined;
+  const bankCode = pickedInFamily ?? detected?.code ?? manualBank;
   const bank = bankByCode(bankCode);
   const cardComplete = card.length === 16;
   const cardValid = cardComplete && luhnOk(card);
@@ -112,7 +115,7 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
       if (!bankCode) return setError(t('wallets.cardUnknown'));
       if (sheba && !shebaOk(sheba)) return setError(t('wallets.shebaInvalid'));
     }
-    const finalName = name.trim() || (type === 'bank' && bank ? (lang === 'fa' ? `بانک ${bank.fa}` : `${bank.en} Bank`) : '');
+    const finalName = name.trim() || (type === 'bank' && bank ? defaultBankName(bank, lang) : '');
     if (!finalName && !wallet?.builtin) return setError(t('wallets.needName'));
     const id = await saveWallet({
       id: wallet?.id,
@@ -149,7 +152,20 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
                 aria-label={t('wallets.cardNumber')}
               />
             </div>
-            {bank && <p className="hint">{t('wallets.bank')}: <b>{lang === 'fa' ? bank.fa : bank.en}</b></p>}
+            {bank && <p className="hint">{t('wallets.bank')}: <b>{lang === 'fa' ? bank.fa : bank.en}</b>{bank.parent && <> · {t('wallets.neoOf')} {lang === 'fa' ? bankByCode(bank.parent)?.fa : bankByCode(bank.parent)?.en}</>}</p>}
+            {family.length > 1 && (
+              <div className="field is-tight">
+                <span className="field-label">{t('wallets.neoAsk')}</span>
+                <div className="bank-grid">
+                  {family.map((b) => (
+                    <button key={b.code} type="button" className={'bank-chip' + (bankCode === b.code ? ' is-on' : '')} aria-pressed={bankCode === b.code} onClick={() => setManualBank(b.code)}>
+                      <BankBadge code={b.code} size={26} />
+                      {lang === 'fa' ? b.fa : b.en}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {cardComplete && !cardValid && <p className="hint is-bad">{t('wallets.cardInvalid')}</p>}
             {card.length >= 6 && !detected && (
               <>
@@ -174,7 +190,7 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
           className="input"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={type === 'bank' ? (bank ? (lang === 'fa' ? `بانک ${bank.fa}` : `${bank.en} Bank`) : t('wallets.bankNamePh')) : type === 'digital' ? t('wallets.digitalNamePh') : t('wallets.cashNamePh')}
+          placeholder={type === 'bank' ? (bank ? defaultBankName(bank, lang) : t('wallets.bankNamePh')) : type === 'digital' ? t('wallets.digitalNamePh') : t('wallets.cashNamePh')}
         />
       </label>
       {type === 'bank' && (

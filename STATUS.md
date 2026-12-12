@@ -4,10 +4,12 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-12] People entries: only two operations (pay / receive) instead of four.
-- [Ali, 2026-12-12] Neo-banks (Blu, Vipad, …): recognise their cards apart from the mother bank's.
+- (nothing)
 
 ## Waiting for test
+- [Ali, 2026-12-12] People: two operations (Pay / Receive) — Ali to test.
+- [Ali, 2026-12-12] Neo-bank cards (Blu, Wepod detected; Bankino, Tobank, Omid, Abank, Banket, Baran
+  selectable) — Ali to test. Ask friends with those cards for digits 7–8 to make detection automatic.
 - [Ali, 2026-12-11] Part 2: reports and budgets — Ali to test.
 - [Ali, 2026-12-11] Date and time on every entry (with carry-over) and a bank fee on every entry — Ali to test.
 

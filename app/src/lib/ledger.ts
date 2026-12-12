@@ -19,16 +19,17 @@ export function combinedLines(legs: Leg[]): Line[] {
 }
 
 /**
- * Person operations:
- *  theyOwe — they now owe you (you lent from a wallet, or sold for an income category): Dr person / Cr counter
- *  iOwe    — you now owe them (you borrowed into a wallet, or bought for an expense category): Dr counter / Cr person
- *  receive — they paid you into a wallet: Dr wallet / Cr person
- *  pay     — you paid them from a wallet: Dr person / Cr wallet
+ * Person operations (the user writes what it was for in the note):
+ *  pay     — you gave: money from a wallet (lent, paid back, paid for them) or goods/services sold on credit
+ *            (an income category): Dr person / Cr counter. Their balance goes up (they owe you more / you owe less).
+ *  receive — you got: money into a wallet (borrowed, they paid back) or goods/services bought on credit
+ *            (an expense category): Dr counter / Cr person. Their balance goes down.
  * `counter` is an account key: "w:<id>" or "c:<id>".
  */
 export function personLines(op: PersonOp, personId: string, amount: number, counter: string): Line[] {
   const p = 'p:' + personId;
-  if (op === 'theyOwe' || op === 'pay') return [{ a: p, dr: amount, cr: 0 }, { a: counter, dr: 0, cr: amount }];
+  // 'theyOwe' is the pre-0.3.2 name of 'pay' (kept so old data still balances before the v4 upgrade).
+  if (op === 'pay' || (op as string) === 'theyOwe') return [{ a: p, dr: amount, cr: 0 }, { a: counter, dr: 0, cr: amount }];
   return [{ a: counter, dr: amount, cr: 0 }, { a: p, dr: 0, cr: amount }];
 }
 

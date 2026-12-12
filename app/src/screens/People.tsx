@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowDownLeft, ArrowUpRight, HandCoins, Handshake, Pencil, Plus, Search, UserRound } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Search, UserRound } from 'lucide-react';
 import { formatJalali } from '../components/Inputs';
 import type { PersonSheetState } from '../components/PersonOpSheet';
 import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
@@ -162,10 +162,8 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
   };
 
   const quick: { op: PersonOp; icon: ReactNode; cls: string }[] = [
-    { op: 'theyOwe', icon: <ArrowUpRight size={18} />, cls: 'is-income' },
-    { op: 'iOwe', icon: <ArrowDownLeft size={18} />, cls: 'is-expense' },
-    { op: 'receive', icon: <HandCoins size={18} />, cls: 'is-income' },
-    { op: 'pay', icon: <Handshake size={18} />, cls: 'is-expense' },
+    { op: 'pay', icon: <ArrowUpRight size={18} />, cls: 'is-expense' },
+    { op: 'receive', icon: <ArrowDownLeft size={18} />, cls: 'is-income' },
   ];
 
   return (

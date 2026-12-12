@@ -24,13 +24,14 @@ Vibe coding, part by part. Each part loops: Claude asks what it needs → builds
 
 ## Decisions so far
 - Default wallet: only Cash. Bank accounts: 16-digit card number MANDATORY (Luhn-checked), bank auto-detected from the first 6 digits (BIN table in data/banks.ts); account number and Sheba optional. Card numbers stored only on device, shown masked with show/copy.
+- Neo-banks (0.3.2): told apart from the mother bank by card digits 7–8 (Blu 62198619, Wepod 50222915). Bankino, Tobank, Omid, Abank, Banket, Baran listed; their prefix is unknown so the user picks bank or neo-bank.
 - Bank logos: Ali supplied official logo files (33 used, in public/banks/<code>.svg). Banks without a file show a coloured badge with the short name. Sepah's merged banks (Ansar, Ghavamin, Hekmat, Kosar, Mehr Eghtesad) kept as separate entries so old cards are still recognised.
 - Digital wallet: read public addresses (TRON, TON, Ethereum + BSC, Bitcoin; more chains later) + manual holdings; value in Toman/Rial or USDT; prices from nobitex.ir with manual override.
 - Categories: Iranian tree (24 expense / 8 income mains, ~150 subs), add/rename/hide at any level.
 - Amount input: "thousand" / "million" buttons, amount in words. Optional time on every entry.
 - Double-entry ledger (Ali asked): every entry = lines with debit/credit on accounts w:<wallet>, p:<person>, c:<category>; always balanced. Data migrated automatically from Part 1 (Dexie v2 upgrade, tested).
 - Combined transaction: many sources (account/person/income) → many destinations (account/person/expense); saves only when totals are equal. A "to person" row can carry a purchase category (records bill + payment, person balance nets to zero).
-- People ledgers: person/shop with role (customer/supplier/friend-family). Four operations: they owe me (lent money or sold on credit), I owe them (borrowed or bought on credit), they paid me, I paid them. Statement with debit/credit/running balance; totals receivable/payable on Home.
+- People ledgers: person/shop with role (customer/supplier/friend-family). Two operations (since 0.3.2, Ali's correction): Pay (gave money, or sold on credit) and Receive (got money, or bought on credit); the reason goes in the note. Statement with debit/credit/running balance; totals receivable/payable on Home.
 - Transfer fees count as an expense (bankfees.transfer).
 
 ## Part 2 decisions (2026-12-11)

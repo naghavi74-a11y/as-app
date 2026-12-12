@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-12 · Ali · 0.3.2 — People: pay / receive; neo-bank cards
+- People entries now have two operations instead of four: **Pay** (you gave: money from an account, or
+  goods/services sold on credit) and **Receive** (you got: money into an account, or goods/services bought
+  on credit). What it was for goes in the note. Data: `PersonOp` is `'pay' | 'receive'`; Dexie **v4**
+  converts old `theyOwe` → `pay` and `iOwe` → `receive` (same lines, balances unchanged — tested).
+- Neo-banks are recognised apart from their mother bank by card digits 7–8: Blu `62198619` (Saman),
+  Wepod `50222915` (Pasargad) — `prefixes8` in `data/banks.ts`, checked before the 6-digit prefixes.
+  Bankino, Tobank, Omid Bank, Abank, Banket and Baran are in the list too; their 8-digit prefix isn't
+  public, so when the mother bank's card is entered the form asks "the bank or its neo-bank?".
+  Dexie v4 also re-labels saved Saman/Pasargad cards that are really Blu/Wepod (and their automatic name).
+  To add a prefix later: one line in `prefixes8`. Only Blu has a logo file; the rest show a badge.
+
 ## 2026-12-12 · Ali · 0.3.1 — Moved to GitHub
 - The project now lives on GitHub. Read `CLAUDE.md` (working rules), `STATUS.md` (who does what),
   `docs/ROADMAP.md` (plan and decisions).

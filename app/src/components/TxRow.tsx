@@ -56,7 +56,7 @@ export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry;
     const p = look.people.get(m.personId);
     title = `${p?.name ?? ''} · ${t(`op.${m.op}`)}`;
     sub = [entry.note ?? ''];
-    if (net === 0) tone = m.op === 'iOwe' ? 'out' : 'in';
+    if (net === 0) tone = m.op === 'receive' ? 'out' : 'in'; // goods on credit: bought = red, sold = green
     icon = <UserRound size={20} />;
     iconCls = tone === 'out' ? 'kind-expense' : 'kind-income';
   }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowDownLeft, ArrowUpRight, HandCoins, Handshake, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Trash2 } from 'lucide-react';
 import type { Entry, PersonOp } from '../lib/db';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
@@ -25,7 +25,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
   const cats = useCategories();
   const money = wallets.filter((w) => w.type !== 'digital');
 
-  const [op, setOp] = useState<PersonOp>('theyOwe');
+  const [op, setOp] = useState<PersonOp>('pay');
   const [personId, setPersonId] = useState('');
   const [amount, setAmount] = useState(0);
   const [via, setVia] = useState<'wallet' | 'category'>('wallet');
@@ -43,7 +43,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
     const e = state.edit;
     if (e && e.meta.form === 'person') {
       const m = e.meta;
-      setOp(m.op);
+      setOp((m.op as string) === 'iOwe' ? 'receive' : (m.op as string) === 'theyOwe' ? 'pay' : m.op);
       setPersonId(m.personId);
       setAmount(fromRials(m.amount, unit));
       const isWallet = m.counter.startsWith('w:');
@@ -55,7 +55,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
       when.reset(e);
       setNote(e.note ?? '');
     } else {
-      setOp(state.op ?? 'theyOwe');
+      setOp(state.op ?? 'pay');
       setPersonId(state.personId ?? '');
       setAmount(0);
       setVia('wallet');
@@ -69,8 +69,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.open, state.edit, state.personId, state.op]);
 
-  const canUseCategory = op === 'theyOwe' || op === 'iOwe';
-  const useVia = canUseCategory ? via : 'wallet';
+  const useVia = via;
 
   const submit = async () => {
     if (!personId) return setError(t('op.needPerson'));
@@ -99,13 +98,11 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
     if (old) toast({ text: t('tx.deleted'), action: { label: t('undo'), run: () => restoreEntry(old) } });
   };
 
-  // Money leaving the user (lending, paying) is red; money or credit coming in is green.
-  const tone = op === 'pay' || (op === 'theyOwe' && useVia === 'wallet') ? 'expense' : op === 'receive' || op === 'theyOwe' ? 'income' : 'expense';
+  // Red when money leaves you or your debt grows (paying out; buying on credit); green otherwise.
+  const tone = op === 'pay' ? (useVia === 'wallet' ? 'expense' : 'income') : useVia === 'wallet' ? 'income' : 'expense';
   const ops: { op: PersonOp; icon: ReactNode; cls: string }[] = [
-    { op: 'theyOwe', icon: <ArrowUpRight size={20} />, cls: 'is-income' },
-    { op: 'iOwe', icon: <ArrowDownLeft size={20} />, cls: 'is-expense' },
-    { op: 'receive', icon: <HandCoins size={20} />, cls: 'is-income' },
-    { op: 'pay', icon: <Handshake size={20} />, cls: 'is-expense' },
+    { op: 'pay', icon: <ArrowUpRight size={20} />, cls: 'is-expense' },
+    { op: 'receive', icon: <ArrowDownLeft size={20} />, cls: 'is-income' },
   ];
 
   return (
@@ -142,35 +139,33 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
 
       <WhenField when={when} />
 
-      {canUseCategory && (
-        <div className="field">
-          <span className="field-label">{t('op.via')}</span>
-          <Segmented<'wallet' | 'category'>
-            label={t('op.via')}
-            value={via}
-            onChange={setVia}
-            options={[{ value: 'wallet', label: t('op.viaWallet') }, { value: 'category', label: t('op.viaCategory') }]}
-          />
-        </div>
-      )}
+      <div className="field">
+        <span className="field-label">{t('op.via')}</span>
+        <Segmented<'wallet' | 'category'>
+          label={t('op.via')}
+          value={via}
+          onChange={setVia}
+          options={[{ value: 'wallet', label: t('op.viaWallet') }, { value: 'category', label: t('op.viaCategory') }]}
+        />
+      </div>
 
       {useVia === 'wallet' ? (
         <div className="field">
-          <span className="field-label">{op === 'theyOwe' || op === 'pay' ? t('op.walletFrom') : t('op.walletTo')}</span>
-          <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('op.walletFrom')} />
+          <span className="field-label">{op === 'pay' ? t('op.walletFrom') : t('op.walletTo')}</span>
+          <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={op === 'pay' ? t('op.walletFrom') : t('op.walletTo')} />
         </div>
       ) : (
         <div className="field">
-          <span className="field-label">{op === 'theyOwe' ? t('op.saleCategory') : t('op.buyCategory')}</span>
-          <CategoryField cats={cats} kind={op === 'theyOwe' ? 'income' : 'expense'} value={categoryId} onChange={setCategoryId} path={categoryPath(cats, categoryId, lang)} />
+          <span className="field-label">{op === 'pay' ? t('op.saleCategory') : t('op.buyCategory')}</span>
+          <CategoryField cats={cats} kind={op === 'pay' ? 'income' : 'expense'} value={categoryId} onChange={setCategoryId} path={categoryPath(cats, categoryId, lang)} />
         </div>
       )}
 
       {useVia === 'wallet' && <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} />}
 
       <label className="field">
-        <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
-        <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />
+        <span className="field-label">{t('op.note')} <small>({t('optional')})</small></span>
+        <input className="input" value={note} placeholder={op === 'pay' ? t('op.notePhPay') : t('op.notePhReceive')} onChange={(e) => setNote(e.target.value)} />
       </label>
       {error && <p className="form-error" role="alert">{error}</p>}
     </Sheet>

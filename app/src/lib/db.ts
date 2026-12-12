@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import { bankByCard, bankByCode, defaultBankName } from '../data/banks';
 import { EXPENSE_TREE, INCOME_TREE, TRANSFER_FEE_CATEGORY, type CatSeed } from '../data/categories';
 
 export type WalletType = 'cash' | 'bank' | 'digital';
@@ -79,7 +80,12 @@ export interface Line {
 }
 
 export type EntryKind = 'expense' | 'income' | 'transfer' | 'combined' | 'person';
-export type PersonOp = 'theyOwe' | 'iOwe' | 'receive' | 'pay';
+/**
+ * With a person: 'pay' = you gave (money from an account, or goods/services you sold on credit);
+ * 'receive' = you got (money into an account, or goods/services you bought on credit).
+ * Before v0.3.2 there were four operations; 'theyOwe' became 'pay' and 'iOwe' became 'receive' (Dexie v4).
+ */
+export type PersonOp = 'pay' | 'receive';
 
 export interface Leg {
   id: string;
@@ -181,6 +187,37 @@ export class ASDatabase extends Dexie {
       budgets: 'id',
       prices: 'asset',
     });
+    // v4 (0.3.2): same tables. People entries move to two operations; bank cards of neo-banks
+    // (Blu, Wepod) saved under the mother bank are re-labelled.
+    this.version(4)
+      .stores({
+        wallets: 'id, type, order',
+        categories: 'id, parentId, kind, order',
+        txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+        entries: 'id, date, kind, *accts, createdAt',
+        people: 'id, name',
+        budgets: 'id',
+        prices: 'asset',
+      })
+      .upgrade(async (tx) => {
+        await tx.table('entries').toCollection().modify((e: Entry) => {
+          if (e.meta.form !== 'person') return;
+          const op = e.meta.op as string;
+          if (op === 'theyOwe') e.meta.op = 'pay';
+          else if (op === 'iOwe') e.meta.op = 'receive';
+        });
+        await tx.table('wallets').toCollection().modify((w: Wallet) => {
+          if (w.type !== 'bank' || !w.cardNumber) return;
+          const found = bankByCard(w.cardNumber);
+          if (!found?.parent || found.parent !== w.bankCode) return;
+          const mother = bankByCode(w.bankCode);
+          // Rename only if the user kept the automatic name ("بانک سامان" / "Saman Bank").
+          if (mother && (w.name === defaultBankName(mother, 'fa') || w.name === defaultBankName(mother, 'en'))) {
+            w.name = defaultBankName(found, w.name === defaultBankName(mother, 'en') ? 'en' : 'fa');
+          }
+          w.bankCode = found.code;
+        });
+      });
     this.on('populate', (tx) => {
       tx.table('wallets').add({
         id: 'cash',
