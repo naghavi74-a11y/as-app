@@ -3,7 +3,10 @@ import { db, type Price } from './db';
 
 /**
  * Prices come from nobitex.ir. During testing the app reaches it through the test server
- * (path /ext/nobitex); in the released app our own server in Iran will play that role.
+ * (path /ext/nobitex → apiv2.nobitex.ir; the old api.nobitex.ir address no longer answers from Iranian
+ * networks); in the released app our own server in Iran will play that role.
+ * Nobitex answers "failed" for the WHOLE request if one symbol isn't listed there, so unknown symbols
+ * are dropped and the request is repeated.
  */
 const NOBITEX = '/ext/nobitex';
 const STALE_MS = 5 * 60 * 1000;
@@ -18,12 +21,22 @@ export async function refreshPrices(force = false): Promise<{ ok: boolean; error
   const newest = Math.max(0, ...existing.map((p) => p.at ?? 0));
   if (!force && Date.now() - newest < STALE_MS) return { ok: true };
 
-  const codes = ASSETS.filter((a) => a.nobitex).map((a) => a.nobitex!);
+  let codes = ASSETS.filter((a) => a.nobitex).map((a) => a.nobitex!);
   try {
-    const res = await fetch(`${NOBITEX}/market/stats?srcCurrency=${codes.join(',')}&dstCurrency=rls`);
-    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
-    const data = (await res.json()) as NobitexStats;
-    if (data.status !== 'ok' || !data.stats) return { ok: false, error: 'bad response' };
+    let data: NobitexStats | undefined;
+    for (let attempt = 0; attempt < 5 && codes.length; attempt++) {
+      const res = await fetch(`${NOBITEX}/market/stats?srcCurrency=${codes.join(',')}&dstCurrency=rls`);
+      const body = (await res.json().catch(() => ({}))) as NobitexStats & { message?: string };
+      const bad = /symbol "([^"]+)" is not a valid/i.exec(body.message ?? '')?.[1]?.toLowerCase();
+      if (bad && codes.includes(bad)) {
+        codes = codes.filter((c) => c !== bad);
+        continue;
+      }
+      if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+      data = body;
+      break;
+    }
+    if (!data || data.status !== 'ok' || !data.stats) return { ok: false, error: 'bad response' };
     const at = Date.now();
     await db.transaction('rw', db.prices, async () => {
       for (const a of ASSETS) {

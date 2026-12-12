@@ -15,6 +15,8 @@ export interface ChainItem {
   network: string;
   asset: string;
   amount: number;
+  /** The address this balance was read from (kept so a failed re-read can fall back to the last good one). */
+  address?: string;
 }
 
 export interface Wallet {
@@ -37,7 +39,14 @@ export interface Wallet {
   createdAt: number;
   addresses?: { id: string; network: Network; address: string }[];
   holdings?: Holding[];
-  chainCache?: { at: number; items: ChainItem[]; errors: string[] };
+  chainCache?: {
+    at: number;
+    items: ChainItem[];
+    /** Old format (before 0.3.3): "network: message". */
+    errors: string[];
+    /** Addresses that could not be read last time, and why. */
+    fails?: { network: Network; address: string; kind: 'busy' | 'invalid' | 'offline' | 'other' }[];
+  };
   showIn?: 'local' | 'usdt';
 }
 

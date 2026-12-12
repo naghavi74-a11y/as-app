@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-12 · Ali · 0.3.3 — Digital wallet fix (prices and address reading)
+Found by testing on Ali's laptop (Iranian network) through the running test server:
+- **Prices:** `api.nobitex.ir` no longer answers from Iranian networks; `apiv2.nobitex.ir` does. The proxy
+  in `vite.config.ts` now points there (**restart Start-Test.bat after pulling**). Also Nobitex fails the
+  whole request if one symbol isn't listed — Toncoin isn't on Nobitex — so `refreshPrices` now drops
+  unknown symbols and asks again, and TON has no Nobitex code any more (its price is typed by hand).
+- **Addresses:** the free services (Toncenter ~1 request/s, TronGrid) answered *HTTP 429 Too Many
+  Requests* when several addresses were read at once. `chains.ts` now queues calls per service with a
+  gap and retries 429/5xx; a failed address keeps its last good balances (`ChainItem.address`,
+  `chainCache.fails`). Spaces / invisible characters copied with an address are removed, and an address
+  that doesn't match the chosen network can't be added. Errors are shown per address in plain words.
+- Tested live on Ali's laptop: 7 addresses (2 TRON, 2 EVM, BTC, 2 TON) read in ~4 s with no errors
+  (before: TRON 429 and TON 429/422); Nobitex returned 13 prices.
+
 ## 2026-12-12 · Ali · 0.3.2 — People: pay / receive; neo-bank cards
 - People entries now have two operations instead of four: **Pay** (you gave: money from an account, or
   goods/services sold on credit) and **Receive** (you got: money into an account, or goods/services bought

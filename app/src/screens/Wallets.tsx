@@ -8,7 +8,7 @@ import { ASSETS, assetByCode } from '../data/assets';
 import { BANKS, bankByCard, bankByCode, bankFamily, defaultBankName } from '../data/banks';
 import { cleanCard, cleanSheba, groupCard, luhnOk, maskCard, shebaOk } from '../lib/card';
 import { accountTotals, statement, walletBalances } from '../lib/ledger';
-import { readAddresses, detectNetwork, NETWORKS } from '../lib/chains';
+import { readAddresses, detectNetwork, cleanAddress, NETWORKS } from '../lib/chains';
 import { db, newId, type Entry, type Network, type Wallet, type WalletType } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { formatAmount, fromRials, parseDecimal, toRials, digitsOnly, localDigits } from '../lib/money';
@@ -308,8 +308,8 @@ function DigitalWallet({ w }: { w: Wallet }) {
     const p = await refreshPrices(force);
     setPriceErr(!p.ok);
     if (w.addresses?.length && (force || !w.chainCache || Date.now() - w.chainCache.at > 5 * 60 * 1000)) {
-      const r = await readAddresses(w.addresses);
-      await db.wallets.update(w.id, { chainCache: { at: Date.now(), items: r.items, errors: r.errors } });
+      const r = await readAddresses(w.addresses, w.chainCache?.items ?? []);
+      await db.wallets.update(w.id, { chainCache: { at: Date.now(), items: r.items, errors: [], fails: r.failures } });
     }
     setBusy(false);
   };
@@ -354,7 +354,18 @@ function DigitalWallet({ w }: { w: Wallet }) {
           {w.chainCache ? ` · ${t('wallets.lastRead')} ${time(w.chainCache.at)}` : ''}
         </p>
         {priceErr && <p className="hint is-warn">{t('wallets.priceError')}</p>}
-        {!!w.chainCache?.errors.length && <p className="hint is-warn">{t('wallets.readError')}: {w.chainCache.errors.map((e) => { const [n, ...rest] = e.split(': '); return `${NETWORKS.find((x) => x.id === n)?.[lang === 'fa' ? 'fa' : 'en'] ?? n} (${rest.join(': ')})`; }).join('، ')}</p>}
+        {!!w.chainCache?.fails?.length && (
+          <div className="hint is-warn">
+            <p>{t('wallets.readError')}</p>
+            <ul className="fail-list">
+              {w.chainCache.fails.map((f) => (
+                <li key={f.address}>
+                  {NETWORKS.find((x) => x.id === f.network)?.[lang === 'fa' ? 'fa' : 'en']} <code dir="ltr">…{f.address.slice(-6)}</code>: {t(`wallets.fail.${f.kind}`)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <section className="card">
@@ -431,16 +442,21 @@ function AddressSheet({ open, onClose, onAdd }: { open: boolean; onClose: () => 
   const [address, setAddress] = useState('');
   const [network, setNetwork] = useState<Network | ''>('');
   useEffect(() => { if (open) { setAddress(''); setNetwork(''); } }, [open]);
-  const detected = detectNetwork(address);
+  const clean = cleanAddress(address);
+  const detected = detectNetwork(clean);
   const net = network || detected;
+  // An address that doesn't match the chosen network can never be read, so it can't be added.
+  const mismatch = !!clean && !!net && detected !== net;
   return (
     <Sheet open={open} onClose={onClose} title={t('wallets.addAddress')} footer={
-      <button type="button" className="btn-primary is-block" disabled={!address.trim() || !net} onClick={() => net && onAdd(net, address.trim())}>{t('add')}</button>
+      <button type="button" className="btn-primary is-block" disabled={!clean || !net || mismatch} onClick={() => net && onAdd(net, clean)}>{t('add')}</button>
     }>
       <label className="field">
         <span className="field-label">{t('wallets.addresses')}</span>
         <input data-autofocus className="input addr-input" dir="ltr" value={address} placeholder={t('wallets.addressPh')} onChange={(e) => setAddress(e.target.value)} />
       </label>
+      {clean && !detected && <p className="hint is-warn">{t('wallets.addrUnknown')}</p>}
+      {clean && detected && mismatch && <p className="hint is-warn">{t('wallets.addrMismatch')}</p>}
       <div className="field">
         <span className="field-label">{t('wallets.network')}</span>
         <div className="chips">

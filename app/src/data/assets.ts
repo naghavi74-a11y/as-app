@@ -17,7 +17,8 @@ export const ASSETS: Asset[] = [
   { code: 'eth', fa: 'اتریوم', en: 'Ethereum', symbol: 'ETH', nobitex: 'eth' },
   { code: 'bnb', fa: 'بی‌ان‌بی', en: 'BNB', symbol: 'BNB', nobitex: 'bnb' },
   { code: 'trx', fa: 'ترون', en: 'TRON', symbol: 'TRX', nobitex: 'trx' },
-  { code: 'ton', fa: 'تون‌کوین', en: 'Toncoin', symbol: 'TON', nobitex: 'ton' },
+  // Toncoin is not listed on Nobitex (checked Dec 2026): its price is typed by the user.
+  { code: 'ton', fa: 'تون‌کوین', en: 'Toncoin', symbol: 'TON' },
   { code: 'sol', fa: 'سولانا', en: 'Solana', symbol: 'SOL', nobitex: 'sol' },
   { code: 'xrp', fa: 'ریپل', en: 'XRP', symbol: 'XRP', nobitex: 'xrp' },
   { code: 'doge', fa: 'دوج‌کوین', en: 'Dogecoin', symbol: 'DOGE', nobitex: 'doge' },

@@ -546,3 +546,6 @@ select.input { appearance: auto; }
 .time-cell:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .check.is-strong { color: var(--ink); font-size: 15px; min-height: 40px; cursor: pointer; }
 .fee-field > .field { margin-top: 8px; }
+
+.fail-list { margin: 4px 0 0; padding-inline-start: 18px; }
+.fail-list code { font-size: 12px; }

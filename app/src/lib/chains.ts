@@ -13,8 +13,11 @@ export const NETWORKS: { id: Network; fa: string; en: string; hint: string }[] =
   { id: 'btc', fa: 'بیت‌کوین', en: 'Bitcoin', hint: 'bc1… / 1… / 3…' },
 ];
 
+/** Removes spaces, line breaks and invisible characters that wallet apps sometimes copy along with an address. */
+export const cleanAddress = (s: string) => s.replace(/[\s\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '');
+
 export function detectNetwork(address: string): Network | null {
-  const a = address.trim();
+  const a = cleanAddress(address);
   if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a)) return 'tron';
   if (/^0x[0-9a-fA-F]{40}$/.test(a)) return 'evm';
   if (/^(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/.test(a)) return 'btc';
@@ -22,10 +25,47 @@ export function detectNetwork(address: string): Network | null {
   return null;
 }
 
+/**
+ * The free public services limit how fast one user may ask (Toncenter: about 1 request a second without
+ * a key; TronGrid: a few a second). Asking for several addresses at once gave "HTTP 429 Too Many Requests".
+ * So calls to the same service wait their turn with a gap, and a 429 / 5xx answer is retried with a pause.
+ */
+const GAP_MS: Record<string, number> = { toncenter: 1100, trongrid: 400, eth: 150, bsc: 150, mempool: 250 };
+const lastCall = new Map<string, Promise<void>>();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function inTurn(service: string): Promise<void> {
+  const prev = lastCall.get(service) ?? Promise.resolve();
+  let release!: () => void;
+  const mine = new Promise<void>((r) => (release = r));
+  lastCall.set(service, prev.then(() => mine));
+  await prev;
+  setTimeout(release, GAP_MS[service] ?? 200);
+}
+
+export class ReadError extends Error {
+  constructor(public kind: 'busy' | 'invalid' | 'offline' | 'other', detail: string) {
+    super(detail);
+  }
+}
+
 const getJson = async (url: string, init?: RequestInit) => {
-  const r = await fetch(url, init);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.json();
+  const service = url.split('/')[2] ?? 'other';
+  for (let attempt = 0; ; attempt++) {
+    await inTurn(service);
+    let r: Response;
+    try {
+      r = await fetch(url, init);
+    } catch (e) {
+      if (attempt < 2) { await sleep(1500 * (attempt + 1)); continue; }
+      throw new ReadError('offline', e instanceof Error ? e.message : String(e));
+    }
+    if (r.ok) return r.json();
+    if ((r.status === 429 || r.status >= 500) && attempt < 3) { await sleep(1500 * (attempt + 1)); continue; }
+    if (r.status === 429) throw new ReadError('busy', 'HTTP 429');
+    if (r.status === 400 || r.status === 422) throw new ReadError('invalid', `HTTP ${r.status}`);
+    throw new ReadError('other', `HTTP ${r.status}`);
+  }
 };
 
 // ----- TRON -----
@@ -142,18 +182,30 @@ const READERS: Record<Network, (a: string) => Promise<ChainItem[]>> = {
   btc: readBtc,
 };
 
-/** Reads every address; one failing address does not stop the others. */
-export async function readAddresses(list: { network: Network; address: string }[]) {
+export interface ReadFailure {
+  network: Network;
+  address: string;
+  kind: ReadError['kind'];
+}
+
+/**
+ * Reads every address; one failing address does not stop the others.
+ * If an address fails, its balances from the last good read (`previous`) are kept, so totals don't drop.
+ */
+export async function readAddresses(list: { network: Network; address: string }[], previous: ChainItem[] = []) {
   const items: ChainItem[] = [];
-  const errors: string[] = [];
+  const failures: ReadFailure[] = [];
   await Promise.all(
     list.map(async ({ network, address }) => {
+      const a = cleanAddress(address);
       try {
-        items.push(...(await READERS[network](address.trim())));
+        const got = await READERS[network](a);
+        items.push(...got.map((i) => ({ ...i, address: a })));
       } catch (e) {
-        errors.push(`${network}: ${e instanceof Error ? e.message : String(e)}`);
+        failures.push({ network, address: a, kind: e instanceof ReadError ? e.kind : 'other' });
+        items.push(...previous.filter((i) => i.address === a));
       }
     }),
   );
-  return { items: items.filter((i) => i.amount > 0 || ['trx', 'ton', 'eth', 'bnb', 'btc'].includes(i.asset)), errors };
+  return { items: items.filter((i) => i.amount > 0 || ['trx', 'ton', 'eth', 'bnb', 'btc'].includes(i.asset)), failures };
 }
