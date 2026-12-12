@@ -4,7 +4,8 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- (nothing)
+- [Ali, 2026-12-12] People entries: only two operations (pay / receive) instead of four.
+- [Ali, 2026-12-12] Neo-banks (Blu, Vipad, …): recognise their cards apart from the mother bank's.
 
 ## Waiting for test
 - [Ali, 2026-12-11] Part 2: reports and budgets — Ali to test.
