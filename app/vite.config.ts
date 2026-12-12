@@ -26,6 +26,7 @@ export default defineConfig({
       '/ext/eth': ext('https://ethereum-rpc.publicnode.com', 'eth'),
       '/ext/bsc': ext('https://bsc-rpc.publicnode.com', 'bsc'),
       '/ext/mempool': ext('https://mempool.space', 'mempool'),
+      '/ext/blockstream': ext('https://blockstream.info', 'blockstream'),
     },
   },
 });

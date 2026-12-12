@@ -4,10 +4,10 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-12] Bitcoin xpub / ypub / zpub (SafePal account keys): read all addresses of the account.
+- (nothing)
 
 ## Waiting for test
-- [Ali, 2026-12-12] Bitcoin addresses (all 4 SafePal types, payment links, capitals) — waiting for Ali's screenshot if it still fails.
+- [Ali, 2026-12-12] Bitcoin account keys from SafePal (xpub/ypub/zpub) — Ali to test after restarting Start-Test.bat.
 - [Ali, 2026-12-12] Digital wallet fix (Nobitex prices, SafePal address reading) — Ali to test after restarting Start-Test.bat.
 - [Ali, 2026-12-12] People: two operations (Pay / Receive) — Ali to test.
 - [Ali, 2026-12-12] Neo-bank cards (Blu, Wepod detected; Bankino, Tobank, Omid, Abank, Banket, Baran

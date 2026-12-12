@@ -1,4 +1,5 @@
 import type { ChainItem, Network } from './db';
+import { deriveAddress, isXpub, parseXpub, TYPES_FOR, type XpubKind } from './btcxpub';
 
 /**
  * Read-only balance readers for public blockchain addresses.
@@ -10,7 +11,7 @@ export const NETWORKS: { id: Network; fa: string; en: string; hint: string }[] =
   { id: 'tron', fa: 'ترون (TRC20)', en: 'TRON (TRC20)', hint: 'T…' },
   { id: 'ton', fa: 'تون', en: 'TON', hint: 'UQ… / EQ…' },
   { id: 'evm', fa: 'اتریوم و بایننس اسمارت چین', en: 'Ethereum + BSC', hint: '0x…' },
-  { id: 'btc', fa: 'بیت‌کوین', en: 'Bitcoin', hint: 'bc1… / 1… / 3…' },
+  { id: 'btc', fa: 'بیت‌کوین', en: 'Bitcoin', hint: 'bc1… / 1… / 3… / xpub…' },
 ];
 
 /**
@@ -31,7 +32,7 @@ export function detectNetwork(address: string): Network | null {
   const a = cleanAddress(address);
   if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a)) return 'tron';
   if (/^0x[0-9a-fA-F]{40}$/.test(a)) return 'evm';
-  if (/^(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/.test(a)) return 'btc';
+  if (/^(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/.test(a) || isXpub(a)) return 'btc';
   if (/^(EQ|UQ|kQ|0Q)[A-Za-z0-9_-]{46}$/.test(a) || /^-?\d:[0-9a-fA-F]{64}$/.test(a)) return 'ton';
   return null;
 }
@@ -41,7 +42,7 @@ export function detectNetwork(address: string): Network | null {
  * a key; TronGrid: a few a second). Asking for several addresses at once gave "HTTP 429 Too Many Requests".
  * So calls to the same service wait their turn with a gap, and a 429 / 5xx answer is retried with a pause.
  */
-const GAP_MS: Record<string, number> = { toncenter: 1100, trongrid: 400, eth: 150, bsc: 150, mempool: 250 };
+const GAP_MS: Record<string, number> = { toncenter: 1100, trongrid: 400, eth: 150, bsc: 150, mempool: 120, blockstream: 120 };
 const lastCall = new Map<string, Promise<void>>();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -176,13 +177,50 @@ async function readEvm(address: string): Promise<ChainItem[]> {
 }
 
 // ----- Bitcoin -----
+interface EsploraAddr {
+  chain_stats?: { funded_txo_sum: number; spent_txo_sum: number; tx_count: number };
+  mempool_stats?: { funded_txo_sum: number; spent_txo_sum: number; tx_count: number };
+}
+const satsOf = (j: EsploraAddr) =>
+  (j?.chain_stats?.funded_txo_sum ?? 0) - (j?.chain_stats?.spent_txo_sum ?? 0) + (j?.mempool_stats?.funded_txo_sum ?? 0) - (j?.mempool_stats?.spent_txo_sum ?? 0);
+const usedOf = (j: EsploraAddr) => (j?.chain_stats?.tx_count ?? 0) + (j?.mempool_stats?.tx_count ?? 0) > 0;
+
+// mempool.space and blockstream.info answer the same questions; spreading calls over both halves the wait.
+let esploraTurn = 0;
+const esplora = (address: string) =>
+  getJson(`/ext/${esploraTurn++ % 2 ? 'blockstream' : 'mempool'}/api/address/${address}`) as Promise<EsploraAddr>;
+
 async function readBtc(address: string): Promise<ChainItem[]> {
-  const j = await getJson(`/ext/mempool/api/address/${address}`);
-  const sats =
-    (j?.chain_stats?.funded_txo_sum ?? 0) -
-    (j?.chain_stats?.spent_txo_sum ?? 0) +
-    (j?.mempool_stats?.funded_txo_sum ?? 0) -
-    (j?.mempool_stats?.spent_txo_sum ?? 0);
+  if (isXpub(address)) return readBtcAccount(address);
+  return [{ network: 'Bitcoin', asset: 'btc', amount: satsOf(await esplora(address)) / 1e8 }];
+}
+
+/**
+ * An account key (xpub/ypub/zpub) stands for many addresses. Like wallet apps do, the app walks the
+ * receiving addresses until 20 unused ones in a row, and the change addresses until 10 in a row.
+ */
+const GAP = { 0: 20, 1: 10 } as const;
+const BATCH = 10;
+const MAX_PER_CHAIN = 400;
+
+async function readBtcAccount(key: string): Promise<ChainItem[]> {
+  const hd = parseXpub(key);
+  let sats = 0;
+  for (const type of TYPES_FOR[key.slice(0, 4) as XpubKind]) {
+    for (const chain of [0, 1] as const) {
+      let unused = 0;
+      for (let i = 0; unused < GAP[chain] && i < MAX_PER_CHAIN; i += BATCH) {
+        const addrs = Array.from({ length: BATCH }, (_, k) => deriveAddress(hd, type, chain, i + k));
+        const results = await Promise.all(addrs.map(esplora));
+        for (const r of results) {
+          if (usedOf(r)) {
+            unused = 0;
+            sats += satsOf(r);
+          } else unused++;
+        }
+      }
+    }
+  }
   return [{ network: 'Bitcoin', asset: 'btc', amount: sats / 1e8 }];
 }
 

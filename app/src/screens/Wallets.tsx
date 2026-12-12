@@ -9,6 +9,7 @@ import { BANKS, bankByCard, bankByCode, bankFamily, defaultBankName } from '../d
 import { cleanCard, cleanSheba, groupCard, luhnOk, maskCard, shebaOk } from '../lib/card';
 import { accountTotals, statement, walletBalances } from '../lib/ledger';
 import { readAddresses, detectNetwork, cleanAddress, NETWORKS } from '../lib/chains';
+import { isXpub, type XpubKind } from '../lib/btcxpub';
 import { db, newId, type Entry, type Network, type Wallet, type WalletType } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { formatAmount, fromRials, parseDecimal, toRials, digitsOnly, localDigits } from '../lib/money';
@@ -413,8 +414,11 @@ function DigitalWallet({ w }: { w: Wallet }) {
           <ul className="addr-list">
             {w.addresses.map((a) => (
               <li key={a.id}>
-                <span className="addr-net">{NETWORKS.find((n) => n.id === a.network)?.[lang === 'fa' ? 'fa' : 'en']}</span>
-                <code className="addr">{a.address}</code>
+                <span className="addr-net">
+                  {NETWORKS.find((n) => n.id === a.network)?.[lang === 'fa' ? 'fa' : 'en']}
+                  {isXpub(a.address) && <> · {t(`wallets.xpub.${a.address.slice(0, 4) as XpubKind}`)}</>}
+                </span>
+                <code className="addr">{isXpub(a.address) ? `${a.address.slice(0, 10)}…${a.address.slice(-6)}` : a.address}</code>
                 <button type="button" className="icon-btn is-quiet" onClick={() => removeAddress(a.id)} aria-label={t('delete')} title={t('delete')}><Trash2 size={16} /></button>
               </li>
             ))}
@@ -456,6 +460,7 @@ function AddressSheet({ open, onClose, onAdd }: { open: boolean; onClose: () => 
         <input data-autofocus className="input addr-input" dir="ltr" value={address} placeholder={t('wallets.addressPh')} onChange={(e) => setAddress(e.target.value)} />
       </label>
       {clean && !detected && <p className="hint is-warn">{t('wallets.addrUnknown')}</p>}
+      {isXpub(clean) && <p className="hint">{t(`wallets.xpub.${clean.slice(0, 4) as XpubKind}`)}. {t('wallets.xpubNote')}</p>}
       {clean && detected && mismatch && <p className="hint is-warn">{t('wallets.addrMismatch')}</p>}
       <div className="field">
         <span className="field-label">{t('wallets.network')}</span>

@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-12 · Ali · 0.3.4 — Bitcoin account keys (xpub / ypub / zpub)
+- SafePal shows Bitcoin **account keys**, not single addresses: `xpub…` (Legacy, and also its Taproot
+  account), `ypub…` (SegWit), `zpub…` (Native SegWit). They are now accepted as Bitcoin entries.
+- `lib/btcxpub.ts` (new; packages `@scure/bip32`, `@scure/btc-signer`) derives the account's addresses;
+  verified against the official BIP44/49/84/86 test vectors. `readBtcAccount` in `chains.ts` walks
+  receiving addresses until 20 unused in a row and change addresses until 10, and adds up balances.
+  `xpub` is scanned as both Legacy and Taproot.
+- Calls are spread over mempool.space and blockstream.info (new proxy `/ext/blockstream` in
+  `vite.config.ts` — restart Start-Test.bat). An empty account takes ~60 calls (~4 s per address type).
+- The wallet screen labels these keys ("Native SegWit account key") and explains that a key like this
+  can't move money but reveals the account's history.
+
 ## 2026-12-12 · Ali · 0.3.3 — Bitcoin addresses: more ways of pasting
 - Checked on Ali's laptop: all four Bitcoin address types SafePal gives (Legacy `1…`, SegWit `3…`,
   Native SegWit `bc1q…`, Taproot `bc1p…`) are recognised and read (mempool.space).
