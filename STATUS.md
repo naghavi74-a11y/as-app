@@ -4,7 +4,7 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- (nothing)
+- [Ali, 2026-12-12] Digital wallet fix: Nobitex prices (new API address, invalid symbols) and address reading (rate limits).
 
 ## Waiting for test
 - [Ali, 2026-12-12] People: two operations (Pay / Receive) — Ali to test.
