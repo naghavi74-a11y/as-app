@@ -1,0 +1,13 @@
+# Downloaded and built files (recreated by Start-Test.bat / npm)
+node_modules/
+dist/
+*.log
+
+# Personal or machine files
+.env
+.env.*
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

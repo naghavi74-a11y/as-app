@@ -1,0 +1,22 @@
+# Who is working on what
+
+Claim a task here **before** starting it, and push straight away (see `CLAUDE.md`).
+Format: `- [Name, date] task — short note`
+
+## In progress
+- (nothing)
+
+## Waiting for test
+- [Ali, 2026-12-11] Part 2: reports and budgets — Ali to test.
+- [Ali, 2026-12-11] Date and time on every entry (with carry-over) and a bank fee on every entry — Ali to test.
+
+## Next up (not claimed)
+- Part 3 "What's due": recurring items, instalments, cheques, reminders. Questions for Ali are open:
+  1. Recurring items: record automatically on the due date, or remind and wait for a confirm?
+  2. Instalments: a loan as total + number of instalments, tick each one paid, show what's left?
+  3. Cheques: track issued and received (Sayad number, due date, status waiting/cashed/bounced)?
+  4. Reminders: how many days before? (in-app only until the Android app in Part 4)
+
+## Done
+- Part 0 skeleton and look · Part 1 record money · Part 1b cards, combined entries, people ledgers ·
+  bank logos.

@@ -1,0 +1,59 @@
+# A&S — Roadmap and decisions
+
+Full roadmap (long version) is a doc in Ali's Claude project; this file is the shared summary.
+Working name: A&S. Mascot (placeholder): Coin (سکه), a smiling gold coin.
+
+## How we build it (agreed Dec 2026)
+Vibe coding, part by part. Each part loops: Claude asks what it needs → builds → automatic checks → short test list → Ali tests on laptop and phone → feedback → fixes → repeat until Ali approves.
+
+| Part | Scope | Status |
+|---|---|---|
+| 0 Skeleton and look | RTL Persian, Vazirmatn, nav, Coin mascot, settings | Done |
+| 1 Record money | Wallets, transactions, categories, digital wallets; 1b: card detection, time, combined transactions, double-entry people ledgers; bank logos from Ali | Built; Ali testing |
+| 2 Where it went | Reports, charts, budgets | Built 2026-12-11, waiting for Ali's test |
+| 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Next |
+| 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | |
+| 5 Safe and tidy | PIN/fingerprint, hide amounts, backup, Excel/PDF, onboarding | |
+| 6 Account and sync | Mobile OTP login, server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs | |
+| 7 Fun layer | Mascot reactions, streaks, badges, goals | |
+| 8 Ready for users | Security check, beta, store pages, release | |
+
+## Ali's design rules (standing)
+- Every expense / withdrawal / debt increase is RED everywhere. Income and money owed to you green; transfers neutral/purple.
+- Design style: minimalism (flat surfaces, hairline borders, one accent). Other styles' components may be added in some cases.
+
+## Decisions so far
+- Default wallet: only Cash. Bank accounts: 16-digit card number MANDATORY (Luhn-checked), bank auto-detected from the first 6 digits (BIN table in data/banks.ts); account number and Sheba optional. Card numbers stored only on device, shown masked with show/copy.
+- Bank logos: Ali supplied official logo files (33 used, in public/banks/<code>.svg). Banks without a file show a coloured badge with the short name. Sepah's merged banks (Ansar, Ghavamin, Hekmat, Kosar, Mehr Eghtesad) kept as separate entries so old cards are still recognised.
+- Digital wallet: read public addresses (TRON, TON, Ethereum + BSC, Bitcoin; more chains later) + manual holdings; value in Toman/Rial or USDT; prices from nobitex.ir with manual override.
+- Categories: Iranian tree (24 expense / 8 income mains, ~150 subs), add/rename/hide at any level.
+- Amount input: "thousand" / "million" buttons, amount in words. Optional time on every entry.
+- Double-entry ledger (Ali asked): every entry = lines with debit/credit on accounts w:<wallet>, p:<person>, c:<category>; always balanced. Data migrated automatically from Part 1 (Dexie v2 upgrade, tested).
+- Combined transaction: many sources (account/person/income) → many destinations (account/person/expense); saves only when totals are equal. A "to person" row can carry a purchase category (records bill + payment, person balance nets to zero).
+- People ledgers: person/shop with role (customer/supplier/friend-family). Four operations: they owe me (lent money or sold on credit), I owe them (borrowed or bought on credit), they paid me, I paid them. Statement with debit/credit/running balance; totals receivable/payable on Home.
+- Transfer fees count as an expense (bankfees.transfer).
+
+## Part 2 decisions (2026-12-11)
+- Month = Jalali calendar month. Report periods: month, year (Jalali), custom range.
+- Reports (Ali chose all, plus what other Iranian apps offer): summary tiles (income, expense, saved + savings rate, average daily spending) compared with the previous period (a month still running is compared with the same number of days of last month); where money went and where money came from (ranked bars with share and change; tap a category for sub-categories, 12-month trend and its transactions); month by month (12 months); daily spending with average line; top expenses; by account (in/out per wallet); net worth over time (cash + bank + people; digital wallets left out for now); debts summary.
+- Budgets: overall monthly limit and per-category limits (Jalali month). Over a limit → red bar, red warning message when saving the entry that crosses it, alert card on Home. Budgets stored in Dexie v3.
+- Charts: income green / expense red (colour-blind checked in light and dark), with legend, tooltips and a table view.
+
+## Corrections 2026-12-11 (v0.3.1)
+- Every entry (expense, income, transfer, people, combined) has an adjustable date AND time, shown right under the amount. Default = the moment of saving. If the user saves 2 entries in a row with another date/time, the next new entry starts at the previous entry's date and time (note shown + "back to now" link). This carry-over ends when an entry is saved at "now", or after 1 hour without saving.
+- Picker: date = Today / Yesterday / 2 days ago chips + Jalali calendar; time = tap an hour (00–23 grid), tap minutes (5-minute steps), "Now" button.
+- Every entry has a "Bank fee" tick box; when ticked, the fee amount is entered and taken from the same account (combined entries: pick which account, default the first source). Fees are recorded as the expense "Bank fees › Transfer fees" and shown under the amount in red in the lists.
+
+## Technology
+- React 19 + TypeScript 5.9 + Vite 7 web app (PWA). lucide-react icons. Dexie (IndexedDB) offline database. Sheets render via portal.
+- Money stored as integer rials. Dates Gregorian ISO, shown Jalali (verified 2015–2045).
+- External calls via /ext/<service> (Vite dev proxy now, Iranian server later).
+
+## Test environment
+- Each person clones this repo with GitHub Desktop and runs `Start-Test.bat` (installs packages, starts the
+  app, prints the phone address). Phone on the same Wi-Fi uses the "Network" address.
+- Data is per device/browser until Part 6 (sync).
+- Claude builds and tests (type-check, build, Playwright incl. old-data upgrades), then pushes to GitHub.
+
+## Ali's own tasks later (legal/accounts)
+Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad, trademark, lawyer review, keep Android signing key in 2 safe places.

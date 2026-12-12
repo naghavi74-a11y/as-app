@@ -1,0 +1,41 @@
+# Changelog
+
+Newest first. Each entry: date · who · version — what changed, and notes for the other side.
+
+## 2026-12-12 · Ali · 0.3.1 — Moved to GitHub
+- The project now lives on GitHub. Read `CLAUDE.md` (working rules), `STATUS.md` (who does what),
+  `docs/ROADMAP.md` (plan and decisions).
+
+## 2026-12-11 · Ali · 0.3.1 — Date and time, bank fee on every entry
+- Every entry (expense, income, transfer, people, combined) has an adjustable date and time, right
+  under the amount. Default is the moment of saving. After 2 entries in a row saved with another
+  date/time, new entries start at the previous entry's date and time (note + "back to now" link);
+  this ends when an entry is saved at "now" or after 1 hour without saving. Logic: `lib/when.ts`;
+  UI: `components/When.tsx` (date chips + Jalali calendar, hour/minute grid).
+- "Bank fee" tick box on every entry. The fee is taken from the same account (combined entries: an
+  account picked by the user, default the first source) and recorded as the expense
+  `bankfees.transfer`. Data: `meta.fee` on simple and person entries; `meta.fee` + `meta.feeWalletId`
+  on combined entries. `entryFee()` in `ledger.ts`.
+
+## 2026-12-11 · Ali · 0.3.0 — Part 2: reports and budgets
+- Reports screen: Jalali month / year / custom range; summary tiles compared with the previous period
+  (a running month vs the same days of last month); where money went / came from with category
+  drill-down; month by month; daily spending; top expenses; per-account flows; net worth over time
+  (digital wallets left out for now); debts summary. Charts in `components/Charts.tsx`, maths in
+  `lib/reports.ts`.
+- Budgets: overall monthly limit + per-category limits. Over a limit: red bar, red warning when saving,
+  alert card on Home. Dexie **v3** adds the `budgets` table.
+
+## 2026-12-10 · Ali · 0.2.x — Bank logos
+- Official bank logo files from Ali in `app/public/banks/` (33 banks). Banks merged into Sepah kept
+  as separate entries so old cards are still recognised.
+
+## 2026-12-10 · Ali · 0.2.0 — Part 1b
+- 16-digit card number is mandatory and the bank is detected from it; account number and Sheba
+  optional. Optional time on entries. Combined transactions (many sources → many destinations,
+  totals must match). Double-entry ledger with people (customers/suppliers) and statements.
+  Dexie **v2** moves old transactions into `entries` automatically.
+
+## 2026-12-09 · Ali · 0.1.0 — Part 0 and Part 1
+- Persian RTL skeleton, navigation, coin mascot, settings. Wallets (cash, banks, digital wallets with
+  public-address reading and Nobitex prices), expense/income/transfer, Iranian category tree.

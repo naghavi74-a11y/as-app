@@ -1,0 +1,67 @@
+# A&S — rules for any Claude working on this repo
+
+Two people build this app, **Ali** and his friend, each with their own Claude account.
+Neither of them writes code: Claude does the coding, the git work and the checks, and gives them
+short step-by-step lists for anything they must do themselves (testing, accounts, settings).
+
+## Before you start any work (every session)
+1. Get the latest code: `git pull`.
+2. Read `STATUS.md` (who is working on what right now) and the top of `CHANGELOG.md` (what changed last).
+   Also look at `git log --oneline -15`.
+3. If the task you were asked for is already claimed by the other person in `STATUS.md`, stop and tell
+   your user before doing anything.
+4. Claim your task: add it under "In progress" in `STATUS.md` with the person's name and the date,
+   commit ("Claim: …") and push straight away, so the other side sees it.
+
+## While working
+- Work on `main` with small commits. Each commit message says in plain words what changed.
+- `git pull --rebase` before every push. Never force-push. If there is a conflict, keep both people's
+  work and explain to your user what you merged.
+- Before every commit run `cd app && npm run build` (type-check + build). Do not push a broken build.
+- Test in a browser when you can (Playwright), including old data: the app must open existing data.
+
+## When a piece of work is finished
+1. Add an entry at the top of `CHANGELOG.md`: date, who (Ali / friend), version, what changed for the
+   user, and anything the other side must know (new data fields, new files, changed rules).
+2. Move the task in `STATUS.md` from "In progress" to "Waiting for test" (or "Done" once approved).
+3. Update `docs/ROADMAP.md` if a decision was made or a part's status changed.
+4. Bump the version string `more.version` in `app/src/lib/i18n.ts` (both languages).
+5. Commit and push. Then tell your user: open GitHub Desktop → **Fetch origin** → **Pull origin**,
+   then run `Start-Test.bat` again.
+
+## The app in short
+- Personal accounting app for young Iranians. Persian (RTL) by default, English too. Money shown in
+  Toman by default (Rial optional). Jalali calendar everywhere.
+- Web app first (React 19 + TypeScript + Vite 7, PWA); Android/iOS/Windows later from the same code
+  (Capacitor). Offline-first: data lives on the device in IndexedDB (Dexie). Sync comes in Part 6.
+- Full plan, decisions and part status: `docs/ROADMAP.md`. History: `CHANGELOG.md`.
+
+## Folder layout
+- `Start-Test.bat` — the test environment on Windows: installs packages, starts the app, prints the
+  phone address. Users run this; keep it working.
+- `app/src/lib/` — logic: `db.ts` (data types, Dexie schema), `ledger.ts` (double-entry), `store.ts`
+  (hooks and saves), `reports.ts`, `jalali.ts`, `money.ts`, `when.ts`, `prices.ts` (Nobitex),
+  `chains.ts` (blockchain readers), `card.ts`, `i18n.ts` (all texts, fa + en), `settings.tsx`.
+- `app/src/data/` — category tree, Iranian banks (BIN → bank, logos), crypto/currency list.
+- `app/src/components/` — shared UI (sheets, inputs, charts, date/time, fee field).
+- `app/src/screens/` — the screens. `app/public/banks/` — bank logos (official files from Ali).
+
+## Rules that must not be broken
+- **Every expense / withdrawal / debt increase is RED everywhere.** Income and money owed to you green,
+  transfers neutral/purple.
+- **Minimalist design** (flat surfaces, hairline borders, one accent). Other styles only where asked.
+- **Money is stored as integer rials.** Convert only for display/input (`money.ts`).
+- **Dates are stored as Gregorian `YYYY-MM-DD` and shown as Jalali** (`jalali.ts`, tested 2015–2045).
+  Every entry has a time `HH:MM`.
+- **Double-entry:** every entry has `lines` (debit/credit on `w:<wallet>`, `p:<person>`, `c:<category>`)
+  that must balance. Lines are always made from `entry.meta` by `linesFor()`.
+- **Never lose users' data.** A schema change means a new Dexie version with an upgrade function,
+  tested on data from the previous version.
+- All user-facing text goes in `i18n.ts`, in both Persian and English.
+- Card numbers stay on the device and are shown masked. Never ask for wallet private keys or
+  recovery phrases.
+
+## Commands (inside `app/`)
+- `npm install` — packages · `npm run dev` — local server · `npm run check` — type-check ·
+  `npm run build` — type-check + production build.
+- External price/blockchain APIs go through `/ext/<service>` (Vite proxy in `vite.config.ts`).
