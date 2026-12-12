@@ -13,8 +13,19 @@ export const NETWORKS: { id: Network; fa: string; en: string; hint: string }[] =
   { id: 'btc', fa: 'بیت‌کوین', en: 'Bitcoin', hint: 'bc1… / 1… / 3…' },
 ];
 
-/** Removes spaces, line breaks and invisible characters that wallet apps sometimes copy along with an address. */
-export const cleanAddress = (s: string) => s.replace(/[\s\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '');
+/**
+ * Turns whatever a wallet app copied into a bare address:
+ * - removes spaces, line breaks and invisible characters;
+ * - removes a payment-link wrapper ("bitcoin:ADDRESS?amount=…", "ethereum:0x…@56", "ton://transfer/ADDRESS");
+ * - Bitcoin bech32 addresses (bc1…) may be written in CAPITALS (QR codes do this): they become lower case.
+ */
+export function cleanAddress(raw: string): string {
+  let a = raw.replace(/[\s\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '');
+  a = a.replace(/^ton:\/\/transfer\//i, '').replace(/^[a-z]+:(\/\/)?/i, '');
+  a = a.split(/[?#]/)[0].split('@')[0];
+  if (/^bc1/i.test(a) && (a === a.toUpperCase() || a === a.toLowerCase())) a = a.toLowerCase();
+  return a;
+}
 
 export function detectNetwork(address: string): Network | null {
   const a = cleanAddress(address);

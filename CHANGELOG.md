@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-12 · Ali · 0.3.3 — Bitcoin addresses: more ways of pasting
+- Checked on Ali's laptop: all four Bitcoin address types SafePal gives (Legacy `1…`, SegWit `3…`,
+  Native SegWit `bc1q…`, Taproot `bc1p…`) are recognised and read (mempool.space).
+- `cleanAddress()` now also accepts payment links (`bitcoin:ADDR?amount=…`, `ethereum:0x…@56`,
+  `ton://transfer/ADDR`) and Bitcoin addresses in capitals (as in QR codes).
+
 ## 2026-12-12 · Ali · 0.3.3 — Digital wallet fix (prices and address reading)
 Found by testing on Ali's laptop (Iranian network) through the running test server:
 - **Prices:** `api.nobitex.ir` no longer answers from Iranian networks; `apiv2.nobitex.ir` does. The proxy
