@@ -4,7 +4,7 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- (nothing)
+- [Ali, 2026-12-12] Bitcoin xpub / ypub / zpub (SafePal account keys): read all addresses of the account.
 
 ## Waiting for test
 - [Ali, 2026-12-12] Bitcoin addresses (all 4 SafePal types, payment links, capitals) — waiting for Ali's screenshot if it still fails.
