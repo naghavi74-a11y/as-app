@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { ChevronDown, Eye, EyeOff, Pencil, Plus } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon';
 import { IconChooser } from '../components/Inputs';
 import { PromptSheet, Segmented, SubScreen, useToast } from '../components/ui';
+import { TRANSFER_FEE_CATEGORY } from '../data/categories';
 import type { Category } from '../lib/db';
 import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
-import { addCategory, catName, childrenOf, renameCategory, setCategoryHidden, useCategories } from '../lib/store';
+import { addCategory, catName, childrenOf, deleteCategory, renameCategory, restoreCategories, setCategoryHidden, setCategoryIcon, subtreeIds, useCategories, useUsedCategoryIds } from '../lib/store';
 
-type Dialog = { mode: 'add'; parent: Category | null } | { mode: 'rename'; cat: Category } | null;
+type Dialog = { mode: 'add'; parent: Category | null } | { mode: 'edit'; cat: Category } | null;
 
 export function CategoriesScreen({ onBack }: { onBack: () => void }) {
   const { t, lang } = useSettings();
@@ -19,6 +20,23 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
   const [showHidden, setShowHidden] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [icon, setIcon] = useState('Tag');
+  const used = useUsedCategoryIds();
+  /** Why a category can't be deleted (it, or a sub-category, has entries; or the app needs it), or null. */
+  const blockReason = (c: Category) => {
+    const ids = subtreeIds(cats, c.id);
+    if (ids.includes(TRANSFER_FEE_CATEGORY)) return t('cats.cantDeleteSystem');
+    if (ids.some((id) => used.has(id))) return t('cats.cantDeleteUsed');
+    return null;
+  };
+  const remove = async (c: Category) => {
+    const subs = subtreeIds(cats, c.id).length - 1;
+    const removed = await deleteCategory(c.id);
+    setDialog(null);
+    toast({
+      text: subs ? t('cats.deletedWithSubs').replace('{n}', formatNumber(subs, lang)) : t('cats.deleted'),
+      action: { label: t('undo'), run: () => restoreCategories(removed) },
+    });
+  };
 
   const toggle = (id: string) => {
     const next = new Set(open);
@@ -55,8 +73,8 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
                     </span>
                   )}
                 </button>
-                <button type="button" className="icon-btn is-quiet" onClick={() => setDialog({ mode: 'add', parent: c })} aria-label={t('cats.addSub')} title={t('cats.addSub')}><Plus size={16} /></button>
-                <button type="button" className="icon-btn is-quiet" onClick={() => setDialog({ mode: 'rename', cat: c })} aria-label={t('rename')} title={t('rename')}><Pencil size={16} /></button>
+                <button type="button" className="icon-btn is-quiet" onClick={() => { setIcon(c.icon || 'Tag'); setDialog({ mode: 'add', parent: c }); }} aria-label={t('cats.addSub')} title={t('cats.addSub')}><Plus size={16} /></button>
+                <button type="button" className="icon-btn is-quiet" onClick={() => { setIcon(c.icon || 'Tag'); setDialog({ mode: 'edit', cat: c }); }} aria-label={t('edit')} title={t('edit')}><Pencil size={16} /></button>
                 <button type="button" className="icon-btn is-quiet" onClick={() => hide(c)} aria-label={c.archived ? t('unhide') : t('hide')} title={c.archived ? t('unhide') : t('hide')}>
                   {c.archived ? <Eye size={16} /> : <EyeOff size={16} />}
                 </button>
@@ -100,23 +118,45 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
         title={dialog?.mode === 'add' ? (dialog.parent ? `${t('cats.addSub')} · ${catName(dialog.parent, lang)}` : t('cats.addMain')) : ''}
         label={t('cats.newName')}
         onClose={() => setDialog(null)}
-        extra={dialog?.mode === 'add' && !dialog.parent ? <IconChooser value={icon} onChange={setIcon} /> : null}
+        extra={dialog?.mode === 'add' ? <IconChooser value={icon} onChange={setIcon} /> : null}
         onSubmit={async (name) => {
           if (dialog?.mode !== 'add') return;
-          await addCategory(dialog.parent?.id ?? null, kind, name, dialog.parent ? undefined : icon);
+          await addCategory(dialog.parent?.id ?? null, kind, name, icon);
           if (dialog.parent) setOpen(new Set(open).add(dialog.parent.id));
           setDialog(null);
           toast(t('cats.added'));
         }}
       />
       <PromptSheet
-        open={dialog?.mode === 'rename'}
-        title={t('rename')}
+        open={dialog?.mode === 'edit'}
+        title={t('cats.edit')}
         label={t('cats.newName')}
-        initial={dialog?.mode === 'rename' ? catName(dialog.cat, lang) : ''}
+        initial={dialog?.mode === 'edit' ? catName(dialog.cat, lang) : ''}
         onClose={() => setDialog(null)}
+        extra={
+          dialog?.mode === 'edit' ? (
+            <>
+              <IconChooser value={icon} onChange={setIcon} />
+              <div className="cat-danger">
+                {blockReason(dialog.cat) ? (
+                  <p className="hint">{blockReason(dialog.cat)}</p>
+                ) : (
+                  <button type="button" className="btn-danger" onClick={() => remove(dialog.cat)}>
+                    <Trash2 size={16} />
+                    {subtreeIds(cats, dialog.cat.id).length > 1
+                      ? t('cats.deleteWithSubs').replace('{name}', catName(dialog.cat, lang)).replace('{n}', formatNumber(subtreeIds(cats, dialog.cat.id).length - 1, lang))
+                      : t('cats.delete').replace('{name}', catName(dialog.cat, lang))}
+                  </button>
+                )}
+              </div>
+            </>
+          ) : null
+        }
         onSubmit={async (name) => {
-          if (dialog?.mode === 'rename') await renameCategory(dialog.cat.id, name);
+          if (dialog?.mode !== 'edit') return;
+          // Renaming a built-in category keeps its id, so its entries and budgets stay linked.
+          if (name !== catName(dialog.cat, lang)) await renameCategory(dialog.cat.id, name);
+          if (icon !== dialog.cat.icon) await setCategoryIcon(dialog.cat.id, icon);
           setDialog(null);
         }}
       />

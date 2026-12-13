@@ -9,6 +9,7 @@ import {
   Shield, ShieldCheck, Shirt, ShoppingBag, ShoppingBasket, Smartphone, Sofa, Sparkles, SquareParking, Stamp,
   Stethoscope, Store, Tag, TestTube, Ticket, ToyBrick, Train, TrainFront, TrendingUp, Trophy, Truck, Users, Utensils,
   UtensilsCrossed, Watch, Wrench, Zap, type LucideIcon,
+  Apple, Bath, Book, Calendar, Camera, Cat, Cigarette, Dog, Droplets, Fish, Handshake, Heart, Hotel, Lightbulb, ShoppingCart, Sprout, Tv, Umbrella, Wallet, Wifi,
 } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -22,14 +23,12 @@ const ICONS: Record<string, LucideIcon> = {
   Shield, ShieldCheck, Shirt, ShoppingBag, ShoppingBasket, Smartphone, Sofa, Sparkles, SquareParking, Stamp,
   Stethoscope, Store, Tag, TestTube, Ticket, ToyBrick, Train, TrainFront, TrendingUp, Trophy, Truck, Users, Utensils,
   UtensilsCrossed, Watch, Wrench, Zap,
+  Apple, Bath, Book, Calendar, Camera, Cat, Cigarette, Dog, Droplets, Fish, Handshake, Heart, Hotel, Lightbulb, ShoppingCart, Sprout, Tv, Umbrella, Wallet, Wifi,
 };
 
-/** Icons offered when the user creates a new main category. */
-export const PICKABLE_ICONS = [
-  'Tag', 'Shapes', 'ShoppingBag', 'Utensils', 'Coffee', 'Car', 'House', 'Receipt', 'Smartphone', 'HeartPulse',
-  'Dumbbell', 'GraduationCap', 'Ticket', 'Plane', 'Gift', 'PawPrint', 'Baby', 'Briefcase', 'Laptop', 'Coins',
-  'PiggyBank', 'Gem', 'Music', 'Palette',
-];
+/** Icons offered when the user creates or edits a category (main or sub): every icon the app has. */
+const NOT_PICKABLE = new Set(['ArrowLeftRight', 'RotateCcw', 'CircleEllipsis']);
+export const PICKABLE_ICONS = Object.keys(ICONS).filter((n) => !NOT_PICKABLE.has(n));
 
 export function CatIcon({ name, size = 20 }: { name?: string; size?: number }) {
   const Icon = (name && ICONS[name]) || Tag;

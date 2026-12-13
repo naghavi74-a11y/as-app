@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-13 · Ali · 0.3.5 — Categories: delete unused, icons for sub-categories
+- Categories screen: the pencil now opens **Edit category** (name, icon, delete). A category can be
+  deleted only if neither it nor any sub-category is used by an entry; deleting removes its
+  sub-categories and their budgets, with **Undo**. Used categories show why, and can only be hidden
+  (eye button). The bank-fee category (`bankfees.transfer`) can never be deleted.
+  Store: `deleteCategory`, `restoreCategories`, `setCategoryIcon`, `subtreeIds`, `useUsedCategoryIds`.
+- An icon can be chosen for every new category, sub-categories included (in the Categories screen and
+  in the category picker of the entry form); it starts at the parent's icon. Icons of existing
+  categories can be changed. The chooser offers all ~120 icons (`PICKABLE_ICONS` = every icon in
+  `CatIcon.tsx`, 20 added).
+
 ## 2026-12-12 · Ali · 0.3.4 — Bitcoin account keys (xpub / ypub / zpub)
 - SafePal shows Bitcoin **account keys**, not single addresses: `xpub…` (Legacy, and also its Taproot
   account), `ypub…` (SegWit), `zpub…` (Native SegWit). They are now accepted as Bitcoin entries.

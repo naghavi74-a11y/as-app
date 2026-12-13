@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import type { Category, Person, Wallet } from '../lib/db';
 import {
@@ -309,7 +309,7 @@ export function CategoryPicker({
               {childrenOf(cats, c.id, kind).length > 0 && <span className="cat-more" aria-hidden="true">›</span>}
             </button>
           ))}
-          <button type="button" className="cat-tile is-add" onClick={() => setAdding(true)}>
+          <button type="button" className="cat-tile is-add" onClick={() => { setIcon(parent?.icon ?? 'Tag'); setAdding(true); }}>
             <span className="cat-icon">
               <Plus size={20} />
             </span>
@@ -322,9 +322,9 @@ export function CategoryPicker({
         title={parent ? `${t('cats.addSub')} · ${catName(parent, lang)}` : t('cats.addMain')}
         label={t('cats.newName')}
         onClose={() => setAdding(false)}
-        extra={!parent ? <IconChooser value={icon} onChange={setIcon} /> : null}
+        extra={<IconChooser value={icon} onChange={setIcon} />}
         onSubmit={async (name) => {
-          const id = await addCategory(parentId, kind, name, parent ? undefined : icon);
+          const id = await addCategory(parentId, kind, name, icon);
           setAdding(false);
           toast(t('cats.added'));
           onPick(id);
@@ -336,10 +336,17 @@ export function CategoryPicker({
 
 export function IconChooser({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { t } = useSettings();
+  const grid = useRef<HTMLDivElement>(null);
+  // The list is long: show the chosen icon when the chooser opens.
+  useEffect(() => {
+    const on = grid.current?.querySelector<HTMLElement>('.icon-choice.is-on');
+    if (on && grid.current) grid.current.scrollTop = on.offsetTop - grid.current.offsetTop - 60;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div className="field">
       <span className="field-label">{t('cats.icon')}</span>
-      <div className="icon-grid">
+      <div className="icon-grid" ref={grid}>
         {PICKABLE_ICONS.map((name) => (
           <button
             key={name}

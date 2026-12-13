@@ -151,6 +151,53 @@ export async function addCategory(parentId: string | null, kind: Category['kind'
 }
 
 export const renameCategory = (id: string, name: string) => db.categories.update(id, { name });
+export const setCategoryIcon = (id: string, icon: string) => db.categories.update(id, { icon });
+
+/** A category and everything under it. */
+export function subtreeIds(all: Category[], id: string): string[] {
+  const out = [id];
+  for (let i = 0; i < out.length; i++) for (const c of all) if (c.parentId === out[i]) out.push(c.id);
+  return out;
+}
+
+/** Ids of categories that appear in at least one entry (live). Such categories can only be hidden. */
+export function useUsedCategoryIds(): Set<string> {
+  return (
+    useLiveQuery(async () => {
+      const used = new Set<string>();
+      await db.entries.each((e) => {
+        for (const a of e.accts) if (a.startsWith('c:')) used.add(a.slice(2));
+      });
+      return used;
+    }) ?? new Set<string>()
+  );
+}
+
+/**
+ * Deletes a category with its sub-categories — only if none of them is used by an entry (checked again here).
+ * Their budgets go too. Returns what was removed, so it can be put back (undo).
+ */
+export async function deleteCategory(id: string) {
+  return db.transaction('rw', db.categories, db.entries, db.budgets, async () => {
+    const all = await db.categories.toArray();
+    const ids = subtreeIds(all, id);
+    if (ids.includes(TRANSFER_FEE_CATEGORY)) throw new Error('category needed by the app');
+    const inUse = await db.entries.where('accts').anyOf(ids.map((x) => 'c:' + x)).count();
+    if (inUse) throw new Error('category in use');
+    const cats = all.filter((c) => ids.includes(c.id));
+    const budgets = await db.budgets.bulkGet(ids.map((x) => 'c:' + x));
+    await db.categories.bulkDelete(ids);
+    await db.budgets.bulkDelete(ids.map((x) => 'c:' + x));
+    return { cats, budgets: budgets.filter((b): b is Budget => !!b) };
+  });
+}
+
+export async function restoreCategories(removed: { cats: Category[]; budgets: Budget[] }) {
+  await db.transaction('rw', db.categories, db.budgets, async () => {
+    await db.categories.bulkPut(removed.cats);
+    await db.budgets.bulkPut(removed.budgets);
+  });
+}
 export const setCategoryHidden = (id: string, archived: boolean) => db.categories.update(id, { archived });
 
 // ---------------- wallets ----------------
