@@ -559,3 +559,57 @@ select.input { appearance: auto; }
 }
 .btn-danger:hover { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .btn-danger:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+/* ---------- Digital wallet (0.4.0) ---------- */
+.dw-total .card-head { align-items: center; }
+.dw-live { display: inline-flex; align-items: center; gap: 6px; }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--mint); vertical-align: middle; animation: live-pulse 2s ease-in-out infinite; }
+@keyframes live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+.dw-change { font-size: 14px; font-weight: 600; margin: 2px 0 10px; unicode-bidi: plaintext; }
+.is-warn-text { color: var(--warn); }
+.asset-list { list-style: none; margin: 0; padding: 0; }
+.asset-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 10px 0; min-height: 60px; color: inherit; }
+.asset-list li:last-child .asset-row { border-bottom: 0; }
+.coin-mark { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--surface-2); color: var(--ink); font-size: 12px; font-weight: 800; direction: ltr; letter-spacing: -0.02em; }
+.coin-mark.is-long { font-size: 10px; }
+.asset-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.asset-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asset-main small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asset-value { display: grid; justify-items: end; text-align: end; gap: 2px; }
+.asset-value small { font-size: 12px; font-weight: 600; }
+.dw-others { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+.dw-others .link-btn { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); padding-inline: 0; }
+.asset-list.is-quiet .other-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.asset-list.is-quiet .other-row:last-child { border-bottom: 0; }
+.dw-add { margin-top: 14px; }
+.dw-note { display: flex; gap: 6px; align-items: flex-start; padding: 0 4px; }
+.dw-note svg { flex: none; margin-top: 2px; }
+.recog { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 10px 0; font-size: 14px; }
+.recog small { font-size: 13px; }
+.recog.is-ok { border-color: var(--mint); background: var(--mint-soft); }
+.recog.is-ok b { color: var(--ink); }
+.recog.is-warn { grid-template-columns: auto 1fr; align-items: start; border-color: var(--warn); color: var(--warn); }
+.recog.is-manual { background: var(--surface-2); }
+.recog.is-manual .chip { justify-self: start; }
+.recog.is-danger { grid-template-columns: auto 1fr; align-items: start; border-color: var(--red); background: var(--red-soft); color: var(--red); }
+.recog.is-danger b { font-size: 15px; }
+.recog .addr { flex: none; }
+.row-actions.is-tight { margin-top: 0; }
+.check-row { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; margin: 8px 0; }
+.check-row input { width: 20px; height: 20px; flex: none; margin-top: 1px; accent-color: var(--purple); }
+.dw-alt { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 10px 0 4px; }
+.dw-alt .link-btn { display: inline-flex; align-items: center; gap: 6px; padding-inline: 0; }
+.qr-box { display: grid; gap: 8px; justify-items: center; margin: 10px 0; }
+.qr-video { width: 100%; max-width: 320px; aspect-ratio: 1; object-fit: cover; border-radius: 14px; background: #000; }
+textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.coin-pick { display: flex; flex-wrap: wrap; gap: 6px; max-height: 196px; overflow-y: auto; margin-top: 8px; padding: 2px; }
+.coin-pick .chip small { color: var(--muted); font-weight: 400; }
+.price-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 0; border-block: 1px solid var(--line); margin: 10px 0; }
+.addr-full { display: flex; align-items: flex-start; gap: 6px; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
+.addr-full code { flex: 1; font-size: 13px; overflow-wrap: anywhere; direction: ltr; text-align: left; }
+.net-links { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.net-links li { font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+.net-links a { color: var(--purple); display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.chip.is-danger { color: var(--red); border-color: currentColor; }
+.confirm-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }

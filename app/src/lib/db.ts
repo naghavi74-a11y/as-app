@@ -1,14 +1,59 @@
 import Dexie, { type Table } from 'dexie';
 import { bankByCard, bankByCode, defaultBankName } from '../data/banks';
 import { EXPENSE_TREE, INCOME_TREE, TRANSFER_FEE_CATEGORY, type CatSeed } from '../data/categories';
+import { recognize } from './crypto/recognize';
+import { EVM_NETS } from './crypto/networks';
+import type { Bal, CustomToken } from './crypto/readers';
+import type { FailKind } from './crypto/net';
 
 export type WalletType = 'cash' | 'bank' | 'digital';
+/** Networks of the first digital-wallet version (before 0.4.0); kept to convert old data. */
 export type Network = 'tron' | 'ton' | 'evm' | 'btc';
 
+/** An amount typed by hand: any coin, fiat cash or gold. */
 export interface Holding {
   id: string;
+  /** Coin key (crypto/coins.ts) or fiat/gold key. */
   asset: string;
   amount: string;
+  /** Network, when known (e.g. a Monero address added by hand). */
+  net?: string;
+  /** The address it belongs to, or any note. */
+  note?: string;
+}
+
+/** An address, account key or name the app reads by itself. */
+export interface CryptoSource {
+  id: string;
+  /** The cleaned text: address, account key (xpub…) or name (vitalik.eth). */
+  value: string;
+  kind: 'address' | 'xpub' | 'name';
+  /** What it is (recognition key, e.g. "btc.nativeSegwit"); for the description. */
+  what: string;
+  /** Networks to check. */
+  nets: string[];
+  /** Network-specific form of the address. */
+  forNet?: Record<string, string>;
+  /** Extra detail from recognition (descriptor address type, XRP destination tag, Cosmos prefix). */
+  extra?: string;
+  /** For names: the address the name pointed to at the last read. */
+  resolved?: string;
+  label?: string;
+  addedAt: number;
+}
+
+/** The last reading of a digital wallet's addresses. */
+export interface CryptoCache {
+  /** Last reading (networks where the addresses live). */
+  at: number;
+  /** Last reading of every possible network. */
+  fullAt: number;
+  bals: (Bal & { src: string })[];
+  /** Per address: networks where it was found (has history or balance). */
+  live: Record<string, string[]>;
+  /** Per address: how many networks were checked at the last full reading. */
+  checked: Record<string, number>;
+  fails: { src: string; net: string; kind: FailKind }[];
 }
 
 export interface ChainItem {
@@ -37,6 +82,14 @@ export interface Wallet {
   archived: boolean;
   order: number;
   createdAt: number;
+  /** Addresses, account keys and names the app reads (digital wallets, 0.4.0+). */
+  sources?: CryptoSource[];
+  crypto?: CryptoCache;
+  /** Tokens the user added by contract. */
+  customTokens?: CustomToken[];
+  /** Token coin keys the user hid (spam). */
+  hiddenTokens?: string[];
+  /** Before 0.4.0. Converted to `sources` by the v5 upgrade. */
   addresses?: { id: string; network: Network; address: string }[];
   holdings?: Holding[];
   chainCache?: {
@@ -140,6 +193,10 @@ export interface Price {
   rials?: number;
   at?: number;
   manualRials?: number;
+  /** Change over the last 24 hours, in percent. */
+  change24?: number;
+  /** Where the price came from. */
+  src?: 'nobitex' | 'bitpin' | 'global' | 'service';
 }
 
 /** Part 1 transaction shape, kept only to convert old data. */
@@ -225,6 +282,41 @@ export class ASDatabase extends Dexie {
             w.name = defaultBankName(found, w.name === defaultBankName(mother, 'en') ? 'en' : 'fa');
           }
           w.bankCode = found.code;
+        });
+      });
+    // v5 (0.4.0): digital wallets keep "sources" (any address format, account key or name) instead of
+    // the four fixed networks. Old addresses are recognised again; old readings are dropped (read again).
+    this.version(5)
+      .stores({
+        wallets: 'id, type, order',
+        categories: 'id, parentId, kind, order',
+        txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+        entries: 'id, date, kind, *accts, createdAt',
+        people: 'id, name',
+        budgets: 'id',
+        prices: 'asset',
+      })
+      .upgrade(async (tx) => {
+        await tx.table('wallets').toCollection().modify((w: Wallet) => {
+          if (w.type !== 'digital') return;
+          const sources: CryptoSource[] = [...(w.sources ?? [])];
+          for (const a of w.addresses ?? []) {
+            const r = recognize(a.address);
+            const ok = r.kind === 'address' || r.kind === 'xpub' || r.kind === 'name';
+            const fallback: Record<Network, string[]> = { evm: EVM_NETS.map((n) => n.id), tron: ['tron'], ton: ['ton'], btc: ['btc'] };
+            sources.push({
+              id: a.id,
+              value: ok ? r.value : a.address,
+              kind: ok ? (r.kind as CryptoSource['kind']) : 'address',
+              what: ok ? r.what : a.network,
+              nets: ok ? r.nets : fallback[a.network],
+              forNet: r.forNet,
+              addedAt: Date.now(),
+            });
+          }
+          w.sources = sources;
+          delete w.addresses;
+          delete w.chainCache;
         });
       });
     this.on('populate', (tx) => {

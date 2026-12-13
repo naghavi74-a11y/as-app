@@ -4,12 +4,11 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-13] Digital wallet rebuild: every address format (all major chains, account keys, names), live portfolio, clear add flow. Please don't touch chains.ts / prices.ts / Wallets.tsx digital parts meanwhile.
 
 ## Waiting for test
+- [Ali, 2026-12-13] Digital wallet rebuild (0.4.0): any address / xpub / name, ~100 formats, live balances and
+  prices, new screen — Ali to test after Pull + running Start-Test.bat again.
 - [Ali, 2026-12-13] Categories: delete unused ones (with undo), icons for sub-categories — Ali to test.
-- [Ali, 2026-12-12] Bitcoin account keys from SafePal (xpub/ypub/zpub) — Ali to test after restarting Start-Test.bat.
-- [Ali, 2026-12-12] Digital wallet fix (Nobitex prices, SafePal address reading) — Ali to test after restarting Start-Test.bat.
 - [Ali, 2026-12-12] People: two operations (Pay / Receive) — Ali to test.
 - [Ali, 2026-12-12] Neo-bank cards (Blu, Wepod detected; Bankino, Tobank, Omid, Abank, Banket, Baran
   selectable) — Ali to test. Ask friends with those cards for digits 7–8 to make detection automatic.

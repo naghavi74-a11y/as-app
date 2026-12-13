@@ -1,3 +1,5 @@
+import { CRYPTO_EN, CRYPTO_FA } from './i18n-crypto';
+
 export type Lang = 'fa' | 'en';
 
 const fa = {
@@ -121,7 +123,6 @@ const fa = {
   'wallets.addresses': 'آدرس‌های کیف‌پول',
   'wallets.addressPh': 'آدرس کیف‌پول را اینجا بچسبان',
   'wallets.network': 'شبکه',
-  'wallets.unknownNetwork': 'شبکهٔ این آدرس شناخته نشد؛ شبکه را خودت انتخاب کن.',
   'wallets.addAddress': 'افزودن آدرس',
   'wallets.manual': 'دارایی‌هایی که خودت وارد می‌کنی',
   'wallets.fromChain': 'خوانده‌شده از شبکه',
@@ -137,12 +138,6 @@ const fa = {
   'wallets.fail.invalid': 'آدرس معتبر نیست؛ دوباره کپی کن',
   'wallets.fail.offline': 'اتصال برقرار نشد؛ اینترنت را بررسی کن',
   'wallets.fail.other': 'خطای سرویس شبکه',
-  'wallets.addrUnknown': 'این آدرس شبیه هیچ‌کدام از شبکه‌های پشتیبانی‌شده نیست (ترون، تون، اتریوم/BSC، بیت‌کوین). سولانا و شبکه‌های دیگر بعداً اضافه می‌شوند؛ فعلاً موجودی آن‌ها را دستی وارد کن.',
-  'wallets.addrMismatch': 'این آدرس با شبکهٔ انتخاب‌شده جور نیست.',
-  'wallets.xpub.xpub': 'کلید حساب Legacy یا Taproot',
-  'wallets.xpub.ypub': 'کلید حساب SegWit',
-  'wallets.xpub.zpub': 'کلید حساب Native SegWit',
-  'wallets.xpubNote': 'این کلید عمومیِ حساب است: اپ همهٔ آدرس‌های این حساب را پیدا می‌کند و موجودی‌شان را جمع می‌زند (خواندن چند ثانیه طول می‌کشد). با آن نمی‌شود پول جابه‌جا کرد، ولی همهٔ تاریخچهٔ حساب را نشان می‌دهد؛ آن را جایی عمومی نگذار.',
   'wallets.noPrice': 'بدون قیمت',
   'wallets.setPrice': 'قیمت دستی',
   'wallets.priceSource': 'قیمت‌ها از نوبیتکس',
@@ -190,7 +185,7 @@ const fa = {
   'more.themeDark': 'تیره',
   'more.preview': 'پیش‌نمایش',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۳.۵ — بخش ۲ (گزارش‌ها، بودجه، نئوبانک‌ها، کیف‌پول دیجیتال، حذف و آیکون دسته‌ها)',
+  'more.version': 'نسخه ۰.۴.۰ — کیف‌پول دیجیتال جدید (همهٔ آدرس‌ها، موجودی و قیمت زنده)',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -329,6 +324,7 @@ const fa = {
   'bud.set': 'تعیین سقف',
   'bud.saved': 'بودجه ذخیره شد',
   'bud.pickCat': 'دسته را انتخاب کن',
+  ...CRYPTO_FA,
 } as const;
 
 export type Key = keyof typeof fa;
@@ -454,7 +450,6 @@ const en: Record<Key, string> = {
   'wallets.addresses': 'Wallet addresses',
   'wallets.addressPh': 'Paste a wallet address here',
   'wallets.network': 'Network',
-  'wallets.unknownNetwork': "Couldn't recognise this address; pick the network yourself.",
   'wallets.addAddress': 'Add address',
   'wallets.manual': 'Holdings you enter yourself',
   'wallets.fromChain': 'Read from the blockchain',
@@ -470,12 +465,6 @@ const en: Record<Key, string> = {
   'wallets.fail.invalid': 'the address is not valid; copy it again',
   'wallets.fail.offline': 'no connection; check the internet',
   'wallets.fail.other': 'network service error',
-  'wallets.addrUnknown': "This address doesn't look like any supported network (TRON, TON, Ethereum/BSC, Bitcoin). Solana and others come later; for now add those balances by hand.",
-  'wallets.addrMismatch': "This address doesn't match the chosen network.",
-  'wallets.xpub.xpub': 'Legacy or Taproot account key',
-  'wallets.xpub.ypub': 'SegWit account key',
-  'wallets.xpub.zpub': 'Native SegWit account key',
-  'wallets.xpubNote': "This is the account's public key: the app finds every address of the account and adds up their balances (reading takes a few seconds). It can't move money, but it shows the account's whole history, so don't post it publicly.",
   'wallets.noPrice': 'No price',
   'wallets.setPrice': 'Set price',
   'wallets.priceSource': 'Prices from Nobitex',
@@ -523,7 +512,7 @@ const en: Record<Key, string> = {
   'more.themeDark': 'Dark',
   'more.preview': 'Preview',
   'more.about': 'About',
-  'more.version': 'Version 0.3.5 — Part 2 (reports, budgets, neo-banks, digital wallet, category delete & icons)',
+  'more.version': 'Version 0.4.0 — New digital wallet (every address format, live balances and prices)',
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
@@ -662,9 +651,12 @@ const en: Record<Key, string> = {
   'bud.set': 'Set limit',
   'bud.saved': 'Budget saved',
   'bud.pickCat': 'Pick a category',
+  ...CRYPTO_EN,
 };
 
 const dict: Record<Lang, Record<Key, string>> = { fa, en };
 
 export const translate = (lang: Lang, key: Key): string => dict[lang][key];
+/** For keys built at run time (e.g. `recog.${what}`). */
+export const isKey = (k: string): k is Key => k in fa;
 export const dirOf = (lang: Lang): 'rtl' | 'ltr' => (lang === 'fa' ? 'rtl' : 'ltr');

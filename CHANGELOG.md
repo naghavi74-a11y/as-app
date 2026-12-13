@@ -2,6 +2,47 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-13 · Ali · 0.4.0 — Digital wallet rebuilt: every address format, live portfolio
+**For Ali:** after Pull, run `Start-Test.bat` again (new packages, and the test server's forwarding changed).
+- **One field for everything.** Paste (or scan a QR of) any public address, account key or name; the app
+  says what it is and which networks it will check. ~100 formats are recognised with their checksums
+  (`lib/crypto/recognize.ts`, tests in `app/tests/recognize.test.mts`): one `0x…` address is checked on
+  52 EVM networks + Hyperliquid + VeChain; Bitcoin Legacy/SegWit/Native SegWit/Taproot, xpub/ypub/zpub
+  (an `xpub` is checked for all four address types — Ledger shows every account as xpub), Ltub/Mtub,
+  descriptors; Litecoin, Dogecoin, BCH (CashAddr), BSV, eCash, Dash, DigiByte, Zcash t-addresses, Kaspa;
+  TRON, TON (incl. `.ton` names), Solana (incl. `.sol`), XRP (incl. X-addresses), Cardano (`addr1`,
+  `stake1`, Byron, `$handle`), Stellar (G and M), 18 Cosmos chains, Polkadot/Kusama/Bittensor (SS58),
+  NEAR (names and 64-hex), Aptos, Sui, IOTA, Starknet, Algorand, Tezos, Hedera, Filecoin, MultiversX,
+  Internet Computer, Stacks, Arweave, Flow, EOS/WAX/Telos, Hive, Mina, Nano, Neo, Zilliqa, Waves,
+  Conflux, Oasis, ICON, Ontology, Qtum, Decred, Siacoin; ENS names. Several addresses can be pasted at once.
+- **Nothing is "not supported".** Monero, shielded Zcash, Lightning, Ravencoin/Komodo/Horizen/BTG/Lisk/NEM
+  and unknown formats are saved with an amount the user types (the address is kept as a note).
+- **Safety:** seed phrases, private keys (WIF, hex, xprv, Solana/Stellar/XRP secrets) are detected, refused,
+  cleared from the field and never stored or sent. A bare 64-hex text needs a tick ("this is a NEAR account").
+  Testnet addresses and mistyped addresses (bad checksum) get a clear message.
+- **Live:** balances are read every 3 min while the wallet is open (only where each address was found),
+  every possible network once an hour or on refresh; prices every minute. Old readings stay on screen if
+  a service fails. Readers (`lib/crypto/readers.ts`) were checked one by one from Ali's laptop (Iran):
+  EVM chains, BTC/LTC/BSV/BCH/Dash/Kaspa, TRON, TON (jettons with prices; spam blacklist dropped), Solana
+  (tokens via their standard token accounts — the free server allows 10 per question), XRP, Stellar,
+  Cosmos chains, Polkadot (relay + Asset Hub, USDT/USDC), NEAR (+tokens), Aptos, Sui, IOTA, Starknet,
+  Algorand, Tezos, Hedera, Filecoin, MultiversX, ICP, Stacks, Arweave, Flow, EOS/WAX/Telos, Hive, Mina,
+  Nano, Neo, Zilliqa, Waves, Conflux, ICON, Ontology, Qtum, Decred, Hyperliquid. Account keys are read with
+  Blockbook (one request per address type), falling back to walking the addresses on mempool/blockstream.
+- **Prices:** Nobitex (all markets in one request; Toncoin is listed there as `gram` — 0.3.3 was wrong),
+  then Bitpin (≈700 Toman markets), then CoinGecko × USDT, then the price the network service gives.
+  24 h change shown per coin and for the total. Manual price still wins.
+- **Screen** (`screens/Digital.tsx`): total + 24 h change + live time; assets added up by coin (tap: per
+  network/address, unit price and source, edit manual amounts); "other tokens (no price)" collapsed, each can
+  be hidden; addresses list with where each was found, explorer links, rename, remove; add a token by its
+  contract (EVM, Solana); manual amounts with a searchable coin list (all Nobitex/Bitpin coins + fiat, gold).
+- **Data:** Dexie v5. `Wallet.addresses` → `Wallet.sources` (`CryptoSource`), `chainCache` → `crypto`
+  (`CryptoCache`), new `customTokens`, `hiddenTokens`; `Holding` gets `net`, `note`; `Price` gets `change24`,
+  `src`. Old addresses are converted (an old "EVM" address now covers all EVM networks); tested on v4 data.
+- **Proxy:** `/x/<host>/<path>` (plugin in `vite.config.ts`, also in `vite preview`) replaces `/ext/...`;
+  only hosts in `lib/crypto/hosts.ts` are forwarded. `lib/chains.ts` and `data/assets.ts` are gone.
+- New packages: `@scure/base`, `@noble/hashes`, `@noble/curves` (already installed as parts of bip32).
+
 ## 2026-12-13 · Ali · 0.3.5 — Categories: delete unused, icons for sub-categories
 - Categories screen: the pencil now opens **Edit category** (name, icon, delete). A category can be
   deleted only if neither it nor any sub-category is used by an entry; deleting removes its

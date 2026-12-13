@@ -1,0 +1,879 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, ChevronDown, ChevronUp, ClipboardPaste, Copy, ExternalLink, EyeOff, Pencil, Plus, QrCode, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
+import { PromptSheet, Segmented, Sheet, useToast } from '../components/ui';
+import { db, type CryptoSource, type Holding, type Wallet } from '../lib/db';
+import { formatMoney, unitLabel } from '../lib/format';
+import { isKey, type Key } from '../lib/i18n';
+import { digitsOnly, formatAmount, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
+import { marketList, refreshPrices, setManualPrice, unitPrice } from '../lib/prices';
+import { useSettings } from '../lib/settings';
+import { usePrices } from '../lib/store';
+import { COINS, FIAT, coinName, coinSym } from '../lib/crypto/coins';
+import { EVM_NETS, netById, netName } from '../lib/crypto/networks';
+import { LIVE_READ_MS, newHolding, readWallet, sourceFrom, walletPortfolio, type AssetLine } from '../lib/crypto/portfolio';
+import { evmTokenInfo, solMintInfo } from '../lib/crypto/readers';
+import { recognizeMany, type Recognition } from '../lib/crypto/recognize';
+
+type T = (k: Key) => string;
+const short = (v: string) => (v.length > 22 ? `${v.slice(0, 10)}…${v.slice(-8)}` : v);
+const pct = (n: number, lang: 'fa' | 'en') => localDigits(`${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(Math.abs(n) < 10 ? 2 : 1)}%`, lang);
+
+/** What an address is, in words. */
+function describe(what: string, nets: string[], extra: string | undefined, t: T, lang: 'fa' | 'en'): string {
+  const k = `recog.${what}`;
+  if (isKey(k)) return t(k);
+  if (what === 'cosmos' && extra) return `${t('recog.addressOf')} ${nets.map((n) => netName(n, lang)).join('، ')}`;
+  if (nets.length && nets[0] !== 'other') return `${t('recog.addressOf')} ${nets.map((n) => netName(n, lang)).join(lang === 'fa' ? '، ' : ', ')}`;
+  return t('recog.unknown');
+}
+/** The networks an address will be checked on, in words. */
+function netsText(nets: string[], t: T, lang: 'fa' | 'en'): string {
+  const evm = nets.filter((n) => netById(n)?.family === 'evm');
+  const rest = nets.filter((n) => netById(n)?.family !== 'evm');
+  const parts: string[] = [];
+  if (evm.length > 3) parts.push(`${t('dwa.allEvm')} (${localDigits(String(evm.length), lang)} ${t('dwa.netsCount')})`);
+  else parts.push(...evm.map((n) => netName(n, lang)));
+  parts.push(...rest.map((n) => netName(n, lang)));
+  return parts.join(lang === 'fa' ? '، ' : ', ');
+}
+const listNets = (nets: string[], lang: 'fa' | 'en', max = 3) => {
+  const names = nets.map((n) => netName(n, lang));
+  return names.length > max ? `${names.slice(0, max).join(lang === 'fa' ? '، ' : ', ')} +${localDigits(String(names.length - max), lang)}` : names.join(lang === 'fa' ? '، ' : ', ');
+};
+
+function CoinMark({ sym }: { sym: string }) {
+  const s = sym.replace(/[^A-Za-z0-9₮]/g, '').slice(0, 4) || '?';
+  return <span className={'coin-mark' + (s.length > 3 ? ' is-long' : '')} aria-hidden="true">{s}</span>;
+}
+
+// =====================================================================================
+// The digital wallet screen
+// =====================================================================================
+export function DigitalWallet({ w }: { w: Wallet }) {
+  const { t, lang, unit } = useSettings();
+  const prices = usePrices();
+  const toast = useToast();
+  const [reading, setReading] = useState(false);
+  const [priceErr, setPriceErr] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [manual, setManual] = useState<{ holding?: Holding; asset?: string; net?: string; note?: string } | null>(null);
+  const [addingToken, setAddingToken] = useState(false);
+  const [assetOpen, setAssetOpen] = useState<string | null>(null);
+  const [srcOpen, setSrcOpen] = useState<string | null>(null);
+  const [showOthers, setShowOthers] = useState(false);
+  const [pricing, setPricing] = useState<string | null>(null);
+
+  const read = async (full = false) => {
+    setReading(true);
+    try {
+      await readWallet(w.id, { full });
+      const p = await refreshPrices(false);
+      setPriceErr(!p.ok);
+    } finally {
+      setReading(false);
+    }
+  };
+
+  // Live: prices every minute, balances every 3 minutes, while the screen is open and visible.
+  const lastRead = w.crypto?.at ?? 0;
+  const hasSources = !!w.sources?.length;
+  useEffect(() => {
+    refreshPrices(false).then((p) => setPriceErr(!p.ok));
+    if (hasSources && Date.now() - lastRead > LIVE_READ_MS) read();
+    const pTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') refreshPrices(false).then((p) => setPriceErr(!p.ok));
+    }, 60 * 1000);
+    const rTimer = setInterval(() => {
+      if (document.visibilityState === 'visible' && hasSources) read();
+    }, LIVE_READ_MS);
+    return () => {
+      clearInterval(pTimer);
+      clearInterval(rTimer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [w.id, hasSources]);
+
+  const p = useMemo(() => walletPortfolio(w, prices, lang), [w, prices, lang]);
+  const showIn = w.showIn ?? 'local';
+  const usdt = unitPrice('usdt', prices).rials;
+  const show = (rials: number) =>
+    showIn === 'usdt' ? (usdt ? `${formatAmount(rials / usdt, lang)} USDT` : '—') : `${formatMoney(rials, unit, lang)} ${unitLabel(unit, lang)}`;
+  const newestPrice = Math.max(0, ...[...prices.values()].map((x) => x.at ?? 0));
+  const time = (ms: number) => new Intl.DateTimeFormat(lang === 'fa' ? 'fa-IR' : 'en-US', { hour: '2-digit', minute: '2-digit' }).format(ms);
+  const base = p.total - p.change24Rials;
+  const changePct = base > 0 ? (p.change24Rials / base) * 100 : 0;
+  const fails = w.crypto?.fails ?? [];
+
+  const hideToken = async (coin: string) => {
+    await db.wallets.update(w.id, { hiddenTokens: [...new Set([...(w.hiddenTokens ?? []), coin])] });
+    toast(t('dw.hidden'));
+  };
+
+  const assetRow = (l: AssetLine) => (
+    <li key={l.coin}>
+      <button type="button" className="asset-row" onClick={() => setAssetOpen(l.coin)}>
+        <CoinMark sym={l.sym} />
+        <span className="asset-main">
+          <b>{l.name}</b>
+          <small>
+            <span className="num" dir="ltr">{formatAmount(l.amount, lang)} {l.sym}</span>
+            {l.nets.length ? ` · ${listNets(l.nets, lang, 2)}` : ''}
+          </small>
+        </span>
+        <span className="asset-value">
+          {l.rials !== undefined ? (
+            <>
+              <b className="num-mixed">{show(l.rials)}</b>
+              {!!l.change24 && <small className={l.change24 > 0 ? 'is-in' : 'is-out'}>{pct(l.change24, lang)}</small>}
+            </>
+          ) : (
+            <small className="is-warn-text">{t('dw.noPrice')}</small>
+          )}
+        </span>
+      </button>
+    </li>
+  );
+
+  return (
+    <>
+      <section className="card dw-total">
+        <div className="card-head">
+          <p className="muted small">{t('dw.value')}</p>
+          <span className="dw-live">
+            {reading ? (
+              <span className="muted small">{t('dw.reading')}</span>
+            ) : (
+              <span className="small">
+                <span className="live-dot" aria-hidden="true" /> {t('dw.live')}
+                {newestPrice || lastRead ? ` · ${t('dw.updated')} ${time(Math.max(newestPrice, lastRead))}` : ''}
+              </span>
+            )}
+            <button type="button" className="icon-btn" onClick={() => read(true)} disabled={reading} aria-label={t('refresh')} title={t('refresh')}>
+              <RefreshCw size={18} className={reading ? 'spin' : ''} />
+            </button>
+          </span>
+        </div>
+        <p className="balance-value num-mixed">{show(p.total)}</p>
+        {Math.abs(changePct) >= 0.01 && (
+          <p className={'dw-change ' + (p.change24Rials > 0 ? 'is-in' : 'is-out')}>
+            {p.change24Rials > 0 ? '+' : '−'}{show(Math.abs(p.change24Rials))} ({pct(changePct, lang)}) {t('dw.change24')}
+          </p>
+        )}
+        <Segmented<'local' | 'usdt'>
+          label={t('wallets.showIn')}
+          value={showIn}
+          onChange={(v) => db.wallets.update(w.id, { showIn: v })}
+          options={[{ value: 'local', label: unitLabel(unit, lang) }, { value: 'usdt', label: 'USDT' }]}
+        />
+        <p className="hint">{t('dw.prices')}</p>
+        {priceErr && <p className="hint is-warn">{t('dw.priceError')}</p>}
+        {fails.length > 0 && !reading && <p className="hint is-warn">{t('dw.failSummary')}</p>}
+      </section>
+
+      <section className="card">
+        <div className="card-head">
+          <h2>{t('dw.assets')}</h2>
+        </div>
+        {p.lines.length === 0 && p.others.length === 0 ? (
+          <p className="muted">{reading ? t('dw.reading') : t('dw.empty')}</p>
+        ) : (
+          <ul className="asset-list">{p.lines.map(assetRow)}</ul>
+        )}
+        {p.others.length > 0 && (
+          <div className="dw-others">
+            <button type="button" className="link-btn" onClick={() => setShowOthers(!showOthers)} aria-expanded={showOthers}>
+              {t('dw.others')} ({localDigits(String(p.others.length), lang)}) {showOthers ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </button>
+            {showOthers && (
+              <>
+                <p className="hint">{t('dw.othersHint')}</p>
+                <ul className="asset-list is-quiet">
+                  {p.others.map((l) => (
+                    <li key={l.coin} className="other-row">
+                      <span className="asset-main">
+                        <b dir="auto">{l.name.slice(0, 40)}</b>
+                        <small><span className="num" dir="ltr">{formatAmount(l.amount, lang)} {l.sym.slice(0, 16)}</span> · {listNets(l.nets, lang, 1)}</small>
+                      </span>
+                      <button type="button" className="icon-btn is-quiet" onClick={() => hideToken(l.coin)} aria-label={t('dw.hide')} title={t('dw.hide')}>
+                        <EyeOff size={16} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
+        {!!w.hiddenTokens?.length && showOthers && (
+          <button type="button" className="link-btn is-tiny" onClick={() => db.wallets.update(w.id, { hiddenTokens: [] })}>{t('dw.showHidden')}</button>
+        )}
+        <button type="button" className="btn-primary is-block dw-add" onClick={() => setAdding(true)}>
+          <Plus size={18} /> {t('dw.add')}
+        </button>
+      </section>
+
+      {hasSources && (
+        <section className="card">
+          <h2>{t('dw.sources')}</h2>
+          <ul className="list">
+            {w.sources!.map((s) => {
+              const live = w.crypto?.live[s.id];
+              const checked = w.crypto?.checked[s.id];
+              const myFails = fails.filter((f) => f.src === s.id);
+              return (
+                <li key={s.id}>
+                  <button type="button" className="list-row" onClick={() => setSrcOpen(s.id)}>
+                    <span className="list-main">
+                      <b>{s.label || describe(s.what, s.nets, s.extra, t, lang)}</b>
+                      <small className="addr" dir="ltr">{short(s.value)}</small>
+                      <small>
+                        {checked === undefined
+                          ? reading ? t('dw.reading') : t('dw.notReadYet')
+                          : live?.length
+                            ? `${t('dw.foundOn')}: ${listNets(live, lang)}`
+                            : t('dw.notUsed')}
+                        {myFails.length > 0 && <span className="is-warn-text"> · {localDigits(String(myFails.length), lang)} {t('dw.readFail')}</span>}
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+      <p className="hint dw-note"><ShieldAlert size={14} /> {t('dw.readOnly')}</p>
+
+      <AddSheet
+        open={adding}
+        w={w}
+        onClose={() => setAdding(false)}
+        onManual={(m) => {
+          setAdding(false);
+          setManual(m);
+        }}
+        onToken={() => {
+          setAdding(false);
+          setAddingToken(true);
+        }}
+        onAdded={() => {
+          setAdding(false);
+          toast(t('dwa.added'));
+          read();
+        }}
+      />
+      <ManualSheet w={w} state={manual} onClose={() => setManual(null)} />
+      <TokenSheet w={w} open={addingToken} onClose={() => setAddingToken(false)} onAdded={() => { setAddingToken(false); toast(t('tok.added')); read(true); }} />
+      <AssetSheet
+        w={w}
+        line={[...p.lines, ...p.others].find((l) => l.coin === assetOpen)}
+        onClose={() => setAssetOpen(null)}
+        show={show}
+        onPrice={(c) => setPricing(c)}
+        onEditHolding={(h) => { setAssetOpen(null); setManual({ holding: h }); }}
+        onHide={(c) => { setAssetOpen(null); hideToken(c); }}
+      />
+      <SourceSheet w={w} src={w.sources?.find((s) => s.id === srcOpen)} onClose={() => setSrcOpen(null)} />
+      <PriceSheet asset={pricing} onClose={() => setPricing(null)} />
+    </>
+  );
+}
+
+// =====================================================================================
+// Adding: one field for everything
+// =====================================================================================
+interface BarcodeDetectorLike {
+  detect(src: HTMLVideoElement): Promise<{ rawValue: string }[]>;
+}
+const qrSupported = () => typeof window !== 'undefined' && 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
+
+function QrScanner({ onResult, onClose }: { onResult: (v: string) => void; onClose: () => void }) {
+  const { t } = useSettings();
+  const video = useRef<HTMLVideoElement>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    let timer = 0;
+    let stopped = false;
+    (async () => {
+      try {
+        const Ctor = (window as unknown as { BarcodeDetector: new (o: { formats: string[] }) => BarcodeDetectorLike }).BarcodeDetector;
+        const det = new Ctor({ formats: ['qr_code'] });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (stopped || !video.current) return;
+        video.current.srcObject = stream;
+        await video.current.play();
+        const tick = async () => {
+          if (stopped || !video.current) return;
+          try {
+            const codes = await det.detect(video.current);
+            if (codes[0]?.rawValue) return onResult(codes[0].rawValue);
+          } catch {
+            /* keep trying */
+          }
+          timer = window.setTimeout(tick, 300);
+        };
+        tick();
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : String(e));
+      }
+    })();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      stream?.getTracks().forEach((tr) => tr.stop());
+    };
+  }, [onResult]);
+  return (
+    <div className="qr-box">
+      <video ref={video} playsInline muted className="qr-video" />
+      <p className="hint">{err ? t('dwa.scanNo') : t('dwa.scanHint')}</p>
+      <button type="button" className="chip" onClick={onClose}>{t('close')}</button>
+    </div>
+  );
+}
+
+const MANUAL_KINDS = new Set(['private', 'manual', 'unknown', 'invoice']);
+
+function AddSheet({
+  open, w, onClose, onAdded, onManual, onToken,
+}: {
+  open: boolean;
+  w: Wallet;
+  onClose: () => void;
+  onAdded: () => void;
+  onManual: (m: { asset?: string; net?: string; note?: string }) => void;
+  onToken: () => void;
+}) {
+  const { t, lang } = useSettings();
+  const [text, setText] = useState('');
+  const [label, setLabel] = useState('');
+  const [nearOk, setNearOk] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setText('');
+      setLabel('');
+      setNearOk(false);
+      setScanning(false);
+    }
+  }, [open]);
+
+  const found = useMemo(() => (text.trim() ? recognizeMany(text) : []), [text]);
+  const secret = found.find((r) => r.kind === 'secret');
+  const addable = found.filter((r) => r.kind === 'address' || r.kind === 'xpub' || r.kind === 'name');
+  const existing = new Set((w.sources ?? []).map((s) => s.value.toLowerCase()));
+  const fresh = addable.filter((r) => !existing.has(r.value.toLowerCase()));
+  const needNear = fresh.some((r) => r.confirm === 'nearImplicit');
+  const single = found.length === 1 ? found[0] : null;
+
+  const paste = async () => {
+    try {
+      const v = await navigator.clipboard.readText();
+      if (v) setText(v);
+    } catch {
+      /* clipboard reading not allowed: the user pastes into the field */
+    }
+  };
+  const add = async () => {
+    const list = fresh.map((r) => sourceFrom(r, fresh.length === 1 ? label : undefined));
+    if (!list.length) return;
+    await db.wallets.update(w.id, { sources: [...(w.sources ?? []), ...list] });
+    onAdded();
+  };
+  // If the secret was pasted, clear it from the field right away (it is never stored).
+  useEffect(() => {
+    if (secret) setText('');
+  }, [secret]);
+  const [secretShown, setSecretShown] = useState<Recognition | null>(null);
+  useEffect(() => {
+    if (secret) setSecretShown(secret);
+    else if (text) setSecretShown(null);
+  }, [secret, text]);
+
+  const manualFor = (r: Recognition) =>
+    onManual({
+      asset: r.kind === 'invoice' ? 'btc' : netById(r.nets[0])?.coin,
+      net: r.nets[0] && r.nets[0] !== 'other' ? r.nets[0] : undefined,
+      note: r.kind === 'invoice' ? undefined : r.value,
+    });
+
+  const card = (r: Recognition, i: number) => {
+    if (r.kind === 'address' || r.kind === 'xpub' || r.kind === 'name') {
+      const dup = existing.has(r.value.toLowerCase());
+      return (
+        <div key={i} className="recog is-ok">
+          <b>{describe(r.what, r.nets, r.extra, t, lang)}</b>
+          <code className="addr" dir="ltr">{short(r.value)}</code>
+          {dup ? (
+            <small className="is-warn-text">{t('dwa.already')}</small>
+          ) : (
+            <small>{t('dwa.checks')}: {netsText(r.nets, t, lang)}</small>
+          )}
+          {r.kind === 'xpub' && <small className="muted">{t('dwa.xpubNote')}</small>}
+          {r.what === 'xrpX' && r.extra && <small className="is-warn-text">{t('dwa.tagNote')}</small>}
+        </div>
+      );
+    }
+    if (r.kind === 'typo' || r.kind === 'testnet') {
+      return (
+        <div key={i} className="recog is-warn">
+          <AlertTriangle size={18} />
+          <span>{r.kind === 'testnet' ? t('dwa.testnet') : r.what === 'evmChecksum' ? t('dwa.evmChecksum') : t('dwa.typo')}</span>
+        </div>
+      );
+    }
+    if (MANUAL_KINDS.has(r.kind)) {
+      const note = r.kind === 'private' ? t('dwa.privateNote') : r.kind === 'invoice' ? t('dwa.lightning') : r.kind === 'manual' ? t('dwa.manualNote') : t('dwa.unknownNote');
+      return (
+        <div key={i} className="recog is-manual">
+          {r.kind !== 'unknown' && r.kind !== 'invoice' && <b>{describe(r.what, r.nets, r.extra, t, lang)}</b>}
+          <span>{note}</span>
+          <button type="button" className="chip" onClick={() => manualFor(r)}>
+            <Pencil size={16} /> {t('dwa.manualTitle')}
+          </button>
+        </div>
+      );
+    }
+    return null;
+  };
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={t('dwa.title')}
+      footer={
+        fresh.length > 0 ? (
+          <button type="button" className="btn-primary is-block" disabled={needNear && !nearOk} onClick={add}>
+            {fresh.length > 1 ? `${t('dwa.buttonMany')} (${localDigits(String(fresh.length), lang)})` : t('dwa.button')}
+          </button>
+        ) : undefined
+      }
+    >
+      <label className="field">
+        <span className="field-label">{t('dwa.field')}</span>
+        <textarea
+          data-autofocus
+          className="input addr-input"
+          dir="ltr"
+          rows={2}
+          value={text}
+          placeholder={t('dwa.ph')}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </label>
+      <div className="row-actions is-tight">
+        {!!navigator.clipboard?.readText && (
+          <button type="button" className="chip" onClick={paste}><ClipboardPaste size={16} /> {t('dwa.paste')}</button>
+        )}
+        {qrSupported() && (
+          <button type="button" className="chip" onClick={() => setScanning(true)}><QrCode size={16} /> {t('dwa.scan')}</button>
+        )}
+      </div>
+      {scanning && <QrScanner onResult={(v) => { setScanning(false); setText(v); }} onClose={() => setScanning(false)} />}
+
+      {secretShown && (
+        <div className="recog is-danger" role="alert">
+          <ShieldAlert size={20} />
+          <span>
+            <b>{t('dwa.secretTitle')}</b>
+            <br />
+            {secretShown.what === 'seed' ? t('dwa.seed') : t('dwa.privateKey')}
+            <br />
+            {t('dwa.secretHow')}
+          </span>
+        </div>
+      )}
+      {found.length > 1 && <p className="hint">{t('dwa.multiNote')}</p>}
+      {!secret && found.map(card)}
+      {needNear && (
+        <label className="check-row">
+          <input type="checkbox" checked={nearOk} onChange={(e) => setNearOk(e.target.checked)} />
+          <span>{t('dwa.nearConfirm')}</span>
+        </label>
+      )}
+      {single && fresh.length === 1 && (
+        <label className="field">
+          <span className="field-label">{t('dw.label')}</span>
+          <input className="input" value={label} placeholder={t('dw.labelPh')} onChange={(e) => setLabel(e.target.value)} />
+        </label>
+      )}
+
+      <div className="dw-alt">
+        <button type="button" className="link-btn" onClick={() => onManual({})}><Pencil size={16} /> {t('dw.addManual')}</button>
+        <button type="button" className="link-btn" onClick={onToken}><Plus size={16} /> {t('dw.addToken')}</button>
+      </div>
+      <p className="hint">{t('dw.exchangeNote')}</p>
+      <p className="hint">{t('dw.readOnly')}</p>
+    </Sheet>
+  );
+}
+
+// =====================================================================================
+// Coins typed by hand
+// =====================================================================================
+function CoinPicker({ value, onChange }: { value: string; onChange: (k: string) => void }) {
+  const { t, lang } = useSettings();
+  const [q, setQ] = useState('');
+  const options = useMemo(() => {
+    const all: { key: string; sym: string; name: string }[] = [
+      ...Object.entries(FIAT).map(([key, d]) => ({ key, sym: d.sym, name: lang === 'fa' ? d.fa : d.en })),
+      ...Object.entries(COINS).filter(([, d]) => !d.peg).map(([key, d]) => ({ key, sym: d.sym, name: lang === 'fa' ? d.fa : d.en })),
+    ];
+    const known = new Set(all.map((o) => o.key));
+    for (const code of [...(marketList()?.nobitex ?? []), ...(marketList()?.bitpin ?? [])]) {
+      const key = code.toLowerCase().replace(/^(1k|100k|1m|1b)_/, '');
+      if (!known.has(key) && /^[a-z0-9]{2,12}$/.test(key)) {
+        known.add(key);
+        all.push({ key, sym: key.toUpperCase(), name: key.toUpperCase() });
+      }
+    }
+    return all;
+  }, [lang]);
+  const ql = q.trim().toLowerCase();
+  const shown = (ql
+    ? options.filter((o) => o.sym.toLowerCase().includes(ql) || o.name.toLowerCase().includes(ql) || o.key.includes(ql) || coinName(o.key, lang === 'fa' ? 'en' : 'fa').toLowerCase().includes(ql))
+    : options
+  ).slice(0, 40);
+  const current = value ? `${coinName(value, lang)} (${coinSym(value)})` : '';
+  return (
+    <div className="field">
+      <span className="field-label">{t('dwa.coin')}{current ? `: ${current}` : ''}</span>
+      <input className="input" value={q} placeholder={t('dwa.coinSearch')} onChange={(e) => setQ(e.target.value)} />
+      <div className="coin-pick" role="listbox" aria-label={t('dwa.coin')}>
+        {shown.map((o) => (
+          <button key={o.key} type="button" role="option" aria-selected={o.key === value} className={'chip is-select' + (o.key === value ? ' is-on' : '')} onClick={() => onChange(o.key)}>
+            <span dir="ltr">{o.sym}</span>{o.name !== o.sym ? <small> {o.name}</small> : null}
+          </button>
+        ))}
+        {!shown.length && <p className="hint">{t('dwa.noCoin')}</p>}
+      </div>
+    </div>
+  );
+}
+
+function ManualSheet({ w, state, onClose }: { w: Wallet; state: { holding?: Holding; asset?: string; net?: string; note?: string } | null; onClose: () => void }) {
+  const { t } = useSettings();
+  const toast = useToast();
+  const [asset, setAsset] = useState('usdt');
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    if (!state) return;
+    setAsset(state.holding?.asset ?? state.asset ?? 'usdt');
+    setAmount(state.holding?.amount ?? '');
+    setNote(state.holding?.note ?? state.note ?? '');
+  }, [state]);
+  const value = parseDecimal(amount);
+  const editing = state?.holding;
+  const save = async () => {
+    if (!value || !asset) return;
+    const list = w.holdings ?? [];
+    const holdings = editing
+      ? list.map((h) => (h.id === editing.id ? { ...h, asset, amount: String(value), note: note.trim() || undefined } : h))
+      : [...list, newHolding(asset, String(value), state?.net, note.trim() || undefined)];
+    await db.wallets.update(w.id, { holdings });
+    onClose();
+    refreshPrices(true);
+  };
+  const remove = async () => {
+    if (!editing) return;
+    await db.wallets.update(w.id, { holdings: (w.holdings ?? []).filter((h) => h.id !== editing.id) });
+    toast(t('dw.removed'));
+    onClose();
+  };
+  return (
+    <Sheet
+      open={!!state}
+      onClose={onClose}
+      title={editing ? t('dw.editAmount') : t('dwa.manualTitle')}
+      footer={<button type="button" className="btn-primary is-block" disabled={!value || !asset} onClick={save}>{t('save')}</button>}
+    >
+      <CoinPicker value={asset} onChange={setAsset} />
+      <label className="field">
+        <span className="field-label">{t('dwa.amount')}</span>
+        <input className="input num-input" dir="ltr" inputMode="decimal" value={amount} placeholder="0.0" onChange={(e) => setAmount(e.target.value)} />
+      </label>
+      <label className="field">
+        <span className="field-label">{t('dwa.note')}</span>
+        <input className="input" dir="auto" value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      {editing && (
+        <button type="button" className="btn-ghost is-danger" onClick={remove}><Trash2 size={18} /> {t('delete')}</button>
+      )}
+    </Sheet>
+  );
+}
+
+// =====================================================================================
+// A token added by its contract
+// =====================================================================================
+function TokenSheet({ w, open, onClose, onAdded }: { w: Wallet; open: boolean; onClose: () => void; onAdded: () => void }) {
+  const { t, lang } = useSettings();
+  const [net, setNet] = useState('eth');
+  const [contract, setContract] = useState('');
+  const [info, setInfo] = useState<{ sym: string; dec: number; name?: string; t22?: boolean } | null | 'none'>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setContract('');
+      setInfo(null);
+    }
+  }, [open]);
+  useEffect(() => setInfo(null), [net, contract]);
+  const nets = ['sol', ...EVM_NETS.map((n) => n.id)];
+  const c = contract.trim();
+  const valid = net === 'sol' ? /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(c) : /^0x[0-9a-fA-F]{40}$/.test(c);
+  const check = async () => {
+    setBusy(true);
+    try {
+      if (net === 'sol') {
+        const m = await solMintInfo(c);
+        setInfo(m ? { sym: c.slice(0, 4).toUpperCase(), dec: m.dec, t22: m.t22 } : 'none');
+      } else {
+        const m = await evmTokenInfo(net, c);
+        setInfo(m ?? 'none');
+      }
+    } catch {
+      setInfo('none');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const add = async () => {
+    if (!info || info === 'none') return;
+    const list = (w.customTokens ?? []).filter((x) => !(x.net === net && x.contract.toLowerCase() === c.toLowerCase()));
+    await db.wallets.update(w.id, { customTokens: [...list, { net, contract: c, sym: info.sym, dec: info.dec, name: info.name, t22: info.t22 }] });
+    onAdded();
+  };
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={t('tok.title')}
+      footer={
+        info && info !== 'none' ? (
+          <button type="button" className="btn-primary is-block" onClick={add}>{t('dwa.button')}</button>
+        ) : (
+          <button type="button" className="btn-primary is-block" disabled={!valid || busy} onClick={check}>{busy ? '…' : t('tok.check')}</button>
+        )
+      }
+    >
+      <label className="field">
+        <span className="field-label">{t('tok.net')}</span>
+        <select className="input" value={net} onChange={(e) => setNet(e.target.value)}>
+          {nets.map((n) => <option key={n} value={n}>{netName(n, lang)}</option>)}
+        </select>
+      </label>
+      <label className="field">
+        <span className="field-label">{t('tok.contract')}</span>
+        <input className="input addr-input" dir="ltr" value={contract} spellCheck={false} autoCapitalize="off" onChange={(e) => setContract(e.target.value)} />
+      </label>
+      {info === 'none' && <p className="hint is-warn">{t('tok.notFound')}</p>}
+      {info && info !== 'none' && (
+        <div className="recog is-ok">
+          <b>{t('tok.found')}: {info.name ? `${info.name} ` : ''}({info.sym})</b>
+          {net === 'sol' && (
+            <label className="field">
+              <span className="field-label">{lang === 'fa' ? 'نماد' : 'Symbol'}</span>
+              <input className="input" dir="ltr" value={info.sym} onChange={(e) => setInfo({ ...info, sym: e.target.value.toUpperCase().slice(0, 12) || '?' })} />
+            </label>
+          )}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+// =====================================================================================
+// One asset: where it is, and its price
+// =====================================================================================
+function AssetSheet({
+  w, line, onClose, show, onPrice, onEditHolding, onHide,
+}: {
+  w: Wallet;
+  line?: AssetLine;
+  onClose: () => void;
+  show: (rials: number) => string;
+  onPrice: (coin: string) => void;
+  onEditHolding: (h: Holding) => void;
+  onHide: (coin: string) => void;
+}) {
+  const { t, lang, unit } = useSettings();
+  const prices = usePrices();
+  if (!line) return null;
+  const pr = unitPrice(line.coin, prices);
+  const srcName = (id: string) => {
+    const s = w.sources?.find((x) => x.id === id);
+    return s ? s.label || short(s.value) : '';
+  };
+  const priceSrc = pr.manual ? t('dw.src.manual') : pr.src ? t(`dw.src.${pr.src}` as Key) : '';
+  return (
+    <Sheet open onClose={onClose} title={`${line.name} (${line.sym})`}>
+      <p className="balance-value num-mixed">{line.rials !== undefined ? show(line.rials) : t('dw.noPrice')}</p>
+      <p className="num" dir="ltr">{formatAmount(line.amount, lang)} {line.sym}</p>
+      {!line.unknown && (
+        <div className="price-row">
+          <span className="muted small">{t('dw.unitPrice')}</span>
+          <span className="num-mixed">{pr.rials ? `${formatMoney(pr.rials, unit, lang)} ${unitLabel(unit, lang)}` : '—'}</span>
+          {!!pr.change24 && <small className={pr.change24 > 0 ? 'is-in' : 'is-out'}>{pct(pr.change24, lang)}</small>}
+          {priceSrc && <small className="muted">{priceSrc}</small>}
+          <button type="button" className="chip" onClick={() => { onClose(); onPrice(line.coin); }}><Pencil size={14} /> {pr.rials ? t('dw.setPrice') : t('dw.setPrice')}</button>
+        </div>
+      )}
+      <h3 className="small muted">{t('dw.perNetwork')}</h3>
+      <ul className="holdings">
+        {line.parts.map((part, i) => {
+          const manualId = part.src.startsWith('manual:') ? part.src.slice(7) : null;
+          const h = manualId ? w.holdings?.find((x) => x.id === manualId) : undefined;
+          return (
+            <li key={part.src + (part.net ?? '') + i} className="holding">
+              <span className="holding-main">
+                <b className="num" dir="ltr">{formatAmount(part.amount, lang)} {part.sym}</b>
+                <small>
+                  {part.net ? netName(part.net, lang) : ''}
+                  {part.staked ? ` · ${t('dw.staked')}` : ''}
+                  {manualId ? `${part.net ? ' · ' : ''}${t('dw.manualEntry')}${h?.note ? ` · ${short(h.note)}` : ''}` : ` · ${srcName(part.src)}`}
+                </small>
+              </span>
+              {h && (
+                <button type="button" className="icon-btn is-quiet" onClick={() => onEditHolding(h)} aria-label={t('dw.editAmount')} title={t('dw.editAmount')}><Pencil size={16} /></button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {line.unknown && (
+        <>
+          <p className="hint">{t('dw.othersHint')}</p>
+          <button type="button" className="chip" onClick={() => onHide(line.coin)}><EyeOff size={16} /> {t('dw.hide')}</button>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+// =====================================================================================
+// One address / key
+// =====================================================================================
+function SourceSheet({ w, src, onClose }: { w: Wallet; src?: CryptoSource; onClose: () => void }) {
+  const { t, lang } = useSettings();
+  const toast = useToast();
+  const [renaming, setRenaming] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => setConfirm(false), [src?.id]);
+  if (!src) return null;
+  const live = w.crypto?.live[src.id] ?? [];
+  const checked = w.crypto?.checked[src.id];
+  const fails = (w.crypto?.fails ?? []).filter((f) => f.src === src.id);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(src.value);
+      toast(t('wallets.copied'));
+    } catch {
+      /* clipboard not available */
+    }
+  };
+  const remove = async () => {
+    const left = (w.sources ?? []).filter((s) => s.id !== src.id);
+    const crypto = w.crypto ? { ...w.crypto, bals: w.crypto.bals.filter((b) => b.src !== src.id), fails: w.crypto.fails.filter((f) => f.src !== src.id) } : undefined;
+    await db.wallets.update(w.id, { sources: left, crypto });
+    toast(t('dw.removed'));
+    onClose();
+  };
+  const addrFor = (net: string) => src.forNet?.[net] ?? src.resolved ?? src.value;
+  return (
+    <>
+      <Sheet open={!renaming} onClose={onClose} title={src.label || describe(src.what, src.nets, src.extra, t, lang)}>
+        <p className="muted small">{describe(src.what, src.nets, src.extra, t, lang)}</p>
+        <div className="addr-full">
+          <code dir="ltr">{src.value}</code>
+          <button type="button" className="icon-btn is-quiet" onClick={copy} aria-label={t('dw.copy')} title={t('dw.copy')}><Copy size={16} /></button>
+        </div>
+        {src.resolved && <p className="hint" dir="ltr">→ {src.resolved}</p>}
+        <p className="small">
+          {checked === undefined ? t('dw.notReadYet') : live.length ? `${t('dw.foundOn')}:` : t('dw.notUsed')}
+          {checked !== undefined && <span className="muted"> ({localDigits(String(checked), lang)} {t('dw.checkedNets')})</span>}
+        </p>
+        {live.length > 0 && (
+          <ul className="net-links">
+            {live.map((n) => {
+              const ex = netById(n)?.explorer;
+              return (
+                <li key={n}>
+                  {ex ? (
+                    <a href={ex.replace('{a}', encodeURIComponent(addrFor(n)))} target="_blank" rel="noreferrer noopener">{netName(n, lang)} <ExternalLink size={13} /></a>
+                  ) : (
+                    netName(n, lang)
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {fails.length > 0 && (
+          <ul className="fail-list hint is-warn">
+            {fails.map((f) => <li key={f.net}>{netName(f.net, lang)}: {t(`fail.${f.kind}` as Key)}</li>)}
+          </ul>
+        )}
+        <div className="row-actions">
+          <button type="button" className="chip" onClick={() => setRenaming(true)}><Pencil size={16} /> {t('dw.rename')}</button>
+          {!confirm ? (
+            <button type="button" className="chip is-danger" onClick={() => setConfirm(true)}><Trash2 size={16} /> {t('dw.remove')}</button>
+          ) : (
+            <span className="confirm-box">
+              <span className="small">{t('dw.removeAsk')}</span>
+              <button type="button" className="chip is-danger" onClick={remove}><Trash2 size={16} /> {t('delete')}</button>
+              <button type="button" className="chip" onClick={() => setConfirm(false)}>{t('cancel')}</button>
+            </span>
+          )}
+        </div>
+      </Sheet>
+      <PromptSheet
+        open={renaming}
+        title={t('dw.rename')}
+        label={t('dw.label')}
+        initial={src.label ?? ''}
+        onClose={() => setRenaming(false)}
+        onSubmit={async (v) => {
+          await db.wallets.update(w.id, { sources: (w.sources ?? []).map((s) => (s.id === src.id ? { ...s, label: v.trim() || undefined } : s)) });
+          setRenaming(false);
+        }}
+      />
+    </>
+  );
+}
+
+// =====================================================================================
+// Price per unit (automatic or typed)
+// =====================================================================================
+function PriceSheet({ asset, onClose }: { asset: string | null; onClose: () => void }) {
+  const { t, lang, unit } = useSettings();
+  const prices = usePrices();
+  if (!asset) return null;
+  const current = unitPrice(asset, prices);
+  return (
+    <PromptSheet
+      open
+      title={`${t('dw.unitPrice')} · ${coinSym(asset)}`}
+      label={`${t('dw.unitPrice')} (${unitLabel(unit, lang)})`}
+      initial={current.rials ? String(Math.round(fromRials(current.rials, unit))) : ''}
+      onClose={onClose}
+      onSubmit={async (v) => {
+        const n = Number(digitsOnly(v));
+        await setManualPrice(asset, n ? toRials(n, unit) : undefined);
+        onClose();
+      }}
+      extra={
+        current.manual ? (
+          <button type="button" className="chip" onClick={async () => { await setManualPrice(asset, undefined); onClose(); }}>{t('dw.priceClear')}</button>
+        ) : undefined
+      }
+    />
+  );
+}

@@ -40,11 +40,16 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - `Start-Test.bat` — the test environment on Windows: installs packages, starts the app, prints the
   phone address. Users run this; keep it working.
 - `app/src/lib/` — logic: `db.ts` (data types, Dexie schema), `ledger.ts` (double-entry), `store.ts`
-  (hooks and saves), `reports.ts`, `jalali.ts`, `money.ts`, `when.ts`, `prices.ts` (Nobitex),
-  `chains.ts` (blockchain readers), `card.ts`, `i18n.ts` (all texts, fa + en), `settings.tsx`.
+  (hooks and saves), `reports.ts`, `jalali.ts`, `money.ts`, `when.ts`, `prices.ts` (Nobitex → Bitpin →
+  global), `card.ts`, `btcxpub.ts`, `i18n.ts` + `i18n-crypto.ts` (all texts, fa + en), `settings.tsx`.
+- `app/src/lib/crypto/` — digital wallet: `recognize.ts` (what a pasted text is), `codec.ts` (address
+  checksums), `networks.ts` (every network + its services), `coins.ts` (coin keys, Nobitex/Bitpin codes),
+  `tokens.ts` (known token contracts, each checked on-chain), `readers.ts` (balance readers per network
+  family), `net.ts` (calls through `/x/<host>`, queue, retries), `hosts.ts` (allowed hosts),
+  `portfolio.ts` (reading a wallet, adding up by coin), `substrate.ts` (Polkadot storage keys).
 - `app/src/data/` — category tree, Iranian banks (BIN → bank, logos), crypto/currency list.
 - `app/src/components/` — shared UI (sheets, inputs, charts, date/time, fee field).
-- `app/src/screens/` — the screens. `app/public/banks/` — bank logos (official files from Ali).
+- `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
 - **Every expense / withdrawal / debt increase is RED everywhere.** Income and money owed to you green,
@@ -64,4 +69,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 ## Commands (inside `app/`)
 - `npm install` — packages · `npm run dev` — local server · `npm run check` — type-check ·
   `npm run build` — type-check + production build.
-- External price/blockchain APIs go through `/ext/<service>` (Vite proxy in `vite.config.ts`).
+- External price/blockchain APIs go through `/x/<host>/<path>` (plugin in `vite.config.ts`, dev and
+  preview). Only hosts in `src/lib/crypto/hosts.ts` are forwarded; a new service = add its host there.
+- `npx tsx tests/recognize.test.mts` (inside `app/`) — address recognition tests; run after touching
+  `lib/crypto/recognize.ts` or `codec.ts`.
+- Never ask for or store seed phrases / private keys; `recognize()` refuses them — keep it that way.

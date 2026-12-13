@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { assetByCode } from '../data/assets';
 import { TRANSFER_FEE_CATEGORY } from '../data/categories';
-import { db, newId, type Budget, type Category, type ChainItem, type Entry, type EntryKind, type EntryMeta, type Person, type Wallet } from './db';
+import { db, newId, type Budget, type Category, type Entry, type EntryKind, type EntryMeta, type Person, type Wallet } from './db';
 import { budgetStatus, monthOf } from './reports';
 import type { Lang } from './i18n';
 import { acctsOf, isBalanced, linesFor } from './ledger';
-import { unitPrice, type PriceMap } from './prices';
+import type { PriceMap } from './prices';
+import { digitalTotal } from './crypto/portfolio';
 
 // ---------------- names ----------------
 export function catName(c: Category | undefined, lang: Lang): string {
@@ -45,27 +45,10 @@ export const useEntries = () => useLiveQuery(() => db.entries.toArray(), []) ?? 
 export const useEntriesBetween = (from: string, to: string) =>
   useLiveQuery(() => db.entries.where('date').between(from, to, true, true).toArray(), [from, to]) ?? [];
 
-/** Everything a digital wallet holds: chain readings plus amounts typed by hand. */
-export function digitalHoldings(w: Wallet): { asset: string; amount: number; source: string }[] {
-  const out: { asset: string; amount: number; source: string }[] = [];
-  for (const i of (w.chainCache?.items ?? []) as ChainItem[]) out.push({ asset: i.asset, amount: i.amount, source: i.network });
-  for (const h of w.holdings ?? []) out.push({ asset: h.asset, amount: Number(h.amount) || 0, source: 'manual' });
-  return out;
-}
-
+/** Value of a digital wallet in rials (addresses read from the networks plus amounts typed by hand). */
 export function digitalValue(w: Wallet, prices: PriceMap): { rials: number; missing: string[] } {
-  let rials = 0;
-  const missing: string[] = [];
-  for (const h of digitalHoldings(w)) {
-    if (!h.amount) continue;
-    const p = unitPrice(h.asset, prices);
-    if (p.rials) rials += h.amount * p.rials;
-    else if (!missing.includes(h.asset)) missing.push(h.asset);
-  }
-  return { rials: Math.round(rials), missing };
+  return digitalTotal(w, prices);
 }
-
-export const assetSymbol = (code: string) => assetByCode(code)?.symbol ?? code.toUpperCase();
 
 // ---------------- category tree helpers ----------------
 export function childrenOf(cats: Category[], parentId: string | null, kind?: Category['kind'], includeArchived = false) {

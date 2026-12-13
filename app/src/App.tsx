@@ -4,7 +4,7 @@ import { CombinedSheet } from './components/CombinedSheet';
 import { PersonOpSheet, type PersonSheetState } from './components/PersonOpSheet';
 import { TxSheet, type TxSheetState } from './components/TxSheet';
 import type { Entry } from './lib/db';
-import { refreshPrices } from './lib/prices';
+import { refreshDigitalWallets } from './lib/crypto/portfolio';
 import { CategoriesScreen } from './screens/Categories';
 import { Home } from './screens/Home';
 import { More } from './screens/More';
@@ -37,7 +37,7 @@ export function App() {
       window.scrollTo({ top: 0 });
     };
     window.addEventListener('hashchange', onHash);
-    refreshPrices(false);
+    refreshDigitalWallets();
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
