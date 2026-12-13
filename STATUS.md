@@ -4,6 +4,8 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
+- [Ali, 2026-12-14] Combined transaction: project/event/member on each destination row (not one for the whole
+  entry); reports count each row's amount. Touches CombinedSheet.tsx, report/build.ts, analysis.ts.
 
 ## Waiting for test
 - [Ali, 2026-12-13] Reports centre (16 reports, analysis, PDF/Excel/CSV/picture export) and projects, events,
