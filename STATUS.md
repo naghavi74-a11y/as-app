@@ -4,7 +4,7 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- (nothing)
+- [Ali, 2026-12-13] Digital wallet rebuild: every address format (all major chains, account keys, names), live portfolio, clear add flow. Please don't touch chains.ts / prices.ts / Wallets.tsx digital parts meanwhile.
 
 ## Waiting for test
 - [Ali, 2026-12-13] Categories: delete unused ones (with undo), icons for sub-categories — Ali to test.
