@@ -4,6 +4,9 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
+- [Ali, 2026-12-13] Reports rebuilt (statements for every account/person/category, debts, trial balance, journal,
+  analysis, PDF/Excel/CSV/image export) + projects, events and household members on entries. Please don't
+  touch Reports.tsx / reports.ts / the entry form / db.ts meanwhile.
 
 ## Waiting for test
 - [Ali, 2026-12-13] Digital wallet rebuild (0.4.0): any address / xpub / name, ~100 formats, live balances and
