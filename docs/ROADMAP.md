@@ -10,7 +10,7 @@ Vibe coding, part by part. Each part loops: Claude asks what it needs → builds
 |---|---|---|
 | 0 Skeleton and look | RTL Persian, Vazirmatn, nav, Coin mascot, settings | Done |
 | 1 Record money | Wallets, transactions, categories, digital wallets; 1b: card detection, time, combined transactions, double-entry people ledgers; bank logos from Ali | Built; Ali testing |
-| 2 Where it went | Reports, charts, budgets | Built 2026-12-11, waiting for Ali's test |
+| 2 Where it went | Reports, charts, budgets; 0.5.0: reports centre (16 reports, analysis, PDF/Excel/CSV/picture export), projects/events/members | Built 2026-12-11, waiting for Ali's test |
 | 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Next |
 | 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | |
 | 5 Safe and tidy | PIN/fingerprint, hide amounts, backup, Excel/PDF, onboarding | |
@@ -58,3 +58,16 @@ Vibe coding, part by part. Each part loops: Claude asks what it needs → builds
 
 ## Ali's own tasks later (legal/accounts)
 Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad, trademark, lawyer review, keep Android signing key in 2 safe places.
+
+## Reports centre and projects/events/members (0.5.0, 2026-12-13)
+- Ali asked for a comprehensive reports section like Iranian accounting apps (Parmis Hamrah etc.): balances with
+  every person and category, debts, export to PDF and Excel, every typical accounting report, and an analysis
+  engine. Built: income statement, balance sheet, cash flow, trial balance, journal, account/person statements,
+  debtors & creditors, category ledger, month-by-month matrices, budget vs actual, filtered transactions,
+  projects/events/members reports, and an Analysis tab with plain-language findings.
+- Exports (Ali chose all four): PDF in Persian (RTL, Jalali, Toman; English when the app is English), Excel
+  .xlsx, CSV, and a picture for messengers. Made on the device, no server.
+- Projects, events and household members, like Parmis Hamrah: members are family members whose spending is
+  tracked (different from People = money owed). One of each per entry. Everything except the name is optional
+  (dates, budget, finished status, icon, colour, notes — Ali's answer). Project/event budget = total; member
+  budget = per month.

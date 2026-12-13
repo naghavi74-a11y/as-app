@@ -18,6 +18,7 @@
     "@scure/btc-signer": "^2.5.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
+    "fflate": "^0.8.4",
     "lucide-react": "^1.89.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

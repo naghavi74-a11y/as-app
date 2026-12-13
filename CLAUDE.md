@@ -47,6 +47,10 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `tokens.ts` (known token contracts, each checked on-chain), `readers.ts` (balance readers per network
   family), `net.ts` (calls through `/x/<host>`, queue, retries), `hosts.ts` (allowed hosts),
   `portfolio.ts` (reading a wallet, adding up by coin), `substrate.ts` (Polkadot storage keys).
+- `app/src/lib/report/` — reports: `doc.ts` (a report as data: summary + tables; money in rials, dates ISO),
+  `build.ts` (every report builder), `analysis.ts` (findings). `app/src/lib/export/` — `pdf.ts`, `xlsx.ts`,
+  `csv.ts`, `render.ts` (canvas pages for PDF/picture), `share.ts`. A new report = a builder returning a
+  ReportDoc + an entry in `CATALOG` (`screens/ReportCenter.tsx`); export then works by itself.
 - `app/src/data/` — category tree, Iranian banks (BIN → bank, logos), crypto/currency list.
 - `app/src/components/` — shared UI (sheets, inputs, charts, date/time, fee field).
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
@@ -73,4 +77,6 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   preview). Only hosts in `src/lib/crypto/hosts.ts` are forwarded; a new service = add its host there.
 - `npx tsx tests/recognize.test.mts` (inside `app/`) — address recognition tests; run after touching
   `lib/crypto/recognize.ts` or `codec.ts`.
+- `npx tsx tests/reports.test.mts` — report numbers must agree (trial balance, statements, net worth…);
+  run after touching `lib/report/` or `ledger.ts`. `npx tsx tests/catalog.test.mts` — crypto catalog.
 - Never ask for or store seed phrases / private keys; `recognize()` refuses them — keep it that way.

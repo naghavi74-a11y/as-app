@@ -179,6 +179,33 @@ export interface Entry {
   meta: EntryMeta;
   createdAt: number;
   updatedAt: number;
+  /** Project, event and household-member ids the entry belongs to (at most one of each kind). Since 0.5.0. */
+  tags?: string[];
+}
+
+export type TagKind = 'project' | 'event' | 'member';
+/**
+ * A project (e.g. "Kitchen renovation"), an event (e.g. "Kish trip") or a household member (e.g. "Sara"),
+ * defined by the user. Entries can be assigned to one of each, to see their income and expense apart.
+ * Everything but the name is optional.
+ */
+export interface Tag {
+  id: string;
+  kind: TagKind;
+  name: string;
+  icon?: string;
+  /** One of the palette names in Tags.tsx. */
+  color?: string;
+  note?: string;
+  /** Gregorian 'YYYY-MM-DD'. */
+  from?: string;
+  to?: string;
+  /** Rials. Projects and events: for their whole life. Members: per month. */
+  budget?: number;
+  /** Finished projects/events leave the pickers but keep their reports. */
+  done?: boolean;
+  order: number;
+  createdAt: number;
 }
 
 /** A monthly spending limit. id = 'total' for the overall limit, or 'c:<categoryId>' for one category (with its sub-categories). */
@@ -221,6 +248,7 @@ export class ASDatabase extends Dexie {
   people!: Table<Person, string>;
   budgets!: Table<Budget, string>;
   prices!: Table<Price, string>;
+  tags!: Table<Tag, string>;
 
   constructor() {
     super('as-db');
@@ -319,6 +347,18 @@ export class ASDatabase extends Dexie {
           delete w.chainCache;
         });
       });
+    // v6 (0.5.0): projects, events and household members (table `tags`); entries can carry `tags`
+    // (multi-entry index for fast reports). Nothing in existing data changes.
+    this.version(6).stores({
+      wallets: 'id, type, order',
+      categories: 'id, parentId, kind, order',
+      txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+      entries: 'id, date, kind, *accts, *tags, createdAt',
+      people: 'id, name',
+      budgets: 'id',
+      prices: 'asset',
+      tags: 'id, kind, order',
+    });
     this.on('populate', (tx) => {
       tx.table('wallets').add({
         id: 'cash',

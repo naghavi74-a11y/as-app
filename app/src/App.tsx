@@ -12,16 +12,17 @@ import { PeopleScreen, PersonDetail } from './screens/People';
 import { BudgetsScreen } from './screens/Budgets';
 import { Reports } from './screens/Reports';
 import { Transactions } from './screens/Transactions';
+import { TagDetail, TagsScreen } from './screens/Tags';
 import { WalletDetail, WalletsScreen } from './screens/Wallets';
 
 /** Routes live in the address hash so the browser Back button works. */
-type Route = Tab | 'wallets' | 'categories' | 'people' | 'budgets' | `wallet:${string}` | `person:${string}`;
+type Route = Tab | 'wallets' | 'categories' | 'people' | 'budgets' | 'tags' | `wallet:${string}` | `person:${string}` | `tag:${string}`;
 const TABS: Tab[] = ['home', 'transactions', 'reports', 'more'];
-const SUB = ['wallets', 'categories', 'people', 'budgets'];
+const SUB = ['wallets', 'categories', 'people', 'budgets', 'tags'];
 
 const readRoute = (): Route => {
   const h = decodeURIComponent(window.location.hash.replace('#', ''));
-  if (TABS.includes(h as Tab) || SUB.includes(h) || h.startsWith('wallet:') || h.startsWith('person:')) return h as Route;
+  if (TABS.includes(h as Tab) || SUB.includes(h) || h.startsWith('wallet:') || h.startsWith('person:') || h.startsWith('tag:')) return h as Route;
   return 'home';
 };
 
@@ -69,7 +70,9 @@ export function App() {
         )}
         {route === 'transactions' && <Transactions onAdd={openNew} onOpen={openEntry} />}
         {route === 'reports' && <Reports onOpen={openEntry} onPeople={() => go('people')} />}
-        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} />}
+        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} />}
+        {route === 'tags' && <TagsScreen onBack={back} onOpen={(id) => go(`tag:${id}`)} />}
+        {route.startsWith('tag:') && <TagDetail id={route.slice(4)} onBack={back} onOpenEntry={openEntry} />}
         {route === 'budgets' && <BudgetsScreen onBack={back} />}
         {route === 'wallets' && <WalletsScreen onBack={back} onOpen={(id) => go(`wallet:${id}`)} />}
         {route === 'categories' && <CategoriesScreen onBack={back} />}

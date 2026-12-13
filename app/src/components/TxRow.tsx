@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Layers, UserRound } from 'lucide-react';
-import type { Category, Entry, Person, Wallet } from '../lib/db';
+import type { Category, Entry, Person, Tag, Wallet } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { entryAmount, entryFee, walletNet } from '../lib/ledger';
 import { formatNumber } from '../lib/money';
@@ -12,6 +12,8 @@ export interface Lookups {
   cats: Map<string, Category>;
   wallets: Map<string, Wallet>;
   people: Map<string, Person>;
+  /** Projects, events and members (names shown under the entry). */
+  tags?: Map<string, Tag>;
 }
 
 /**
@@ -60,6 +62,7 @@ export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry;
     icon = <UserRound size={20} />;
     iconCls = tone === 'out' ? 'kind-expense' : 'kind-income';
   }
+  const tagNames = (entry.tags ?? []).map((id) => look.tags?.get(id)?.name).filter(Boolean) as string[];
   if (showDate) sub.push(formatJalali(entry.date, lang, false, false));
   if (entry.time) sub.push(lang === 'fa' ? entry.time.replace(/\d/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[+c]) : entry.time);
 
@@ -73,6 +76,7 @@ export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry;
         <span className="tx-main">
           <b>{title}</b>
           <small>{sub.filter(Boolean).join(' · ')}</small>
+          {tagNames.length > 0 && <small className="tx-tags">{tagNames.map((n) => <span key={n}>{n}</span>)}</small>}
         </span>
         <span className={'tx-amount is-' + tone}>
           <span className="num">{sign}{formatMoney(amount, unit, lang)}</span>

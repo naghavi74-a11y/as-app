@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, TrendingDown, TrendingUp } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, TrendingDown, TrendingUp } from 'lucide-react';
+import { DocView, ExportSheet, ReportList, ReportScreen, buildReport, spanOf, useReportCtx, type ReportId, type ReportParams } from './ReportCenter';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CatIcon } from '../components/CatIcon';
 import { BarList, Columns, DataTable, Line } from '../components/Charts';
@@ -16,7 +17,7 @@ import {
   prevPeriod, rangeOf, rollup, stepPeriod, topExpenses, walletFlows, type Period,
 } from '../lib/reports';
 import { useSettings } from '../lib/settings';
-import { catName, useCategories, useEntries, usePeople, useWallets, walletName } from '../lib/store';
+import { catName, useCategories, useEntries, usePeople, useWallets, walletName, useTags } from '../lib/store';
 
 /** Chart colours: validated for colour-blind separation on both surfaces (see dataviz check). */
 const IN = 'var(--chart-in)';
@@ -28,16 +29,22 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
   const cats = useCategories();
   const wallets = useWallets();
   const people = usePeople();
+  const tags = useTags();
   const [ty, tm] = isoToJalali(todayISO());
   const [period, setPeriod] = useState<Period>({ kind: 'month', y: ty, m: tm });
   const [rangeFrom, setRangeFrom] = useState(todayISO());
   const [rangeTo, setRangeTo] = useState(todayISO());
   const [detail, setDetail] = useState<{ id: string; kind: 'expense' | 'income' } | null>(null);
+  const [tab, setTab] = useState<'overview' | 'reports' | 'analysis'>('overview');
+  const [report, setReport] = useState<{ id: ReportId; params?: ReportParams } | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const rctx = useReportCtx();
+  const docFor = useMemo(() => (tab === 'reports' ? null : buildReport(rctx, tab === 'analysis' ? 'analysis' : 'overview', period, {})), [rctx, tab, period]);
 
   const catMap = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats]);
   const look: Lookups = useMemo(
-    () => ({ cats: catMap, wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])) }),
-    [catMap, wallets, people],
+    () => ({ cats: catMap, wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])), tags: new Map(tags.map((x) => [x.id, x])) }),
+    [catMap, wallets, people, tags],
   );
   const [from, to] = rangeOf(period);
   const prev = prevPeriod(period);
@@ -102,6 +109,14 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
   return (
     <div className="screen">
       <h1 className="screen-title">{t('reports.title')}</h1>
+      <Segmented<'overview' | 'reports' | 'analysis'>
+        label={t('reports.title')}
+        value={tab}
+        onChange={setTab}
+        options={[{ value: 'overview', label: t('rp.tabOverview') }, { value: 'reports', label: t('rp.tabReports') }, { value: 'analysis', label: t('rp.tabAnalysis') }]}
+      />
+      {tab === 'reports' && <ReportList onPick={(id) => setReport({ id })} />}
+      {tab !== 'reports' && (<>
 
       <Segmented<Period['kind']>
         label={t('reports.title')}
@@ -123,6 +138,9 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
         </section>
       )}
 
+      <button type="button" className="chip export-chip" onClick={() => setExporting(true)}><Download size={16} /> {tab === 'analysis' ? t('exp.analysis') : t('exp.summary')}</button>
+      {tab === 'analysis' && docFor && <DocView doc={docFor} />}
+      {tab === 'overview' && (<>
       <div className="tiles">
         <div className="tile"><small>{t('rep.income')}</small><b className="num is-in">{money(cur.income)}</b>{delta(cur.income, old.income, true)}</div>
         <div className="tile"><small>{t('rep.expense')}</small><b className="num is-out">{money(cur.expense)}</b>{delta(cur.expense, old.expense, false)}</div>
@@ -227,6 +245,10 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
         </button>
       )}
 
+      </>)}
+      </>)}
+      {docFor && <ExportSheet doc={docFor} span={spanOf(period)} open={exporting} onClose={() => setExporting(false)} />}
+      {report && <ReportScreen id={report.id} initial={report.params} initialPeriod={report.id === 'category' ? period : undefined} onClose={() => setReport(null)} onOpenEntry={onOpen} />}
       {detail && (
         <CategoryDetail
           id={detail.id}
@@ -237,6 +259,7 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
           look={look}
           entries={entries}
           onDrill={(id) => setDetail({ id, kind: detail.kind })}
+          onExport={() => { setReport({ id: 'category', params: { categoryId: detail.id } }); setDetail(null); }}
         />
       )}
     </div>
@@ -244,9 +267,9 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
 }
 
 function CategoryDetail({
-  id, kind, period, onClose, onOpen, look, entries, onDrill,
+  id, kind, period, onClose, onOpen, look, entries, onDrill, onExport,
 }: {
-  id: string; kind: 'expense' | 'income'; period: Period; onClose: () => void; onOpen: (e: Entry) => void; look: Lookups; entries: Entry[]; onDrill: (id: string) => void;
+  id: string; kind: 'expense' | 'income'; period: Period; onClose: () => void; onOpen: (e: Entry) => void; look: Lookups; entries: Entry[]; onDrill: (id: string) => void; onExport: () => void;
 }) {
   const { t, lang, unit } = useSettings();
   const cats = useCategories();
@@ -270,7 +293,7 @@ function CategoryDetail({
   const color = kind === 'expense' ? OUT : IN;
 
   return (
-    <Sheet open onClose={onClose} title={catName(c, lang)} full>
+    <Sheet open onClose={onClose} title={catName(c, lang)} full footer={<button type="button" className="btn-primary is-block" onClick={onExport}><Download size={18} /> {t('rp.categoryLedgerBtn')}</button>}>
       <p className={'balance-value ' + (kind === 'expense' ? 'is-out' : 'is-in')}><span className="num">{money(total)}</span> <span className="unit">{unitLabel(unit, lang)}</span></p>
       {subs.length > 1 && (
         <BarList

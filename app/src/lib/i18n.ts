@@ -1,4 +1,5 @@
 import { CRYPTO_EN, CRYPTO_FA } from './i18n-crypto';
+import { REPORTS_EN, REPORTS_FA } from './i18n-reports';
 
 export type Lang = 'fa' | 'en';
 
@@ -185,7 +186,7 @@ const fa = {
   'more.themeDark': 'تیره',
   'more.preview': 'پیش‌نمایش',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۴.۰ — کیف‌پول دیجیتال جدید (همهٔ آدرس‌ها، موجودی و قیمت زنده)',
+  'more.version': 'نسخه ۰.۵.۰ — مرکز گزارش‌ها با خروجی PDF و اکسل، تحلیل هوشمند، پروژه‌ها، رویدادها و اعضا',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -325,6 +326,7 @@ const fa = {
   'bud.saved': 'بودجه ذخیره شد',
   'bud.pickCat': 'دسته را انتخاب کن',
   ...CRYPTO_FA,
+  ...REPORTS_FA,
 } as const;
 
 export type Key = keyof typeof fa;
@@ -512,7 +514,7 @@ const en: Record<Key, string> = {
   'more.themeDark': 'Dark',
   'more.preview': 'Preview',
   'more.about': 'About',
-  'more.version': 'Version 0.4.0 — New digital wallet (every address format, live balances and prices)',
+  'more.version': 'Version 0.5.0 — Reports centre with PDF & Excel export, smart analysis, projects, events and members',
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
@@ -652,6 +654,7 @@ const en: Record<Key, string> = {
   'bud.saved': 'Budget saved',
   'bud.pickCat': 'Pick a category',
   ...CRYPTO_EN,
+  ...REPORTS_EN,
 };
 
 const dict: Record<Lang, Record<Key, string>> = { fa, en };

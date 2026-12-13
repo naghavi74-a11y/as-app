@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Archive, Banknote, Copy, Eye, EyeOff, Landmark, Pencil, Plus, Wallet as WalletIcon } from 'lucide-react';
+import { FileDown } from 'lucide-react';
+import { ReportScreen } from './ReportCenter';
 import { BankBadge, lastDigits, WalletMark } from '../components/Bank';
 import { formatJalali } from '../components/Inputs';
 import { AmountInput } from '../components/Inputs';
@@ -225,6 +227,7 @@ export function WalletDetail({ id, onBack, onOpenEntry }: { id: string; onBack: 
   const entries = useEntries();
   const w = wallets.find((x) => x.id === id);
   const [editing, setEditing] = useState(false);
+  const [report, setReport] = useState(false);
   const rows = useMemo(() => statement(entries, 'w:' + id, w?.initialBalance ?? 0), [entries, id, w?.initialBalance]);
   if (!w) return null;
   const bal = rows.length ? rows[rows.length - 1].balance : w.initialBalance;
@@ -258,7 +261,10 @@ export function WalletDetail({ id, onBack, onOpenEntry }: { id: string; onBack: 
             {w.type === 'bank' && <BankDetails w={w} />}
           </section>
           <section className="card">
-            <h2>{t('wallets.statement')}</h2>
+            <div className="card-head">
+              <h2>{t('wallets.statement')}</h2>
+              <button type="button" className="chip" onClick={() => setReport(true)}><FileDown size={16} /> {t('rp.statementBtn')}</button>
+            </div>
             {rows.length === 0 ? (
               <p className="muted">{t('people.noRows')}</p>
             ) : (
@@ -288,6 +294,7 @@ export function WalletDetail({ id, onBack, onOpenEntry }: { id: string; onBack: 
         </button>
       )}
       <WalletForm open={editing} type={w.type} wallet={w} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
+      {report && <ReportScreen id="account" initial={{ walletId: w.id }} onClose={() => setReport(false)} onOpenEntry={onOpenEntry} />}
     </SubScreen>
   );
 }

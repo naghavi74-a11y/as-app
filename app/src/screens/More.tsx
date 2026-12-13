@@ -1,10 +1,10 @@
-import { ChevronLeft, ChevronRight, Gauge, ListTree, Users, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FolderKanban, Gauge, ListTree, Users, Wallet } from 'lucide-react';
 import { Segmented } from '../components/ui';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Lang } from '../lib/i18n';
 import { useSettings, type Theme, type Unit } from '../lib/settings';
 
-export function More({ onWallets, onCategories, onPeople, onBudgets }: { onWallets: () => void; onCategories: () => void; onPeople: () => void; onBudgets: () => void }) {
+export function More({ onWallets, onCategories, onPeople, onBudgets, onTags }: { onWallets: () => void; onCategories: () => void; onPeople: () => void; onBudgets: () => void; onTags: () => void }) {
   const { t, lang, unit, theme, set, dir } = useSettings();
   const Go = dir === 'rtl' ? ChevronLeft : ChevronRight;
 
@@ -22,6 +22,11 @@ export function More({ onWallets, onCategories, onPeople, onBudgets }: { onWalle
         <button type="button" className="list-row" onClick={onPeople}>
           <span className="list-icon"><Users size={20} /></span>
           <span className="list-main"><b>{t('people.title')}</b></span>
+          <Go size={18} className="muted" />
+        </button>
+        <button type="button" className="list-row" onClick={onTags}>
+          <span className="list-icon"><FolderKanban size={20} /></span>
+          <span className="list-main"><b>{t('tag.title')}</b><small>{t('tag.menuHint')}</small></span>
           <Go size={18} className="muted" />
         </button>
         <button type="button" className="list-row" onClick={onBudgets}>

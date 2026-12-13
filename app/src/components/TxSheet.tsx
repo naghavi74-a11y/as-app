@@ -6,6 +6,7 @@ import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, WalletChips } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
+import { TagFields } from './TagFields';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 type SimpleKind = 'expense' | 'income' | 'transfer';
@@ -59,6 +60,7 @@ export function TxSheet({
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const when = useWhen();
   const [note, setNote] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -76,6 +78,7 @@ export function TxSheet({
       setCategoryId(m.categoryId);
       when.reset(e);
       setNote(e.note ?? '');
+      setTags(e.tags ?? []);
     } else {
       setKind(state.kind);
       setAmount(0);
@@ -83,6 +86,7 @@ export function TxSheet({
       setFeeOn(false);
       when.reset();
       setNote('');
+      setTags([]);
       applyDefaults(state.kind);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,6 +123,7 @@ export function TxSheet({
       date,
       time,
       note: note.trim(),
+      tags,
       meta: {
         form: 'simple',
         amount: toRials(amount, unit),
@@ -208,6 +213,8 @@ export function TxSheet({
       )}
 
       <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} />
+
+      <TagFields value={tags} onChange={setTags} date={when.date} />
 
       <label className="field">
         <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>

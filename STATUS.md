@@ -4,11 +4,10 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-13] Reports rebuilt (statements for every account/person/category, debts, trial balance, journal,
-  analysis, PDF/Excel/CSV/image export) + projects, events and household members on entries. Please don't
-  touch Reports.tsx / reports.ts / the entry form / db.ts meanwhile.
 
 ## Waiting for test
+- [Ali, 2026-12-13] Reports centre (16 reports, analysis, PDF/Excel/CSV/picture export) and projects, events,
+  household members on entries (0.5.0) — Ali to test after Pull + running Start-Test.bat again.
 - [Ali, 2026-12-13] Digital wallet rebuild (0.4.0): any address / xpub / name, ~100 formats, live balances and
   prices, new screen — Ali to test after Pull + running Start-Test.bat again.
 - [Ali, 2026-12-13] Categories: delete unused ones (with undo), icons for sub-categories — Ali to test.

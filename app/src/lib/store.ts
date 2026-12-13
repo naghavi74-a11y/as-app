@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { TRANSFER_FEE_CATEGORY } from '../data/categories';
-import { db, newId, type Budget, type Category, type Entry, type EntryKind, type EntryMeta, type Person, type Wallet } from './db';
+import { db, newId, type Budget, type Category, type Entry, type EntryKind, type EntryMeta, type Person, type Tag, type Wallet } from './db';
 import { budgetStatus, monthOf } from './reports';
 import type { Lang } from './i18n';
 import { acctsOf, isBalanced, linesFor } from './ledger';
@@ -82,7 +82,7 @@ async function overBudgets(date: string): Promise<Set<string>> {
 }
 
 /** Saves an entry and returns the budgets this save pushed over their limit. */
-export async function saveEntry(input: { id?: string; kind: EntryKind; date: string; time?: string; note?: string; meta: EntryMeta }): Promise<{ id: string; newlyOver: string[] }> {
+export async function saveEntry(input: EntryInput): Promise<{ id: string; newlyOver: string[] }> {
   const before = await overBudgets(input.date);
   const id = await writeEntry(input);
   const after = await overBudgets(input.date);
@@ -92,11 +92,12 @@ export async function saveEntry(input: { id?: string; kind: EntryKind; date: str
 export const setBudget = (id: string, amount: number) => db.budgets.put({ id, amount, createdAt: Date.now() } satisfies Budget);
 export const removeBudget = (id: string) => db.budgets.delete(id);
 
-async function writeEntry(input: { id?: string; kind: EntryKind; date: string; time?: string; note?: string; meta: EntryMeta }) {
+type EntryInput = { id?: string; kind: EntryKind; date: string; time?: string; note?: string; meta: EntryMeta; tags?: string[] };
+async function writeEntry(input: EntryInput) {
   const lines = linesFor(input.kind, input.meta);
   if (!isBalanced(lines)) throw new Error('Unbalanced entry');
   const now = Date.now();
-  const base = { kind: input.kind, date: input.date, time: input.time || undefined, note: input.note || undefined, meta: input.meta, lines, accts: acctsOf(lines) };
+  const base = { kind: input.kind, date: input.date, time: input.time || undefined, note: input.note || undefined, meta: input.meta, lines, accts: acctsOf(lines), tags: input.tags?.length ? input.tags : undefined };
   if (input.id) {
     const old = await db.entries.get(input.id);
     await db.entries.put({ ...old!, ...base, id: input.id, updatedAt: now });
@@ -209,3 +210,41 @@ export async function savePerson(p: Partial<Person> & Pick<Person, 'name'>) {
 }
 
 export { TRANSFER_FEE_CATEGORY };
+
+// ---------------- projects, events, household members ----------------
+export const useTags = () => useLiveQuery(() => db.tags.orderBy('order').toArray(), []) ?? [];
+
+export async function saveTag(t: Partial<Tag> & Pick<Tag, 'kind' | 'name'>): Promise<string> {
+  if (t.id) {
+    await db.tags.update(t.id, t);
+    return t.id;
+  }
+  const id = newId();
+  const last = await db.tags.orderBy('order').last();
+  await db.tags.add({ ...t, id, order: (last?.order ?? 0) + 1, createdAt: Date.now() } as Tag);
+  return id;
+}
+
+/** Removes a project/event/member and its label on entries (the entries themselves stay). Returns what to restore. */
+export async function deleteTag(id: string): Promise<{ tag: Tag; entryIds: string[] } | undefined> {
+  return db.transaction('rw', db.tags, db.entries, async () => {
+    const tag = await db.tags.get(id);
+    if (!tag) return undefined;
+    const tagged = await db.entries.where('tags').equals(id).toArray();
+    for (const e of tagged) {
+      const left = (e.tags ?? []).filter((x) => x !== id);
+      await db.entries.update(e.id, { tags: left.length ? left : undefined });
+    }
+    await db.tags.delete(id);
+    return { tag, entryIds: tagged.map((e) => e.id) };
+  });
+}
+export async function restoreTag(r: { tag: Tag; entryIds: string[] }) {
+  await db.transaction('rw', db.tags, db.entries, async () => {
+    await db.tags.put(r.tag);
+    for (const id of r.entryIds) {
+      const e = await db.entries.get(id);
+      if (e) await db.entries.update(id, { tags: [...new Set([...(e.tags ?? []), r.tag.id])] });
+    }
+  });
+}

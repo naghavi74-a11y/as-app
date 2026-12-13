@@ -6,6 +6,7 @@ import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, PersonField, WalletChips } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
+import { TagFields } from './TagFields';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 export interface PersonSheetState {
@@ -35,6 +36,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
   const [feeOn, setFeeOn] = useState(false);
   const when = useWhen();
   const [note, setNote] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -54,6 +56,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
       setFeeOn(!!m.fee);
       when.reset(e);
       setNote(e.note ?? '');
+      setTags(e.tags ?? []);
     } else {
       setOp(state.op ?? 'pay');
       setPersonId(state.personId ?? '');
@@ -65,6 +68,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
       setFeeOn(false);
       when.reset();
       setNote('');
+      setTags([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.open, state.edit, state.personId, state.op]);
@@ -85,6 +89,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
       date,
       time,
       note: note.trim(),
+      tags,
       meta: { form: 'person', op, personId, amount: toRials(amount, unit), counter, fee: withFee && fee ? toRials(fee, unit) : undefined },
     });
     savedToast(res, state.edit ? t('tx.updated') : t('tx.saved'));
@@ -162,6 +167,8 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
       )}
 
       {useVia === 'wallet' && <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} />}
+
+      <TagFields value={tags} onChange={setTags} date={when.date} />
 
       <label className="field">
         <span className="field-label">{t('op.note')} <small>({t('optional')})</small></span>

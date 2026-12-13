@@ -1,0 +1,128 @@
+/**
+ * A report as data: the screen, the PDF, the image, Excel and CSV are all drawn from the same document.
+ * Money is kept in rials (converted to Toman/Rial only when shown or exported), dates as Gregorian ISO
+ * (shown in Jalali), so every output agrees.
+ */
+import { isoToJalali } from '../jalali';
+import { formatMoney, unitLabel } from '../format';
+import { formatNumber, fromRials, localDigits } from '../money';
+import type { Lang } from '../i18n';
+import type { Unit } from '../settings';
+
+export type CellType = 'text' | 'money' | 'date' | 'num' | 'pct';
+/** in = green (money in / owed to you), out = red (spent / you owe), move = neutral. */
+export type Tone = 'in' | 'out' | 'move';
+export type Cell = string | number | null | undefined;
+
+export interface Col {
+  key: string;
+  label: string;
+  type: CellType;
+  /**
+   * Colour for the whole column. 'sign' = green when positive, red when negative; 'signOut' = the reverse
+   * (e.g. a rise in spending); 'neg' = red only when negative (balances).
+   */
+  tone?: Tone | 'sign' | 'signOut' | 'neg';
+  /** The column that takes the remaining width (descriptions). */
+  wide?: boolean;
+}
+export interface Row {
+  cells: Record<string, Cell>;
+  /** Indent (sub-categories, journal lines). */
+  level?: number;
+  bold?: boolean;
+  /** Colour per cell (overrides the column's). */
+  tones?: Record<string, Tone | undefined>;
+  /** Tapping the row opens this entry. */
+  entryId?: string;
+  /** A section heading row (spans the table). */
+  heading?: string;
+}
+export interface Table {
+  title?: string;
+  cols: Col[];
+  rows: Row[];
+  total?: Row;
+  /** Text when there are no rows. */
+  empty?: string;
+}
+export interface SummaryItem {
+  label: string;
+  value: number;
+  type: 'money' | 'num' | 'pct' | 'date';
+  tone?: Tone;
+  /** Smaller text under the value. */
+  note?: string;
+}
+export interface ReportDoc {
+  /** Short English slug, for file names. */
+  slug: string;
+  title: string;
+  /** Period and filters, in words. */
+  subtitle: string;
+  summary: SummaryItem[];
+  tables: Table[];
+  notes: string[];
+  /** Rich cards for the analysis report (the screen shows these instead of a table). */
+  insights?: Insight[];
+}
+export interface Insight {
+  id: string;
+  tone: 'good' | 'warn' | 'bad' | 'info';
+  title: string;
+  text: string;
+  items?: { label: string; value?: string; tone?: Tone }[];
+}
+
+// ---------------- formatting ----------------
+export const jalaliText = (iso: string, lang: Lang) => {
+  const [y, m, d] = isoToJalali(iso);
+  return localDigits(`${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`, lang);
+};
+
+export function moneyText(rials: number, unit: Unit, lang: Lang, withUnit = false): string {
+  const s = `${rials < 0 ? '−' : ''}${formatMoney(Math.abs(rials), unit, lang)}`;
+  return withUnit ? `${s} ${unitLabel(unit, lang)}` : s;
+}
+
+export function pctText(v: number, lang: Lang): string {
+  if (!Number.isFinite(v)) return '—';
+  return new Intl.NumberFormat(lang === 'fa' ? 'fa-IR' : 'en-US', { style: 'percent', maximumFractionDigits: Math.abs(v) < 0.1 ? 1 : 0 }).format(v);
+}
+
+/** A cell as text, the way the screen, PDF and image show it. */
+export function cellText(type: CellType, v: Cell, unit: Unit, lang: Lang): string {
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v === 'string') return type === 'date' ? jalaliText(v, lang) : v;
+  if (type === 'money') return moneyText(v, unit, lang);
+  if (type === 'pct') return pctText(v, lang);
+  if (type === 'num') return formatNumber(v, lang);
+  return String(v);
+}
+
+/** Number to put in Excel/CSV for a money cell (in the chosen unit). */
+export const moneyValue = (rials: number, unit: Unit) => fromRials(rials, unit);
+
+/** The colour of a cell (column tone, row override, or sign). */
+export function cellTone(col: Col, row: Row): Tone | undefined {
+  const t = row.tones?.[col.key];
+  if (t) return t;
+  if (!col.tone) return undefined;
+  const v = row.cells[col.key];
+  if (col.tone === 'neg') return typeof v === 'number' && v < 0 ? 'out' : undefined;
+  if (col.tone === 'sign' || col.tone === 'signOut') {
+    if (typeof v !== 'number' || v === 0) return undefined;
+    return v > 0 ? (col.tone === 'sign' ? 'in' : 'out') : col.tone === 'sign' ? 'out' : 'in';
+  }
+  return typeof v === 'number' && v !== 0 ? col.tone : undefined;
+}
+
+/** A safe file name: letters, digits, dash. */
+export function fileName(doc: ReportDoc, ext: string, from?: string, to?: string): string {
+  const d = (iso: string) => {
+    const [y, m, dd] = isoToJalali(iso);
+    return `${y}${String(m).padStart(2, '0')}${String(dd).padStart(2, '0')}`;
+  };
+  const range = from && to && from > '0001' && to < '9999' ? `-${d(from)}-${d(to)}` : '';
+  return `AS-${doc.slug}${range}.${ext}`;
+}

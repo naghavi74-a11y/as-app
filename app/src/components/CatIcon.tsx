@@ -10,6 +10,7 @@ import {
   Stethoscope, Store, Tag, TestTube, Ticket, ToyBrick, Train, TrainFront, TrendingUp, Trophy, Truck, Users, Utensils,
   UtensilsCrossed, Watch, Wrench, Zap, type LucideIcon,
   Apple, Bath, Book, Calendar, Camera, Cat, Cigarette, Dog, Droplets, Fish, Handshake, Heart, Hotel, Lightbulb, ShoppingCart, Sprout, Tv, Umbrella, Wallet, Wifi,
+  UserRound, Smile, Flag, Rocket,
 } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -24,6 +25,7 @@ const ICONS: Record<string, LucideIcon> = {
   Stethoscope, Store, Tag, TestTube, Ticket, ToyBrick, Train, TrainFront, TrendingUp, Trophy, Truck, Users, Utensils,
   UtensilsCrossed, Watch, Wrench, Zap,
   Apple, Bath, Book, Calendar, Camera, Cat, Cigarette, Dog, Droplets, Fish, Handshake, Heart, Hotel, Lightbulb, ShoppingCart, Sprout, Tv, Umbrella, Wallet, Wifi,
+  UserRound, Smile, Flag, Rocket,
 };
 
 /** Icons offered when the user creates or edits a category (main or sub): every icon the app has. */

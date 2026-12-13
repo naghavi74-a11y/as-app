@@ -7,6 +7,7 @@ import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, PersonField, WalletSelect } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
+import { TagFields } from './TagFields';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 /** A leg as edited on screen: amount in the display unit (Toman or Rial). */
@@ -31,6 +32,7 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
   const [feeWalletId, setFeeWalletId] = useState('');
   const when = useWhen();
   const [note, setNote] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -43,6 +45,7 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
       setFeeWalletId(edit.meta.feeWalletId ?? '');
       when.reset(edit);
       setNote(edit.note ?? '');
+      setTags(edit.tags ?? []);
     } else {
       setRows([blank('from'), blank('from'), blank('to', 'person')]);
       setFee(0);
@@ -50,6 +53,7 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
       setFeeWalletId('');
       when.reset();
       setNote('');
+      setTags([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, edit, unit]);
@@ -85,6 +89,7 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
       date,
       time,
       note: note.trim(),
+      tags,
       meta: { form: 'combined', legs, fee: feeR, feeWalletId: feeR ? feeWallet : undefined },
     });
     savedToast(res, edit ? t('tx.updated') : t('tx.saved'));
@@ -187,6 +192,8 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
       {section('from')}
       {section('to')}
       <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} wallets={wallets} walletId={feeWallet} setWalletId={setFeeWalletId} />
+
+      <TagFields value={tags} onChange={setTags} date={when.date} />
       <label className="field">
         <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
         <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />

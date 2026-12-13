@@ -10,7 +10,7 @@ import { isoToJalali, jalaliMonthRange, JALALI_MONTHS_EN, JALALI_MONTHS_FA, toda
 import { formatNumber } from '../lib/money';
 import { periodTotals, sortKey, walletNet } from '../lib/ledger';
 import { useSettings } from '../lib/settings';
-import { categoryPath, useCategories, useEntriesBetween, usePeople, useWallets, walletName } from '../lib/store';
+import { categoryPath, useCategories, useEntriesBetween, usePeople, useWallets, walletName, useTags } from '../lib/store';
 
 export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e: Entry) => void }) {
   const { t, lang, unit, dir } = useSettings();
@@ -23,9 +23,10 @@ export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e:
   const cats = useCategories();
   const wallets = useWallets(true);
   const people = usePeople(true);
+  const tags = useTags();
   const look: Lookups = useMemo(
-    () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])) }),
-    [cats, wallets, people],
+    () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])), tags: new Map(tags.map((x) => [x.id, x])) }),
+    [cats, wallets, people, tags],
   );
   const matchKind = (k: EntryKind) => kind === 'all' || (kind === 'other' ? k === 'combined' || k === 'person' : k === kind);
 

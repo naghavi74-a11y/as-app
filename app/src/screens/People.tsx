@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Search, UserRound } from 'lucide-react';
+import { FileDown } from 'lucide-react';
+import { ReportScreen } from './ReportCenter';
 import { formatJalali } from '../components/Inputs';
 import type { PersonSheetState } from '../components/PersonOpSheet';
 import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
@@ -143,6 +145,7 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
   const wallets = useWallets(true);
   const cats = useCategories();
   const [editing, setEditing] = useState<Partial<Person> | null>(null);
+  const [report, setReport] = useState(false);
   const p = people.find((x) => x.id === id);
   const rows = useMemo(() => statement(entries, 'p:' + id), [entries, id]);
   if (!p) return null;
@@ -190,7 +193,10 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
       </div>
 
       <section className="card">
-        <h2>{t('people.statement')}</h2>
+        <div className="card-head">
+          <h2>{t('people.statement')}</h2>
+          <button type="button" className="chip" onClick={() => setReport(true)}><FileDown size={16} /> {t('rp.statementBtn')}</button>
+        </div>
         {rows.length === 0 ? (
           <p className="muted">{t('people.noRows')}</p>
         ) : (
@@ -241,6 +247,7 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
         <p className="hint">{t('people.dr')}: {t('people.receivable')} ↑ · {t('people.cr')}: {t('people.payable')} ↑</p>
       </section>
       <PersonForm person={editing} onClose={() => setEditing(null)} onSaved={() => setEditing(null)} />
+      {report && <ReportScreen id="person" initial={{ personId: id }} initialPeriod={{ kind: 'all' }} onClose={() => setReport(false)} onOpenEntry={onOpenEntry} />}
     </SubScreen>
   );
 }

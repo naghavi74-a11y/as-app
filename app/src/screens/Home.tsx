@@ -9,7 +9,7 @@ import { isoToJalali, jalaliMonthRange, todayISO } from '../lib/jalali';
 import { accountTotals, periodTotals, sortKey, walletBalances } from '../lib/ledger';
 import { useSettings } from '../lib/settings';
 import { budgetStatus } from '../lib/reports';
-import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName } from '../lib/store';
+import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName, useTags } from '../lib/store';
 import { BudgetBar } from './Budgets';
 
 export function Home({
@@ -32,6 +32,7 @@ export function Home({
   const entries = useEntries();
   const cats = useCategories();
   const people = usePeople();
+  const tags = useTags();
   const prices = usePrices();
   const budgets = useBudgets();
   const money = (r: number) => formatMoney(r, unit, lang);
@@ -40,8 +41,8 @@ export function Home({
   const totals = useMemo(() => accountTotals(entries), [entries]);
   const balances = useMemo(() => walletBalances(wallets, totals), [wallets, totals]);
   const look: Lookups = useMemo(
-    () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])) }),
-    [cats, wallets, people],
+    () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])), tags: new Map(tags.map((x) => [x.id, x])) }),
+    [cats, wallets, people, tags],
   );
   const digital = wallets.filter((w) => w.type === 'digital').map((w) => ({ w, v: digitalValue(w, prices) }));
   const cashBank = wallets.filter((w) => w.type !== 'digital').reduce((s, w) => s + (balances.get(w.id) ?? 0), 0);

@@ -2,6 +2,47 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-13 · Ali · 0.5.0 — Reports centre with PDF/Excel/CSV/picture export; projects, events, members
+**For Ali:** after Pull, run `Start-Test.bat` again (one new package: `fflate`).
+- **Reports tab has three parts:** *Overview* (as before, plus "Export summary"), *Reports* (a list of 16
+  reports) and *Analysis* (plain-language findings). Every report has its own period (month, year, range,
+  or all time) and an **Export** button: **PDF** (A4, Persian right-to-left, page numbers; wide tables turn
+  the page to landscape), **Excel .xlsx** (right-to-left sheet, real numbers with thousands separators,
+  red/green, fits the page width when printed), **CSV** (UTF-8, opens in Excel) and a **picture** for
+  Telegram/WhatsApp/Bale/Eitaa. On phones the file goes to the share sheet; on computers it downloads.
+- **Reports:** income statement (category tree, previous-period comparison, share), balance sheet (cash,
+  banks, digital wallets at today's value, receivables, payables, net worth), cash flow (by month, or by day
+  for a month, and by account), trial balance (4 columns; "opening capital" line for starting balances so
+  it always balances), journal (every entry with its debit/credit lines), account statement (opening,
+  in, out, running balance, closing), person statement (gave/got, balance, who owes whom), debtors and
+  creditors (with last activity and days since), category ledger, expenses/income month by month (matrix),
+  budget vs actual, transactions with filters (type, category, account, person, project/event/member,
+  text, min/max amount), projects / events / members reports.
+  Shortcuts: "Statement & export" on every person and on cash/bank accounts; "Full ledger of this category"
+  in the category detail.
+- **Analysis engine** (`lib/report/analysis.ts`): savings rate, month-end projection vs budget and last month,
+  categories that rose/fell, biggest category, unusual payments (≥3× the category's usual over 6 months),
+  regular payments (rent, instalments…), small payments that add up, weekday habits and no-spend days,
+  bank fees, income sources, how many months cash+bank cover, old money owed to you, what you owe, budgets
+  near/over the limit, project/event/member budgets, members' share. All computed on the device.
+- **Projects, events and household members** (More › Projects, events & members): name, and optionally
+  icon, colour, note, start/end dates, budget (projects/events: total; members: per month), finished status.
+  Every entry form (expense/income/transfer, combined, person) has an optional "Project, event, member" row
+  (one of each); an open project/event whose dates include the entry date is suggested. Labels show under
+  entries in lists. Each one has a detail page (totals, budget bar, by category, by member/project, entries,
+  export). Deleting one removes only the label (with Undo); entries stay.
+- **Data:** Dexie **v6**: new table `tags` (`Tag`: kind project/event/member, name, icon, color, note, from,
+  to, budget, done, order) and `Entry.tags?: string[]` with a multi-entry index. Nothing else changes;
+  upgrade tested on 0.4.0 (v5) data with 400+ entries.
+- **Code:** `lib/report/doc.ts` (report as data), `lib/report/build.ts` (16 builders), `lib/report/analysis.ts`,
+  `lib/export/` (`xlsx.ts` hand-written writer on `fflate`, `csv.ts`, `render.ts` canvas pages, `pdf.ts`
+  minimal PDF writer, `share.ts`), `screens/ReportCenter.tsx`, `screens/Tags.tsx`, `components/TagFields.tsx`,
+  texts in `lib/i18n-reports.ts`. PDF pages are pictures of the text (so Persian letters are always right);
+  text in the PDF can't be selected — use Excel/CSV for data.
+- **Tests:** `npx tsx tests/reports.test.mts` (trial balance and journal balance, statements end at the real
+  balances, income statement = ledger totals, net worth, debts, tag totals, filters, analysis; writes sample
+  Excel/CSV files). Sample data: `tests/fixture.mts`.
+
 ## 2026-12-13 · Ali · 0.4.0 — Digital wallet rebuilt: every address format, live portfolio
 **For Ali:** after Pull, run `Start-Test.bat` again (new packages, and the test server's forwarding changed).
 - **One field for everything.** Paste (or scan a QR of) any public address, account key or name; the app
