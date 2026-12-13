@@ -4,7 +4,7 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- (nothing)
+- [Ali, 2026-12-13] Categories: delete unused categories (hide only when used); icon choice for new sub-categories.
 
 ## Waiting for test
 - [Ali, 2026-12-12] Bitcoin account keys from SafePal (xpub/ypub/zpub) — Ali to test after restarting Start-Test.bat.
