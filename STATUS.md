@@ -4,6 +4,7 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
+
 ## Waiting for test
 - [Ali, 2026-12-14] Combined transaction: project/event/member per row (0.5.1) — Ali to test.
 - [Ali, 2026-12-13] Reports centre (16 reports, analysis, PDF/Excel/CSV/picture export) and projects, events,
