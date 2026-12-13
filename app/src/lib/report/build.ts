@@ -3,7 +3,7 @@
  * All amounts come from the double-entry lines, so every report agrees with the others.
  */
 import { TRANSFER_FEE_CATEGORY } from '../../data/categories';
-import type { Budget, Category, Entry, Person, Tag, TagKind, Wallet } from '../db';
+import type { Budget, Category, Entry, Line, Person, Tag, TagKind, Wallet } from '../db';
 import type { Key, Lang } from '../i18n';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
 import { entryAmount, entryFee, sortKey, walletNet } from '../ledger';
@@ -123,10 +123,32 @@ const inRange = (e: Entry, from: string, to: string) => e.date >= from && e.date
 const sorted = (list: Entry[]) => [...list].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
 const money = (ctx: RCtx, v: number) => moneyText(v, ctx.unit, ctx.lang, true);
 
-/** Expense (or income) of a category kind on one entry, read from its category lines. */
-function kindAmount(ctx: RCtx, e: Entry, kind: 'expense' | 'income', only?: Set<string>): number {
+/**
+ * The parts of an entry that carry their own project/event/member labels. A combined transaction whose rows
+ * have labels is split by row (each category row, and each "paid to a person for <category>" row); any other
+ * entry is one part with the entry's labels.
+ */
+export function tagParts(e: Entry): { lines: Line[]; tags: string[] }[] {
+  const m = e.meta;
+  if (m.form === 'combined' && m.legs.some((l) => l.tags?.length)) {
+    const parts: { lines: Line[]; tags: string[] }[] = [];
+    for (const l of m.legs) {
+      if (!l.amount) continue;
+      if (l.type === 'category') parts.push({ lines: [{ a: 'c:' + l.ref, dr: l.side === 'to' ? l.amount : 0, cr: l.side === 'from' ? l.amount : 0 }], tags: l.tags ?? [] });
+      else if (l.type === 'person' && l.side === 'to' && l.forCategory) parts.push({ lines: [{ a: 'c:' + l.forCategory, dr: l.amount, cr: 0 }], tags: l.tags ?? [] });
+    }
+    return parts;
+  }
+  return [{ lines: e.lines, tags: e.tags ?? [] }];
+}
+/** The lines of an entry that belong to one project/event/member (empty if none). */
+export const linesOfTag = (e: Entry, tagId: string): Line[] =>
+  (e.tags ?? []).includes(tagId) ? tagParts(e).filter((p) => p.tags.includes(tagId)).flatMap((p) => p.lines) : [];
+
+/** Expense (or income) of a category kind on one entry (or on some of its lines), read from category lines. */
+function kindAmount(ctx: RCtx, e: Entry, kind: 'expense' | 'income', only?: Set<string>, lines: Line[] = e.lines): number {
   let s = 0;
-  for (const l of e.lines) {
+  for (const l of lines) {
     if (!l.a.startsWith('c:')) continue;
     const id = l.a.slice(2);
     if (only && !only.has(id)) continue;
@@ -137,11 +159,12 @@ function kindAmount(ctx: RCtx, e: Entry, kind: 'expense' | 'income', only?: Set<
   return s;
 }
 
-function catTotals(ctx: RCtx, from: string, to: string, filter?: (e: Entry) => boolean): Map<string, number> {
+/** Totals per category; `pick` chooses which lines of each entry count (e.g. one project's rows). */
+function catTotals(ctx: RCtx, from: string, to: string, pick?: (e: Entry) => Line[]): Map<string, number> {
   const m = new Map<string, number>();
   for (const e of ctx.entries) {
-    if (!inRange(e, from, to) || (filter && !filter(e))) continue;
-    for (const l of e.lines) {
+    if (!inRange(e, from, to)) continue;
+    for (const l of pick ? pick(e) : e.lines) {
       if (!l.a.startsWith('c:')) continue;
       const id = l.a.slice(2);
       const c = ctx.catMap.get(id);
@@ -192,10 +215,10 @@ function treeRows(ctx: RCtx, kind: 'expense' | 'income', now: Map<string, number
 // =====================================================================================
 // 1. Income statement (درآمد و هزینه)
 // =====================================================================================
-export function incomeStatement(ctx: RCtx, span: Span, prevSpan?: Span, filter?: (e: Entry) => boolean): ReportDoc {
+export function incomeStatement(ctx: RCtx, span: Span, prevSpan?: Span, pick?: (e: Entry) => Line[]): ReportDoc {
   const { t } = ctx;
-  const now = catTotals(ctx, span.from, span.to, filter);
-  const prev = prevSpan ? catTotals(ctx, prevSpan.from, prevSpan.to, filter) : undefined;
+  const now = catTotals(ctx, span.from, span.to, pick);
+  const prev = prevSpan ? catTotals(ctx, prevSpan.from, prevSpan.to, pick) : undefined;
   const totalOf = (m: Map<string, number> | undefined, kind: 'expense' | 'income') =>
     m ? [...m].reduce((s, [id, v]) => (ctx.catMap.get(id)?.kind === kind ? s + v : s), 0) : 0;
   const inc = totalOf(now, 'income');
@@ -980,9 +1003,11 @@ export function tagTotals(ctx: RCtx, tagId: string, from = ALL_FROM, to = ALL_TO
   const r: TagTotals = { expense: 0, income: 0, count: 0 };
   for (const e of ctx.entries) {
     if (!(e.tags ?? []).includes(tagId) || !inRange(e, from, to)) continue;
+    const lines = linesOfTag(e, tagId);
+    if (!lines.length) continue;
     r.count++;
-    r.expense += kindAmount(ctx, e, 'expense');
-    r.income += kindAmount(ctx, e, 'income');
+    r.expense += kindAmount(ctx, e, 'expense', undefined, lines);
+    r.income += kindAmount(ctx, e, 'income', undefined, lines);
     if (!r.first || e.date < r.first) r.first = e.date;
     if (!r.last || e.date > r.last) r.last = e.date;
   }
@@ -1062,7 +1087,7 @@ export function tagReport(ctx: RCtx, span: Span, tagId: string): ReportDoc {
   const { t, lang } = ctx;
   const tag = ctx.tags.find((x) => x.id === tagId);
   if (!tag) return { slug: 'tag', title: '', subtitle: '', summary: [], tables: [], notes: [] };
-  const mine = (e: Entry) => (e.tags ?? []).includes(tagId);
+  const mine = (e: Entry) => linesOfTag(e, tagId);
   const pl = incomeStatement(ctx, span, undefined, mine);
   const x = tagTotals(ctx, tagId, span.from, span.to);
   const use = tagBudgetUse(ctx, tag);
@@ -1082,12 +1107,14 @@ export function tagReport(ctx: RCtx, span: Span, tagId: string): ReportDoc {
     const totals = new Map<string, number>();
     let none = 0;
     for (const e of ctx.entries) {
-      if (!mine(e) || !inRange(e, span.from, span.to)) continue;
-      const amt = kindAmount(ctx, e, 'expense');
-      if (!amt) continue;
-      const o = (e.tags ?? []).map((id) => ctx.tags.find((z) => z.id === id)).find((z) => z?.kind === k);
-      if (o) totals.set(o.id, (totals.get(o.id) ?? 0) + amt);
-      else none += amt;
+      if (!(e.tags ?? []).includes(tagId) || !inRange(e, span.from, span.to)) continue;
+      for (const part of tagParts(e).filter((p) => p.tags.includes(tagId))) {
+        const amt = kindAmount(ctx, e, 'expense', undefined, part.lines);
+        if (!amt) continue;
+        const o = part.tags.map((id) => ctx.tags.find((z) => z.id === id)).find((z) => z?.kind === k);
+        if (o) totals.set(o.id, (totals.get(o.id) ?? 0) + amt);
+        else none += amt;
+      }
     }
     if (!totals.size) continue;
     const rows: Row[] = [...totals].sort((a, b) => b[1] - a[1]).map(([id, v]) => ({ cells: { name: ctx.tags.find((z) => z.id === id)?.name, amount: v, share: x.expense ? v / x.expense : undefined } }));
@@ -1099,6 +1126,19 @@ export function tagReport(ctx: RCtx, span: Span, tagId: string): ReportDoc {
     });
   }
   const txs = transactionsReport(ctx, span, { tagId }, '');
+  // A combined transaction split between labels: show only this label's part of it.
+  for (const r of txs.tables[0].rows) {
+    const e = ctx.entries.find((x) => x.id === r.entryId);
+    if (!e || tagParts(e).length < 2) continue;
+    const lines = linesOfTag(e, tagId);
+    const exp = kindAmount(ctx, e, 'expense', undefined, lines);
+    const inc = kindAmount(ctx, e, 'income', undefined, lines);
+    r.cells.amount = exp || inc;
+    r.cells.fee = undefined;
+    r.cells.detail = [lines.map((l) => catPath(ctx, l.a.slice(2))).join(SEP[lang]), t('rp.partOf')].join(' · ');
+    r.tones = { ...r.tones, amount: exp ? 'out' : 'in' };
+  }
+  txs.tables[0].rows = txs.tables[0].rows.filter((r) => r.cells.amount);
   const kindName = tag.kind === 'project' ? t('tag.project') : tag.kind === 'event' ? t('tag.event') : t('tag.member');
   const dates = tag.from || tag.to ? `${tag.from ? jalaliText(tag.from, lang) : '…'} – ${tag.to ? jalaliText(tag.to, lang) : '…'}` : '';
   return {

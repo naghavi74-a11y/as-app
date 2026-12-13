@@ -71,3 +71,4 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   tracked (different from People = money owed). One of each per entry. Everything except the name is optional
   (dates, budget, finished status, icon, colour, notes — Ali's answer). Project/event budget = total; member
   budget = per month.
+- 0.5.1 (2026-12-14, Ali asked): in a combined transaction each expense/income row has its own project, event and member; reports count each row under its own labels.

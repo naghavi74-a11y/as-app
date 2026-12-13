@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-14 · Ali · 0.5.1 — Combined transaction: project/event/member on each row
+- In a combined transaction, every expense or income row (and every "paid to a person for <category>" row)
+  now has its own "Project, event, member of this row" choice, instead of one choice for the whole entry.
+  Example: 1,000 from a bank → 500 lunch (event "conference") + 500 friend's lunch (project "X"): the event
+  gets 500 and the project gets 500.
+- Reports (project/event/member totals, budgets, detail pages, splits by member/project, analysis) count only
+  the rows that carry the label. In a label's transaction list such an entry shows only that label's part.
+- **Data:** `Leg.tags?: string[]` (inside `meta`, no database change). `Entry.tags` still holds all labels of
+  the entry together (for search and the index). Combined entries saved in 0.5.0 with whole-entry labels still
+  count as before; opening one in the form copies its labels onto its category rows.
+- Code: `tagParts()` / `linesOfTag()` in `lib/report/build.ts`; `catTotals`/`incomeStatement` take a line
+  picker instead of an entry filter. Test added to `tests/reports.test.mts` (Ali's example).
+
 ## 2026-12-13 · Ali · 0.5.0 — Reports centre with PDF/Excel/CSV/picture export; projects, events, members
 **For Ali:** after Pull, run `Start-Test.bat` again (one new package: `fflate`).
 - **Reports tab has three parts:** *Overview* (as before, plus "Export summary"), *Reports* (a list of 16

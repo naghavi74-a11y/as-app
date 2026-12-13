@@ -14,6 +14,8 @@ import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 type Row = Omit<Leg, 'amount'> & { value: number };
 
 const blank = (side: Leg['side'], type: Leg['type'] = 'wallet'): Row => ({ id: newId(), side, type, ref: '', value: 0 });
+/** Rows that are income or expense can carry their own project / event / member. */
+const canTag = (l: Pick<Leg, 'type' | 'side' | 'forCategory'>) => l.type === 'category' || (l.type === 'person' && l.side === 'to' && !!l.forCategory);
 
 /**
  * One operation with many sources and many destinations, e.g. a 100M purchase paid from three accounts to two sellers.
@@ -32,20 +34,20 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
   const [feeWalletId, setFeeWalletId] = useState('');
   const when = useWhen();
   const [note, setNote] = useState('');
-  const [tags, setTags] = useState<string[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!open) return;
     setError('');
     if (edit && edit.meta.form === 'combined') {
-      setRows(edit.meta.legs.map((l) => ({ ...l, value: fromRials(l.amount, unit) })));
+      // Entries from 0.5.0 had labels for the whole entry: give them to each row that can carry one.
+      const old = !edit.meta.legs.some((l) => l.tags?.length) ? edit.tags : undefined;
+      setRows(edit.meta.legs.map((l) => ({ ...l, tags: l.tags ?? (old && canTag(l) ? old : undefined), value: fromRials(l.amount, unit) })));
       setFee(fromRials(edit.meta.fee ?? 0, unit));
       setFeeOn(!!edit.meta.fee);
       setFeeWalletId(edit.meta.feeWalletId ?? '');
       when.reset(edit);
       setNote(edit.note ?? '');
-      setTags(edit.tags ?? []);
     } else {
       setRows([blank('from'), blank('from'), blank('to', 'person')]);
       setFee(0);
@@ -53,7 +55,6 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
       setFeeWalletId('');
       when.reset();
       setNote('');
-      setTags([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, edit, unit]);
@@ -79,7 +80,13 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
     if (!used.some((r) => r.side === 'from') || !used.some((r) => r.side === 'to')) return setError(t('cmb.needLegs'));
     if (used.some((r) => !r.ref)) return setError(t('cmb.needRef'));
     if (diff !== 0) return setError(t('cmb.needBalance'));
-    const legs: Leg[] = used.map(({ value, ...r }) => ({ ...r, amount: toRials(value, unit), forCategory: r.type === 'person' ? r.forCategory : undefined }));
+    const legs: Leg[] = used.map(({ value, ...r }) => {
+      const forCategory = r.type === 'person' ? r.forCategory : undefined;
+      const leg: Leg = { ...r, amount: toRials(value, unit), forCategory };
+      leg.tags = canTag(leg) && r.tags?.length ? r.tags : undefined;
+      return leg;
+    });
+    const tags = [...new Set(legs.flatMap((l) => l.tags ?? []))];
     if (feeOn && !fee) return setError(t('fee.need'));
     const feeR = feeOn && fee ? toRials(fee, unit) : undefined;
     const { date, time } = when.commit();
@@ -129,7 +136,7 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
         {list.map((r) => (
           <div key={r.id} className="cmb-row">
             <div className="cmb-row-top">
-              <Segmented<Leg['type']> label={t('cmb.typeWallet')} value={r.type} onChange={(v) => update(r.id, { type: v, ref: '', forCategory: undefined })} options={typeOptions} />
+              <Segmented<Leg['type']> label={t('cmb.typeWallet')} value={r.type} onChange={(v) => update(r.id, { type: v, ref: '', forCategory: undefined, tags: undefined })} options={typeOptions} />
               {list.length > 1 && (
                 <button type="button" className="icon-btn is-quiet" onClick={() => remove(r.id)} aria-label={t('cmb.remove')} title={t('cmb.remove')}>
                   <X size={18} />
@@ -157,6 +164,7 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
                 <p className="hint">{t('cmb.forHint')}</p>
               </div>
             )}
+            {canTag(r) && <TagFields value={r.tags ?? []} onChange={(v) => update(r.id, { tags: v })} date={when.date} label={t('tag.rowLabel')} />}
           </div>
         ))}
         <button type="button" className="chip" onClick={() => setRows((rs) => [...rs, blank(side)])}><Plus size={16} /> {t('cmb.add')}</button>
@@ -193,7 +201,6 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
       {section('to')}
       <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} wallets={wallets} walletId={feeWallet} setWalletId={setFeeWalletId} />
 
-      <TagFields value={tags} onChange={setTags} date={when.date} />
       <label className="field">
         <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
         <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />

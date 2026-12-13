@@ -23,6 +23,19 @@ const ok = (cond: boolean, msg: string) => {
 
 import { budgets, cats, entries, expLeafs as exp, people, tags, today, wallets } from './fixture.mts';
 
+// Ali's example: 1,000 Toman from a bank; 500 for his lunch at an event, 500 for a friend's lunch for a project.
+{
+  const { linesFor } = await import('../src/lib/ledger.ts');
+  const { acctsOf } = await import('../src/lib/db.ts');
+  const meta = { form: 'combined' as const, legs: [
+    { id: 'x1', side: 'from' as const, type: 'wallet' as const, ref: 'b1', amount: 10_000 },
+    { id: 'x2', side: 'to' as const, type: 'category' as const, ref: exp[0].id, amount: 5_000, tags: ['ev2'] },
+    { id: 'x3', side: 'to' as const, type: 'category' as const, ref: exp[2].id, amount: 5_000, tags: ['pr2', 'mb2'] },
+  ] };
+  const lines = linesFor('combined', meta);
+  entries.push({ id: 'split', kind: 'combined', date: '2026-01-10', time: '13:00', lines, accts: acctsOf(lines), meta, createdAt: 1, updatedAt: 1, tags: ['ev2', 'pr2', 'mb2'] });
+  tags.push({ id: 'ev2', kind: 'event', name: 'Lunch event', order: 9, createdAt: 1 }, { id: 'pr2', kind: 'project', name: 'Friend project', order: 10, createdAt: 1 }, { id: 'mb2', kind: 'member', name: 'Ali', order: 11, createdAt: 1 });
+}
 const ctx: B.RCtx = { entries, cats, catMap: new Map(cats.map((c) => [c.id, c])), wallets, people, tags, budgets, lang: 'fa', unit: 'toman', t: (k: Key) => translate('fa', k), today, digitalValue: () => 0 };
 const year: B.Span = { kind: 'range', from: '2025-09-01', to: today };
 const sumMoney = (doc: ReturnType<typeof B.trialBalance>, key: string) => doc.tables[0].total!.cells[key] as number;
@@ -73,13 +86,13 @@ ok(debts.summary[0].value === receivable && debts.summary[1].value === payable, 
 
 for (const tg of tags) {
   const x = B.tagTotals(ctx, tg.id);
-  const manual = entries.filter((e) => e.tags?.includes(tg.id)).reduce((s, e) => s + B.kindAmount(ctx, e, 'expense'), 0);
+  const manual = entries.reduce((s, e) => s + B.kindAmount(ctx, e, 'expense', undefined, B.linesOfTag(e, tg.id)), 0);
   ok(x.expense === manual && x.count === entries.filter((e) => e.tags?.includes(tg.id)).length, `tag ${tg.name}: expense ${x.expense}, ${x.count} entries`);
   const doc = B.tagReport(ctx, { kind: 'all', from: B.ALL_FROM, to: B.ALL_TO }, tg.id);
   ok(doc.summary[0].value === x.expense, `tag report ${tg.name} summary`);
 }
 const tr = B.tagsReport(ctx, { kind: 'all', from: B.ALL_FROM, to: B.ALL_TO }, 'project');
-ok(tr.tables[0].rows.length === 1, 'projects report lists projects');
+ok(tr.tables[0].rows.length === tags.filter((x) => x.kind === 'project').length, 'projects report lists projects');
 
 const txs = B.transactionsReport(ctx, year, { kind: 'expense', min: 20_000_000 }, '');
 ok(txs.tables[0].rows.every((r) => (r.cells.amount as number) >= 20_000_000), 'transaction filter by minimum');
@@ -98,6 +111,20 @@ ok(!!an.insights && an.insights.length >= 5, `analysis gives ${an.insights?.leng
 ok(an.insights!.some((i) => i.id === 'regular'), 'analysis finds the monthly rent');
 const empty = analyze({ ...ctx, entries: [] }, year);
 ok(empty.insights?.[0].id === 'empty', 'analysis with no data');
+
+{
+  const ev = B.tagTotals(ctx, 'ev2');
+  const pr = B.tagTotals(ctx, 'pr2');
+  ok(ev.expense === 5_000 && pr.expense === 5_000, `split combined entry: event ${ev.expense}, project ${pr.expense} (want 5000 each)`);
+  const rep = B.tagReport(ctx, { kind: 'all', from: B.ALL_FROM, to: B.ALL_TO }, 'pr2');
+  const txRows = rep.tables[rep.tables.length - 1].rows;
+  ok(txRows.length === 1 && txRows[0].cells.amount === 5_000, 'project report shows only its 500 of the combined entry');
+  const byMember = rep.tables.find((tb) => tb.rows.some((r) => r.cells.name === 'Ali'));
+  ok(!!byMember && byMember.rows[0].cells.amount === 5_000, 'project split by member uses the row');
+  const evRep = B.tagReport(ctx, { kind: 'all', from: B.ALL_FROM, to: B.ALL_TO }, 'ev2');
+  ok(!evRep.tables.some((tb) => tb.rows.some((r) => r.cells.name === 'Ali')), 'event row has no member');
+  ok(B.tagTotals(ctx, 'mb2').expense === 5_000, 'member counts only its row');
+}
 
 // ---------- files ----------
 fs.mkdirSync('/tmp/as-reports', { recursive: true });

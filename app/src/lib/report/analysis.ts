@@ -9,7 +9,7 @@ import { entryFee } from '../ledger';
 import { formatNumber } from '../money';
 import { descendants } from '../reports';
 import { catName } from '../store';
-import { catPath, catTotals, describeEntry, FEE_CATEGORY, kindAmount, spanLabel, tagBudgetUse, type RCtx, type Span } from './build';
+import { catPath, catTotals, describeEntry, FEE_CATEGORY, kindAmount, linesOfTag, spanLabel, tagBudgetUse, type RCtx, type Span } from './build';
 import { jalaliText, moneyText, pctText, type Insight, type ReportDoc, type Row } from './doc';
 
 const median = (xs: number[]) => {
@@ -373,7 +373,7 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
     const members = ctx.tags.filter((tg) => tg.kind === 'member');
     if (members.length && expense > 0) {
       const per = members
-        .map((mb) => ({ mb, v: inPeriod.filter((e) => (e.tags ?? []).includes(mb.id)).reduce((s, e) => s + kindAmount(ctx, e, 'expense'), 0) }))
+        .map((mb) => ({ mb, v: inPeriod.reduce((s, e) => s + kindAmount(ctx, e, 'expense', undefined, linesOfTag(e, mb.id)), 0) }))
         .filter((x) => x.v > 0)
         .sort((a, b) => b.v - a.v);
       if (per.length) {

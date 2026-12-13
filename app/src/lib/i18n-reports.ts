@@ -67,6 +67,7 @@ export const REPORTS_FA = {
   'rp.result': 'نتیجه',
   'rp.netResult': 'خالص (پس‌انداز یا کسری)',
   'rp.overview.title': 'خلاصهٔ مالی',
+  'rp.partOf': 'بخشی از یک تراکنش ترکیبی',
 
   // ---------- matrix ----------
   'rp.matrixExpense': 'هزینه‌ها ماه به ماه',
@@ -278,6 +279,7 @@ export const REPORTS_FA = {
   'tag.members': 'اعضا',
   'tag.labels': 'پروژه / رویداد / عضو',
   'tag.fieldLabel': 'پروژه، رویداد، عضو',
+  'tag.rowLabel': 'پروژه، رویداد، عضوِ همین ردیف',
   'tag.hint': 'هر تراکنش را می‌توانی به یک پروژه (مثلاً بازسازی آشپزخانه) و یک رویداد (مثلاً سفر کیش) وصل کنی تا جمع خرج و درآمدشان جدا دیده شود.',
   'tag.memberHint': 'اعضای خانواده را تعریف کن (مثلاً سارا، بابا) و خرج‌های هر کدام را به اسمش ثبت کن. با «اشخاص» فرق دارد: آن‌جا طلب و بدهی است.',
   'tag.emptyProject': 'هنوز پروژه‌ای نساخته‌ای.',
@@ -390,6 +392,7 @@ export const REPORTS_EN: Record<keyof typeof REPORTS_FA, string> = {
   'rp.result': 'Result',
   'rp.netResult': 'Net (saved or deficit)',
   'rp.overview.title': 'Financial summary',
+  'rp.partOf': 'part of a combined transaction',
 
   'rp.matrixExpense': 'Expenses month by month',
   'rp.matrixIncome': 'Income month by month',
@@ -589,6 +592,7 @@ export const REPORTS_EN: Record<keyof typeof REPORTS_FA, string> = {
   'tag.members': 'Members',
   'tag.labels': 'Project / event / member',
   'tag.fieldLabel': 'Project, event, member',
+  'tag.rowLabel': 'Project, event, member of this row',
   'tag.hint': 'Link any transaction to a project (e.g. kitchen renovation) and an event (e.g. Kish trip) to see their spending and income apart.',
   'tag.memberHint': 'Add household members (e.g. Sara, Dad) and record each one’s spending under their name. Different from People, which is for money owed.',
   'tag.emptyProject': 'No projects yet.',

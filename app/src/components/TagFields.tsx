@@ -34,7 +34,7 @@ export function TagMark({ tag, size = 18 }: { tag?: Tag; size?: number }) {
  * The optional "project / event / member" row of the entry forms: at most one of each kind.
  * Suggests an open project/event whose dates include the entry's date.
  */
-export function TagFields({ value, onChange, date }: { value: string[]; onChange: (ids: string[]) => void; date: string }) {
+export function TagFields({ value, onChange, date, label }: { value: string[]; onChange: (ids: string[]) => void; date: string; label?: string }) {
   const { t } = useSettings();
   const tags = useTags();
   const [picking, setPicking] = useState<TagKind | null>(null);
@@ -50,19 +50,19 @@ export function TagFields({ value, onChange, date }: { value: string[]; onChange
       ),
     [tags, date, value],
   );
-  const label = (k: TagKind) => (k === 'project' ? t('tag.project') : k === 'event' ? t('tag.event') : t('tag.member'));
+  const kindName = (k: TagKind) => (k === 'project' ? t('tag.project') : k === 'event' ? t('tag.event') : t('tag.member'));
 
   return (
     <div className="field">
-      <span className="field-label">{t('tag.fieldLabel')} <small>({t('optional')})</small></span>
+      <span className="field-label">{label ?? t('tag.fieldLabel')} <small>({t('optional')})</small></span>
       <div className="tag-row">
         {TAG_KINDS.map((k) => {
           const cur = byKind(k);
           return (
             <span key={k} className={'tag-pill' + (cur ? ' is-on' : '')} style={cur ? { ['--tag' as string]: tagColor(cur) } : undefined}>
-              <button type="button" className="tag-pill-main" onClick={() => setPicking(k)} aria-label={`${label(k)}: ${cur?.name ?? t('tag.none')}`}>
+              <button type="button" className="tag-pill-main" onClick={() => setPicking(k)} aria-label={`${kindName(k)}: ${cur?.name ?? t('tag.none')}`}>
                 <CatIcon name={cur?.icon || TAG_DEFAULT_ICON[k]} size={16} />
-                <span>{cur ? cur.name : label(k)}</span>
+                <span>{cur ? cur.name : kindName(k)}</span>
               </button>
               {cur && (
                 <button type="button" className="tag-pill-x" onClick={() => set(k, null)} aria-label={`${t('tag.remove')} ${cur.name}`} title={t('tag.remove')}>

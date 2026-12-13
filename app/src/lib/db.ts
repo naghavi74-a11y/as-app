@@ -157,6 +157,11 @@ export interface Leg {
   amount: number;
   /** For a "to person" leg: the expense category of what was bought (records the bill and its payment together). */
   forCategory?: string;
+  /**
+   * Project / event / member ids of this row only (category rows, and person rows with `forCategory`).
+   * Since 0.5.1; the entry's own `tags` then holds all rows' labels together, for searching.
+   */
+  tags?: string[];
 }
 
 /** The form that produced an entry, kept so it can be edited the same way. Lines are the accounting truth. */
