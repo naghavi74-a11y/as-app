@@ -4,6 +4,8 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
+- [Ali, 2026-12-14] Phone test version on GitHub Pages (https://naghavi74-a11y.github.io/as-app/): build-and-publish
+  workflow, app paths that work under /as-app/.
 
 ## Waiting for test
 - [Ali, 2026-12-14] Part 3 "What's due" (0.6.0): repeating items (auto or ask, per item), loans and instalment
