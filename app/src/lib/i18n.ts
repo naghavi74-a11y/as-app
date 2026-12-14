@@ -1,5 +1,6 @@
 import { CRYPTO_EN, CRYPTO_FA } from './i18n-crypto';
 import { REPORTS_EN, REPORTS_FA } from './i18n-reports';
+import { DUE_EN, DUE_FA } from './i18n-due';
 
 export type Lang = 'fa' | 'en';
 
@@ -186,7 +187,7 @@ const fa = {
   'more.themeDark': 'تیره',
   'more.preview': 'پیش‌نمایش',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۵.۱ — مرکز گزارش‌ها با خروجی PDF و اکسل، تحلیل هوشمند، پروژه‌ها، رویدادها و اعضا',
+  'more.version': 'نسخه ۰.۶.۰ — سررسیدها: تراکنش‌های تکراری، وام و اقساط، چک‌ها و یادآورها',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -227,6 +228,7 @@ const fa = {
   'people.customer': 'مشتری',
   'people.supplier': 'فروشنده',
   'people.other': 'دوست یا خانواده',
+  'people.lender': 'وام‌دهنده',
   'people.receivable': 'طلب تو',
   'people.payable': 'بدهی تو',
   'people.settled': 'تسویه',
@@ -248,6 +250,9 @@ const fa = {
   'op.via': 'چه چیزی جابه\u200cجا شد؟',
   'op.viaWallet': 'پول',
   'op.viaCategory': 'کالا یا خدمت (نسیه)',
+  'op.viaOpening': 'مانده از قبل',
+  'op.openingPayHint': 'طلبی که از قبل از شروع A&S داشتی. فقط مانده‌ی این شخص ثبت می‌شود و موجودی حساب‌هایت تغییر نمی‌کند.',
+  'op.openingReceiveHint': 'بدهی‌ای که از قبل از شروع A&S داشتی (مثلاً باقی‌مانده‌ی یک وام). فقط مانده‌ی این شخص ثبت می‌شود و موجودی حساب‌هایت تغییر نمی‌کند.',
   'op.note': 'توضیح',
   'op.notePhPay': 'مثلاً: قرض دادم، قسط بدهی‌ام، پول شام',
   'op.notePhReceive': 'مثلاً: قرض گرفتم، طلبم را پس داد',
@@ -327,6 +332,7 @@ const fa = {
   'bud.pickCat': 'دسته را انتخاب کن',
   ...CRYPTO_FA,
   ...REPORTS_FA,
+  ...DUE_FA,
 } as const;
 
 export type Key = keyof typeof fa;
@@ -514,7 +520,7 @@ const en: Record<Key, string> = {
   'more.themeDark': 'Dark',
   'more.preview': 'Preview',
   'more.about': 'About',
-  'more.version': 'Version 0.5.1 — Reports centre with PDF & Excel export, smart analysis, projects, events and members',
+  'more.version': "Version 0.6.0 — What's due: repeating items, loans & instalments, cheques and reminders",
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
@@ -555,6 +561,7 @@ const en: Record<Key, string> = {
   'people.customer': 'Customer',
   'people.supplier': 'Supplier',
   'people.other': 'Friend or family',
+  'people.lender': 'Lender',
   'people.receivable': 'They owe you',
   'people.payable': 'You owe',
   'people.settled': 'Settled',
@@ -576,6 +583,9 @@ const en: Record<Key, string> = {
   'op.via': 'What moved?',
   'op.viaWallet': 'Money',
   'op.viaCategory': 'Goods or service (on credit)',
+  'op.viaOpening': 'From before',
+  'op.openingPayHint': 'Money they owed you before you started using A&S. Only their balance is recorded; your accounts don\'t change.',
+  'op.openingReceiveHint': 'A debt you had before you started using A&S (e.g. what is left of a loan). Only their balance is recorded; your accounts don\'t change.',
   'op.note': 'Note',
   'op.notePhPay': 'e.g. lent money, debt instalment, dinner',
   'op.notePhReceive': 'e.g. borrowed, they paid me back',
@@ -655,6 +665,7 @@ const en: Record<Key, string> = {
   'bud.pickCat': 'Pick a category',
   ...CRYPTO_EN,
   ...REPORTS_EN,
+  ...DUE_EN,
 };
 
 const dict: Record<Lang, Record<Key, string>> = { fa, en };

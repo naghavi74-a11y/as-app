@@ -3,7 +3,7 @@
  * All amounts come from the double-entry lines, so every report agrees with the others.
  */
 import { TRANSFER_FEE_CATEGORY } from '../../data/categories';
-import type { Budget, Category, Entry, Line, Person, Tag, TagKind, Wallet } from '../db';
+import type { Budget, Category, Cheque, Entry, Line, Person, Plan, Recurring, Tag, TagKind, Wallet } from '../db';
 import type { Key, Lang } from '../i18n';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
 import { entryAmount, entryFee, sortKey, walletNet } from '../ledger';
@@ -27,6 +27,8 @@ export interface RCtx {
   today: string;
   /** Current value of a digital wallet in rials (for the balance sheet). */
   digitalValue?: (w: Wallet) => number;
+  /** Repeating items, instalment plans and cheques (0.6.0). */
+  due?: { recurring: Recurring[]; plans: Plan[]; cheques: Cheque[] };
 }
 
 /** A report period. 'all' = from the first entry to the last. */
@@ -64,7 +66,7 @@ export function acctName(ctx: RCtx, key: string): string {
   if (key.startsWith('w:')) return walletName(ctx.wallets.find((w) => w.id === id), ctx.lang) || ctx.t('rp.deletedAccount');
   if (key.startsWith('p:')) return ctx.people.find((p) => p.id === id)?.name ?? ctx.t('rp.deletedPerson');
   if (key.startsWith('c:')) return catPath(ctx, id) || ctx.t('rp.deletedCategory');
-  if (key === 'equity') return ctx.t('rp.equity');
+  if (key === 'equity' || key.startsWith('e:')) return ctx.t('rp.equity');
   return key;
 }
 
@@ -630,12 +632,14 @@ export function trialBalance(ctx: RCtx, span: Span): ReportDoc {
   for (const e of ctx.entries) {
     if (e.date > span.to) continue;
     for (const l of e.lines) {
-      cum.set(l.a, (cum.get(l.a) ?? 0) + l.dr - l.cr);
+      // Old debts added with "from before A&S" are opening capital too.
+      const a = l.a.startsWith('e:') ? 'equity' : l.a;
+      cum.set(a, (cum.get(a) ?? 0) + l.dr - l.cr);
       if (e.date >= span.from) {
-        const x = turn.get(l.a) ?? { dr: 0, cr: 0 };
+        const x = turn.get(a) ?? { dr: 0, cr: 0 };
         x.dr += l.dr;
         x.cr += l.cr;
-        turn.set(l.a, x);
+        turn.set(a, x);
       }
     }
   }
@@ -646,7 +650,7 @@ export function trialBalance(ctx: RCtx, span: Span): ReportDoc {
     cum.set('w:' + w.id, (cum.get('w:' + w.id) ?? 0) + w.initialBalance);
     equity -= w.initialBalance;
   }
-  if (equity) cum.set('equity', equity);
+  if (equity) cum.set('equity', (cum.get('equity') ?? 0) + equity);
   const order = (k: string) => (k.startsWith('w:') ? 0 : k.startsWith('p:') ? 1 : k === 'equity' ? 4 : ctx.catMap.get(k.slice(2))?.kind === 'income' ? 2 : 3);
   const keys = [...new Set([...turn.keys(), ...cum.keys()])].filter((k) => (turn.get(k)?.dr || turn.get(k)?.cr || cum.get(k)));
   keys.sort((a, b) => order(a) - order(b) || acctName(ctx, a).localeCompare(acctName(ctx, b), ctx.lang));

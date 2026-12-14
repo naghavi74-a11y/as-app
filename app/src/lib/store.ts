@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { TRANSFER_FEE_CATEGORY } from '../data/categories';
-import { db, newId, type Budget, type Category, type Entry, type EntryKind, type EntryMeta, type Person, type Tag, type Wallet } from './db';
+import { db, newId, type Budget, type Category, type Entry, type EntryKind, type EntryMeta, type EntrySource, type Person, type Tag, type Wallet } from './db';
 import { budgetStatus, monthOf } from './reports';
 import type { Lang } from './i18n';
 import { acctsOf, isBalanced, linesFor } from './ledger';
@@ -92,12 +92,12 @@ export async function saveEntry(input: EntryInput): Promise<{ id: string; newlyO
 export const setBudget = (id: string, amount: number) => db.budgets.put({ id, amount, createdAt: Date.now() } satisfies Budget);
 export const removeBudget = (id: string) => db.budgets.delete(id);
 
-type EntryInput = { id?: string; kind: EntryKind; date: string; time?: string; note?: string; meta: EntryMeta; tags?: string[] };
+type EntryInput = { id?: string; kind: EntryKind; date: string; time?: string; note?: string; meta: EntryMeta; tags?: string[]; src?: EntrySource };
 async function writeEntry(input: EntryInput) {
   const lines = linesFor(input.kind, input.meta);
   if (!isBalanced(lines)) throw new Error('Unbalanced entry');
   const now = Date.now();
-  const base = { kind: input.kind, date: input.date, time: input.time || undefined, note: input.note || undefined, meta: input.meta, lines, accts: acctsOf(lines), tags: input.tags?.length ? input.tags : undefined };
+  const base = { kind: input.kind, date: input.date, time: input.time || undefined, note: input.note || undefined, meta: input.meta, lines, accts: acctsOf(lines), tags: input.tags?.length ? input.tags : undefined, ...(input.src ? { src: input.src } : {}) };
   if (input.id) {
     const old = await db.entries.get(input.id);
     await db.entries.put({ ...old!, ...base, id: input.id, updatedAt: now });
@@ -248,3 +248,8 @@ export async function restoreTag(r: { tag: Tag; entryIds: string[] }) {
     }
   });
 }
+
+// ---------------- What's due (0.6.0) ----------------
+export const useRecurring = () => useLiveQuery(() => db.recurring.toArray(), []) ?? [];
+export const usePlans = () => useLiveQuery(() => db.plans.toArray(), []) ?? [];
+export const useCheques = () => useLiveQuery(() => db.cheques.toArray(), []) ?? [];

@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import {
-  AlertTriangle, BookOpen, Brain, CalendarRange, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Filter, Gauge, Grid3x3,
+  AlertTriangle, BookOpen, Brain, CalendarClock, CalendarRange, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Filter, Gauge, Grid3x3,
   Image as ImageIcon, Landmark, ListTree, ReceiptText, Scale, Share2, Sheet as SheetIcon, ThumbsUp, TrendingUp, Info, Users, Wallet, Briefcase, PartyPopper, UserRound,
 } from 'lucide-react';
 import { DateField, CategoryField } from '../components/Inputs';
@@ -13,13 +13,14 @@ import type { Key } from '../lib/i18n';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO } from '../lib/jalali';
 import { localDigits, toRials } from '../lib/money';
 import { analyze } from '../lib/report/analysis';
+import { chequesReport, plansReport, upcomingReport } from '../lib/report/due-reports';
 import {
   ALL_FROM, ALL_TO, accountStatement, balanceSheet, budgetReport, cashFlow, categoryLedger, categoryMatrix, debtsReport, incomeStatement, journal,
   overviewReport, personStatement, spanLabel, tagReport, tagsReport, transactionsReport, trialBalance, type RCtx, type Span, type TxFilter,
 } from '../lib/report/build';
 import { cellText, cellTone, fileName, jalaliText, type Insight, type ReportDoc, type Row } from '../lib/report/doc';
 import { useSettings } from '../lib/settings';
-import { catName, categoryPath, useBudgets, useCategories, useEntries, usePeople, usePrices, useTags, useWallets, walletName, digitalValue } from '../lib/store';
+import { catName, categoryPath, useBudgets, useCategories, useEntries, usePeople, usePrices, useTags, useWallets, walletName, digitalValue, useRecurring, usePlans, useCheques } from '../lib/store';
 
 // =====================================================================================
 // Periods
@@ -115,6 +116,9 @@ export function useReportCtx(): RCtx {
   const tags = useTags();
   const budgets = useBudgets();
   const prices = usePrices();
+  const recurring = useRecurring();
+  const plans = usePlans();
+  const cheques = useCheques();
   return useMemo(
     () => ({
       entries,
@@ -129,8 +133,9 @@ export function useReportCtx(): RCtx {
       t,
       today: todayISO(),
       digitalValue: (w) => digitalValue(w, prices).rials,
+      due: { recurring, plans, cheques },
     }),
-    [entries, cats, wallets, people, tags, budgets, lang, unit, t, prices],
+    [entries, cats, wallets, people, tags, budgets, lang, unit, t, prices, recurring, plans, cheques],
   );
 }
 
@@ -327,7 +332,8 @@ export type ReportId =
   | 'pl' | 'balance' | 'cashflow' | 'trial' | 'journal'
   | 'account' | 'person' | 'debts' | 'category'
   | 'matrixExpense' | 'matrixIncome' | 'budget' | 'txs'
-  | 'projects' | 'events' | 'members' | 'analysis' | 'overview' | 'tag';
+  | 'projects' | 'events' | 'members' | 'analysis' | 'overview' | 'tag'
+  | 'cheques' | 'instalments' | 'dueList';
 
 export const CATALOG: { group: Key; items: { id: ReportId; icon: ReactNode; name: Key; desc: Key }[] }[] = [
   {
@@ -365,6 +371,14 @@ export const CATALOG: { group: Key; items: { id: ReportId; icon: ReactNode; name
       { id: 'projects', icon: <Briefcase size={20} />, name: 'rp.tags.projects', desc: 'rp.tags.desc' },
       { id: 'events', icon: <PartyPopper size={20} />, name: 'rp.tags.events', desc: 'rp.tags.desc' },
       { id: 'members', icon: <UserRound size={20} />, name: 'rp.tags.members', desc: 'rp.tags.membersDesc' },
+    ],
+  },
+  {
+    group: 'rp.groupDue',
+    items: [
+      { id: 'dueList', icon: <CalendarClock size={20} />, name: 'rp.due.list.title', desc: 'rp.due.list.desc' },
+      { id: 'instalments', icon: <Landmark size={20} />, name: 'rp.due.plans.title', desc: 'rp.due.plans.desc' },
+      { id: 'cheques', icon: <FileText size={20} />, name: 'rp.due.chq.title', desc: 'rp.due.chq.desc' },
     ],
   },
 ];
@@ -425,11 +439,15 @@ export function buildReport(ctx: RCtx, id: ReportId, p: PeriodSel, params: Repor
     case 'tag': return params.tagId ? tagReport(ctx, span, params.tagId) : null;
     case 'analysis': return analyze(ctx, span, prev);
     case 'overview': return overviewReport(ctx, span, prev);
+    case 'cheques': return chequesReport(ctx, span, ctx.due ?? NO_DUE);
+    case 'instalments': return plansReport(ctx, span, ctx.due ?? NO_DUE);
+    case 'dueList': return upcomingReport(ctx, span, ctx.due ?? NO_DUE);
   }
 }
 
 /** Reports that read best over all time by default. */
-const ALL_TIME: ReportId[] = ['projects', 'events', 'tag', 'debts', 'balance', 'person'];
+const ALL_TIME: ReportId[] = ['projects', 'events', 'tag', 'debts', 'balance', 'person', 'cheques', 'instalments', 'dueList'];
+const NO_DUE = { recurring: [], plans: [], cheques: [] };
 
 export function ReportScreen({
   id, onClose, onOpenEntry, initial, initialPeriod,

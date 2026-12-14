@@ -11,6 +11,7 @@ import { useSettings } from '../lib/settings';
 import { budgetStatus } from '../lib/reports';
 import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName, useTags } from '../lib/store';
 import { BudgetBar } from './Budgets';
+import { DueHomeCard } from './Due';
 
 export function Home({
   onSeeAll,
@@ -19,6 +20,7 @@ export function Home({
   onWallet,
   onPeople,
   onBudgets,
+  onDue,
 }: {
   onSeeAll: () => void;
   onOpen: (e: Entry) => void;
@@ -26,6 +28,7 @@ export function Home({
   onWallet: (id: string) => void;
   onPeople: () => void;
   onBudgets: () => void;
+  onDue: () => void;
 }) {
   const { t, lang, unit } = useSettings();
   const wallets = useWallets();
@@ -93,6 +96,8 @@ export function Home({
           </div>
         </div>
       </section>
+
+      <DueHomeCard onSeeAll={onDue} onOpenEntry={onOpen} />
 
       {over.length > 0 && (
         <button type="button" className="card budget-alert" onClick={onBudgets}>

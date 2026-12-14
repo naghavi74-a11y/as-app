@@ -11,8 +11,8 @@ Vibe coding, part by part. Each part loops: Claude asks what it needs → builds
 | 0 Skeleton and look | RTL Persian, Vazirmatn, nav, Coin mascot, settings | Done |
 | 1 Record money | Wallets, transactions, categories, digital wallets; 1b: card detection, time, combined transactions, double-entry people ledgers; bank logos from Ali | Built; Ali testing |
 | 2 Where it went | Reports, charts, budgets; 0.5.0: reports centre (16 reports, analysis, PDF/Excel/CSV/picture export), projects/events/members | Built 2026-12-11, waiting for Ali's test |
-| 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Next |
-| 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | |
+| 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Built 2026-12-14 (0.6.0), waiting for Ali's test |
+| 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Next |
 | 5 Safe and tidy | PIN/fingerprint, hide amounts, backup, Excel/PDF, onboarding | |
 | 6 Account and sync | Mobile OTP login, server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs | |
 | 7 Fun layer | Mascot reactions, streaks, badges, goals | |
@@ -72,3 +72,18 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   (dates, budget, finished status, icon, colour, notes — Ali's answer). Project/event budget = total; member
   budget = per month.
 - 0.5.1 (2026-12-14, Ali asked): in a combined transaction each expense/income row has its own project, event and member; reports count each row under its own labels.
+
+## Part 3 "What's due" decisions (0.6.0, 2026-12-14)
+- Repeating items: Ali chose **per item**: "record it by itself" or "ask me first". Automatic items are recorded
+  when the app opens (missed dates too). Months/years repeat on the Jalali calendar, clamped to the month's length.
+- Instalments: **loans I took** and **instalment purchases** (not loans given — those stay in People). Schedule from
+  an annual rate (annuity, like Iranian banks) or a known instalment amount. The lender/seller is a person, so the
+  debt is in People. Instalment = account → lender (principal) + "Loan interest & fees" (interest). Old loans are
+  added "from before" with an opening balance (`e:opening`), so account balances don't change.
+- Cheques: issued, received, **passed on (خرج کردن)**, Sayad ID (16 digits) and details. No balance changes until a
+  cheque clears; passing on settles the drawer and pays the receiver without touching accounts; bounce/cancel/back
+  removes what it recorded. Sayad registration/confirmation is a tick box (no Sayad API access).
+- Reminders: due list + badge on Home, browser notifications (need https/localhost; once a day per item, only
+  while the app is opened — real push comes with the Android app / server), **.ics calendar file** with alarms,
+  and **per-item days before** (0/1/3/7).
+

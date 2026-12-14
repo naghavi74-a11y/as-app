@@ -699,3 +699,57 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .date-pair .field { margin: 0; display: grid; gap: 6px; }
 .date-pair .link-btn { justify-self: start; }
 .date-pair .field > .chip { justify-self: start; }
+
+/* ---------- What's due (0.6.0) ---------- */
+.nav-icon { position: relative; }
+.nav-badge {
+  position: absolute; top: -2px; inset-inline-end: 4px; min-width: 18px; height: 18px; padding: 0 5px;
+  display: grid; place-items: center; border-radius: 99px; background: var(--red); color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 1; border: 2px solid var(--surface);
+}
+.due-card h2 { display: inline-flex; align-items: center; gap: 6px; }
+.due-card .tx-list { margin-top: 4px; }
+.due-top { display: grid; gap: 10px; }
+.due-top > .chip { justify-self: start; }
+.due-add { justify-content: center; margin: 4px 0 8px; }
+.notify-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; }
+.notify-row .small { flex: 1; min-width: 140px; }
+.tx-row.is-dim { opacity: 0.55; }
+.tx-main .mini-bar { max-width: 180px; }
+.due-date { display: flex; gap: 6px; align-items: center; }
+.due-date .when-btn { flex: 1; }
+.when-btn.is-empty { color: var(--muted); }
+.repeat-row { display: grid; grid-template-columns: auto 72px 1fr; gap: 8px; align-items: center; }
+.repeat-row > span { color: var(--muted); }
+.repeat-n { text-align: center; }
+.repeat-box { border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px; }
+.repeat-box .field:last-child { margin-bottom: 8px; }
+.plan-calc { display: grid; gap: 10px; }
+.plan-calc h3 { font-size: 15px; font-weight: 800; }
+.plan-calc .field { margin: 0; }
+.rate-row { display: flex; align-items: center; gap: 8px; }
+.rate-row .input { max-width: 140px; }
+.plan-preview { display: grid; gap: 8px; }
+.plan-preview .tile b { font-size: 16px; }
+.plan-preview .link-btn { justify-self: start; }
+.chq-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.chq-amount { font-size: 26px; font-weight: 800; }
+.chq-amount small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.chq-status { font-size: 13px; font-weight: 700; border-radius: 99px; padding: 4px 12px; background: var(--surface-2); color: var(--muted); }
+.chq-status.st-waiting { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+.chq-status.st-cashed { background: var(--mint-soft); color: var(--mint); }
+.chq-status.st-bounced { background: var(--red-soft); color: var(--red); }
+.chq-status.st-passed { background: var(--purple-soft); color: var(--purple); }
+.facts { display: grid; gap: 0; margin: 0 0 12px; }
+.facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; text-align: end; font-weight: 600; overflow-wrap: anywhere; }
+.chq-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.chq-actions > button { flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.action-card { display: grid; gap: 10px; margin: 8px 0; }
+.action-card h3 { font-size: 15px; font-weight: 800; }
+.action-card .field { margin: 0; }
+.chq-history { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.chq-history li { display: flex; align-items: center; gap: 6px; }
+.chq-foot { margin-top: 8px; }
+.foot-row .btn-ghost { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }

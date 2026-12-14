@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Layers, Trash2, Users } from 'lucide-react';
-import type { Entry, EntryKind } from '../lib/db';
+import { db, newId, type Entry, type EntryKind, type Repeat } from '../lib/db';
+import { addRepeat } from '../lib/due';
+import { isoToJalali } from '../lib/jalali';
+import { AutoField, RepeatField } from './DueForms';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useWallets } from '../lib/store';
@@ -62,10 +65,16 @@ export function TxSheet({
   const [note, setNote] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [error, setError] = useState('');
+  const [repeatOn, setRepeatOn] = useState(false);
+  const [repeat, setRepeat] = useState<Repeat>({ unit: 'month', n: 1 });
+  const [auto, setAuto] = useState(false);
 
   useEffect(() => {
     if (!state.open) return;
     setError('');
+    setRepeatOn(false);
+    setRepeat({ unit: 'month', n: 1 });
+    setAuto(false);
     const e = state.edit;
     if (e && e.meta.form === 'simple') {
       const m = e.meta;
@@ -117,7 +126,19 @@ export function TxSheet({
     }
     if (feeOn && !fee) return setError(t('fee.need'));
     const { date, time } = when.commit();
+    // "Repeat this": the entry is the first time; the repeating item starts from the next date.
+    let src: Entry['src'];
+    if (repeatOn && !state.edit) {
+      const rep: Repeat = { unit: repeat.unit, n: repeat.n || 1, day: repeat.unit === 'month' || repeat.unit === 'year' ? isoToJalali(date)[2] : undefined };
+      const id = newId();
+      await db.recurring.put({
+        id, kind, amount: toRials(amount, unit), walletId, toWalletId: kind === 'transfer' ? toWalletId : undefined, categoryId: kind === 'transfer' ? undefined : categoryId,
+        repeat: rep, next: addRepeat(date, rep), auto, remind: 1, tags: tags.length ? tags : undefined, note: note.trim() || undefined, createdAt: Date.now(),
+      });
+      src = { kind: 'rec', id, due: date };
+    }
     const res = await saveEntry({
+      src,
       id: state.edit?.id,
       kind: kind as EntryKind,
       date,
@@ -213,6 +234,18 @@ export function TxSheet({
       )}
 
       <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} />
+
+      {!state.edit && (
+        <div className="repeat-box">
+          <label className="check-row"><input type="checkbox" checked={repeatOn} onChange={(e) => setRepeatOn(e.target.checked)} /> <span>{t('due.repeatThis')}</span></label>
+          {repeatOn && (
+            <>
+              <RepeatField value={repeat} onChange={setRepeat} />
+              <AutoField value={auto} onChange={setAuto} />
+            </>
+          )}
+        </div>
+      )}
 
       <TagFields value={tags} onChange={setTags} date={when.date} />
 

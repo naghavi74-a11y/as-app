@@ -1,0 +1,77 @@
+/** Words for the due list: names of items, how often things repeat, "in 3 days". Used by the screens and the reports. */
+import type { Category, Cheque, ChequeStatus, Person, Plan, Recurring, Repeat, Wallet } from './db';
+import type { DueItem } from './due';
+import type { Key, Lang } from './i18n';
+import { isoToJalali } from './jalali';
+import { formatNumber, localDigits } from './money';
+import { catName, walletName } from './store';
+
+export interface DueLook {
+  t: (k: Key) => string;
+  lang: Lang;
+  cats: Map<string, Category>;
+  wallets: Map<string, Wallet>;
+  people: Map<string, Person>;
+  recurring: Map<string, Recurring>;
+  plans: Map<string, Plan>;
+  cheques: Map<string, Cheque>;
+}
+
+const fill = (s: string, v: Record<string, string | number>, lang: Lang) =>
+  s.replace(/\{(\w+)\}/g, (_, k) => (typeof v[k] === 'number' ? formatNumber(v[k] as number, lang) : String(v[k] ?? '')));
+
+export function recurringName(r: Recurring, L: Pick<DueLook, 'cats' | 'wallets' | 'lang'>): string {
+  if (r.note) return r.note;
+  if (r.kind === 'transfer') return `${walletName(L.wallets.get(r.walletId), L.lang)} ${L.lang === 'fa' ? '←' : '→'} ${walletName(L.wallets.get(r.toWalletId ?? ''), L.lang)}`;
+  return catName(L.cats.get(r.categoryId ?? ''), L.lang);
+}
+
+export function chequeName(c: Cheque, L: Pick<DueLook, 't' | 'cats' | 'people' | 'lang'>): string {
+  const who = L.people.get(c.personId ?? '')?.name ?? catName(L.cats.get(c.categoryId ?? ''), L.lang);
+  return fill(L.t(c.dir === 'out' ? 'due.chqTo' : 'due.chqFrom'), { name: who }, L.lang);
+}
+
+export const instalmentLabel = (n: number, of: number, t: (k: Key) => string, lang: Lang) => fill(t('due.instN'), { n, of }, lang);
+
+export function itemTitle(i: DueItem, L: DueLook): string {
+  if (i.type === 'rec') {
+    const r = L.recurring.get(i.id);
+    return r ? recurringName(r, L) : '';
+  }
+  if (i.type === 'plan') {
+    const p = L.plans.get(i.id);
+    return p ? `${p.name} · ${instalmentLabel(i.n ?? 0, p.rows.length, L.t, L.lang)}` : '';
+  }
+  const c = L.cheques.get(i.id);
+  return c ? chequeName(c, L) : '';
+}
+
+/** "today", "tomorrow", "in 3 days", "2 days late". */
+export function relDays(days: number, t: (k: Key) => string, lang: Lang): string {
+  if (days === 0) return t('today');
+  if (days === 1) return t('due.tomorrow');
+  if (days === -1) return t('yesterday');
+  return fill(t(days > 0 ? 'due.inDays' : 'due.daysLate'), { n: Math.abs(days) }, lang);
+}
+
+export function repeatText(r: Repeat, t: (k: Key) => string, lang: Lang): string {
+  const one = r.n <= 1;
+  const base =
+    r.unit === 'day' ? (one ? t('due.rep.daily') : fill(t('due.rep.everyDays'), { n: r.n }, lang))
+      : r.unit === 'week' ? (one ? t('due.rep.weekly') : fill(t('due.rep.everyWeeks'), { n: r.n }, lang))
+        : r.unit === 'month' ? (one ? t('due.rep.monthly') : fill(t('due.rep.everyMonths'), { n: r.n }, lang))
+          : one ? t('due.rep.yearly') : fill(t('due.rep.everyYears'), { n: r.n }, lang);
+  if (r.unit === 'month' && r.day) return `${base}${lang === 'fa' ? '، ' : ', '}${fill(t('due.rep.onDay'), { d: r.day }, lang)}`;
+  return base;
+}
+
+export const chequeStatusKey = (s: ChequeStatus): Key => `due.st.${s}` as Key;
+
+/** Jalali date, short: "۲۲ آذر" (with the year when it isn't this year). */
+export function shortDate(iso: string, lang: Lang, months: string[], today: string): string {
+  const [y, m, d] = isoToJalali(iso);
+  const [ty] = isoToJalali(today);
+  return localDigits(`${d} ${months[m - 1]}${y !== ty ? ' ' + y : ''}`, lang);
+}
+
+export const lookMaps = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));

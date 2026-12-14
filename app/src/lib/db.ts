@@ -120,7 +120,8 @@ export interface Category {
 export interface Person {
   id: string;
   name: string;
-  role: 'customer' | 'supplier' | 'other';
+  /** 'lender' (0.6.0): a bank or anyone who lent you money / sold to you in instalments. */
+  role: 'customer' | 'supplier' | 'lender' | 'other';
   phone?: string;
   note?: string;
   archived: boolean;
@@ -186,6 +187,130 @@ export interface Entry {
   updatedAt: number;
   /** Project, event and household-member ids the entry belongs to (at most one of each kind). Since 0.5.0. */
   tags?: string[];
+  /** What made this entry (0.6.0): a recurring item, an instalment of a plan, or a cheque. */
+  src?: EntrySource;
+}
+
+export interface EntrySource {
+  kind: 'rec' | 'plan' | 'cheque';
+  id: string;
+  /** Instalment number (plans). */
+  n?: number;
+  /** The due date it was recorded for. */
+  due?: string;
+  /** Cheques: what was done ('cash', 'pass'). Plans: 'start' / 'down' for the opening entries. */
+  act?: string;
+}
+
+/**
+ * The "other side" of a person entry for balances from before the user started with A&S
+ * (e.g. an old loan). Shown as "opening balance"; the trial balance shows it as opening capital.
+ */
+export const OPENING_ACCOUNT = 'e:opening';
+
+/** How often something repeats. Months and years follow the Jalali calendar. */
+export interface Repeat {
+  unit: 'day' | 'week' | 'month' | 'year';
+  /** Every n units. */
+  n: number;
+  /** Months and years: the Jalali day of the month (1–31; shorter months use their last day). */
+  day?: number;
+}
+
+/** A transaction that repeats (rent, salary, internet, subscriptions). */
+export interface Recurring {
+  id: string;
+  kind: 'expense' | 'income' | 'transfer';
+  amount: number;
+  walletId: string;
+  toWalletId?: string;
+  categoryId?: string;
+  tags?: string[];
+  note?: string;
+  repeat: Repeat;
+  /** The next date it is due (not recorded or skipped yet). */
+  next: string;
+  /** Last date it may happen (optional). */
+  until?: string;
+  /** true = recorded by itself on the due date; false = asks first. */
+  auto: boolean;
+  /** Remind this many days before (0 = on the day). */
+  remind: number;
+  paused?: boolean;
+  createdAt: number;
+}
+
+/** One instalment of a plan. Paid = an entry exists with src {kind:'plan', id, n}. */
+export interface PlanRow {
+  n: number;
+  due: string;
+  /** The part that reduces the debt. */
+  principal: number;
+  /** Interest / markup / fee part (an expense). */
+  interest: number;
+  /** Paid before the plan was added to A&S (no entry). */
+  pre?: boolean;
+}
+
+/** A loan taken, or something bought in instalments. The lender/seller is a person (their balance = the debt). */
+export interface Plan {
+  id: string;
+  kind: 'loan' | 'purchase';
+  name: string;
+  personId: string;
+  /** Account the instalments are usually paid from. */
+  walletId: string;
+  /** Amount borrowed / financed (after the down payment). */
+  principal: number;
+  /** Purchases: the full price and its expense category; the down payment. */
+  price?: number;
+  categoryId?: string;
+  down?: number;
+  /** Annual rate in % (if the schedule was calculated from it). */
+  rate?: number;
+  /** Category for the interest / markup part. */
+  interestCategory: string;
+  rows: PlanRow[];
+  auto: boolean;
+  remind: number;
+  tags?: string[];
+  note?: string;
+  createdAt: number;
+}
+
+export type ChequeStatus = 'waiting' | 'cashed' | 'bounced' | 'cancelled' | 'passed';
+/** A cheque you wrote (out) or received (in). */
+export interface Cheque {
+  id: string;
+  dir: 'out' | 'in';
+  amount: number;
+  /** Due date (تاریخ سررسید). */
+  due: string;
+  /** Date written (optional). */
+  issued?: string;
+  /** Out: who it is paid to. In: who gave it. */
+  personId?: string;
+  /** What it pays for (out: expense) or what it is (in: income), when not (only) a person's debt. */
+  categoryId?: string;
+  /** Out: the bank account it is drawn on. In: the account it was deposited to (when cashed). */
+  walletId?: string;
+  /** In: the drawer's bank (code from data/banks). */
+  bank?: string;
+  /** 16-digit Sayad number (شناسه صیاد). */
+  sayad?: string;
+  serial?: string;
+  /** Registered (out) / confirmed (in) in the Sayad system. */
+  registered?: boolean;
+  status: ChequeStatus;
+  statusDate?: string;
+  /** In, passed on: given to this person (or spent on this category). */
+  passedTo?: string;
+  passedCategory?: string;
+  history?: { date: string; status: ChequeStatus; note?: string }[];
+  remind: number;
+  tags?: string[];
+  note?: string;
+  createdAt: number;
 }
 
 export type TagKind = 'project' | 'event' | 'member';
@@ -254,6 +379,9 @@ export class ASDatabase extends Dexie {
   budgets!: Table<Budget, string>;
   prices!: Table<Price, string>;
   tags!: Table<Tag, string>;
+  recurring!: Table<Recurring, string>;
+  plans!: Table<Plan, string>;
+  cheques!: Table<Cheque, string>;
 
   constructor() {
     super('as-db');
@@ -363,6 +491,20 @@ export class ASDatabase extends Dexie {
       budgets: 'id',
       prices: 'asset',
       tags: 'id, kind, order',
+    });
+    // v7 (0.6.0): recurring items, instalment plans and cheques. Existing data doesn't change.
+    this.version(7).stores({
+      wallets: 'id, type, order',
+      categories: 'id, parentId, kind, order',
+      txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+      entries: 'id, date, kind, *accts, *tags, createdAt',
+      people: 'id, name',
+      budgets: 'id',
+      prices: 'asset',
+      tags: 'id, kind, order',
+      recurring: 'id, next',
+      plans: 'id',
+      cheques: 'id, due, status',
     });
     this.on('populate', (tx) => {
       tx.table('wallets').add({

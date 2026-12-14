@@ -53,6 +53,10 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   ReportDoc + an entry in `CATALOG` (`screens/ReportCenter.tsx`); export then works by itself.
 - `app/src/data/` — category tree, Iranian banks (BIN → bank, logos), crypto/currency list.
 - `app/src/components/` — shared UI (sheets, inputs, charts, date/time, fee field).
+- `app/src/lib/due.ts` — Part 3 "What's due": Jalali repeats, instalment schedules, due list, recording
+  (recurring, instalments, cheques), auto-run, .ics and notifications; `due-text.ts` (names), `i18n-due.ts` (texts),
+  `report/due-reports.ts`. UI: `screens/Due.tsx`, `components/DueForms.tsx`. Entries made by them carry `entry.src`;
+  an instalment counts as paid when its entry exists. `e:opening` = opening-balance account.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
@@ -79,4 +83,6 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `lib/crypto/recognize.ts` or `codec.ts`.
 - `npx tsx tests/reports.test.mts` — report numbers must agree (trial balance, statements, net worth…);
   run after touching `lib/report/` or `ledger.ts`. `npx tsx tests/catalog.test.mts` — crypto catalog.
+- `npx tsx tests/due.test.mts` — repeats, schedules, auto-run, instalments, cheques, opening balances, .ics, the
+  three due reports (uses `fake-indexeddb`); run after touching `lib/due.ts`, `ledger.ts` or the db schema.
 - Never ask for or store seed phrases / private keys; `recognize()` refuses them — keep it that way.

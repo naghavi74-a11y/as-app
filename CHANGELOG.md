@@ -2,6 +2,43 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-14 · Ali · 0.6.0 — Part 3 "What's due": repeating items, loans & instalments, cheques, reminders
+**For Ali:** after Pull, run `Start-Test.bat` again (one new test-only package: `fake-indexeddb`).
+- **New screen "What's due" (سررسیدها)** — from More, from the Home card, or `#due`. Four tabs: Upcoming
+  (overdue / today / 7 days / a month / later, totals to pay and receive in 30 days), Repeating, Instalments,
+  Cheques. A **Home card** lists what needs attention and the **Home tab shows a red badge** with the count.
+- **Repeating items** (rent, salary, bills, subscriptions): expense, income or transfer; every n days / weeks /
+  Jalali months / years (month ends clamp: the 31st → 30 Mehr, 29/30 Esfand); first date, optional end, pause.
+  **Each item chooses (Ali's answer):** "record it by itself" (recorded on the due date when the app opens,
+  missed ones too) or "ask me first" (in the due list: confirm with an editable amount/date/account, or skip
+  this time). The normal expense/income/transfer form has **"This repeats"** for new entries.
+- **Loans I took and instalment purchases** (Ali's answer): lender/seller is a person (new role **Lender**), so
+  the debt shows in People, debts and the balance sheet. Schedule **from an annual rate** (equal instalments,
+  interest on the remaining debt, like banks) **or from a known instalment amount** (the extra over the
+  principal = interest/markup). New: the loan money comes into an account / the purchase is the expense, with an
+  optional down payment. **Started before A&S:** say how many are already paid; only the remaining debt is
+  recorded, against "opening balance" — accounts don't change. Each instalment = one entry: account → lender
+  (principal) + "Loan interest & fees" (interest). Paid status comes from those entries (delete one and the
+  instalment is due again). Plan page: what's left, progress, total interest, full table.
+- **Cheques** (Ali's answer: issue, receive, pass on, Sayad): amount, due date, payee/drawer, optional category
+  (purchase / income), bank account (written) or issuing bank (received), 16-digit **Sayad ID**, series/serial,
+  date written, "registered/confirmed in Sayad". A cheque changes no balance until it clears. Actions: cleared /
+  cashed (pick account and date), **pass it on (خرج کردن)** to a person or for a purchase, bounced, cancelled /
+  given back, back to waiting (removes what it recorded, with undo). History of status changes.
+- **Reminders** (Ali's answers): per item "remind 0/1/3/7 days before"; **browser notifications** (once a day per
+  item, when the app is opened; only on https or localhost — so on the computer now, on the phone after Part 6/7
+  puts the app on https); **Add to my calendar**: an .ics file with every date of the next 12 months and an
+  alarm at 09:00 the chosen days before.
+- **People:** a third "via" option in Pay/Receive: **From before** (opening balance) for debts from before A&S.
+- **Reports:** new group with *Upcoming dues*, *Loans & instalments*, *Cheque register* (PDF/Excel/CSV/picture as
+  usual). Trial balance counts opening balances as opening capital.
+- **Data (Dexie v7, upgrade tested on 0.5.x data):** new tables `recurring` ('id, next'), `plans` ('id'),
+  `cheques` ('id, due, status'). `Entry.src?: { kind: 'rec'|'plan'|'cheque'; id; n?; due?; act? }` marks entries
+  made by them. New account key `e:opening` (constant `OPENING_ACCOUNT`) for opening balances. `Person.role`
+  can be `'lender'`. Logic in `lib/due.ts` (dates, schedules, due list, recording, auto-run, .ics,
+  notifications), words in `lib/due-text.ts`, texts in `lib/i18n-due.ts`, UI in `screens/Due.tsx` and
+  `components/DueForms.tsx`, reports in `lib/report/due-reports.ts`. Tests: `npx tsx tests/due.test.mts`.
+
 ## 2026-12-14 · Ali · 0.5.1 — Combined transaction: project/event/member on each row
 - In a combined transaction, every expense or income row (and every "paid to a person for <category>" row)
   now has its own "Project, event, member of this row" choice, instead of one choice for the whole entry.

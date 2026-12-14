@@ -4,10 +4,11 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-14] Part 3 "What's due": recurring items, loans and instalment purchases, cheques (issued, received,
-  passed on, Sayad), due list on Home, notifications, calendar export. Touches db.ts (v7), Home, More, App, TxSheet.
 
 ## Waiting for test
+- [Ali, 2026-12-14] Part 3 "What's due" (0.6.0): repeating items (auto or ask, per item), loans and instalment
+  purchases (rate or amount, new or from before), cheques (write, receive, pass on, Sayad), Home card + badge,
+  notifications, calendar file, 3 new reports — Ali to test after Pull + running Start-Test.bat again.
 - [Ali, 2026-12-14] Combined transaction: project/event/member per row (0.5.1) — Ali to test.
 - [Ali, 2026-12-13] Reports centre (16 reports, analysis, PDF/Excel/CSV/picture export) and projects, events,
   household members on entries (0.5.0) — Ali to test after Pull + running Start-Test.bat again.
@@ -21,11 +22,7 @@ Format: `- [Name, date] task — short note`
 - [Ali, 2026-12-11] Date and time on every entry (with carry-over) and a bank fee on every entry — Ali to test.
 
 ## Next up (not claimed)
-- Part 3 "What's due": recurring items, instalments, cheques, reminders. Questions for Ali are open:
-  1. Recurring items: record automatically on the due date, or remind and wait for a confirm?
-  2. Instalments: a loan as total + number of instalments, tick each one paid, show what's left?
-  3. Cheques: track issued and received (Sayad number, due date, status waiting/cashed/bounced)?
-  4. Reminders: how many days before? (in-app only until the Android app in Part 4)
+- Part 4 "Bank SMS": paste-an-SMS parser first, then the Android app (Capacitor) that reads SMS.
 
 ## Done
 - Part 0 skeleton and look · Part 1 record money · Part 1b cards, combined entries, people ledgers ·

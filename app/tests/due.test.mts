@@ -1,0 +1,232 @@
+/**
+ * Part 3 checks: Jalali repeats (month ends, Esfand), instalment schedules (rate and fixed amount),
+ * due list, automatic recording, instalment payments, cheques (cash, pass on, bounce), opening balances,
+ * the calendar file, and that the trial balance still balances.
+ * Run: npx tsx tests/due.test.mts
+ */
+import 'fake-indexeddb/auto';
+(globalThis as { window?: unknown }).window = { isSecureContext: true };
+
+let fail = 0;
+const ok = (cond: boolean, msg: string) => {
+  if (!cond) {
+    fail++;
+    console.log('FAIL', msg);
+  } else console.log('ok  ', msg);
+};
+
+const { addRepeat, buildSchedule, occurrences, dueItems, runAuto, payInstalment, openPlan, planStatus, cashCheque, passCheque, setChequeState, chequeStatus, recordRecurring, buildIcs, validSayad, rowAmount, needsAttention } = await import('../src/lib/due.ts');
+const { db, OPENING_ACCOUNT } = await import('../src/lib/db.ts');
+const { isoToJalali, jalaliToISO } = await import('../src/lib/jalali.ts');
+const { accountTotals } = await import('../src/lib/ledger.ts');
+const { deleteEntry } = await import('../src/lib/store.ts');
+
+// ---------- repeats on the Jalali calendar ----------
+{
+  // 31 Shahrivar 1405 → monthly on day 31: Mehr has 30 days → 30 Mehr; then 30 Aban; Azar 30; Dey 30; Bahman 30; Esfand 29 (1405 not leap) …
+  const start = jalaliToISO(1405, 6, 31);
+  const r = { unit: 'month' as const, n: 1, day: 31 };
+  const seq = [start];
+  for (let i = 0; i < 7; i++) seq.push(addRepeat(seq[seq.length - 1], r));
+  const j = seq.map((d) => isoToJalali(d).join('/'));
+  ok(j[1] === '1405/7/30', 'monthly 31st → Mehr 30 (' + j[1] + ')');
+  ok(j[6] === '1405/12/' + (j[6].split('/')[2]) && +j[6].split('/')[2] >= 29, 'Esfand clamps to its last day (' + j[6] + ')');
+  ok(j[7] === '1406/1/31', 'back to the 31st in Farvardin (' + j[7] + ')');
+  ok(addRepeat('2026-12-14', { unit: 'week', n: 2 }) === '2026-12-28', 'every 2 weeks');
+  ok(isoToJalali(addRepeat(jalaliToISO(1403, 12, 30), { unit: 'year', n: 1, day: 30 })).join('/') === '1404/12/29', 'yearly on 30 Esfand of a leap year → 29 Esfand');
+  const occ = occurrences({ next: '2026-01-01', repeat: { unit: 'day', n: 10 }, until: '2026-02-01' }, '2026-12-31');
+  ok(occ.length === 4 && occ[3] === '2026-01-31', 'occurrences stop at the end date');
+}
+
+// ---------- schedules ----------
+{
+  // 100,000,000 rials, 23% a year, 12 months. Standard annuity: 9,395,... per month (r = 23/1200).
+  const rows = buildSchedule({ principal: 100_000_000, count: 12, first: jalaliToISO(1405, 10, 5), rate: 23 });
+  const P = rows.reduce((s, r) => s + r.principal, 0);
+  const r = 23 / 1200;
+  const A = (100_000_000 * r * (1 + r) ** 12) / ((1 + r) ** 12 - 1);
+  ok(P === 100_000_000, 'principal parts add up to the loan');
+  ok(Math.abs(rowAmount(rows[0]) - A) <= 10, `instalment ≈ annuity (${rowAmount(rows[0])} vs ${Math.round(A)})`);
+  ok(rows[0].interest > rows[11].interest, 'interest falls over time');
+  ok(rows.every((x) => x.principal >= 0 && x.interest >= 0), 'no negative parts');
+  ok(isoToJalali(rows[11].due).join('/') === '1406/9/5', 'last instalment date is 11 Jalali months later');
+  ok(rows.slice(0, 11).every((x) => Math.abs(rowAmount(x) - rowAmount(rows[0])) <= 10), 'equal instalments');
+  // Fixed amount: bought for 60,000,000 on 6 instalments of 11,000,000 → markup 6,000,000.
+  const f = buildSchedule({ principal: 60_000_000, count: 6, first: '2026-01-10', amount: 11_000_000 });
+  ok(f.reduce((s, x) => s + x.principal, 0) === 60_000_000 && f.reduce((s, x) => s + x.interest, 0) === 6_000_000, 'fixed instalments: principal + markup split');
+  ok(f.every((x) => rowAmount(x) === 11_000_000), 'each fixed instalment is exactly the amount');
+  const z = buildSchedule({ principal: 10_000_000, count: 3, first: '2026-01-10' });
+  ok(z.reduce((s, x) => s + rowAmount(x), 0) >= 10_000_000 && z.reduce((s, x) => s + x.principal, 0) === 10_000_000, 'no rate, no amount: principal split');
+}
+
+// ---------- database flows ----------
+await db.open();
+await db.wallets.bulkPut([
+  { id: 'cash', type: 'cash', name: 'Cash', initialBalance: 0, archived: false, order: 0, createdAt: 1 } as never,
+  { id: 'bank', type: 'bank', name: 'Bank', initialBalance: 500_000_000, archived: false, order: 1, createdAt: 1 } as never,
+]);
+await db.people.bulkPut([
+  { id: 'bankmelli', name: 'Bank Melli', role: 'lender', archived: false, createdAt: 1 },
+  { id: 'shop', name: 'Shop', role: 'supplier', archived: false, createdAt: 1 },
+  { id: 'reza', name: 'Reza', role: 'customer', archived: false, createdAt: 1 },
+  { id: 'sara', name: 'Sara', role: 'other', archived: false, createdAt: 1 },
+]);
+const today = '2026-12-14';
+const total = async () => accountTotals(await db.entries.toArray());
+const balanced = async () => {
+  const es = await db.entries.toArray();
+  return es.every((e) => e.lines.reduce((s, l) => s + l.dr - l.cr, 0) === 0);
+};
+
+// Recurring: rent, auto, monthly, started 3 months ago → 3 or 4 entries; internet asks first → no entries.
+{
+  const next = '2026-09-22'; // 31 Shahrivar 1405
+  await db.recurring.put({ id: 'rent', kind: 'expense', amount: 150_000_000, walletId: 'bank', categoryId: 'housing.rent', repeat: { unit: 'month', n: 1, day: 31 }, next, auto: true, remind: 3, createdAt: 1 });
+  await db.recurring.put({ id: 'net', kind: 'expense', amount: 5_000_000, walletId: 'bank', categoryId: 'bills.internet', repeat: { unit: 'month', n: 1 }, next: '2026-12-01', auto: false, remind: 1, createdAt: 1 });
+  const made = await runAuto(() => '', today);
+  const rent = (await db.entries.toArray()).filter((e) => e.src?.id === 'rent');
+  ok(made === rent.length && rent.length === 3, `auto rent recorded for missed months (${rent.length})`);
+  const again = await runAuto(() => '', today);
+  ok(again === 0, 'running again records nothing twice');
+  const r = await db.recurring.get('rent');
+  ok(!!r && r.next > today, 'rent moved to its next date ' + r?.next);
+  const items = dueItems({ recurring: await db.recurring.toArray(), plans: [], cheques: [], entries: await db.entries.toArray() }, today, 40);
+  const net = items.filter((i) => i.id === 'net');
+  ok(net.length === 2 && net[0].days < 0 && needsAttention(net[0]), 'ask-first item shows as overdue');
+  await recordRecurring((await db.recurring.get('net'))!, net[0].date, { amount: 5_500_000 });
+  const n2 = await db.recurring.get('net');
+  ok(n2!.next === net[1].date, 'confirming moves to the next date');
+  ok((await db.entries.toArray()).some((e) => e.src?.id === 'net' && e.meta.form === 'simple' && e.meta.amount === 5_500_000), 'confirmed with the changed amount');
+}
+
+// Loan: new loan of 100m into the bank, 12 instalments at 23%; pay two; delete one payment → it is due again.
+{
+  const rows = buildSchedule({ principal: 100_000_000, count: 12, first: '2026-11-20', rate: 23 });
+  const plan = { id: 'loan', kind: 'loan' as const, name: 'Loan', personId: 'bankmelli', walletId: 'bank', principal: 100_000_000, rate: 23, interestCategory: 'loans.interest', rows, auto: false, remind: 3, createdAt: 1 };
+  await db.plans.put(plan);
+  const before = (await total()).get('w:bank') ?? 0;
+  await openPlan(plan, { start: 'new', date: '2026-10-20', label: 'start' });
+  let t = await total();
+  ok((t.get('w:bank') ?? 0) - before === 100_000_000, 'loan money came into the bank');
+  ok(t.get('p:bankmelli') === -100_000_000, 'you owe the lender 100m');
+  await payInstalment(plan, rows[0], { noteLabel: '1' });
+  await payInstalment(plan, rows[1], { noteLabel: '2', date: '2026-12-14' });
+  await payInstalment(plan, rows[1], { noteLabel: '2' });
+  t = await total();
+  ok(t.get('p:bankmelli') === -100_000_000 + rows[0].principal + rows[1].principal, 'lender balance went down by the principal parts');
+  ok(t.get('c:loans.interest') === rows[0].interest + rows[1].interest, 'interest went to its expense category');
+  let st = planStatus(plan, await db.entries.toArray());
+  ok(st.done === 2 && st.next?.n === 3, 'two paid, next is #3; paying twice did nothing');
+  const e2 = (await db.entries.toArray()).find((e) => e.src?.kind === 'plan' && e.src.n === 2)!;
+  await deleteEntry(e2.id);
+  st = planStatus(plan, await db.entries.toArray());
+  ok(st.done === 1 && st.next?.n === 2, 'deleting a payment opens that instalment again');
+}
+
+// Old loan from before A&S: 36 instalments of 20m, 10 already paid → opening debt only, accounts unchanged.
+{
+  const rows = buildSchedule({ principal: 600_000_000, count: 36, first: '2026-03-05', amount: 20_000_000 });
+  for (const r of rows) if (r.n <= 10) r.pre = true;
+  const plan = { id: 'old', kind: 'loan' as const, name: 'Old', personId: 'bankmelli', walletId: 'bank', principal: 600_000_000, interestCategory: 'loans.interest', rows, auto: true, remind: 0, createdAt: 1 };
+  await db.plans.put(plan);
+  const before = await total();
+  await openPlan(plan, { start: 'old', date: today, label: 'opening' });
+  const after = await total();
+  const left = rows.filter((r) => !r.pre).reduce((s, r) => s + r.principal, 0);
+  ok((after.get('w:bank') ?? 0) === (before.get('w:bank') ?? 0), 'old loan: bank balance unchanged');
+  ok((after.get('p:bankmelli') ?? 0) - (before.get('p:bankmelli') ?? 0) === -left, 'old loan: owe the remaining principal');
+  ok(after.get(OPENING_ACCOUNT) === left, 'old loan: opening balance account holds the other side');
+  ok((await runAuto(() => '', today)) === 0, 'old loan: nothing due yet (next is #11)');
+  ok((await runAuto(() => '', '2027-01-06')) >= 1 && planStatus(plan, await db.entries.toArray()).next?.n === 12, 'old loan: #11 recorded by itself on its date');
+}
+
+// Instalment purchase: phone 60m, 10m down from cash, 5 × 11m.
+{
+  const rows = buildSchedule({ principal: 50_000_000, count: 5, first: '2027-01-10', amount: 11_000_000 });
+  const plan = { id: 'phone', kind: 'purchase' as const, name: 'Phone', personId: 'shop', walletId: 'bank', principal: 50_000_000, price: 60_000_000, down: 10_000_000, categoryId: 'shopping.electronics', interestCategory: 'loans.interest', rows, auto: false, remind: 3, createdAt: 1 };
+  await db.plans.put(plan);
+  const before = await total();
+  await openPlan(plan, { start: 'new', date: today, downWalletId: 'cash', label: 'bought' });
+  const after = await total();
+  ok((after.get('c:shopping.electronics') ?? 0) - (before.get('c:shopping.electronics') ?? 0) === 60_000_000, 'purchase: full price is the expense');
+  ok((after.get('w:cash') ?? 0) - (before.get('w:cash') ?? 0) === -10_000_000, 'purchase: down payment left cash');
+  ok(after.get('p:shop') === -50_000_000, 'purchase: you owe the shop the rest');
+  for (const r of rows) await payInstalment(plan, r, { noteLabel: String(r.n) });
+  const fin = await total();
+  ok(fin.get('p:shop') === 0, 'after all instalments you owe the shop nothing');
+  ok(planStatus(plan, await db.entries.toArray()).finished, 'plan finished');
+}
+
+// Cheques
+{
+  const out = { id: 'c1', dir: 'out' as const, amount: 30_000_000, due: '2026-12-20', personId: 'shop', walletId: 'bank', sayad: '1234567890123456', status: 'waiting' as const, remind: 3, createdAt: 1 };
+  const inn = { id: 'c2', dir: 'in' as const, amount: 40_000_000, due: '2026-12-10', personId: 'reza', status: 'waiting' as const, remind: 1, createdAt: 1 };
+  const inc = { id: 'c3', dir: 'in' as const, amount: 25_000_000, due: '2026-12-25', personId: 'reza', categoryId: 'salary', status: 'waiting' as const, remind: 1, createdAt: 1 };
+  await db.cheques.bulkPut([out, inn, inc]);
+  // Reza owes 40m (lent him earlier)
+  const { saveEntry } = await import('../src/lib/store.ts');
+  await saveEntry({ kind: 'person', date: '2026-11-01', meta: { form: 'person', op: 'pay', personId: 'reza', amount: 40_000_000, counter: 'w:cash' } });
+  const b0 = await total();
+  const items = dueItems({ recurring: [], plans: [], cheques: await db.cheques.toArray(), entries: await db.entries.toArray() }, today);
+  ok(items.filter((i) => i.type === 'cheque').length === 3, 'waiting cheques are in the due list');
+  await cashCheque(out, { date: '2026-12-20', walletId: 'bank', note: 'x' });
+  let b = await total();
+  ok((b.get('w:bank') ?? 0) - (b0.get('w:bank') ?? 0) === -30_000_000 && (b.get('p:shop') ?? 0) - (b0.get('p:shop') ?? 0) === 30_000_000, 'issued cheque cashed: bank down, shop debt down');
+  // Pass Reza's cheque to Sara
+  await passCheque(inn, { date: today, toPersonId: 'sara', note: 'x' });
+  b = await total();
+  ok((b.get('p:reza') ?? 0) - (b0.get('p:reza') ?? 0) === -40_000_000, 'passed on: Reza paid his 40m');
+  ok((b.get('p:sara') ?? 0) - (b0.get('p:sara') ?? 0) === 40_000_000, 'passed on: Sara got 40m from you');
+  ok((b.get('w:cash') ?? 0) === (b0.get('w:cash') ?? 0) && (b.get('w:bank') ?? 0) === (b0.get('w:bank') ?? 0) - 30_000_000, 'passing on moves no money in your accounts');
+  // It bounced at Sara's bank → undo
+  await setChequeState((await db.cheques.get('c2'))!, 'bounced', today);
+  b = await total();
+  ok((b.get('p:reza') ?? 0) === (b0.get('p:reza') ?? 0) && (b.get('p:sara') ?? 0) === (b0.get('p:sara') ?? 0), 'bounced after passing: both balances back');
+  ok((await db.cheques.get('c2'))!.status === 'bounced' && ((await db.cheques.get('c2'))!.history?.length ?? 0) === 2, 'status and history kept');
+  await cashCheque(inc, { date: '2026-12-25', walletId: 'bank', note: 'x' });
+  b = await total();
+  ok((b.get('c:salary') ?? 0) - (b0.get('c:salary') ?? 0) === -25_000_000, 'cheque for income: counted as income');
+  const e3 = (await db.entries.toArray()).find((e) => e.src?.id === 'c3')!;
+  await deleteEntry(e3.id);
+  ok(chequeStatus((await db.cheques.get('c3'))!, await db.entries.toArray()) === 'waiting', 'deleting the cashing entry puts the cheque back to waiting');
+  ok(validSayad('1234567890123456') && !validSayad('12345'), 'Sayad number check');
+}
+
+ok(await balanced(), 'every entry balances');
+
+// Reports
+{
+  const { translate } = await import('../src/lib/i18n.ts');
+  const B = await import('../src/lib/report/build.ts');
+  const R = await import('../src/lib/report/due-reports.ts');
+  const entries = await db.entries.toArray();
+  const cats = await db.categories.toArray();
+  const ctx = {
+    entries, cats, catMap: new Map(cats.map((c) => [c.id, c])), wallets: await db.wallets.toArray(), people: await db.people.toArray(), tags: [], budgets: [],
+    lang: 'fa' as const, unit: 'toman' as const, t: (k: never) => translate('fa', k), today,
+  };
+  const d = { recurring: await db.recurring.toArray(), plans: await db.plans.toArray(), cheques: await db.cheques.toArray() };
+  const all = { kind: 'all' as const, from: B.ALL_FROM, to: B.ALL_TO };
+  const tb = B.trialBalance(ctx as never, all);
+  const tot = tb.tables[0].total!.cells;
+  ok(tot.tdr === tot.tcr && tot.bdr === tot.bcr, `trial balance with opening balances still balances (${tot.bdr} / ${tot.bcr})`);
+  ok(tb.tables[0].rows.some((r) => r.cells.name === translate('fa', 'rp.equity')), 'opening balance shows as opening capital');
+  const ch = R.chequesReport(ctx as never, all, d);
+  ok(ch.tables[0].rows.length === 1 && ch.tables[1].rows.length === 2, 'cheque register lists written and received cheques');
+  const pl = R.plansReport(ctx as never, all, d);
+  const left = d.plans.reduce((s, p) => s + planStatus(p, entries).leftTotal, 0);
+  ok(pl.summary[0].value === left && pl.tables[0].rows.length === 3, 'instalments report: left to pay adds up');
+  const up = R.upcomingReport(ctx as never, { kind: 'range', from: today, to: '2027-03-20' }, d);
+  ok(up.tables[0].rows.length > 0 && up.summary[0].value > 0, `upcoming dues report has ${up.tables[0].rows.length} rows`);
+}
+
+// Calendar file
+{
+  const blob = buildIcs([{ key: 'rec:rent:2026-12-22', date: '2026-12-22', title: 'اجاره خانه — ۱۵٬۰۰۰٬۰۰۰ تومان', detail: 'A&S', remind: 3 }], 'A&S');
+  const text = await blob.text();
+  ok(text.includes('BEGIN:VEVENT') && text.includes('DTSTART;VALUE=DATE:20261222') && text.includes('TRIGGER:-PT63H'), 'calendar event with an alarm 3 days before at 09:00');
+  ok(text.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75), 'calendar lines folded');
+}
+
+console.log(fail ? `\n${fail} FAILED` : '\nall due tests passed');
+process.exit(fail ? 1 : 0);

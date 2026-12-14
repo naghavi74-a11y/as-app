@@ -125,6 +125,7 @@ function PersonForm({ person, onClose, onSaved }: { person: Partial<Person> | nu
           options={[
             { value: 'customer', label: t('people.customer') },
             { value: 'supplier', label: t('people.supplier') },
+            { value: 'lender', label: t('people.lender') },
             { value: 'other', label: t('people.other') },
           ]}
         />

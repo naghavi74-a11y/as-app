@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from 'lucide-react';
-import type { Entry, PersonOp } from '../lib/db';
+import { OPENING_ACCOUNT, type Entry, type PersonOp } from '../lib/db';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
@@ -8,6 +8,8 @@ import { AmountInput, CategoryField, PersonField, WalletChips } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
 import { TagFields } from './TagFields';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
+
+type Via = 'wallet' | 'category' | 'opening';
 
 export interface PersonSheetState {
   open: boolean;
@@ -29,7 +31,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
   const [op, setOp] = useState<PersonOp>('pay');
   const [personId, setPersonId] = useState('');
   const [amount, setAmount] = useState(0);
-  const [via, setVia] = useState<'wallet' | 'category'>('wallet');
+  const [via, setVia] = useState<Via>('wallet');
   const [walletId, setWalletId] = useState('cash');
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [fee, setFee] = useState(0);
@@ -49,9 +51,9 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
       setPersonId(m.personId);
       setAmount(fromRials(m.amount, unit));
       const isWallet = m.counter.startsWith('w:');
-      setVia(isWallet ? 'wallet' : 'category');
+      setVia(isWallet ? 'wallet' : m.counter.startsWith('e:') ? 'opening' : 'category');
       if (isWallet) setWalletId(m.counter.slice(2));
-      else setCategoryId(m.counter.slice(2));
+      else if (m.counter.startsWith('c:')) setCategoryId(m.counter.slice(2));
       setFee(fromRials(m.fee ?? 0, unit));
       setFeeOn(!!m.fee);
       when.reset(e);
@@ -78,7 +80,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
   const submit = async () => {
     if (!personId) return setError(t('op.needPerson'));
     if (!amount) return setError(t('tx.needAmount'));
-    const counter = useVia === 'wallet' ? (walletId ? 'w:' + walletId : '') : categoryId ? 'c:' + categoryId : '';
+    const counter = useVia === 'opening' ? OPENING_ACCOUNT : useVia === 'wallet' ? (walletId ? 'w:' + walletId : '') : categoryId ? 'c:' + categoryId : '';
     if (!counter) return setError(t('op.needCounter'));
     const withFee = feeOn && useVia === 'wallet';
     if (withFee && !fee) return setError(t('fee.need'));
@@ -104,7 +106,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
   };
 
   // Red when money leaves you or your debt grows (paying out; buying on credit); green otherwise.
-  const tone = op === 'pay' ? (useVia === 'wallet' ? 'expense' : 'income') : useVia === 'wallet' ? 'income' : 'expense';
+  const tone = op === 'pay' ? (useVia === 'category' ? 'income' : useVia === 'opening' ? 'income' : 'expense') : useVia === 'wallet' ? 'income' : 'expense';
   const ops: { op: PersonOp; icon: ReactNode; cls: string }[] = [
     { op: 'pay', icon: <ArrowUpRight size={20} />, cls: 'is-expense' },
     { op: 'receive', icon: <ArrowDownLeft size={20} />, cls: 'is-income' },
@@ -146,15 +148,17 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
 
       <div className="field">
         <span className="field-label">{t('op.via')}</span>
-        <Segmented<'wallet' | 'category'>
+        <Segmented<Via>
           label={t('op.via')}
           value={via}
           onChange={setVia}
-          options={[{ value: 'wallet', label: t('op.viaWallet') }, { value: 'category', label: t('op.viaCategory') }]}
+          options={[{ value: 'wallet', label: t('op.viaWallet') }, { value: 'category', label: t('op.viaCategory') }, { value: 'opening', label: t('op.viaOpening') }]}
         />
       </div>
 
-      {useVia === 'wallet' ? (
+      {useVia === 'opening' ? (
+        <p className="muted small">{op === 'pay' ? t('op.openingPayHint') : t('op.openingReceiveHint')}</p>
+      ) : useVia === 'wallet' ? (
         <div className="field">
           <span className="field-label">{op === 'pay' ? t('op.walletFrom') : t('op.walletTo')}</span>
           <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={op === 'pay' ? t('op.walletFrom') : t('op.walletTo')} />

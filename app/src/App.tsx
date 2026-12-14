@@ -10,15 +10,16 @@ import { Home } from './screens/Home';
 import { More } from './screens/More';
 import { PeopleScreen, PersonDetail } from './screens/People';
 import { BudgetsScreen } from './screens/Budgets';
+import { DueScreen, DueWatcher } from './screens/Due';
 import { Reports } from './screens/Reports';
 import { Transactions } from './screens/Transactions';
 import { TagDetail, TagsScreen } from './screens/Tags';
 import { WalletDetail, WalletsScreen } from './screens/Wallets';
 
 /** Routes live in the address hash so the browser Back button works. */
-type Route = Tab | 'wallets' | 'categories' | 'people' | 'budgets' | 'tags' | `wallet:${string}` | `person:${string}` | `tag:${string}`;
+type Route = Tab | 'wallets' | 'categories' | 'people' | 'budgets' | 'tags' | 'due' | `wallet:${string}` | `person:${string}` | `tag:${string}`;
 const TABS: Tab[] = ['home', 'transactions', 'reports', 'more'];
-const SUB = ['wallets', 'categories', 'people', 'budgets', 'tags'];
+const SUB = ['wallets', 'categories', 'people', 'budgets', 'tags', 'due'];
 
 const readRoute = (): Route => {
   const h = decodeURIComponent(window.location.hash.replace('#', ''));
@@ -31,6 +32,7 @@ export function App() {
   const [txSheet, setTxSheet] = useState<TxSheetState>({ open: false, kind: 'expense' });
   const [combined, setCombined] = useState<{ open: boolean; edit?: Entry }>({ open: false });
   const [personSheet, setPersonSheet] = useState<PersonSheetState>({ open: false });
+  const [dueCount, setDueCount] = useState(0);
 
   useEffect(() => {
     const onHash = () => {
@@ -58,7 +60,7 @@ export function App() {
 
   const tab: Tab = TABS.includes(route as Tab)
     ? (route as Tab)
-    : route === 'wallets' || route.startsWith('wallet:')
+    : route === 'wallets' || route.startsWith('wallet:') || route === 'due'
       ? 'home'
       : 'more';
 
@@ -66,11 +68,12 @@ export function App() {
     <div className="shell">
       <main className="content">
         {route === 'home' && (
-          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onPeople={() => go('people')} onBudgets={() => go('budgets')} />
+          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onPeople={() => go('people')} onBudgets={() => go('budgets')} onDue={() => go('due')} />
         )}
+        {route === 'due' && <DueScreen onBack={back} onOpenEntry={openEntry} />}
         {route === 'transactions' && <Transactions onAdd={openNew} onOpen={openEntry} />}
         {route === 'reports' && <Reports onOpen={openEntry} onPeople={() => go('people')} />}
-        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} />}
+        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} onDue={() => go('due')} />}
         {route === 'tags' && <TagsScreen onBack={back} onOpen={(id) => go(`tag:${id}`)} />}
         {route.startsWith('tag:') && <TagDetail id={route.slice(4)} onBack={back} onOpenEntry={openEntry} />}
         {route === 'budgets' && <BudgetsScreen onBack={back} />}
@@ -82,7 +85,8 @@ export function App() {
           <PersonDetail id={route.slice(7)} onBack={back} onRecord={(s) => setPersonSheet({ open: true, ...s })} onOpenEntry={openEntry} />
         )}
       </main>
-      <BottomNav tab={tab} onTab={go} onAdd={openNew} />
+      <BottomNav tab={tab} onTab={go} onAdd={openNew} badge={{ home: dueCount }} />
+      <DueWatcher onCount={setDueCount} />
       <TxSheet
         state={txSheet}
         onClose={closeTx}

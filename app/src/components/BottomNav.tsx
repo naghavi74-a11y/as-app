@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { ChartPie, Ellipsis, House, List, Plus } from 'lucide-react';
+import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 
 export type Tab = 'home' | 'transactions' | 'reports' | 'more';
 
-export function BottomNav({ tab, onTab, onAdd }: { tab: Tab; onTab: (t: Tab) => void; onAdd: () => void }) {
-  const { t } = useSettings();
+export function BottomNav({ tab, onTab, onAdd, badge }: { tab: Tab; onTab: (t: Tab) => void; onAdd: () => void; badge?: Partial<Record<Tab, number>> }) {
+  const { t, lang } = useSettings();
   const item = (id: Tab, label: string, icon: ReactNode) => (
     <button
       type="button"
@@ -13,7 +14,10 @@ export function BottomNav({ tab, onTab, onAdd }: { tab: Tab; onTab: (t: Tab) => 
       aria-current={tab === id ? 'page' : undefined}
       onClick={() => onTab(id)}
     >
-      <span className="nav-icon">{icon}</span>
+      <span className="nav-icon">
+        {icon}
+        {!!badge?.[id] && <span className="nav-badge" aria-label={t('due.badge').replace('{n}', formatNumber(badge[id]!, lang))}>{formatNumber(Math.min(badge[id]!, 99), lang)}</span>}
+      </span>
       <span className="nav-label">{label}</span>
     </button>
   );
