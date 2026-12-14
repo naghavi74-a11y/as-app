@@ -4,6 +4,8 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
+- [Ali, 2026-12-14] Part 3 "What's due": recurring items, loans and instalment purchases, cheques (issued, received,
+  passed on, Sayad), due list on Home, notifications, calendar export. Touches db.ts (v7), Home, More, App, TxSheet.
 
 ## Waiting for test
 - [Ali, 2026-12-14] Combined transaction: project/event/member per row (0.5.1) — Ali to test.
