@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-14 · Ali · 0.6.1 — Phone test version on GitHub Pages
+- Every push to `main` now builds the app and publishes it at **https://naghavi74-a11y.github.io/as-app/**
+  (workflow `.github/workflows/pages.yml`). Open it in Safari/Chrome on any phone, from anywhere — no laptop or
+  Wi-Fi needed. On iPhone: Share → Add to Home Screen, so it opens like an app and keeps its data.
+- One-time setting (repo owner): Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+- That site has no server: outside services (prices, blockchains) are called directly from the phone
+  (`VITE_NO_PROXY=1`, see `px()` in `lib/crypto/net.ts`). Services that refuse browsers don't answer there, so
+  live digital-wallet balances/prices may be missing on that version; everything else works as on the laptop.
+  The laptop test (`Start-Test.bat`) still uses the proxy.
+- Paths in `index.html` and the notification icon use the base path, so the app works under `/as-app/`.
+- Data on the phone stays on the phone (separate from the laptop) until sync in Part 6.
+
 ## 2026-12-14 · Ali · 0.6.0 — Part 3 "What's due": repeating items, loans & instalments, cheques, reminders
 **For Ali:** after Pull, run `Start-Test.bat` again (one new test-only package: `fake-indexeddb`).
 - **New screen "What's due" (سررسیدها)** — from More, from the Home card, or `#due`. Four tabs: Upcoming

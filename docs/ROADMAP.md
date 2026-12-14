@@ -53,6 +53,9 @@ Vibe coding, part by part. Each part loops: Claude asks what it needs → builds
 ## Test environment
 - Each person clones this repo with GitHub Desktop and runs `Start-Test.bat` (installs packages, starts the
   app, prints the phone address). Phone on the same Wi-Fi uses the "Network" address.
+- Phone test version (since 0.6.1): every push to main is published by GitHub Actions to
+  https://naghavi74-a11y.github.io/as-app/ (no server there: outside services are called directly, so live crypto
+  prices/balances may not load). Works on any phone, anywhere; on iPhone add it to the Home Screen.
 - Data is per device/browser until Part 6 (sync).
 - Claude builds and tests (type-check, build, Playwright incl. old-data upgrades), then pushes to GitHub.
 

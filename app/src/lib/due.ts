@@ -382,6 +382,7 @@ export function buildIcs(items: { key: string; date: string; title: string; deta
 }
 
 const NOTIFY_KEY = 'as.notified.v1';
+const ICON = `${import.meta.env?.BASE_URL ?? '/'}icon-192.png`;
 export const NOTIFY_ON_KEY = 'as.notify.on';
 /** Browsers allow notifications only on secure pages (https or localhost), so not on the phone test address. */
 export const notifySupported = () => typeof window !== 'undefined' && 'Notification' in window && window.isSecureContext;
@@ -401,7 +402,7 @@ export async function notifyDue(list: { key: string; title: string; body: string
   if (!fresh.length) return;
   const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration().catch(() => undefined) : undefined;
   for (const i of fresh.slice(0, 5)) {
-    const opts = { body: i.body, tag: i.key, icon: '/icon-192.png', badge: '/icon-192.png', lang: document.documentElement.lang, dir: document.documentElement.dir as NotificationDirection };
+    const opts = { body: i.body, tag: i.key, icon: ICON, badge: ICON, lang: document.documentElement.lang, dir: document.documentElement.dir as NotificationDirection };
     try {
       if (reg) await reg.showNotification(i.title, opts);
       else new Notification(i.title, opts);

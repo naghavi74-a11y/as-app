@@ -6,7 +6,12 @@
  * Free public services limit how fast one user may ask, so calls to the same host wait their turn
  * with a gap, and "busy" (429) or server errors are retried after a pause.
  */
-export const px = (url: string) => '/x/' + url.replace(/^https:\/\//, '');
+export const px = (url: string) => (NO_PROXY ? url : '/x/' + url.replace(/^https:\/\//, ''));
+/**
+ * The phone test version on GitHub Pages has no server, so it calls the services directly.
+ * Services that refuse browsers (or are blocked for browsers in Iran) then don't answer there.
+ */
+export const NO_PROXY = import.meta.env?.VITE_NO_PROXY === '1';
 
 const GAP_MS: Record<string, number> = {
   'toncenter.com': 1100,

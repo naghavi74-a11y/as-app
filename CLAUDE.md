@@ -39,6 +39,10 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 ## Folder layout
 - `Start-Test.bat` — the test environment on Windows: installs packages, starts the app, prints the
   phone address. Users run this; keep it working.
+- `.github/workflows/pages.yml` — every push to `main` publishes the phone test version to
+  https://naghavi74-a11y.github.io/as-app/ (base `/as-app/`, `VITE_NO_PROXY=1`: no `/x/` proxy there). Use
+  `import.meta.env.BASE_URL` for files in `public/`, never a path starting with `/`. Don't push a broken build:
+  it goes live on the phones.
 - `app/src/lib/` — logic: `db.ts` (data types, Dexie schema), `ledger.ts` (double-entry), `store.ts`
   (hooks and saves), `reports.ts`, `jalali.ts`, `money.ts`, `when.ts`, `prices.ts` (Nobitex → Bitpin →
   global), `card.ts`, `btcxpub.ts`, `i18n.ts` + `i18n-crypto.ts` (all texts, fa + en), `settings.tsx`.
