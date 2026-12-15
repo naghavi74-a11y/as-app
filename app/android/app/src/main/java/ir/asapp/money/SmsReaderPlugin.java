@@ -1,0 +1,123 @@
+package ir.asapp.money;
+
+import android.Manifest;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+/**
+ * Bank SMS for the A&S app (Part 4, 0.7.0).
+ *
+ * The web part (src/lib/sms-native.ts) reads the SMS inbox from the last time it looked ("readInbox"), every time the
+ * app starts or comes back to the screen, and when SmsReceiver says a new SMS has arrived ("sms" event). It reads,
+ * recognises and records bank SMS itself; nothing leaves the phone. Only SMS are read, never sent.
+ */
+@CapacitorPlugin(
+    name = "SmsReader",
+    permissions = {
+        @Permission(alias = "sms", strings = { Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS }),
+        @Permission(alias = "notify", strings = { "android.permission.POST_NOTIFICATIONS" })
+    }
+)
+public class SmsReaderPlugin extends Plugin {
+
+    /** The running plugin (null when the app is closed) and whether the app is on screen. */
+    static volatile SmsReaderPlugin active;
+    static volatile boolean visible;
+
+    @Override
+    public void load() {
+        active = this;
+        visible = true;
+    }
+
+    @Override
+    protected void handleOnResume() {
+        visible = true;
+        SmsReceiver.clearNotification(getContext());
+    }
+
+    @Override
+    protected void handleOnPause() {
+        visible = false;
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (active == this) active = null;
+        visible = false;
+    }
+
+    /** Called by SmsReceiver while the app is on screen. */
+    void newSms() {
+        notifyListeners("sms", new JSObject(), true);
+    }
+
+    private boolean smsGranted() {
+        return getPermissionState("sms") == PermissionState.GRANTED;
+    }
+
+    @PluginMethod
+    public void status(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("sms", smsGranted());
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void requestAccess(PluginCall call) {
+        if (smsGranted() && (Build.VERSION.SDK_INT < 33 || getPermissionState("notify") == PermissionState.GRANTED)) {
+            status(call);
+            return;
+        }
+        String[] aliases = Build.VERSION.SDK_INT >= 33 ? new String[] { "sms", "notify" } : new String[] { "sms" };
+        requestPermissionForAliases(aliases, call, "accessDone");
+    }
+
+    @PermissionCallback
+    private void accessDone(PluginCall call) {
+        status(call);
+    }
+
+    /** SMS in the inbox received after `since` (ms), oldest first: [{ address, body, date }]. */
+    @PluginMethod
+    public void readInbox(PluginCall call) {
+        if (!smsGranted()) {
+            call.reject("no-permission");
+            return;
+        }
+        long since = call.getLong("since", 0L);
+        int limit = call.getInt("limit", 500);
+        JSArray list = new JSArray();
+        String[] cols = { "address", "body", "date" };
+        try (Cursor c = getContext().getContentResolver().query(
+                Uri.parse("content://sms/inbox"), cols, "date > ?", new String[] { String.valueOf(since) }, "date ASC")) {
+            if (c != null) {
+                int n = 0;
+                while (c.moveToNext() && n < limit) {
+                    JSObject m = new JSObject();
+                    m.put("address", c.getString(0));
+                    m.put("body", c.getString(1));
+                    m.put("date", c.getLong(2));
+                    list.put(m);
+                    n++;
+                }
+            }
+        } catch (Exception e) {
+            call.reject("read-failed: " + e.getMessage());
+            return;
+        }
+        JSObject r = new JSObject();
+        r.put("messages", list);
+        call.resolve(r);
+    }
+}

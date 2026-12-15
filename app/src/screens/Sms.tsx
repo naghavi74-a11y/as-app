@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CheckCircle2, ClipboardPaste, Copy, MessageSquareText, Smartphone, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, ClipboardPaste, Copy, MessageSquareText, Radio, Smartphone, TriangleAlert } from 'lucide-react';
 import { WalletChips } from '../components/Inputs';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { SubScreen, useToast } from '../components/ui';
@@ -10,20 +10,47 @@ import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { parseSms, splitSms, type ParsedSms } from '../lib/sms';
 import { recordSms, smsTodo, type SmsResult } from '../lib/sms-record';
+import { autoStatus, importRecent, isAndroidApp, onSmsChanged, setUnassigned, turnOn, unassigned } from '../lib/sms-native';
 import { useCategories, usePeople, useWallets } from '../lib/store';
 
 /** Entries recorded from SMS that still wait for their details (live). */
 export const useSmsTodo = () => useLiveQuery(() => smsTodo(), []) ?? [];
 
 /** Home card: how many SMS transactions wait for details. */
+/** Android app: whether automatic reading is on, and the SMS that wait for an account (live). */
+export function useAutoSms() {
+  const [state, setState] = useState({ on: false, permission: false, waiting: [] as string[] });
+  useEffect(() => {
+    if (!isAndroidApp()) return;
+    const load = () => autoStatus().then((s) => setState({ ...s, waiting: unassigned() }));
+    load();
+    const off = onSmsChanged(load);
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      off();
+      document.removeEventListener('visibilitychange', load);
+    };
+  }, []);
+  return state;
+}
+
 export function SmsHomeCard({ onOpen }: { onOpen: () => void }) {
   const { t, lang } = useSettings();
   const todo = useSmsTodo();
-  if (!todo.length) return null;
+  const auto = useAutoSms();
+  if (isAndroidApp() && !auto.on)
+    return (
+      <button type="button" className="card sms-card" onClick={onOpen}>
+        <Radio size={20} />
+        <span>{t('sms.autoPrompt')}</span>
+      </button>
+    );
+  const n = todo.length + auto.waiting.length;
+  if (!n) return null;
   return (
     <button type="button" className="card sms-card" onClick={onOpen}>
       <MessageSquareText size={20} />
-      <span>{t('sms.homeCard').replace('{n}', formatNumber(todo.length, lang))}</span>
+      <span>{t('sms.homeCard').replace('{n}', formatNumber(n, lang))}</span>
     </button>
   );
 }
@@ -48,6 +75,8 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
   const [text, setText] = useState('');
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
+  const auto = useAutoSms();
+  const android = isAndroidApp();
   const banks = wallets.filter((w) => w.type === 'bank');
   const look: Lookups = useMemo(
     () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])) }),
@@ -99,6 +128,22 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
     toast(t('sms.fixedBalance'));
   };
 
+  const enableAuto = async () => {
+    if (!(await turnOn())) toast(t('sms.autoDenied'));
+  };
+  const importOld = async () => {
+    setBusy(true);
+    const n = await importRecent(30);
+    setBusy(false);
+    toast(t('sms.imported').replace('{n}', formatNumber(n, lang)));
+  };
+  /** An SMS the Android app caught but couldn't place: the user picks the account. */
+  const placeWaiting = async (raw: string, walletId: string) => {
+    const p = parseSms(raw);
+    if (p) await recordSms(p, walletId);
+    setUnassigned(unassigned().filter((x) => x !== raw));
+  };
+
   const pasteClipboard = async () => {
     try {
       const s = await navigator.clipboard.readText();
@@ -115,6 +160,40 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
 
   return (
     <SubScreen title={t('sms.title')} onBack={onBack}>
+      {android && (
+        <section className="card">
+          <h2><Radio size={18} /> {t('sms.autoTitle')}</h2>
+          {auto.on ? (
+            <>
+              <p className="small is-in">{t('sms.autoOn')}</p>
+              <button type="button" className="link-btn" disabled={busy} onClick={importOld}>{t('sms.import30')}</button>
+            </>
+          ) : (
+            <>
+              <p className="muted small">{t('sms.autoText')}</p>
+              <button type="button" className="btn-primary is-block" onClick={enableAuto}>{t('sms.autoTurnOn')}</button>
+            </>
+          )}
+        </section>
+      )}
+
+      {auto.waiting.length > 0 && (
+        <section className="card sms-results">
+          <h2>{t('sms.pickWallet')}</h2>
+          {auto.waiting.map((raw) => {
+            const p = parseSms(raw);
+            return (
+              <div key={raw} className="sms-result">
+                {p && <b className={p.dir === 'out' ? 'is-out' : 'is-in'}>{money(p.amount, p.dir === 'out' ? '−' : '+')}</b>}
+                <small className="sms-snippet">{raw.slice(0, 80)}</small>
+                <WalletChips wallets={banks} value="" onChange={(id) => placeWaiting(raw, id)} label={t('sms.pickWallet')} />
+              </div>
+            );
+          })}
+          <small className="muted">{t('sms.pickHint')}</small>
+        </section>
+      )}
+
       <section className="card">
         <label className="field">
           <span className="field-label">{t('sms.pasteLabel')}</span>
@@ -177,10 +256,12 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
         )}
       </section>
 
-      <section className="card">
-        <h2><Smartphone size={18} /> {t('sms.fasterTitle')}</h2>
-        <p className="muted small">{t('sms.fasterText')}</p>
-      </section>
+      {!android && (
+        <section className="card">
+          <h2><Smartphone size={18} /> {t('sms.fasterTitle')}</h2>
+          <p className="muted small">{t('sms.fasterText')}</p>
+        </section>
+      )}
     </SubScreen>
   );
 }

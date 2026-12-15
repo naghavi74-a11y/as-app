@@ -12,6 +12,7 @@ import { PeopleScreen, PersonDetail } from './screens/People';
 import { BudgetsScreen } from './screens/Budgets';
 import { DueScreen, DueWatcher } from './screens/Due';
 import { SmsScreen } from './screens/Sms';
+import { startSmsWatch } from './lib/sms-native';
 import { Reports } from './screens/Reports';
 import { Transactions } from './screens/Transactions';
 import { TagDetail, TagsScreen } from './screens/Tags';
@@ -68,6 +69,7 @@ export function App() {
     };
     window.addEventListener('hashchange', onHash);
     refreshDigitalWallets();
+    startSmsWatch();
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 

@@ -28,6 +28,14 @@ export const SMS_FA = {
   'sms.fasterTitle': 'راه سریع‌تر در اندروید',
   'sms.fasterText': 'A&S را به صفحه اصلی گوشی اضافه کن. بعد در برنامه پیامک، روی پیامک بانک انگشت را نگه دار، «اشتراک‌گذاری» را بزن و A&S را انتخاب کن تا همان لحظه ثبت شود.',
   'sms.shared': 'پیامکی که فرستادی',
+  'sms.autoTitle': 'خواندن خودکار پیامک‌ها',
+  'sms.autoText': 'پیامک‌های بانک خودشان خوانده و ثبت می‌شوند و موجودی حساب همان لحظه به‌روز می‌شود. فقط پیامک‌ها خوانده می‌شوند، از گوشی بیرون نمی‌روند و هیچ پیامکی فرستاده نمی‌شود.',
+  'sms.autoTurnOn': 'روشن کردن',
+  'sms.autoOn': 'روشن است: هر پیامک بانکی تازه خودش ثبت می‌شود.',
+  'sms.autoDenied': 'اجازه خواندن پیامک داده نشد. از تنظیمات گوشی › برنامه‌ها › A&S › مجوزها، «پیامک» را روشن کن.',
+  'sms.autoPrompt': 'خواندن خودکار پیامک‌های بانک را روشن کن',
+  'sms.import30': 'ثبت پیامک‌های بانکی ۳۰ روز گذشته',
+  'sms.imported': '{n} تراکنش تازه ثبت شد',
 } as const;
 
 export const SMS_EN: Record<keyof typeof SMS_FA, string> = {
@@ -59,4 +67,12 @@ export const SMS_EN: Record<keyof typeof SMS_FA, string> = {
   'sms.fasterTitle': 'Faster on Android',
   'sms.fasterText': 'Add A&S to the home screen. Then, in your SMS app, long-press the bank SMS, tap Share and pick A&S: it is recorded right away.',
   'sms.shared': 'The SMS you shared',
+  'sms.autoTitle': 'Read SMS automatically',
+  'sms.autoText': "Bank SMS are read and recorded by themselves, and the account balance is updated at once. SMS are only read: they don't leave the phone and nothing is ever sent.",
+  'sms.autoTurnOn': 'Turn on',
+  'sms.autoOn': 'On: every new bank SMS is recorded by itself.',
+  'sms.autoDenied': 'SMS access was not given. Turn on "SMS" in the phone\'s Settings › Apps › A&S › Permissions.',
+  'sms.autoPrompt': 'Turn on automatic reading of bank SMS',
+  'sms.import30': 'Record the bank SMS of the last 30 days',
+  'sms.imported': '{n} new transactions recorded',
 };
