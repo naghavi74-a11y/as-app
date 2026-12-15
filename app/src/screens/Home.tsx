@@ -19,7 +19,6 @@ export function Home({
   onOpen,
   onWallets,
   onWallet,
-  onPeople,
   onBudgets,
   onDue,
   onSms,
@@ -28,7 +27,6 @@ export function Home({
   onOpen: (e: Entry) => void;
   onWallets: () => void;
   onWallet: (id: string) => void;
-  onPeople: () => void;
   onBudgets: () => void;
   onDue: () => void;
   onSms: () => void;
@@ -70,14 +68,6 @@ export function Home({
   const [from, to] = jalaliMonthRange(jy, jm);
   const { income, expense } = periodTotals(entries, look.cats, from, to);
 
-  let receivable = 0;
-  let payable = 0;
-  for (const p of people) {
-    const b = totals.get('p:' + p.id) ?? 0;
-    if (b > 0) receivable += b;
-    else payable -= b;
-  }
-
   const over = budgetStatus(budgets, entries, cats, jy, jm).filter((b) => b.over);
 
   const recent = [...entries].sort((a, b) => sortKey(b).localeCompare(sortKey(a))).slice(0, 5);
@@ -86,8 +76,7 @@ export function Home({
     <div className="screen">
       <header className="home-head">
         <div>
-          <h1 className="hello">{t('home.greeting')}</h1>
-          <p className="date">{todayJalali(lang)}</p>
+          <h1 className="hello home-date">{todayJalali(lang)}</h1>
         </div>
         <Mascot size={56} mood={entries.length ? 'wink' : 'hopeful'} />
       </header>
@@ -158,15 +147,6 @@ export function Home({
       )}
 
 
-      {people.length > 0 && (
-        <button type="button" className="card people-sum" onClick={onPeople}>
-          <h2>{t('home.people')}</h2>
-          <div className="balance-split">
-            <div className="stat is-in"><span><small>{t('people.totalReceivable')}</small><b className="num">{money(receivable)}</b></span></div>
-            <div className="stat is-out"><span><small>{t('people.totalPayable')}</small><b className="num">{money(payable)}</b></span></div>
-          </div>
-        </button>
-      )}
 
       <section className="card">
         <div className="card-head">

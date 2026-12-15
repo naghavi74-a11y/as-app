@@ -20,7 +20,8 @@ interface NativeSms {
   date: number;
 }
 interface SmsReaderPlugin {
-  status(): Promise<{ sms: boolean }>;
+  status(): Promise<{ sms: boolean; sideloaded?: boolean; sdk?: number }>;
+  openAppSettings(): Promise<void>;
   requestAccess(): Promise<{ sms: boolean }>;
   readInbox(o: { since: number; limit?: number }): Promise<{ messages: NativeSms[] }>;
   addListener(event: 'sms', fn: () => void): Promise<PluginListenerHandle>;
@@ -84,12 +85,19 @@ async function doCheck(sinceArg?: number): Promise<number> {
   return saved;
 }
 
-/** Whether automatic reading is on (permission given and turned on in the app). */
-export async function autoStatus(): Promise<{ on: boolean; permission: boolean }> {
-  if (!isAndroidApp()) return { on: false, permission: false };
-  const { sms } = await SmsReader.status().catch(() => ({ sms: false }));
-  return { on: sms && !!localStorage.getItem(SEEN_KEY), permission: sms };
+/**
+ * Whether automatic reading is on (permission given and turned on in the app). `restricted`: Android 13+ and the app
+ * was installed from an APK file, so Android blocks the SMS permission until "Allow restricted settings" is turned
+ * on in App info (apps from Cafe Bazaar / Myket / Google Play aren't blocked this way).
+ */
+export async function autoStatus(): Promise<{ on: boolean; permission: boolean; restricted: boolean }> {
+  if (!isAndroidApp()) return { on: false, permission: false, restricted: false };
+  const st = await SmsReader.status().catch(() => ({ sms: false, sideloaded: false, sdk: 0 }));
+  return { on: st.sms && !!localStorage.getItem(SEEN_KEY), permission: st.sms, restricted: !st.sms && !!st.sideloaded && (st.sdk ?? 0) >= 33 };
 }
+
+/** Opens the app's "App info" page in Android settings. */
+export const openAppSettings = () => SmsReader.openAppSettings().catch(() => undefined);
 
 /** Asks Android for SMS access and turns automatic reading on from now. */
 export async function turnOn(): Promise<boolean> {

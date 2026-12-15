@@ -177,7 +177,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .balance-value { font-size: clamp(26px, 8vw, 34px); font-weight: 800; line-height: 1.3; }
 .balance-value .unit { font-size: 15px; font-weight: 600; color: var(--muted); }
 .balance-split, .month-totals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-.month-totals { grid-template-columns: repeat(3, 1fr); margin-top: 0; }
+.month-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; gap: 8px; }
 .stat { display: flex; align-items: center; gap: 8px; border-radius: 12px; padding: 10px; background: var(--surface-2); color: var(--ink); }
 .stat small { display: block; font-size: 12px; color: var(--muted); }
 .stat b { font-size: 15px; }
@@ -826,3 +826,15 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .due-sub { margin: 12px 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .due-sub.is-out { color: var(--red); }
 .tx-row.is-done .tx-main b, .tx-row.is-done .tx-amount { opacity: 0.6; }
+.tx-amount.is-plain { color: var(--ink); }
+.tx-row.is-done .tx-icon { color: var(--mint); background: color-mix(in srgb, var(--mint) 14%, transparent); }
+.tx-row.is-done small { color: var(--mint); }
+
+/* Transactions summary (0.8.4): amounts in the billions stay inside their cards. */
+.month-totals .stat { min-width: 0; container-type: inline-size; }
+.month-totals .stat { padding: 10px 8px; }
+.month-totals .stat b { display: block; min-width: 0; white-space: nowrap; font-size: clamp(9px, 12.5cqi, 15px); letter-spacing: -0.3px; }
+.balance-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.balance-split .stat { min-width: 0; container-type: inline-size; }
+.balance-split .stat > span:not(.stat-icon) { min-width: 0; }
+.balance-split .stat b { display: block; white-space: nowrap; font-size: clamp(9px, 10cqi, 15px); letter-spacing: -0.3px; }

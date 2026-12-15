@@ -6,7 +6,6 @@ import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, PersonField, WalletChips } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
-import { TagFields } from './TagFields';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 type Via = 'wallet' | 'category' | 'opening';
@@ -172,7 +171,6 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
 
       {useVia === 'wallet' && <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} />}
 
-      <TagFields value={tags} onChange={setTags} date={when.date} />
 
       <label className="field">
         <span className="field-label">{t('op.note')} <small>({t('optional')})</small></span>

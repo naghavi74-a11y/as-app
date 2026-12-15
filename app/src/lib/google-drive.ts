@@ -77,6 +77,18 @@ function loadGis(): Promise<void> {
   return gis;
 }
 
+let lastError = '';
+/**
+ * Why the last sign-in failed, for the message shown. 'setup' = Google doesn't know this app (no OAuth client for
+ * its package name + signing key, or no Web client ID): the one-time Google Cloud setup in docs/GOOGLE-SETUP.md.
+ */
+export function googleError(): 'setup' | 'cancelled' | 'other' {
+  if (!native() && !GOOGLE_WEB_CLIENT_ID) return 'setup';
+  if (/\b10\b|DEVELOPER_ERROR|12500|unregistered|invalid_client/i.test(lastError)) return 'setup';
+  if (/cancel/i.test(lastError)) return 'cancelled';
+  return 'other';
+}
+
 /**
  * A valid access token: the saved one, or a new one. `interactive` = may show Google's window (needs a tap).
  * `choose` = show the account chooser (signing in); otherwise the signed-in account is used.
@@ -93,8 +105,10 @@ async function token(interactive: boolean, choose = false): Promise<string | nul
       }
       const { accessToken } = await GoogleDrive.authorize({ interactive, email });
       write({ ...read(), token: accessToken, exp: Date.now() + 50 * 60_000 });
+      lastError = '';
       return accessToken;
-    } catch {
+    } catch (e) {
+      lastError = String((e as { message?: string })?.message ?? e);
       return null;
     }
   }
@@ -105,11 +119,17 @@ async function token(interactive: boolean, choose = false): Promise<string | nul
       client_id: GOOGLE_WEB_CLIENT_ID,
       scope: SCOPE,
       callback: (r) => {
-        if (!r.access_token) return resolve(null);
+        if (!r.access_token) {
+          lastError = r.error ?? 'no-token';
+          return resolve(null);
+        }
         write({ ...read(), token: r.access_token, exp: Date.now() + (r.expires_in ?? 3600) * 1000 });
         resolve(r.access_token);
       },
-      error_callback: () => resolve(null),
+      error_callback: (e) => {
+        lastError = String((e as { type?: string })?.type ?? 'error');
+        resolve(null);
+      },
     });
     const email = read().email;
     client.requestAccessToken(choose || !email ? { prompt: 'select_account' } : { prompt: '', login_hint: email });

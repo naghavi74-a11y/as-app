@@ -10,7 +10,7 @@ import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { parseSms, splitSms, type ParsedSms } from '../lib/sms';
 import { recordSms, smsTodo, type SmsResult } from '../lib/sms-record';
-import { autoStatus, importRecent, isAndroidApp, onSmsChanged, setUnassigned, turnOn, unassigned } from '../lib/sms-native';
+import { autoStatus, importRecent, isAndroidApp, openAppSettings, onSmsChanged, setUnassigned, turnOn, unassigned } from '../lib/sms-native';
 import { useCategories, usePeople, useWallets } from '../lib/store';
 
 /** Entries recorded from SMS that still wait for their details (live). */
@@ -19,7 +19,7 @@ export const useSmsTodo = () => useLiveQuery(() => smsTodo(), []) ?? [];
 /** Home card: how many SMS transactions wait for details. */
 /** Android app: whether automatic reading is on, and the SMS that wait for an account (live). */
 export function useAutoSms() {
-  const [state, setState] = useState({ on: false, permission: false, waiting: [] as string[] });
+  const [state, setState] = useState({ on: false, permission: false, restricted: false, waiting: [] as string[] });
   useEffect(() => {
     if (!isAndroidApp()) return;
     const load = () => autoStatus().then((s) => setState({ ...s, waiting: unassigned() }));
@@ -127,8 +127,12 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
     toast(t('sms.fixedBalance'));
   };
 
+  const [denied, setDenied] = useState(false);
   const enableAuto = async () => {
-    if (!(await turnOn())) toast(t('sms.autoDenied'));
+    if (!(await turnOn())) {
+      setDenied(true);
+      toast(t('sms.autoDenied'));
+    }
   };
   const importOld = async () => {
     setBusy(true);
@@ -178,6 +182,18 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
             <>
               <p className="muted small">{t('sms.autoText')}</p>
               <button type="button" className="btn-primary is-block" onClick={enableAuto}>{t('sms.autoTurnOn')}</button>
+              {(auto.restricted || denied) && (
+                <div className="sms-restricted">
+                  <p className="small"><b>{t('sms.restrictedTitle')}</b></p>
+                  <ol className="small">
+                    <li>{t('sms.restricted1')}</li>
+                    <li>{t('sms.restricted2')}</li>
+                    <li>{t('sms.restricted3')}</li>
+                    <li>{t('sms.restricted4')}</li>
+                  </ol>
+                  <button type="button" className="btn-ghost is-block" onClick={openAppSettings}>{t('sms.openSettings')}</button>
+                </div>
+              )}
             </>
           )}
         </section>

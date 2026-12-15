@@ -211,7 +211,8 @@ export function TxSheet({
       {!state.edit && (
         <div className="chips">
           <button type="button" className="chip" onClick={onCombined}><Layers size={16} /> {t('tx.combinedLink')}</button>
-          <button type="button" className="chip" onClick={onPerson}><Users size={16} /> {t('tx.personLink')}</button>
+          {/* Shahab (0.8.4): receivables and payables only as a sub-option of Transfers. */}
+          {kind === 'transfer' && <button type="button" className="chip" onClick={onPerson}><Users size={16} /> {t('tx.personLink')}</button>}
         </div>
       )}
 

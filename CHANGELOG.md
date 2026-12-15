@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-15 · Shahab · 0.8.4 — Shahab's 14 fixes
+- **Loans:** "Just received": the one date asked is the **first instalment**; the loan comes in today. "From before":
+  the date is the **next instalment**, plus how many were paid; the first instalment is worked out
+  (`firstFromNext()` in `due.ts`) and the full schedule built from it; nothing is recorded, balances don't change.
+  Rate defaults to **23% a year** (monthly rate = 23/12 %).
+- **Home:** the date replaces "Hello" (same size); the Receivables & Payables card is gone; the due card shows
+  amounts without + / − and no colour; an instalment paid today (also early or overdue ones) shows with a green tick
+  and "paid ✓".
+- **Projects / events** removed from due-date forms (recurring, loans, cheques) and receivables/payables.
+- **Add:** "Receivables and Payables" (renamed) is only offered under Transfer.
+- **Transactions / Home:** amounts in the billions stay inside the Income / Expenses / Net cards.
+- **Android Back:** closes an open sheet, then goes back screen by screen to Home; only Back on Home leaves the app
+  (`@capacitor/app`, `listenBackButton()` in `App.tsx`).
+- **SMS permission:** Android 13+ blocks SMS permission for apps installed from an APK file ("restricted
+  settings"). The SMS screen now detects it and shows the steps + an "Open app settings" button
+  (`SmsReaderPlugin.status().sideloaded`, `openAppSettings()`). Apps from Bazaar / Myket / Play aren't blocked.
+- **Google sign-in:** fails with a clear message when Google doesn't know the app yet (code 10 / no Web client ID):
+  the Google Cloud setup in `docs/GOOGLE-SETUP.md` is still needed (Ali / Shahab).
+
 ## 2026-12-15 · Shahab · 0.8.3 — Loans: money moves only when it really moves, never counted twice
 - Checked 0.8.2 against Shahab's full rules (sections 4 and 5). Fixed the gaps:
 - **A loan received on a later date** no longer raises the balance today: the plan waits (`Plan.pendingStart`) and

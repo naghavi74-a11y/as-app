@@ -61,7 +61,7 @@ const ToneIcon = ({ i, look }: { i: DueItem; look: DueLook }) => {
 const itemWalletId = (i: DueItem, look: DueLook) =>
   i.type === 'plan' ? look.plans.get(i.id)?.walletId : i.type === 'cheque' ? look.cheques.get(i.id)?.walletId : look.recurring.get(i.id)?.walletId;
 
-function DueRow({ i, look, onOpen, withAccount }: { i: DueItem; look: DueLook; onOpen: (i: DueItem) => void; withAccount?: boolean }) {
+function DueRow({ i, look, onOpen, withAccount, plain }: { i: DueItem; look: DueLook; onOpen: (i: DueItem) => void; withAccount?: boolean; plain?: boolean }) {
   const { t, lang, unit } = useSettings();
   const kind = i.tone === 'out' ? 'kind-expense' : i.tone === 'in' ? 'kind-income' : 'kind-transfer';
   const when = relDays(i.days, t, lang);
@@ -71,7 +71,7 @@ function DueRow({ i, look, onOpen, withAccount }: { i: DueItem; look: DueLook; o
     const acc = wid ? walletName(look.wallets.get(wid), lang) : '';
     if (acc) sub.push(acc);
   }
-  if (i.done) sub.splice(1, 1, t('due.doneToday'));
+  if (i.done) sub.splice(1, 1, t(i.tone === 'out' ? 'due.paidDone' : 'due.doneToday'));
   else if (i.auto) sub.push(t('due.autoShort'));
   return (
     <li>
@@ -81,8 +81,8 @@ function DueRow({ i, look, onOpen, withAccount }: { i: DueItem; look: DueLook; o
           <b>{itemTitle(i, look)}</b>
           <small className={i.days < 0 ? 'is-out' : undefined}>{sub.join(' · ')}</small>
         </span>
-        <span className={'tx-amount is-' + (i.tone === 'move' ? 'move' : i.tone)}>
-          <span className="num">{i.tone === 'out' ? '−' : i.tone === 'in' ? '+' : ''}{formatMoney(i.amount, unit, lang)}</span>
+        <span className={'tx-amount ' + (plain ? 'is-plain' : 'is-' + (i.tone === 'move' ? 'move' : i.tone))}>
+          <span className="num">{plain ? '' : i.tone === 'out' ? '−' : i.tone === 'in' ? '+' : ''}{formatMoney(i.amount, unit, lang)}</span>
         </span>
       </button>
     </li>
@@ -546,7 +546,7 @@ export function HomeDueCard({ onSeeAll, onOpenEntry }: { onSeeAll: () => void; o
     }
     act.open(i);
   };
-  const list = (l: DueItem[]) => <ul className="tx-list">{l.map((i) => <DueRow key={i.key + (i.done ? ':done' : '')} i={i} look={look} onOpen={open} withAccount />)}</ul>;
+  const list = (l: DueItem[]) => <ul className="tx-list">{l.map((i) => <DueRow key={i.key + (i.done ? ':done' : '')} i={i} look={look} onOpen={open} withAccount plain />)}</ul>;
   return (
     <>
       <section className="card due-card today-card">

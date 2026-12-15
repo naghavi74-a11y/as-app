@@ -1,3 +1,5 @@
+import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { useCallback, useEffect, useState } from 'react';
 import { BottomNav, type Tab } from './components/BottomNav';
 import { CombinedSheet } from './components/CombinedSheet';
@@ -47,6 +49,33 @@ function takeSharedSms(): string | undefined {
 }
 const SHARED_SMS = takeSharedSms();
 
+/**
+ * Android Back button (Shahab, 0.8.4): closes an open sheet first, then goes back through the screens that were
+ * opened, one by one, to Home; only Back on Home leaves the app.
+ */
+function listenBackButton(): () => void {
+  if (Capacitor.getPlatform() !== 'android') return () => undefined;
+  const sub = CapApp.addListener('backButton', () => {
+    if (document.querySelector('.sheet')) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return;
+    }
+    if (readRoute() === 'home') {
+      CapApp.exitApp();
+      return;
+    }
+    const before = window.location.hash;
+    history.back();
+    // Nothing earlier in this visit (e.g. the app was opened on a screen): go to Home instead.
+    setTimeout(() => {
+      if (window.location.hash === before) window.location.hash = 'home';
+    }, 250);
+  });
+  return () => {
+    sub.then((h) => h.remove());
+  };
+}
+
 const readRoute = (): Route => {
   let h = window.location.hash.replace('#', '');
   try {
@@ -71,10 +100,14 @@ export function App() {
       window.scrollTo({ top: 0 });
     };
     window.addEventListener('hashchange', onHash);
+    const offBack = listenBackButton();
     refreshDigitalWallets();
     startSmsWatch();
     startAutoBackup();
-    return () => window.removeEventListener('hashchange', onHash);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      offBack();
+    };
   }, []);
 
   const go = (r: Route) => {
@@ -101,7 +134,7 @@ export function App() {
     <div className="shell">
       <main className="content">
         {route === 'home' && (
-          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onPeople={() => go('people')} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} />
+          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} />
         )}
         {route === 'due' && <DueScreen onBack={back} onOpenEntry={openEntry} />}
         {route === 'security' && <SecurityScreen onBack={back} />}

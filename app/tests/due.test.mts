@@ -15,6 +15,7 @@ const ok = (cond: boolean, msg: string) => {
   } else console.log('ok  ', msg);
 };
 
+const { addDaysISO } = await import('../src/lib/jalali.ts');
 const { addRepeat, buildSchedule, occurrences, dueItems, runAuto, payInstalment, openPlan, planStatus, cashCheque, passCheque, setChequeState, chequeStatus, recordRecurring, buildIcs, validSayad, rowAmount, needsAttention, doneToday } = await import('../src/lib/due.ts');
 const { db, OPENING_ACCOUNT } = await import('../src/lib/db.ts');
 const { isoToJalali, jalaliToISO } = await import('../src/lib/jalali.ts');
@@ -66,6 +67,24 @@ const { deleteEntry } = await import('../src/lib/store.ts');
   }
   const fa = buildSchedule({ principal: 10_000_007, count: 3, first: '2026-01-10', amount: 3_500_000 });
   ok(fa.reduce((s, x) => s + x.principal, 0) === 10_000_007 && fa.reduce((s, x) => s + rowAmount(x), 0) === 10_500_000, 'fixed amount: principal exact, total = amount × count');
+}
+
+
+// 0.8.4: an existing loan is entered by its next instalment date and how many were paid.
+{
+  const { firstFromNext } = await import('../src/lib/due.ts');
+  const { jalaliToISO, isoToJalali } = await import('../src/lib/jalali.ts');
+  ok(firstFromNext(jalaliToISO(1405, 10, 15), 3) === jalaliToISO(1405, 7, 15), 'next 15 Dey, 3 paid → first was 15 Mehr');
+  ok(firstFromNext(jalaliToISO(1405, 2, 10), 4) === jalaliToISO(1404, 10, 10), 'crosses the year back');
+  ok(firstFromNext(jalaliToISO(1405, 1, 31), 6) === jalaliToISO(1404, 7, 30), 'day clamped to a shorter month');
+  ok(firstFromNext(jalaliToISO(1405, 3, 5), 0) === jalaliToISO(1405, 3, 5), 'none paid: the next one is the first');
+  // A 24-instalment loan, 10 paid, next on 20 Dey 1405: 14 left, the first left is the given date.
+  const next = jalaliToISO(1405, 10, 20);
+  const rows = buildSchedule({ principal: 240_000_000, count: 24, first: firstFromNext(next, 10), rate: 23 });
+  ok(rows[10].due === next && rows.length - 10 === 14 && isoToJalali(rows[0].due).join('/') === '1404/12/20', 'schedule: #11 is the next date, 14 left, started 20 Esfand 1404', rows.slice(0, 2).map((r) => r.due));
+  // 23% a year, not a month: monthly rate = 23/12 %.
+  const one = buildSchedule({ principal: 100_000_000, count: 12, first: next, rate: 23 });
+  ok(Math.abs(one[0].interest - 100_000_000 * 0.23 / 12) <= 10, '23% is yearly: first month interest ≈ 1,916,667 rials', one[0].interest);
 }
 
 // ---------- database flows ----------
@@ -223,6 +242,19 @@ const balanced = async () => {
   ok((await db.entries.toArray()).filter((e) => e.src?.kind === 'plan' && e.src.id === 'later' && e.src.n === 1).length === 1, 'instalment not paid twice');
 }
 
+
+// 0.8.4: an instalment paid today from the Home card (even one due another day) shows as paid, with a tick.
+{
+  const rows = buildSchedule({ principal: 20_000_000, count: 2, first: addDaysISO(today, 4) });
+  const plan = { id: 'early', kind: 'loan' as const, name: 'Early', personId: 'bankmelli', walletId: 'bank', principal: 20_000_000, interestCategory: 'loans.interest', rows, auto: false, remind: 7, createdAt: 1 };
+  await db.plans.put(plan);
+  await payInstalment(plan, rows[0], { noteLabel: '1', date: today });
+  const d = { recurring: [], plans: [plan], cheques: [], entries: await db.entries.toArray() };
+  const done = doneToday(d, today).filter((i) => i.id === 'early');
+  ok(done.length === 1 && done[0].done && done[0].n === 1, 'paid early today: shown as paid', done);
+  ok(!dueItems(d, today, 30).some((i) => i.id === 'early' && i.n === 1), '…and no longer waiting');
+}
+
 // v9 upgrade: old plan entries (debt to lender) become income / expenses.
 {
   const { planEntryV9 } = await import('../src/lib/db.ts');
@@ -302,7 +334,7 @@ ok(await balanced(), 'every entry balances');
   ok(ch.tables[0].rows.length === 1 && ch.tables[1].rows.length === 2, 'cheque register lists written and received cheques');
   const pl = R.plansReport(ctx as never, all, d);
   const left = d.plans.reduce((s, p) => s + planStatus(p, entries).leftTotal, 0);
-  ok(pl.summary[0].value === left && pl.tables[0].rows.length === 5, 'instalments report: left to pay adds up');
+  ok(pl.summary[0].value === left && pl.tables[0].rows.length === 6, 'instalments report: left to pay adds up');
   const up = R.upcomingReport(ctx as never, { kind: 'range', from: today, to: '2027-03-20' }, d);
   ok(up.tables[0].rows.length > 0 && up.summary[0].value > 0, `upcoming dues report has ${up.tables[0].rows.length} rows`);
 }
