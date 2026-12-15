@@ -783,3 +783,27 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .sms-source pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 8px 0 0; }
 .sms-amt small { font-weight: 400; color: var(--muted); }
 .sms-diff { display: flex !important; align-items: flex-start; gap: 4px; }
+.balance-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.balance-top p { margin: 0; }
+
+/* ---------- Part 5: lock and backup (0.8.0) ---------- */
+.lock-screen { position: fixed; inset: 0; z-index: 1000; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; }
+.lock-top { display: flex; align-items: center; gap: 8px; color: var(--purple); font-size: 18px; }
+.pin { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 320px; margin: 0 auto; }
+.pin-title { font-weight: 600; margin: 8px 0 0; text-align: center; }
+.pin-hint { margin: 0; text-align: center; }
+.pin-dots { display: flex; gap: 14px; margin: 10px 0 0; direction: ltr; }
+.pin-dots span { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.pin-dots span.is-on { background: var(--purple); border-color: var(--purple); }
+.pin-dots.is-shake { animation: pin-shake 0.35s; }
+@keyframes pin-shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.pin-error { min-height: 1.4em; margin: 0; }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; }
+.pin-pad button, .pin-pad > span { height: 64px; display: grid; place-items: center; }
+.pin-pad button { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); font: inherit; font-size: 24px; color: var(--ink); cursor: pointer; }
+.pin-pad button:active { background: var(--purple-soft); }
+.pin-pad > span button { width: 100%; color: var(--purple); }
+.bk-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.bk-actions .btn-ghost { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.bk-sub { display: flex; align-items: center; gap: 6px; font-size: 15px; margin: 16px 0 4px; }
+.card h2 svg { vertical-align: -3px; }

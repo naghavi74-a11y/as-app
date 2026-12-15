@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import 'vazirmatn/Vazirmatn-Variable-font-face.css';
 import './styles.css';
 import { App } from './App';
+import { LockGate } from './components/Lock';
 import { ToastProvider } from './components/ui';
 import { SettingsProvider } from './lib/settings';
 
@@ -13,7 +14,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <SettingsProvider>
       <ToastProvider>
-        <App />
+        <LockGate>
+          <App />
+        </LockGate>
       </ToastProvider>
     </SettingsProvider>
   </StrictMode>,

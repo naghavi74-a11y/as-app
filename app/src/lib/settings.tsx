@@ -8,9 +8,11 @@ export interface Settings {
   lang: Lang;
   unit: Unit;
   theme: Theme;
+  /** Part 5 (0.8.0): account balances shown as •••••• (transactions stay visible). Kept until changed. */
+  hideBalances: boolean;
 }
 
-const DEFAULTS: Settings = { lang: 'fa', unit: 'toman', theme: 'auto' };
+const DEFAULTS: Settings = { lang: 'fa', unit: 'toman', theme: 'auto', hideBalances: false };
 const STORAGE_KEY = 'as.settings.v1';
 
 function load(): Settings {
@@ -65,3 +67,6 @@ export function useSettings(): Ctx {
   if (!ctx) throw new Error('useSettings must be used inside SettingsProvider');
   return ctx;
 }
+
+/** What is shown instead of a hidden account balance. */
+export const HIDDEN = '••••••';

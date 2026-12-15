@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react';
 import { CardTail, WalletMark } from '../components/Bank';
 import { Mascot } from '../components/Mascot';
 import { TxRow, type Lookups } from '../components/TxRow';
@@ -7,7 +7,7 @@ import type { Entry } from '../lib/db';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
 import { isoToJalali, jalaliMonthRange, todayISO } from '../lib/jalali';
 import { accountTotals, periodTotals, sortKey, walletBalances } from '../lib/ledger';
-import { useSettings } from '../lib/settings';
+import { HIDDEN, useSettings } from '../lib/settings';
 import { budgetStatus } from '../lib/reports';
 import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName, useTags } from '../lib/store';
 import { BudgetBar } from './Budgets';
@@ -33,7 +33,7 @@ export function Home({
   onDue: () => void;
   onSms: () => void;
 }) {
-  const { t, lang, unit } = useSettings();
+  const { t, lang, unit, hideBalances, set } = useSettings();
   const wallets = useWallets();
   const entries = useEntries();
   const cats = useCategories();
@@ -95,9 +95,14 @@ export function Home({
       {!entries.length && <p className="bubble">{t('home.mascotLine')}</p>}
 
       <section className="card balance-card" aria-label={t('home.totalBalance')}>
-        <p className="muted small">{t('home.totalBalance')}</p>
-        <p className={'balance-value' + (total < 0 ? ' is-out' : '')}>
-          <span className="num">{total < 0 ? '−' : ''}{money(total)}</span> <span className="unit">{u}</span>
+        <div className="balance-top">
+          <p className="muted small">{t('home.totalBalance')}</p>
+          <button type="button" className="icon-btn is-quiet" onClick={() => set({ hideBalances: !hideBalances })} aria-pressed={hideBalances} aria-label={hideBalances ? t('sec.showBal') : t('sec.hideBal')} title={hideBalances ? t('sec.showBal') : t('sec.hideBal')}>
+            {hideBalances ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
+        <p className={'balance-value' + (total < 0 && !hideBalances ? ' is-out' : '')}>
+          {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{total < 0 ? '−' : ''}{money(total)}</span> <span className="unit">{u}</span></>}
         </p>
         {digital.length > 0 && <p className="muted small">{t('home.digitalIncluded')}</p>}
         <div className="balance-split">
@@ -128,7 +133,7 @@ export function Home({
               <button key={w.id} type="button" className="wallet-tile" onClick={() => onWallet(w.id)}>
                 <span className="wallet-tile-top"><WalletMark w={w} size={28} /><CardTail w={w} /></span>
                 <span className="wallet-tile-name">{walletName(w, lang)}</span>
-                <b className={'num' + (v < 0 ? ' is-out' : '')}>{v < 0 ? '−' : ''}{money(v)}</b>
+                <b className={'num' + (v < 0 && !hideBalances ? ' is-out' : '')}>{hideBalances ? HIDDEN : `${v < 0 ? '−' : ''}${money(v)}`}</b>
               </button>
             );
           })}

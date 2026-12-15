@@ -15,9 +15,9 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 | 2 Where it went | Reports, charts, budgets; 0.5.0: reports centre (16 reports, analysis, PDF/Excel/CSV/picture export), projects/events/members | Done |
 | 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Done (0.6.0, fixes in 0.6.2) |
 | 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Debugging (Shahab, 15 Dec): built in 0.7.0 (paste + Android test app), not yet proven on real phones |
-| 5 Safe and tidy | PIN/fingerprint, hide amounts, backup, Excel/PDF (done in Part 2), onboarding | Next |
-| 6 Account and sync | Mobile OTP login, server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs | |
-| 7 Fun layer | Mascot reactions, streaks, badges, goals | |
+| 5 Safe and tidy | PIN/fingerprint lock, hide balances, encrypted backup (file + Google Drive, automatic), Excel/PDF (done in Part 2) | Built in 0.8.0; waiting for test |
+| 6 Account and sync | Mobile OTP login (Shahab: also Google sign-in), server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs | |
+| 7 Fun layer and UI/UX | Mascot reactions, streaks, badges, goals; UI/UX polish incl. the **short guide for new users** (moved here from Part 5 by Shahab — whoever builds this part, Ali or Shahab, must include it) | |
 | 8 Ready for users | Security check, beta, store pages, release | |
 
 ## Ali's design rules (standing)
@@ -105,3 +105,14 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Balance in the SMS is compared with A&S; "Match the bank" changes the account's opening balance.
 - Home (Shahab, 0.7.0): account cards in one horizontal swipeable row; "Today's instalments and cheques" card
   directly under them.
+
+## Part 5 "Safe and tidy" decisions (0.8.0, 2026-12-15, Shahab)
+- Lock: 6-digit PIN, fingerprint/face allowed. Locked at start and after 2 minutes in the background. Forgotten
+  PIN = erase this device's data and restore a backup (no recovery). PIN stored only as a salted hash.
+- Hide balances: account balances only (Home total and cards, Accounts list, account and digital wallet pages);
+  transactions and reports stay visible. The choice is remembered across restarts.
+- Backup: one encrypted file with its own password (PBKDF2 + AES-256-GCM). Save via the share sheet (Google Drive,
+  Telegram, …) or straight to the user's Google Drive (hidden app folder). Automatic backup is an on/off option:
+  once a day to Google Drive, newest 5 kept. Needs a Google Cloud project once: docs/GOOGLE-SETUP.md.
+- Sign-in with a mobile number or Google account: needs the Part 6 server; Google is used now only for Drive backup.
+- The short guide for new users moved to the UI/UX stage (Part 7), whoever builds it.
