@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CheckCircle2, ClipboardPaste, Copy, MessageSquareText, Radio, Smartphone, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, Copy, MessageSquareText, Radio, Smartphone, TriangleAlert } from 'lucide-react';
 import { WalletChips } from '../components/Inputs';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { SubScreen, useToast } from '../components/ui';
@@ -72,7 +72,6 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
   const people = usePeople(true);
   const todo = useSmsTodo();
   const toast = useToast();
-  const [text, setText] = useState('');
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const auto = useAutoSms();
@@ -98,15 +97,13 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
       out.push({ key: out.length, text: s, p, res: p ? await recordSms(p) : undefined });
     }
     setItems(out);
-    if (out.length && out.every((i) => i.res && i.res.status !== 'needWallet')) setText('');
     setBusy(false);
   };
 
-  // An SMS shared to the app (Android share menu) or sent by an iPhone Shortcut: record it at once (only once).
+  // An SMS handed to the app by an automation (e.g. an iPhone Shortcut): record it at once (only once).
   useEffect(() => {
     if (!incoming || handledShare.has(incoming)) return;
     handledShare.add(incoming);
-    setText(incoming);
     run(incoming);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming]);
@@ -144,15 +141,6 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
     setUnassigned(unassigned().filter((x) => x !== raw));
   };
 
-  const pasteClipboard = async () => {
-    try {
-      const s = await navigator.clipboard.readText();
-      if (s) setText((old) => (old.trim() ? old.trim() + '\n\n' : '') + s.trim());
-    } catch {
-      /* not allowed: the user pastes by hand */
-    }
-  };
-
   const openSaved = async (id: string) => {
     const e = await db.entries.get(id);
     if (e) onOpenEntry(e);
@@ -160,6 +148,13 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
 
   return (
     <SubScreen title={t('sms.title')} onBack={onBack}>
+      {!android && (
+        <section className="card">
+          <h2><Smartphone size={18} /> {t('sms.fasterTitle')}</h2>
+          <p className="muted small">{t('sms.fasterText')}</p>
+        </section>
+      )}
+
       {android && (
         <section className="card">
           <h2><Radio size={18} /> {t('sms.autoTitle')}</h2>
@@ -194,18 +189,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
         </section>
       )}
 
-      <section className="card">
-        <label className="field">
-          <span className="field-label">{t('sms.pasteLabel')}</span>
-          <textarea className="input sms-input" dir="rtl" rows={6} value={text} placeholder={t('sms.pastePh')} onChange={(e) => setText(e.target.value)} />
-        </label>
-        <p className="muted small">{t('sms.pasteHint')}</p>
-        {!banks.length && <p className="form-error">{t('sms.noBank')}</p>}
-        <div className="foot-row">
-          <button type="button" className="btn-ghost" onClick={pasteClipboard}><ClipboardPaste size={18} /> {t('sms.fromClipboard')}</button>
-          <button type="button" className="btn-primary is-block" disabled={!text.trim() || busy || !banks.length} onClick={() => run(text)}>{t('sms.record')}</button>
-        </div>
-      </section>
+      {!banks.length && <p className="form-error">{t('sms.noBank')}</p>}
 
       {items.length > 0 && (
         <section className="card sms-results" aria-live="polite">
@@ -256,12 +240,6 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
         )}
       </section>
 
-      {!android && (
-        <section className="card">
-          <h2><Smartphone size={18} /> {t('sms.fasterTitle')}</h2>
-          <p className="muted small">{t('sms.fasterText')}</p>
-        </section>
-      )}
     </SubScreen>
   );
 }

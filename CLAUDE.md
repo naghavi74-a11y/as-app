@@ -61,6 +61,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   (recurring, instalments, cheques), auto-run, .ics and notifications; `due-text.ts` (names), `i18n-due.ts` (texts),
   `report/due-reports.ts`. UI: `screens/Due.tsx`, `components/DueForms.tsx`. Entries made by them carry `entry.src`;
   an instalment counts as paid when its entry exists. `e:opening` = opening-balance account.
+- `app/src/lib/sms-classify.ts` — every incoming SMS is classified here first (banking or not, bank, account,
+  transaction); an AI classifier plugs in with `useClassifier()`. There is NO manual SMS entry (Shahab): don't add one.
 - `app/src/lib/sms.ts` — Part 4: reads a bank SMS (amount, in/out, balance, date, account, destination card);
   `sms-record.ts` records it (Shahab's rule: recorded at once, details later; `entry.src.kind = 'sms'`,
   `act: 'todo'` until details are added); `i18n-sms.ts`. UI: `screens/Sms.tsx`. Real SMS samples contain names and
@@ -68,7 +70,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `app/src/main/java/ir/asapp/money/`), `capacitor.config.ts`, `lib/sms-native.ts`; APK built by
   `.github/workflows/android.yml` (Actions → Artifacts). No Android SDK in Claude's container: build there.
 - Part 5: `lib/lock.ts` (PIN hash, 2-minute rule, fingerprint), `components/Lock.tsx` (lock screen, PIN pad),
-  `lib/backup.ts` (encrypted backup file), `lib/google-drive.ts` + `google-config.ts` (Drive backup; setup in
+  `lib/backup.ts` (encrypted backup file), `lib/account.ts` (which Google account the data belongs to),
+  `components/GoogleSignIn.tsx` + `components/Onboarding.tsx` (first-launch Google sign-in, "Not now"), `lib/google-drive.ts` + `google-config.ts` (Drive backup; setup in
   `docs/GOOGLE-SETUP.md`), `lib/auto-backup.ts`, `screens/Security.tsx`, `lib/i18n-sec.ts`. A new Dexie version must
   keep old backups restorable (`backup.ts` `open()`).
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).

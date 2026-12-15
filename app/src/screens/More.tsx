@@ -26,22 +26,22 @@ export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onD
         </button>
         <button type="button" className="list-row" onClick={onDue}>
           <span className="list-icon"><CalendarClock size={20} /></span>
-          <span className="list-main"><b>{t('due.title')}</b><small>{t('due.menuHint')}</small></span>
+          <span className="list-main"><b>{t('due.title')}</b></span>
           <Go size={18} className="muted" />
         </button>
         <button type="button" className="list-row" onClick={onSecurity}>
           <span className="list-icon"><ShieldCheck size={20} /></span>
-          <span className="list-main"><b>{t('sec.title')}</b><small>{t('sec.menuHint')}</small></span>
+          <span className="list-main"><b>{t('sec.title')}</b></span>
           <Go size={18} className="muted" />
         </button>
         <button type="button" className="list-row" onClick={onSms}>
           <span className="list-icon"><MessageSquareText size={20} /></span>
-          <span className="list-main"><b>{t('sms.title')}</b><small>{t('sms.menuHint')}</small></span>
+          <span className="list-main"><b>{t('sms.title')}</b></span>
           <Go size={18} className="muted" />
         </button>
         <button type="button" className="list-row" onClick={onTags}>
           <span className="list-icon"><FolderKanban size={20} /></span>
-          <span className="list-main"><b>{t('tag.title')}</b><small>{t('tag.menuHint')}</small></span>
+          <span className="list-main"><b>{t('tag.title')}</b></span>
           <Go size={18} className="muted" />
         </button>
         <button type="button" className="list-row" onClick={onBudgets}>

@@ -26,12 +26,13 @@ const TABS: Tab[] = ['home', 'transactions', 'reports', 'more'];
 const SUB = ['wallets', 'categories', 'people', 'budgets', 'tags', 'due', 'sms', 'security'];
 
 /**
- * A bank SMS handed to the app from outside: the Android share menu (manifest share_target → "?sms=…") or an
- * iPhone Shortcut ("#sms:…"). Read once at start; the address is cleaned so a reload doesn't record it again.
+ * A bank SMS handed to the app by an automation ("?sms=…" or "#sms:…", e.g. an iPhone Shortcuts automation that runs
+ * when a bank SMS arrives). There is no manual paste/share path (Shahab, 15 Dec). Read once at start; the address is
+ * cleaned so a reload doesn't record it again.
  */
 function takeSharedSms(): string | undefined {
   const q = new URLSearchParams(window.location.search);
-  let text = q.get('sms') || q.get('smst') || '';
+  let text = q.get('sms') || '';
   const h = window.location.hash;
   if (!text && h.startsWith('#sms:')) {
     try {

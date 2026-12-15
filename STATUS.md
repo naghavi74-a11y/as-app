@@ -10,6 +10,8 @@ Format: `- [Name, date] task — short note`
 ## Waiting for test
 - [Shahab, 2026-12-15] Part 5 "Safe and tidy" (0.8.0): More → Security & backup — 6-digit PIN + fingerprint lock
   (2 min), hide balances, encrypted backup file, Google Drive backup + automatic (needs docs/GOOGLE-SETUP.md once).
+  0.8.1 on the same branch: Google sign-in on first launch + Security, automatic-only SMS (paste removed), AI-ready
+  SMS classifier, settings tidied.
 - [Ali, 2026-12-14] Phone test version on GitHub Pages (0.6.1): https://naghavi74-a11y.github.io/as-app/ — Ali to set
   Settings → Pages → Source: GitHub Actions once, then open it on the iPhone.
 

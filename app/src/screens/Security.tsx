@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Cloud, CloudUpload, Download, Eye, Fingerprint, KeyRound, Lock, RotateCcw, Upload } from 'lucide-react';
+import { Cloud, CloudUpload, Download, Fingerprint, KeyRound, Lock, LogOut, RotateCcw, Upload, UserRound } from 'lucide-react';
 import { PinPad } from '../components/Lock';
 import { Sheet, SubScreen, useToast } from '../components/ui';
 import { checkPassword, hasPassword, info, makeBackup, open as openBackup, restoreTables, setInfo, setPassword, type OpenError } from '../lib/backup';
-import { connectDrive, disconnectDrive, downloadBackup, driveAccount, driveAvailable, driveConnected, listBackups, uploadBackup, type DriveFile } from '../lib/google-drive';
+import { GoogleG, useGoogleSignIn } from '../components/GoogleSignIn';
+import { dataOwner, sameAccount } from '../lib/account';
+import { disconnectDrive, downloadBackup, driveAccount, driveAvailable, driveConnected, listBackups, uploadBackup, type DriveFile } from '../lib/google-drive';
 import { formatJalali } from '../components/Inputs';
 import { bioAvailable, bioOn, checkPin, disableBio, enableBio, lockOn, removeLock, setPin } from '../lib/lock';
 import { shareText } from '../lib/save-file';
@@ -33,7 +35,7 @@ const when = (ms: number, lang: 'fa' | 'en') => {
 type PinFlow = null | { step: 'new' | 'again' | 'old' | 'off'; first?: string; then?: 'change' | 'off' };
 
 export function SecurityScreen({ onBack }: { onBack: () => void }) {
-  const { t, lang, hideBalances, set } = useSettings();
+  const { t, lang } = useSettings();
   const toast = useToast();
   useTick();
   const [pin, setPinFlow] = useState<PinFlow>(null);
@@ -41,9 +43,10 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
   const [pinTick, setPinTick] = useState(0);
   const [canBio, setCanBio] = useState(false);
   const [pw, setPw] = useState<null | { a: string; b: string; old: string }>(null);
-  const [restore, setRestore] = useState<null | { text: string; password: string; error?: OpenError; ok?: boolean }>(null);
+  const [restore, setRestore] = useState<null | { text: string; password: string; error?: OpenError; ok?: boolean; other?: string }>(null);
   const [driveList, setDriveList] = useState<DriveFile[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const google = useGoogleSignIn();
   const b = info();
 
   useEffect(() => {
@@ -122,13 +125,6 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
     }
   };
 
-  const connect = async () => {
-    setBusy(true);
-    const email = await connectDrive();
-    setBusy(false);
-    toast(email === null ? t('bk.driveFailed') : t('bk.connected'));
-  };
-
   const showDriveList = async () => {
     setBusy(true);
     try {
@@ -160,6 +156,9 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
     if (!restore) return;
     const r = openBackup(restore.text, restore.password);
     if ('error' in r) return setRestore({ ...restore, error: r.error });
+    // A backup of another Google account: say so once, restore on the second tap.
+    const owner = dataOwner();
+    if (r.account && owner && !sameAccount(r.account, owner) && restore.other !== r.account) return setRestore({ ...restore, other: r.account });
     await restoreTables(r.tables);
     setRestore(null);
     toast(t('bk.restored'));
@@ -169,10 +168,29 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <SubScreen title={t('sec.title')} onBack={onBack}>
+      {/* ---------- Google account ---------- */}
+      <section className="card">
+        <h2><GoogleG /> {t('acc.title')}</h2>
+        {driveConnected() ? (
+          <>
+            <p className="small">{t('acc.signedInAs').replace('{e}', driveAccount() || 'Google')}</p>
+            <div className="bk-actions">
+              <button type="button" className="btn-ghost" disabled={google.busy} onClick={google.signIn}><UserRound size={18} /> {t('acc.switch')}</button>
+              <button type="button" className="link-btn" onClick={disconnectDrive}><LogOut size={16} /> {t('acc.signOut')}</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="muted small">{t('acc.text')}</p>
+            <button type="button" className="btn-google is-block" disabled={google.busy} onClick={google.signIn}><GoogleG /> {t('acc.signIn')}</button>
+          </>
+        )}
+        <p className="muted small">{t('acc.phoneLater')}</p>
+      </section>
+
       {/* ---------- lock ---------- */}
       <section className="card">
         <h2><Lock size={18} /> {t('sec.lockTitle')}</h2>
-        <p className="muted small">{t('sec.lockText')}</p>
         <label className="check-row">
           <input type="checkbox" checked={lockOn()} onChange={(e) => setPinFlow(e.target.checked ? { step: 'new' } : { step: 'old', then: 'off' })} />
           <span>{t('sec.lockOn')}</span>
@@ -188,15 +206,6 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
             <button type="button" className="link-btn" onClick={() => setPinFlow({ step: 'old', then: 'change' })}><KeyRound size={16} /> {t('sec.changePin')}</button>
           </>
         )}
-      </section>
-
-      {/* ---------- hide balances ---------- */}
-      <section className="card">
-        <h2><Eye size={18} /> {t('sec.hideTitle')}</h2>
-        <label className="check-row">
-          <input type="checkbox" checked={hideBalances} onChange={(e) => set({ hideBalances: e.target.checked })} />
-          <span>{t('sec.hideBal')}<small className="muted"> — {t('sec.hideText')}</small></span>
-        </label>
       </section>
 
       {/* ---------- backup ---------- */}
@@ -230,20 +239,17 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
             <div className="bk-actions">
               <button type="button" className="btn-ghost" disabled={busy} onClick={toDrive}><CloudUpload size={18} /> {t('bk.driveNow')}</button>
               <button type="button" className="btn-ghost" disabled={busy} onClick={showDriveList}><RotateCcw size={18} /> {t('bk.driveRestore')}</button>
-              <button type="button" className="link-btn" onClick={disconnectDrive}>{t('bk.disconnect')}</button>
             </div>
           </>
         ) : (
           <>
             <p className="muted small">{t('bk.driveText')}</p>
-            <button type="button" className="btn-primary is-block" disabled={busy} onClick={connect}>{t('bk.connect')}</button>
+            <button type="button" className="btn-google is-block" disabled={google.busy} onClick={google.signIn}><GoogleG /> {t('acc.signIn')}</button>
           </>
         )}
       </section>
 
-      <section className="card">
-        <p className="muted small">{t('sec.loginLater')}</p>
-      </section>
+      {google.sheet}
 
       {/* PIN steps */}
       <Sheet open={!!pin} onClose={() => { setPinFlow(null); setPinErr(''); }} title={t('sec.lockTitle')}>
@@ -298,8 +304,9 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
           <>
             <p className="form-error">{t('bk.restoreWarn')}</p>
             <label className="field"><span className="field-label">{t('bk.filePw')}</span>
-              <input className="input" type="password" value={restore.password} onChange={(e) => setRestore({ ...restore, password: e.target.value, error: undefined })} /></label>
+              <input className="input" type="password" value={restore.password} onChange={(e) => setRestore({ ...restore, password: e.target.value, error: undefined, other: undefined })} /></label>
             {restore.error && <p className="form-error" role="alert">{t(`bk.err.${restore.error}` as Key)}</p>}
+            {restore.other && <p className="form-error" role="alert">{t('bk.restoreOther').replace('{a}', restore.other)}</p>}
           </>
         )}
       </Sheet>

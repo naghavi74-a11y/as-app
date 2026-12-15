@@ -103,6 +103,9 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Money to a card of the user's own account = a transfer; same SMS twice is skipped; the account is found by
   account number / card digits / the only account of that bank, else asked once and remembered.
 - Balance in the SMS is compared with A&S; "Match the bank" changes the account's opening balance.
+- 0.8.1 (Shahab): no manual SMS entry at all (paste box and share removed). SMS are read automatically (Android
+  app only: iPhone and browsers can't read SMS; Google Play doesn't allow SMS reading for this kind of app, so the
+  Android app goes to Cafe Bazaar / Myket). Every SMS passes `lib/sms-classify.ts`, ready for an AI classifier.
 - Home (Shahab, 0.7.0): account cards in one horizontal swipeable row; "Today's instalments and cheques" card
   directly under them.
 
@@ -114,5 +117,10 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Backup: one encrypted file with its own password (PBKDF2 + AES-256-GCM). Save via the share sheet (Google Drive,
   Telegram, …) or straight to the user's Google Drive (hidden app folder). Automatic backup is an on/off option:
   once a day to Google Drive, newest 5 kept. Needs a Google Cloud project once: docs/GOOGLE-SETUP.md.
-- Sign-in with a mobile number or Google account: needs the Part 6 server; Google is used now only for Drive backup.
+- Sign-in with a mobile number: needs the Part 6 server.
+- 0.8.1 (Shahab): Google sign-in for every user, offered on first launch with "Not now" (never blocks the app) and
+  later from Security & backup; the signed-in account is linked to the phone's data and its Drive holds the backups.
+  Limits: Google Cloud setup needed once; until Google verifies the app (privacy policy + website) only up to 100
+  listed test users can sign in; Google may refuse Iranian IPs. Hide balances only via the eye on Home. No text under
+  More rows or under App lock.
 - The short guide for new users moved to the UI/UX stage (Part 7), whoever builds it.

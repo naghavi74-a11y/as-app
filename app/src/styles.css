@@ -807,3 +807,19 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .bk-actions .btn-ghost { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .bk-sub { display: flex; align-items: center; gap: 6px; font-size: 15px; margin: 16px 0 4px; }
 .card h2 svg { vertical-align: -3px; }
+
+/* ---------- Google sign-in + first launch (0.8.1) ---------- */
+.btn-google {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 14px; padding: 10px 18px; font-weight: 700;
+}
+.btn-google.is-block, .btn-ghost.is-block { width: 100%; }
+.btn-google:disabled { opacity: 0.6; }
+.card h2 svg { vertical-align: -3px; }
+.onboard { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg); display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+.onboard-body { width: 100%; max-width: 440px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.onboard-logo { border-radius: 20px; }
+.onboard h1 { margin: 0; font-size: 24px; }
+.onboard-card { display: grid; gap: 12px; text-align: start; width: 100%; }
+.onboard-card h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.onboard-card p { margin: 0; line-height: 1.8; }

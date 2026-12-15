@@ -1,11 +1,15 @@
 /**
- * Part 5 (0.8.0): backups in the user's own Google Drive, in the app's hidden folder ("appDataFolder": only A&S
+ * Google sign-in (0.8.1) and Part 5 (0.8.0) backups in the user's own Google Drive, in the app's hidden folder ("appDataFolder": only A&S
  * can see it; it doesn't fill the user's Drive file list). Only encrypted backup files are put there (backup.ts).
  *
- * Sign-in:
- * - In a browser: Google Identity Services (a Google pop-up), with the Web client ID in google-config.ts.
- * - In the Android app: Android's own Google account picker (native plugin "GoogleDrive"), matched by the app's
- *   package name and signing key in Google Cloud.
+ * Sign-in (any user, any Google account; the user picks the account each time they sign in):
+ * - In a browser: Google Identity Services (a Google pop-up with the account chooser), with the Web client ID in
+ *   google-config.ts.
+ * - In the Android app: Android's own account chooser, then Google's permission screen (native plugin
+ *   "GoogleDrive"), matched by the app's package name and signing key in Google Cloud. (Google doesn't allow its
+ *   sign-in page inside an app's web view, so the native screens are used.)
+ * Only two permissions are asked: the user's email address and A&S's own hidden folder in their Drive.
+ * Which account the phone's data belongs to: account.ts.
  * Setting up the Google Cloud side once: docs/GOOGLE-SETUP.md. Until a Web client ID is filled in, the browser
  * version hides Google Drive and offers only "save / share the file".
  */
@@ -35,19 +39,23 @@ const write = (s: Saved | null) => {
 };
 
 const native = () => Capacitor.getPlatform() === 'android';
-const GoogleDrive = registerPlugin<{ authorize(o: { interactive: boolean }): Promise<{ accessToken: string }> }>('GoogleDrive');
+const GoogleDrive = registerPlugin<{
+  chooseAccount(): Promise<{ email: string }>;
+  authorize(o: { interactive: boolean; email?: string }): Promise<{ accessToken: string }>;
+}>('GoogleDrive');
 
-/** Google Drive can be offered here. */
+/** Google sign-in (and Drive) can be offered here. */
 export const driveAvailable = () => native() || !!GOOGLE_WEB_CLIENT_ID;
-/** The Google account connected for backups (its email; '' if Google didn't say), or undefined. */
+export const googleAvailable = driveAvailable;
+/** The signed-in Google account (its email; '' if Google didn't say), or undefined. */
 export const driveAccount = (): string | undefined => read().email;
 export const driveConnected = () => typeof read().email === 'string';
 
 // ---------------- tokens ----------------
-type TokenClient = { requestAccessToken: (o?: { prompt?: string }) => void };
+type TokenClient = { requestAccessToken: (o?: { prompt?: string; login_hint?: string }) => void };
 declare global {
   interface Window {
-    google?: { accounts: { oauth2: { initTokenClient: (c: { client_id: string; scope: string; callback: (r: { access_token?: string; expires_in?: number; error?: string }) => void; error_callback?: (e: unknown) => void }) => TokenClient; revoke: (t: string, cb?: () => void) => void } } };
+    google?: { accounts: { oauth2: { initTokenClient: (c: { client_id: string; scope: string; login_hint?: string; callback: (r: { access_token?: string; expires_in?: number; error?: string }) => void; error_callback?: (e: unknown) => void }) => TokenClient; revoke: (t: string, cb?: () => void) => void } } };
   }
 }
 
@@ -69,13 +77,21 @@ function loadGis(): Promise<void> {
   return gis;
 }
 
-/** A valid access token: the saved one, or a new one. `interactive` = may show Google's window (needs a tap). */
-async function token(interactive: boolean): Promise<string | null> {
+/**
+ * A valid access token: the saved one, or a new one. `interactive` = may show Google's window (needs a tap).
+ * `choose` = show the account chooser (signing in); otherwise the signed-in account is used.
+ */
+async function token(interactive: boolean, choose = false): Promise<string | null> {
   const s = read();
-  if (s.token && s.exp && s.exp - Date.now() > 60_000) return s.token;
+  if (!choose && s.token && s.exp && s.exp - Date.now() > 60_000) return s.token;
   if (native()) {
     try {
-      const { accessToken } = await GoogleDrive.authorize({ interactive });
+      let email = s.email || undefined;
+      if (choose) {
+        email = (await GoogleDrive.chooseAccount()).email;
+        write({ email });
+      }
+      const { accessToken } = await GoogleDrive.authorize({ interactive, email });
       write({ ...read(), token: accessToken, exp: Date.now() + 50 * 60_000 });
       return accessToken;
     } catch {
@@ -95,7 +111,8 @@ async function token(interactive: boolean): Promise<string | null> {
       },
       error_callback: () => resolve(null),
     });
-    client.requestAccessToken({ prompt: read().email ? '' : 'consent' });
+    const email = read().email;
+    client.requestAccessToken(choose || !email ? { prompt: 'select_account' } : { prompt: '', login_hint: email });
   });
 }
 
@@ -111,10 +128,15 @@ async function api(path: string, init: RequestInit & { interactive?: boolean } =
   return r;
 }
 
-/** Connects a Google account (shows Google's window). Returns its email. */
+/** Signs in with a Google account the user picks (shows Google's windows). Returns its email, or null. */
 export async function connectDrive(): Promise<string | null> {
-  write({ email: read().email });
-  const t = await token(true);
+  const before = read();
+  write(null);
+  const t = await token(true, true);
+  if (!t) {
+    if (typeof before.email === 'string') write({ email: before.email }); // cancelled: stay as before
+    return null;
+  }
   if (!t) return null;
   let email = '';
   try {
@@ -127,6 +149,9 @@ export async function connectDrive(): Promise<string | null> {
   return email;
 }
 
+export const signInGoogle = connectDrive;
+
+/** Signs out of Google on this phone (the data stays). */
 export function disconnectDrive() {
   const t = read().token;
   if (t && window.google?.accounts) window.google.accounts.oauth2.revoke(t);

@@ -2,6 +2,26 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-15 · Shahab · 0.8.1 — UI/UX changes: Google sign-in, automatic-only SMS, cleaner settings
+- **First launch:** a welcome screen offers **Sign in with Google**, explains it is needed for account-based backup
+  (encrypted copy in the user's own Google Drive), and has **Not now**. It never blocks the app; it says sign-in is
+  possible later from More → Security & backup. Shown once per phone (`as.onboard.v1`). In the Android app, leaving
+  it asks Android for SMS access straight away.
+- **Google account for every user:** Security & backup starts with a "Google account" card: sign in (account
+  chooser every time), switch account, sign out. The first account signed in is linked to this phone's data
+  (`lib/account.ts`, `as.account.v1`); signing in with another account asks first. Backups carry the account
+  (inside the encryption) and restoring another account's backup warns first. Android: `chooseAccount()` in
+  `GoogleDrivePlugin.java` (Android account chooser) + `authorize({ email })` for that account.
+- **SMS: manual entry removed.** No paste box, no share-to-A&S (manifest `share_target` removed). Bank SMS are only
+  read automatically (Android app). Every SMS now goes through `lib/sms-classify.ts` (banking or not, bank, account,
+  transaction) — the place to plug in an AI classifier later (`useClassifier()`); one-time codes are skipped.
+  `?sms=` / `#sms:` stay only for an automation handing SMS over (iPhone Shortcuts, waiting for Shahab's answer).
+- **Removed:** the hide-balances option on the Security screen (the eye on Home is the only control; the choice is
+  still remembered), the text under "App lock", and the small text under every More row.
+- **For the other side:** no database change. New files `lib/sms-classify.ts`, `lib/account.ts`,
+  `components/GoogleSignIn.tsx`, `components/Onboarding.tsx`. Google sign-in still needs docs/GOOGLE-SETUP.md
+  once; until Google verifies the app, only listed test users (max 100) can sign in.
+
 ## 2026-12-15 · Shahab · 0.8.0 — Part 5 "Safe and tidy": lock, hidden balances, encrypted backups
 - **New screen "Security & backup"** (امنیت و پشتیبان): More → Security & backup.
 - **App lock:** a 6-digit PIN; **fingerprint / face** can be turned on (Android app: Android's own prompt; browser:

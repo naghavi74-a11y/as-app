@@ -1,7 +1,6 @@
 /** Texts of Part 3 "What's due": repeating items, loans & instalments, cheques, reminders (0.6.0). Merged into i18n.ts. */
 export const DUE_FA = {
   'due.title': 'سررسیدها',
-  'due.menuHint': 'تکراری‌ها، وام و اقساط، چک‌ها و یادآورها',
   'due.homeTitle': 'سررسیدها',
   'due.todayTitle': 'اقساط و چک‌های امروز',
   'due.todayEmpty': 'امروز قسط یا چکی سررسید نمی‌شود.',
@@ -275,7 +274,6 @@ export const DUE_FA = {
 
 export const DUE_EN: Record<keyof typeof DUE_FA, string> = {
   'due.title': "What's due",
-  'due.menuHint': 'Repeating items, loans & instalments, cheques, reminders',
   'due.homeTitle': "What's due",
   'due.todayTitle': "Today's instalments and cheques",
   'due.todayEmpty': 'No instalments or cheques are due today.',

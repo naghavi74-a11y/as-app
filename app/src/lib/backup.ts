@@ -14,6 +14,7 @@ import { gcm } from '@noble/ciphers/aes.js';
 import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
+import { dataOwner } from './account';
 import { db } from './db';
 
 export const BACKUP_FORMAT = 1;
@@ -68,9 +69,10 @@ export async function collect(): Promise<Record<string, unknown[]>> {
 }
 
 /** Encrypts the data with a key (from deriveKey) and its salt. */
-export function seal(tables: Record<string, unknown[]>, key: Uint8Array, salt: Uint8Array, version?: string, iter = ITER): Envelope {
+export function seal(tables: Record<string, unknown[]>, key: Uint8Array, salt: Uint8Array, version?: string, iter = ITER, account?: string): Envelope {
   const iv = random(12);
-  const plain = gzipSync(strToU8(JSON.stringify({ tables })));
+  // `account` (0.8.1): the Google account the data belongs to; inside the encryption, so the file doesn't show it.
+  const plain = gzipSync(strToU8(JSON.stringify(account ? { tables, account } : { tables })));
   const data = gcm(key, iv).encrypt(plain);
   return { app: 'A&S', format: BACKUP_FORMAT, schema: db.verno, version, created: new Date().toISOString(), kdf: { alg: 'pbkdf2-sha256', iter, salt: b64(salt) }, iv: b64(iv), data: b64(data) };
 }
@@ -78,7 +80,7 @@ export function seal(tables: Record<string, unknown[]>, key: Uint8Array, salt: U
 export type OpenError = 'notBackup' | 'wrongPassword' | 'newer';
 
 /** Reads a backup file's text with the password. */
-export function open(text: string, password: string): { tables: Record<string, unknown[]>; env: Envelope } | { error: OpenError } {
+export function open(text: string, password: string): { tables: Record<string, unknown[]>; env: Envelope; account?: string } | { error: OpenError } {
   let env: Envelope;
   try {
     env = JSON.parse(text);
@@ -90,8 +92,8 @@ export function open(text: string, password: string): { tables: Record<string, u
   try {
     const key = deriveKey(password, unb64(env.kdf.salt), env.kdf.iter);
     const plain = gcm(key, unb64(env.iv)).decrypt(unb64(env.data));
-    const { tables } = JSON.parse(strFromU8(gunzipSync(plain)));
-    return { tables, env };
+    const { tables, account } = JSON.parse(strFromU8(gunzipSync(plain)));
+    return { tables, env, account: typeof account === 'string' ? account : undefined };
   } catch {
     return { error: 'wrongPassword' };
   }
@@ -155,7 +157,7 @@ function savedKey(): { salt: Uint8Array; key: Uint8Array; iter: number } | null 
 export async function makeBackup(version?: string): Promise<{ text: string; name: string }> {
   const k = savedKey();
   if (!k) throw new Error('no-password');
-  const env = seal(await collect(), k.key, k.salt, version, k.iter);
+  const env = seal(await collect(), k.key, k.salt, version, k.iter, dataOwner());
   setInfo({ last: Date.now() });
   return { text: JSON.stringify(env), name: fileName() };
 }
