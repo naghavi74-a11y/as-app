@@ -2,8 +2,8 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
-## 2026-12-15 · Shahab · 0.7.0 — Part 4 step 1: record transactions from bank SMS
-- **New screen "Bank SMS" (پیامک بانک)**: More → Bank SMS (or `#sms`). Paste one or more bank SMS (an empty line
+## 2026-12-15 · Shahab · 0.7.0 — Part 4 "Bank SMS": paste or (Android app) automatic; Home account row, today's dues
+- **New screen "Bank SMS" (پیامک بانک)**: More → Bank SMS (or `#sms`). **Step 1, paste:** paste one or more bank SMS (an empty line
   between them) and tap **Record**. Shahab's rule: **the transaction is recorded straight away; the user adds the
   details afterwards.**
   - Money out → an **expense**, money in → an **income**, under the hidden category **"Not sorted yet"**
@@ -30,7 +30,24 @@ Newest first. Each entry: date · who · version — what changed, and notes for
   `unsorted.expense` / `unsorted.income` (hidden, made the first time an SMS is recorded). New files:
   `lib/sms.ts` (reading), `lib/sms-record.ts` (recording), `lib/i18n-sms.ts`, `screens/Sms.tsx`.
   New test: `npx tsx tests/sms.test.mts`.
-- Next in Part 4: the Android app (Capacitor) that reads bank SMS by itself.
+- **Android app (Part 4 step 2, test build):** the same app inside an Android shell (Capacitor, `app/android/`), with
+  a small native part (`SmsReaderPlugin.java`, `SmsReceiver.java`) that lets it read the SMS inbox. After the user
+  taps **Turn on** (More → Bank SMS, or the Home card) and allows SMS access, every new bank SMS is read and
+  recorded by itself, and the account balance changes at once: right away when the app is open; when it is closed,
+  a notification "a bank transaction arrived" appears and the SMS is recorded as soon as the app opens. Only SMS
+  that arrive after turning it on are read; "Record the bank SMS of the last 30 days" fetches older ones
+  (duplicates skipped). An SMS whose account can't be told waits on the Bank SMS screen for one tap. SMS are only
+  read on the phone; nothing is sent. iPhone apps can't read SMS, so on iPhone it stays paste / share.
+  - The APK is built by GitHub Actions (`.github/workflows/android.yml`) on every push that changes `app/`: Actions
+    tab → "Android test app (APK)" → the run → Artifacts → **A-and-S-android**. Signed with a fixed **test** key in
+    the repo (`app/android/app/test-signing.keystore`, not for a store release), so each build installs over the
+    last and keeps the data. Google Play doesn't allow reading SMS for apps like this; Bazaar/Myket do.
+  - New packages: `@capacitor/core`, `@capacitor/android`, `@capacitor/cli` (8.4). `npx cap sync android` after
+    a web build copies it into the Android project. Outside services go through Android (`CapacitorHttp`).
+- **Home (Shahab):** account cards are now **one swipeable row** (about 2⅓ cards on a phone, more on wider screens;
+  arrows on computers) instead of a tall grid. A new card **"Today's instalments and cheques"** sits right under
+  them (amount, date, account; "nothing due today" when empty); those items are no longer repeated in the
+  "What's due" card.
 
 ## 2026-12-15 · Shahab · 0.6.2 — Bank list fixes, a fee per source in combined transactions, exact last instalment
 - **Banks merged into Sepah** (Ansar, Ghavamin, Hekmat, Kosar, Mehr Eghtesad) are gone from the bank list; their

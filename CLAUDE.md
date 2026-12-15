@@ -64,7 +64,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - `app/src/lib/sms.ts` — Part 4: reads a bank SMS (amount, in/out, balance, date, account, destination card);
   `sms-record.ts` records it (Shahab's rule: recorded at once, details later; `entry.src.kind = 'sms'`,
   `act: 'todo'` until details are added); `i18n-sms.ts`. UI: `screens/Sms.tsx`. Real SMS samples contain names and
-  account numbers: tests use made-up ones.
+  account numbers: tests use made-up ones. Android app: `app/android/` (Capacitor 8; our native code in
+  `app/src/main/java/ir/asapp/money/`), `capacitor.config.ts`, `lib/sms-native.ts`; APK built by
+  `.github/workflows/android.yml` (Actions → Artifacts). No Android SDK in Claude's container: build there.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
