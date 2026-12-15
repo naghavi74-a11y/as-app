@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CalendarCheck,
   ArrowLeftRight, Bell, BellOff, BellRing, CalendarClock, CalendarPlus, Check, CircleDot, FileText, Landmark, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, Trash2, Undo2,
 } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon';
@@ -54,11 +55,20 @@ const ToneIcon = ({ i, look }: { i: DueItem; look: DueLook }) => {
   return <CatIcon name={look.cats.get(r?.categoryId ?? '')?.icon} />;
 };
 
-function DueRow({ i, look, onOpen }: { i: DueItem; look: DueLook; onOpen: (i: DueItem) => void }) {
+/** The account an instalment is paid from / a cheque is drawn on or deposited to. */
+const itemWalletId = (i: DueItem, look: DueLook) =>
+  i.type === 'plan' ? look.plans.get(i.id)?.walletId : i.type === 'cheque' ? look.cheques.get(i.id)?.walletId : look.recurring.get(i.id)?.walletId;
+
+function DueRow({ i, look, onOpen, withAccount }: { i: DueItem; look: DueLook; onOpen: (i: DueItem) => void; withAccount?: boolean }) {
   const { t, lang, unit } = useSettings();
   const kind = i.tone === 'out' ? 'kind-expense' : i.tone === 'in' ? 'kind-income' : 'kind-transfer';
   const when = relDays(i.days, t, lang);
   const sub = [formatJalali(i.date, lang, true, false), when];
+  if (withAccount) {
+    const wid = itemWalletId(i, look);
+    const acc = wid ? walletName(look.wallets.get(wid), lang) : '';
+    if (acc) sub.push(acc);
+  }
   if (i.auto) sub.push(t('due.autoShort'));
   return (
     <li>
@@ -511,7 +521,12 @@ export function DueWatcher({ onCount }: { onCount: (n: number) => void }) {
 // =====================================================================================
 export function DueHomeCard({ onSeeAll, onOpenEntry }: { onSeeAll: () => void; onOpenEntry: (e: Entry) => void }) {
   const { t, lang } = useSettings();
-  const { items, attention, look } = useDue(31);
+  const due = useDue(31);
+  const { look } = due;
+  // Today's instalments and cheques have their own card above (TodayDueCard); not shown twice.
+  const shownAbove = (i: DueItem) => i.days === 0 && (i.type === 'plan' || i.type === 'cheque');
+  const items = due.items.filter((i) => !shownAbove(i));
+  const attention = due.attention.filter((i) => !shownAbove(i));
   const act = useDueActions(look, onOpenEntry);
   const soon = attention.length ? attention.slice(0, 4) : items.filter((i) => i.days <= 7).slice(0, 2);
   if (!items.length) return act.sheets;
@@ -529,6 +544,32 @@ export function DueHomeCard({ onSeeAll, onOpenEntry }: { onSeeAll: () => void; o
         )}
         {attention.length > soon.length && (
           <button type="button" className="link-btn" onClick={onSeeAll}>{t('due.more').replace('{n}', formatNumber(attention.length - soon.length, lang))}</button>
+        )}
+      </section>
+      {act.sheets}
+    </>
+  );
+}
+
+/**
+ * Home: instalments and cheques due today (Shahab, 0.7.0), right under the account cards. Shows an empty state
+ * when there are none.
+ */
+export function TodayDueCard({ onOpenEntry }: { onOpenEntry: (e: Entry) => void }) {
+  const { t } = useSettings();
+  const { items, look } = useDue(1);
+  const act = useDueActions(look, onOpenEntry);
+  const today = items.filter((i) => i.days === 0 && (i.type === 'plan' || i.type === 'cheque'));
+  return (
+    <>
+      <section className="card due-card today-card">
+        <div className="card-head">
+          <h2><CalendarCheck size={18} /> {t('due.todayTitle')}</h2>
+        </div>
+        {today.length ? (
+          <ul className="tx-list">{today.map((i) => <DueRow key={i.key} i={i} look={look} onOpen={act.open} withAccount />)}</ul>
+        ) : (
+          <p className="muted small">{t('due.todayEmpty')}</p>
         )}
       </section>
       {act.sheets}

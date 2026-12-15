@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
+import { useEffect, useMemo, useRef } from 'react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { CardTail, WalletMark } from '../components/Bank';
 import { Mascot } from '../components/Mascot';
 import { TxRow, type Lookups } from '../components/TxRow';
@@ -11,7 +11,7 @@ import { useSettings } from '../lib/settings';
 import { budgetStatus } from '../lib/reports';
 import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName, useTags } from '../lib/store';
 import { BudgetBar } from './Budgets';
-import { DueHomeCard } from './Due';
+import { DueHomeCard, TodayDueCard } from './Due';
 import { SmsHomeCard } from './Sms';
 
 export function Home({
@@ -43,6 +43,18 @@ export function Home({
   const budgets = useBudgets();
   const money = (r: number) => formatMoney(r, unit, lang);
   const u = unitLabel(unit, lang);
+  const { dir } = useSettings();
+  const strip = useRef<HTMLDivElement>(null);
+  // Show the first account card when the list of accounts changes (the browser would keep the last snapped card).
+  useEffect(() => {
+    strip.current?.scrollTo({ left: 0 });
+  }, [wallets.length]);
+  /** Account cards: one screen-width of cards forward (1, towards the reading direction's end) or back (−1). */
+  const slide = (step: 1 | -1) => {
+    const el = strip.current;
+    if (!el) return;
+    el.scrollBy({ left: step * el.clientWidth * 0.9 * (dir === 'rtl' ? -1 : 1), behavior: 'smooth' });
+  };
 
   const totals = useMemo(() => accountTotals(entries), [entries]);
   const balances = useMemo(() => walletBalances(wallets, totals), [wallets, totals]);
@@ -100,25 +112,16 @@ export function Home({
         </div>
       </section>
 
-      <SmsHomeCard onOpen={onSms} />
-
-      <DueHomeCard onSeeAll={onDue} onOpenEntry={onOpen} />
-
-      {over.length > 0 && (
-        <button type="button" className="card budget-alert" onClick={onBudgets}>
-          <h2 className="is-out">{t('bud.overTitle')}</h2>
-          {over.map((b) => (
-            <BudgetBar key={b.budget.id} s={b} name={b.budget.id === 'total' ? t('bud.totalName') : catName(look.cats.get(b.budget.id.slice(2)), lang)} icon={look.cats.get(b.budget.id.slice(2))?.icon} />
-          ))}
-        </button>
-      )}
-
-      <section>
+      <section className="home-wallets">
         <div className="section-head">
           <h2>{t('home.wallets')}</h2>
-          <button type="button" className="link-btn" onClick={onWallets}>{t('home.seeAll')}</button>
+          <span className="carousel-nav">
+            <button type="button" className="icon-btn is-quiet" onClick={() => slide(-1)} aria-label={t('home.prev')} title={t('home.prev')}>{dir === 'rtl' ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}</button>
+            <button type="button" className="icon-btn is-quiet" onClick={() => slide(1)} aria-label={t('home.next')} title={t('home.next')}>{dir === 'rtl' ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}</button>
+            <button type="button" className="link-btn" onClick={onWallets}>{t('home.seeAll')}</button>
+          </span>
         </div>
-        <div className="wallet-strip">
+        <div className="wallet-strip" ref={strip}>
           {wallets.map((w) => {
             const v = w.type === 'digital' ? digital.find((d) => d.w.id === w.id)!.v.rials : balances.get(w.id) ?? 0;
             return (
@@ -135,6 +138,22 @@ export function Home({
           </button>
         </div>
       </section>
+
+      <TodayDueCard onOpenEntry={onOpen} />
+
+      <SmsHomeCard onOpen={onSms} />
+
+      <DueHomeCard onSeeAll={onDue} onOpenEntry={onOpen} />
+
+      {over.length > 0 && (
+        <button type="button" className="card budget-alert" onClick={onBudgets}>
+          <h2 className="is-out">{t('bud.overTitle')}</h2>
+          {over.map((b) => (
+            <BudgetBar key={b.budget.id} s={b} name={b.budget.id === 'total' ? t('bud.totalName') : catName(look.cats.get(b.budget.id.slice(2)), lang)} icon={look.cats.get(b.budget.id.slice(2))?.icon} />
+          ))}
+        </button>
+      )}
+
 
       {people.length > 0 && (
         <button type="button" className="card people-sum" onClick={onPeople}>
