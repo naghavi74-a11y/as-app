@@ -6,12 +6,14 @@ Working name: A&S. Mascot (placeholder): Coin (سکه), a smiling gold coin.
 ## How we build it (agreed Dec 2026)
 Vibe coding, part by part. Each part loops: Claude asks what it needs → builds → automatic checks → short test list → Ali tests on laptop and phone → feedback → fixes → repeat until Ali approves.
 
+Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
+
 | Part | Scope | Status |
 |---|---|---|
 | 0 Skeleton and look | RTL Persian, Vazirmatn, nav, Coin mascot, settings | Done |
-| 1 Record money | Wallets, transactions, categories, digital wallets; 1b: card detection, time, combined transactions, double-entry people ledgers; bank logos from Ali | Built; Ali testing |
-| 2 Where it went | Reports, charts, budgets; 0.5.0: reports centre (16 reports, analysis, PDF/Excel/CSV/picture export), projects/events/members | Built 2026-12-11, waiting for Ali's test |
-| 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Built 2026-12-14 (0.6.0), waiting for Ali's test |
+| 1 Record money | Wallets, transactions, categories, digital wallets; 1b: card detection, time, combined transactions, double-entry people ledgers; bank logos from Ali | Done (fixes in 0.6.2) |
+| 2 Where it went | Reports, charts, budgets; 0.5.0: reports centre (16 reports, analysis, PDF/Excel/CSV/picture export), projects/events/members | Done |
+| 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Done (0.6.0, fixes in 0.6.2) |
 | 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Next |
 | 5 Safe and tidy | PIN/fingerprint, hide amounts, backup, Excel/PDF, onboarding | |
 | 6 Account and sync | Mobile OTP login, server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs | |
