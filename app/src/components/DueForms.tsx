@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Landmark, ShoppingBag, Trash2, X } from 'lucide-react';
 import { BANKS, defaultBankName } from '../data/banks';
 import { db, newId, type Cheque, type Plan, type PlanRow, type Recurring, type Repeat } from '../lib/db';
-import { addRepeat, buildSchedule, rowAmount, runAuto, openPlan, validSayad } from '../lib/due';
+import { addRepeat, buildSchedule, firstFromNext, rowAmount, runAuto, openPlan, validSayad } from '../lib/due';
 import { instalmentLabel } from '../lib/due-text';
 import { isoToJalali, todayISO } from '../lib/jalali';
 import { digitsOnly, formatNumber, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
@@ -14,7 +14,6 @@ import { formatMoney, unitLabel } from '../lib/format';
 import { useSettings } from '../lib/settings';
 import { categoryPath, savePerson, useCategories, usePeople, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField, WalletChips } from './Inputs';
-import { TagFields } from './TagFields';
 import { Segmented, Sheet, useToast } from './ui';
 
 // =====================================================================================
@@ -245,7 +244,6 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
       {state.edit && (
         <label className="check-row"><input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> <span>{t('due.paused')}</span></label>
       )}
-      <TagFields value={tags} onChange={setTags} date={next} />
       <label className="field">
         <span className="field-label">{t('due.recName')} <small>({t('optional')})</small></span>
         <input className="input" value={note} placeholder={t('due.recNamePh')} onChange={(e) => setNote(e.target.value)} />
@@ -288,7 +286,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const [down, setDown] = useState(0);
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [start, setStart] = useState<'new' | 'old'>('new');
-  const [startDate, setStartDate] = useState(todayISO());
   const [paidBefore, setPaidBefore] = useState(0);
   const [walletId, setWalletId] = useState('');
   const [downWalletId, setDownWalletId] = useState('');
@@ -327,14 +324,13 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
     setDown(0);
     setCategoryId(undefined);
     setStart('new');
-    setStartDate(today);
     setPaidBefore(0);
     setWalletId(money.find((w) => w.type === 'bank')?.id ?? money[0]?.id ?? 'cash');
     setDownWalletId(money[0]?.id ?? 'cash');
     setCount(12);
     setFirst(addRepeat(today, { unit: 'month', n: 1 }));
     setHow('rate');
-    setRate('');
+    setRate('23'); // Shahab: loans are worked out at 23% a year by default
     setInst(0);
     setAuto(false);
     setRemind(3);
@@ -345,24 +341,23 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
 
   const financed = kind === 'purchase' ? Math.max(0, principal - down) : principal;
   const rateNum = parseDecimal(rate);
+  // New: the picked date is the first instalment. From before: the picked date is the NEXT instalment, and the
+  // first one is worked out from how many were already paid (Shahab, 0.8.4).
+  const k = start === 'old' ? Math.min(paidBefore, Math.max(0, count - 1)) : 0;
+  const firstDue = first ? firstFromNext(first, k) : '';
   const rows: PlanRow[] = useMemo(() => {
-    if (edit || !financed || !count || !first) return [];
+    if (edit || !financed || !count || !firstDue) return [];
     return buildSchedule({
       principal: toRials(financed, unit),
       count,
-      first,
+      first: firstDue,
       rate: how === 'rate' && rateNum > 0 ? rateNum : undefined,
       amount: how === 'amount' && inst ? toRials(inst, unit) : undefined,
     });
-  }, [edit, financed, count, first, how, rateNum, inst, unit]);
+  }, [edit, financed, count, firstDue, how, rateNum, inst, unit]);
   const totalPay = rows.reduce((s, r) => s + rowAmount(r), 0);
   const totalInterest = rows.reduce((s, r) => s + r.interest, 0);
 
-  // When the plan started before today, suggest how many instalments were already paid.
-  useEffect(() => {
-    if (start === 'old' && rows.length && !edit) setPaidBefore(rows.filter((r) => r.due < todayISO()).length);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [start, first, count]);
 
   const submit = async () => {
     if (edit) {
@@ -381,7 +376,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
     if (how === 'amount' && inst && toRials(inst, unit) * count < toRials(financed, unit)) return setError(t('due.instTooSmall'));
     if (!rows.length) return setError(t('due.needCount'));
     const id = newId();
-    const k = start === 'old' ? Math.min(paidBefore, rows.length) : 0;
     const plan: Plan = {
       id,
       kind,
@@ -403,7 +397,8 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       createdAt: Date.now(),
     };
     await db.plans.put(plan);
-    await openPlan(plan, { start, date: start === 'old' ? todayISO() : startDate, downWalletId, label: start === 'old' ? t('due.openingLabel') : kind === 'loan' ? t('due.loanReceived') : t('due.downPaid'), feeLabel: t('due.loanFee') });
+    // Just received / bought: the money moved today. From before: nothing is recorded (openPlan).
+    await openPlan(plan, { start, date: todayISO(), downWalletId, label: start === 'old' ? t('due.openingLabel') : kind === 'loan' ? t('due.loanReceived') : t('due.downPaid'), feeLabel: t('due.loanFee') });
     const person = people.find((p) => p.id === personId);
     if (person && person.role === 'other') await savePerson({ ...person, role: 'lender' });
     const made = await runAuto((n, of) => instalmentLabel(n, of, t, lang));
@@ -479,7 +474,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
             />
             <p className="hint">{start === 'new' ? (kind === 'loan' ? t('due.startNewLoanHint') : t('due.startNewBuyHint')) : t('due.startOldHint')}</p>
           </div>
-          {start === 'new' && <DueDateField value={startDate} onChange={setStartDate} label={kind === 'loan' ? t('due.receivedOn') : t('due.boughtOn')} />}
           {start === 'new' && kind === 'purchase' && down > 0 && (
             <div className="field">
               <span className="field-label">{t('due.downFrom')}</span>
@@ -509,7 +503,8 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
               </label>
             ) : <span />}
           </div>
-          <DueDateField value={first} onChange={setFirst} label={t('due.firstInst')} />
+          <DueDateField value={first} onChange={setFirst} label={start === 'old' ? t('due.nextInst') : t('due.firstInst')} />
+          {start === 'old' && firstDue && count > 0 && <p className="hint">{t('due.startedOn').replace('{d}', formatJalali(firstDue, lang)).replace('{n}', formatNumber(count - k, lang))}</p>}
           <div className="field">
             <span className="field-label">{t('due.how')}</span>
             <Segmented<How> label={t('due.how')} value={how} onChange={setHow} options={[{ value: 'rate', label: t('due.howRate') }, { value: 'amount', label: t('due.howAmount') }]} />
@@ -548,7 +543,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
 
       <AutoField value={auto} onChange={setAuto} />
       <RemindField value={remind} onChange={setRemind} />
-      <TagFields value={tags} onChange={setTags} date={first || todayISO()} />
       <label className="field">
         <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
         <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -736,7 +730,6 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
       </div>
       <DueDateField value={issued} onChange={setIssued} label={t('due.issued')} clearable />
       <RemindField value={remind} onChange={setRemind} />
-      <TagFields value={tags} onChange={setTags} date={due} />
       <label className="field">
         <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
         <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />

@@ -35,6 +35,12 @@ export const SMS_FA = {
   'sms.autoPrompt': 'خواندن خودکار پیامک‌های بانک را روشن کن',
   'sms.import30': 'ثبت پیامک‌های بانکی ۳۰ روز گذشته',
   'sms.imported': '{n} تراکنش تازه ثبت شد',
+  'sms.restrictedTitle': 'اندروید دسترسی پیامک را بسته است. یک بار این کارها را بکن:',
+  'sms.restricted1': '«باز کردن تنظیمات برنامه» را بزن (صفحه اطلاعات برنامه A&S باز می‌شود).',
+  'sms.restricted2': 'بالای صفحه روی ⋮ (سه نقطه) بزن و «اجازه دادن به تنظیمات محدود» را انتخاب کن و تأیید کن.',
+  'sms.restricted3': 'در همان صفحه «مجوزها» ← «پیامک» ← «مجاز» را بزن.',
+  'sms.restricted4': 'به A&S برگرد و «روشن کردن» را دوباره بزن.',
+  'sms.openSettings': 'باز کردن تنظیمات برنامه',
 } as const;
 
 export const SMS_EN: Record<keyof typeof SMS_FA, string> = {
@@ -73,4 +79,10 @@ export const SMS_EN: Record<keyof typeof SMS_FA, string> = {
   'sms.autoPrompt': 'Turn on automatic reading of bank SMS',
   'sms.import30': 'Record the bank SMS of the last 30 days',
   'sms.imported': '{n} new transactions recorded',
+  'sms.restrictedTitle': 'Android has blocked SMS access. Do this once:',
+  'sms.restricted1': 'Tap "Open app settings" (A&S\'s App info page opens).',
+  'sms.restricted2': 'Tap ⋮ (three dots) at the top, choose "Allow restricted settings" and confirm.',
+  'sms.restricted3': 'On the same page tap Permissions → SMS → Allow.',
+  'sms.restricted4': 'Come back to A&S and tap "Turn on" again.',
+  'sms.openSettings': 'Open app settings',
 };

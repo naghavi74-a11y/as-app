@@ -30,6 +30,21 @@ export function addRepeat(iso: string, r: Repeat): string {
   return jalaliToISO(y, m, Math.min(day, jalaliMonthLength(y, m)));
 }
 
+/**
+ * 0.8.4 (Shahab): an existing loan is entered by its NEXT instalment date and how many were already paid; the first
+ * instalment was `paid` Jalali months before it (same day of the month, clamped to the month's length).
+ */
+export function firstFromNext(next: string, paid: number): string {
+  if (paid <= 0) return next;
+  let [y, m, d] = isoToJalali(next);
+  m -= paid;
+  while (m < 1) {
+    m += 12;
+    y--;
+  }
+  return jalaliToISO(y, m, Math.min(d, jalaliMonthLength(y, m)));
+}
+
 /** Dates of a recurring item from its next date up to `to` (at most `max`). */
 export function occurrences(r: Pick<Recurring, 'next' | 'repeat' | 'until'>, to: string, max = 400): string[] {
   const out: string[] = [];
@@ -186,7 +201,8 @@ export function doneToday(d: { recurring: Recurring[]; plans: Plan[]; cheques: C
   const recs = new Map(d.recurring.map((r) => [r.id, r]));
   for (const e of d.entries) {
     const s = e.src;
-    if (!s || s.due !== today) continue;
+    // Due today, or paid today (e.g. an overdue or early instalment paid from the Home card): shown with a tick.
+    if (!s || (s.due !== today && e.date !== today)) continue;
     if (s.kind === 'plan' && s.n && plans.has(s.id)) {
       const p = plans.get(s.id)!;
       out.push({ key: `plan:${p.id}:${s.n}`, type: 'plan', id: p.id, n: s.n, date: today, amount: entryAmount(e), tone: 'out', remind: p.remind, auto: p.auto, days: 0, done: true, entryId: e.id });

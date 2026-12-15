@@ -6,7 +6,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { dataOwner, sameAccount, setDataOwner } from '../lib/account';
-import { disconnectDrive, googleAvailable, signInGoogle } from '../lib/google-drive';
+import { disconnectDrive, googleAvailable, googleError, signInGoogle } from '../lib/google-drive';
 import { useSettings } from '../lib/settings';
 import { Sheet, useToast } from './ui';
 
@@ -21,7 +21,11 @@ export function useGoogleSignIn(onDone?: (email: string) => void): { signIn: () 
     setBusy(true);
     const email = await signInGoogle();
     setBusy(false);
-    if (email === null) return toast(t('acc.failed'));
+    if (email === null) {
+      const why = googleError();
+      if (why !== 'cancelled') toast(t(why === 'setup' ? 'acc.notSetUp' : 'acc.failed'));
+      return;
+    }
     const owner = dataOwner();
     if (owner && email && !sameAccount(owner, email)) return setOther({ owner, email });
     if (email && !owner) setDataOwner(email);
