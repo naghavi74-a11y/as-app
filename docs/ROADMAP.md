@@ -110,6 +110,13 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Home (Shahab, 0.7.0): account cards in one horizontal swipeable row; "Today's instalments and cheques" card
   directly under them.
 
+## Loans and instalments rules (0.8.2, 2026-12-15, Shahab)
+- Loan received = income (green), raises the account. Not a receivable/debt in People; the principal is never an
+  expense when received.
+- Instalment paid = expense (red), lowers the account. Never income or a receivable.
+- Fees, commission, down payments = expenses when paid.
+- The repayment schedule stays separate from people's balances. Home shows one "Due dates & instalments" card.
+
 ## Part 5 "Safe and tidy" decisions (0.8.0, 2026-12-15, Shahab)
 - Lock: 6-digit PIN, fingerprint/face allowed. Locked at start and after 2 minutes in the background. Forgotten
   PIN = erase this device's data and restore a backup (no recovery). PIN stored only as a salted hash.

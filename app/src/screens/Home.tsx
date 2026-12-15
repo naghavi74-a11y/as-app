@@ -11,7 +11,7 @@ import { HIDDEN, useSettings } from '../lib/settings';
 import { budgetStatus } from '../lib/reports';
 import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName, useTags } from '../lib/store';
 import { BudgetBar } from './Budgets';
-import { DueHomeCard, TodayDueCard } from './Due';
+import { HomeDueCard } from './Due';
 import { SmsHomeCard } from './Sms';
 
 export function Home({
@@ -144,11 +144,9 @@ export function Home({
         </div>
       </section>
 
-      <TodayDueCard onOpenEntry={onOpen} />
+      <HomeDueCard onSeeAll={onDue} onOpenEntry={onOpen} />
 
       <SmsHomeCard onOpen={onSms} />
-
-      <DueHomeCard onSeeAll={onDue} onOpenEntry={onOpen} />
 
       {over.length > 0 && (
         <button type="button" className="card budget-alert" onClick={onBudgets}>

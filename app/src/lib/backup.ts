@@ -15,7 +15,7 @@ import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { dataOwner } from './account';
-import { db } from './db';
+import { db, LOAN_IN_CATEGORY, planEntryV9, type Category, type Entry, type Plan } from './db';
 
 export const BACKUP_FORMAT = 1;
 const ITER = 120_000;
@@ -93,10 +93,33 @@ export function open(text: string, password: string): { tables: Record<string, u
     const key = deriveKey(password, unb64(env.kdf.salt), env.kdf.iter);
     const plain = gcm(key, unb64(env.iv)).decrypt(unb64(env.data));
     const { tables, account } = JSON.parse(strFromU8(gunzipSync(plain)));
-    return { tables, env, account: typeof account === 'string' ? account : undefined };
+    return { tables: upgradeTables(tables, env.schema), env, account: typeof account === 'string' ? account : undefined };
   } catch {
     return { error: 'wrongPassword' };
   }
+}
+
+/** Brings a backup from an older database version up to today's rules (like the Dexie upgrades do). */
+export function upgradeTables(tables: Record<string, unknown[]>, schema: number): Record<string, unknown[]> {
+  if (schema < 9) {
+    // v9 (0.8.2): loan received = income, instalments / fees = expenses (db.ts planEntryV9).
+    const plans = new Map(((tables.plans ?? []) as Plan[]).map((p) => [p.id, p]));
+    const entries: unknown[] = [];
+    for (const e of (tables.entries ?? []) as Entry[]) {
+      const plan = e.src?.kind === 'plan' ? plans.get(e.src.id) : undefined;
+      const next = plan ? planEntryV9(e, plan) : e;
+      if (next) entries.push(next);
+    }
+    const cats = [...((tables.categories ?? []) as Category[])];
+    if (cats.length && !cats.some((c) => c.id === LOAN_IN_CATEGORY.id)) {
+      const other = cats.find((c) => c.id === 'income.other');
+      const order = other ? other.order : cats.filter((c) => c.kind === 'income' && !c.parentId).length;
+      if (other) other.order = order + 1;
+      cats.push({ ...LOAN_IN_CATEGORY, order });
+    }
+    tables = { ...tables, entries, categories: cats };
+  }
+  return tables;
 }
 
 /** Replaces everything in the database with a backup's tables (in one transaction: all or nothing). */

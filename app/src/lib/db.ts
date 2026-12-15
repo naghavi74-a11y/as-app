@@ -279,6 +279,8 @@ export interface Plan {
   down?: number;
   /** Annual rate in % (if the schedule was calculated from it). */
   rate?: number;
+  /** Loans (0.8.2): fees, commission or down payment paid when the loan is received (an expense). */
+  fee?: number;
   /** Category for the interest / markup part. */
   interestCategory: string;
   rows: PlanRow[];
@@ -565,6 +567,35 @@ export class ASDatabase extends Dexie {
           await tx.table('categories').add({ id: 'investing', parentId: null, kind: 'expense', fa: 'سرمایه‌گذاری', en: 'Investment', icon: 'TrendingUp', order, archived: false, builtin: true } satisfies Category);
         }
       });
+    // v9 (0.8.2, Shahab's loan rules): a loan received is income, every instalment / fee / down payment is an expense;
+    // nothing about a plan is a debt in People any more. Plan entries made before are converted (planEntryV9), and
+    // the income category "Loan received" is added. Nothing else changes.
+    this.version(9)
+      .stores({
+        wallets: 'id, type, order',
+        categories: 'id, parentId, kind, order',
+        txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+        entries: 'id, date, kind, *accts, *tags, createdAt',
+        people: 'id, name',
+        budgets: 'id',
+        prices: 'asset',
+        tags: 'id, kind, order',
+        recurring: 'id, next',
+        plans: 'id',
+        cheques: 'id, due, status',
+      })
+      .upgrade(async (tx) => {
+        await addLoanIncomeCategory(tx.table('categories'));
+        const plans = new Map(((await tx.table('plans').toArray()) as Plan[]).map((p) => [p.id, p]));
+        const list = ((await tx.table('entries').toArray()) as Entry[]).filter((e) => e.src?.kind === 'plan');
+        for (const e of list) {
+          const plan = plans.get(e.src!.id);
+          if (!plan) continue;
+          const next = planEntryV9(e, plan);
+          if (next === null) await tx.table('entries').delete(e.id);
+          else if (next !== e) await tx.table('entries').put(next);
+        }
+      });
     this.on('populate', (tx) => {
       tx.table('wallets').add({
         id: 'cash',
@@ -579,6 +610,53 @@ export class ASDatabase extends Dexie {
       tx.table('categories').bulkAdd(seedCategories());
     });
   }
+}
+
+/** Income category for a loan received (0.8.2). */
+export const LOAN_IN_CATEGORY: Category = { id: 'loan_in', parentId: null, kind: 'income', fa: 'دریافت وام', en: 'Loan received', icon: 'Landmark', order: 0, archived: false, builtin: true };
+
+async function addLoanIncomeCategory(table: Table<Category, string>) {
+  if (await table.get(LOAN_IN_CATEGORY.id)) return;
+  const tops = (await table.toArray()).filter((c) => c.kind === 'income' && !c.parentId);
+  const other = tops.find((c) => c.id === 'income.other');
+  const order = other ? other.order : tops.length;
+  if (other) await table.update('income.other', { order: order + 1 });
+  await table.add({ ...LOAN_IN_CATEGORY, order });
+}
+
+/**
+ * v9: one entry of an instalment plan, under the 0.8.2 rules. Returns the new entry, the same entry when nothing
+ * changes, or null when it must go (an opening debt that moved no money).
+ */
+export function planEntryV9(e: Entry, plan: Plan): Entry | null {
+  const m = e.meta;
+  const instCat = plan.kind === 'purchase' ? plan.categoryId ?? 'loans.bnpl' : 'loans.bank';
+  const make = (kind: 'income' | 'expense', amount: number, walletId: string, categoryId: string, fee?: number): Entry => {
+    const meta = { form: 'simple' as const, amount, walletId, categoryId, ...(fee ? { fee } : {}) };
+    const lines = simpleLines(kind, meta);
+    return { ...e, kind, meta, lines, accts: acctsOf(lines), updatedAt: Date.now() };
+  };
+  const walletLeg = (legs: Leg[]) => legs.find((l) => l.side === 'from' && l.type === 'wallet');
+  if (e.src?.act === 'start') {
+    if (m.form === 'person') {
+      if (plan.kind === 'loan' && m.counter.startsWith('w:')) return make('income', m.amount, m.counter.slice(2), 'loan_in', m.fee);
+      return null; // opening debt or a purchase on credit: no money moved
+    }
+    if (m.form === 'combined') {
+      const w = walletLeg(m.legs);
+      if (!w) return null;
+      return { ...make('expense', w.amount, w.ref, plan.categoryId ?? 'loans.bnpl', w.fee), src: { ...e.src, act: 'down' } };
+    }
+    return e;
+  }
+  if (e.src?.n) {
+    if (m.form === 'person' && m.counter.startsWith('w:')) return make('expense', m.amount, m.counter.slice(2), instCat, m.fee);
+    if (m.form === 'combined') {
+      const w = walletLeg(m.legs);
+      if (w) return make('expense', w.amount, w.ref, instCat, w.fee);
+    }
+  }
+  return e;
 }
 
 function legacyToEntry(t: LegacyTx): Entry {

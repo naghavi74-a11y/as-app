@@ -2,6 +2,22 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-15 · Shahab · 0.8.2 — Due dates & instalments: one Home card, today's instalments, new loan rules
+- **One Home card "Due dates & instalments"** (right under the account cards) replaces the two cards that showed the
+  same things: **Today** (everything due today, including items already recorded, marked "recorded"), **Overdue**,
+  **Coming up**. No item appears twice.
+- **Bug fixed — today's instalments were missing:** an instalment set to "record by itself" was recorded when the app
+  opened on its due day and then vanished from "today". Now it stays, marked recorded (`doneToday()` in `due.ts`).
+  Dates are compared as local calendar days (`todayISO()`), and the list moves on after midnight.
+- **New loan rules (Shahab):** a loan received is **income** (green, new income category "Loan received" `loan_in`)
+  and raises the account; every **instalment is an expense** (red, "Bank loan installment", or the purchase's
+  category); **fees / commission / down payment are expenses** (new optional loan field "Fees, commission or down
+  payment"). Loans are no longer debts in People; what's left lives only in the plan's schedule. Instalment
+  purchases follow the same rule (down payment and each instalment are expenses).
+- **Database v9:** converts plan entries made before (loan receipt → income, instalments → one expense each, opening
+  debts and purchase-on-credit entries removed since no money moved) and adds the "Loan received" category. Old
+  backups are converted the same way when restored (`backup.ts upgradeTables`). Test: `npx tsx tests/loans-v9.test.mts`.
+
 ## 2026-12-15 · Shahab · 0.8.1 — UI/UX changes: Google sign-in, automatic-only SMS, cleaner settings
 - **First launch:** a welcome screen offers **Sign in with Google**, explains it is needed for account-based backup
   (encrypted copy in the user's own Google Drive), and has **Not now**. It never blocks the app; it says sign-in is

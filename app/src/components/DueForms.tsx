@@ -391,6 +391,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       principal: toRials(financed, unit),
       price: kind === 'purchase' ? toRials(principal, unit) : undefined,
       down: kind === 'purchase' && down ? toRials(down, unit) : undefined,
+      fee: kind === 'loan' && start === 'new' && down ? toRials(down, unit) : undefined,
       categoryId: kind === 'purchase' ? categoryId : undefined,
       rate: how === 'rate' && rateNum > 0 ? rateNum : undefined,
       interestCategory: 'loans.interest',
@@ -402,7 +403,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       createdAt: Date.now(),
     };
     await db.plans.put(plan);
-    await openPlan(plan, { start, date: start === 'old' ? todayISO() : startDate, downWalletId, label: start === 'old' ? t('due.openingLabel') : kind === 'loan' ? t('due.loanReceived') : t('due.bought') });
+    await openPlan(plan, { start, date: start === 'old' ? todayISO() : startDate, downWalletId, label: start === 'old' ? t('due.openingLabel') : kind === 'loan' ? t('due.loanReceived') : t('due.downPaid'), feeLabel: t('due.loanFee') });
     const person = people.find((p) => p.id === personId);
     if (person && person.role === 'other') await savePerson({ ...person, role: 'lender' });
     const made = await runAuto((n, of) => instalmentLabel(n, of, t, lang));
@@ -446,9 +447,15 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
             <PersonField people={people} value={personId} onChange={(id) => { setPersonId(id); setError(''); }} />
           </div>
 
-          <AmountInput value={principal} onChange={setPrincipal} tone="expense" label={kind === 'loan' ? t('due.loanAmount') : t('due.price')} big={false} />
+          <AmountInput value={principal} onChange={setPrincipal} tone={kind === 'loan' ? 'income' : 'expense'} label={kind === 'loan' ? t('due.loanAmount') : t('due.price')} big={false} />
           <p className="hint">{kind === 'loan' ? t('due.loanAmountHint') : t('due.priceHint')}</p>
 
+          {kind === 'loan' && start === 'new' && (
+            <div className="field">
+              <span className="field-label">{t('due.loanFee')} <small>({t('optional')})</small></span>
+              <AmountInput value={down} onChange={setDown} tone="expense" label={t('due.loanFee')} big={false} />
+            </div>
+          )}
           {kind === 'purchase' && (
             <>
               <div className="field">

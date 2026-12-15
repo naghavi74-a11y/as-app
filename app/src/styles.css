@@ -823,3 +823,6 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .onboard-card { display: grid; gap: 12px; text-align: start; width: 100%; }
 .onboard-card h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 18px; }
 .onboard-card p { margin: 0; line-height: 1.8; }
+.due-sub { margin: 12px 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.due-sub.is-out { color: var(--red); }
+.tx-row.is-done .tx-main b, .tx-row.is-done .tx-amount { opacity: 0.6; }
