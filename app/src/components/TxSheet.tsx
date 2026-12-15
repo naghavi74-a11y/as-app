@@ -117,6 +117,10 @@ export function TxSheet({
     else setCategoryId(undefined);
   };
 
+  // Bank fees belong to money going out; income has none (an old income that had one still shows it, to remove).
+  const feeShown = kind !== 'income' || (state.edit?.meta.form === 'simple' && !!state.edit.meta.fee);
+  const feeUsed = feeShown && feeOn;
+
   const submit = async () => {
     if (!amount) return setError(t('tx.needAmount'));
     if (kind !== 'transfer' && !categoryId) return setError(t('tx.needCategory'));
@@ -124,7 +128,7 @@ export function TxSheet({
       if (money.length < 2) return setError(t('tx.needTwoWallets'));
       if (!toWalletId || toWalletId === walletId) return setError(t('tx.sameWallet'));
     }
-    if (feeOn && !fee) return setError(t('fee.need'));
+    if (feeUsed && !fee) return setError(t('fee.need'));
     const { date, time } = when.commit();
     // "Repeat this": the entry is the first time; the repeating item starts from the next date.
     let src: Entry['src'];
@@ -151,7 +155,7 @@ export function TxSheet({
         walletId,
         toWalletId: kind === 'transfer' ? toWalletId : undefined,
         categoryId: kind === 'transfer' ? undefined : categoryId,
-        fee: feeOn && fee ? toRials(fee, unit) : undefined,
+        fee: feeUsed && fee ? toRials(fee, unit) : undefined,
       },
     });
     const last = loadLast();
@@ -233,7 +237,7 @@ export function TxSheet({
         </>
       )}
 
-      <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} />
+      {feeShown && <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} />}
 
       {!state.edit && (
         <div className="repeat-box">

@@ -2,6 +2,32 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-15 · Shahab · 0.6.2 — Bank list fixes, a fee per source in combined transactions, exact last instalment
+- **Banks merged into Sepah** (Ansar, Ghavamin, Hekmat, Kosar, Mehr Eghtesad) are gone from the bank list; their
+  cards are recognised as **Sepah**. **Ayandeh** is gone; its cards (636214) are recognised as **Melli**, and Abank
+  is now offered with Melli cards. Existing accounts and received cheques move to the new bank by themselves; an
+  account that kept its automatic name ("بانک انصار") is renamed ("بانک سپه"), a name the user typed is kept.
+- **Blu** now also detects 62198618 (and 62198619); **Wepod (ویپاد)** 50222915 as before. Saman accounts whose card
+  starts 62198618 become Blu.
+- **Bankino logo** added (`public/banks/bankino.svg`, from the MIT `@persianlabs/icons` package). Logos for Wepod,
+  Tobank, Omid Bank, Abank, Banket and Baran were not found in any source reachable from here: they keep the coloured
+  badge until someone supplies the official files. Logo files of the removed banks are deleted.
+- Add account: the Digital wallet line now says only "رمزارز" / "Crypto".
+- **Combined transaction:** every source *account* row has its own "Bank fee" box (the single fee at the bottom is
+  gone). Headings are now "مبدأها" / "مقصدها" (no "از" / "به"). Older combined entries keep working; when edited,
+  their one fee moves under the account that paid it.
+- **Income has no bank fee** in the expense/income form (an old income that had a fee still shows it, so it can be
+  removed).
+- New expense category **"سرمایه‌گذاری" / "Investment"** (id `investing`), added to existing data too.
+- Transaction lists (Home "Recent", Transactions, reports) no longer show the currency unit under each amount.
+- Cheques: the filter chips (All / Cheques I wrote / Cheques I received / **Pending**) now select one at a time;
+  "Pending only" is renamed "Pending" ("در انتظار").
+- **Instalments:** the last instalment is never rounded; it takes what is left down to the last rial, so the
+  instalments add up exactly to the loan. Without a rate or an amount there is no longer a made-up markup.
+- **Data (Dexie v8, upgrade tested on 0.6.1 data):** `Leg.fee` (rials) on combined-entry source accounts;
+  `meta.fee`/`feeWalletId` stay only for older entries. `MERGED_BANKS` in `data/banks.ts` maps old bank codes and
+  `bankByCode()` still reads them. New test: `npx tsx tests/banks.test.mts`.
+
 ## 2026-12-14 · Ali · 0.6.1 — Phone test version on GitHub Pages
 - Every push to `main` now builds the app and publishes it at **https://naghavi74-a11y.github.io/as-app/**
   (workflow `.github/workflows/pages.yml`). Open it in Safari/Chrome on any phone, from anywhere — no laptop or

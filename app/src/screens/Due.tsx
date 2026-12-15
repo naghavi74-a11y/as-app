@@ -744,11 +744,12 @@ function PlanList({ list, entries, look, act }: { list: Plan[]; entries: Entry[]
 
 function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Entry[]; look: DueLook; act: Act }) {
   const { t, lang, unit } = useSettings();
-  const [dir, setDir] = useState<'all' | Cheque['dir']>('all');
-  const [onlyOpen, setOnlyOpen] = useState(true);
+  // One filter at a time: all, written by me, received by me, or pending (waiting) only.
+  const [filter, setFilter] = useState<'all' | Cheque['dir'] | 'waiting'>('waiting');
+  const onlyOpen = filter === 'waiting';
   const shown = list
     .map((c) => ({ c, s: chequeStatus(c, entries) }))
-    .filter(({ c, s }) => (dir === 'all' || c.dir === dir) && (!onlyOpen || s === 'waiting'))
+    .filter(({ c, s }) => (filter === 'all' || filter === 'waiting' || c.dir === filter) && (!onlyOpen || s === 'waiting'))
     .sort((a, b) => (onlyOpen ? a.c.due.localeCompare(b.c.due) : b.c.due.localeCompare(a.c.due)));
   const waiting = (d: Cheque['dir']) => list.filter((c) => c.dir === d && chequeStatus(c, entries) === 'waiting').reduce((s, c) => s + c.amount, 0);
   return (
@@ -760,10 +761,11 @@ function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Ent
         </div>
       </section>
       <div className="chips">
-        {(['all', 'out', 'in'] as const).map((d) => (
-          <button key={d} type="button" className={'chip is-select' + (dir === d ? ' is-on' : '')} onClick={() => setDir(d)}>{t(d === 'all' ? 'rp.all' : d === 'out' ? 'due.chqOut' : 'due.chqIn')}</button>
+        {(['all', 'out', 'in', 'waiting'] as const).map((d) => (
+          <button key={d} type="button" className={'chip is-select' + (filter === d ? ' is-on' : '')} aria-pressed={filter === d} onClick={() => setFilter(d)}>
+            {t(d === 'all' ? 'rp.all' : d === 'out' ? 'due.chqOut' : d === 'in' ? 'due.chqIn' : 'due.onlyWaiting')}
+          </button>
         ))}
-        <button type="button" className={'chip is-select' + (onlyOpen ? ' is-on' : '')} onClick={() => setOnlyOpen(!onlyOpen)}>{t('due.onlyWaiting')}</button>
       </div>
       {shown.length ? (
         <ul className="card tx-list">

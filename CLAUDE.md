@@ -89,4 +89,6 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   run after touching `lib/report/` or `ledger.ts`. `npx tsx tests/catalog.test.mts` — crypto catalog.
 - `npx tsx tests/due.test.mts` — repeats, schedules, auto-run, instalments, cheques, opening balances, .ics, the
   three due reports (uses `fake-indexeddb`); run after touching `lib/due.ts`, `ledger.ts` or the db schema.
+- `npx tsx tests/banks.test.mts` — card prefixes, merged banks, the v8 upgrade, per-source fees; run after touching
+  `data/banks.ts`, the db schema or combined-entry fees.
 - Never ask for or store seed phrases / private keys; `recognize()` refuses them — keep it that way.

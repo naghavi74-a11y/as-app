@@ -1,6 +1,6 @@
 import { ArrowLeftRight, Layers, UserRound } from 'lucide-react';
 import type { Category, Entry, Person, Tag, Wallet } from '../lib/db';
-import { formatMoney, unitLabel } from '../lib/format';
+import { formatMoney } from '../lib/format';
 import { entryAmount, entryFee, walletNet } from '../lib/ledger';
 import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
@@ -80,11 +80,7 @@ export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry;
         </span>
         <span className={'tx-amount is-' + tone}>
           <span className="num">{sign}{formatMoney(amount, unit, lang)}</span>
-          {fee ? (
-            <small className="is-out">{t('tx.fee')} <span className="num">−{formatMoney(fee, unit, lang)}</span></small>
-          ) : (
-            <small>{unitLabel(unit, lang)}</small>
-          )}
+          {fee > 0 && <small className="is-out">{t('tx.fee')} <span className="num">−{formatMoney(fee, unit, lang)}</span></small>}
         </span>
       </button>
     </li>
