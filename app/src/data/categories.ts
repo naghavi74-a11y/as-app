@@ -226,6 +226,7 @@ export const INCOME_TREE: CatSeed[] = [
     { id: 'refund.cashback', fa: 'کش‌بک و تخفیف', en: 'Cashback' },
   ]},
   { id: 'prize', fa: 'جایزه', en: 'Prizes', icon: 'Trophy' },
+  { id: 'loan_in', fa: 'دریافت وام', en: 'Loan received', icon: 'Landmark' },
   { id: 'income.other', fa: 'سایر درآمدها', en: 'Other income', icon: 'CircleEllipsis' },
 ];
 

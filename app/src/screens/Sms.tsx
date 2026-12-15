@@ -102,11 +102,10 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
     setBusy(false);
   };
 
-  // An SMS shared to the app (Android share menu) or sent by an iPhone Shortcut: record it at once (only once).
+  // An SMS handed to the app by an automation (e.g. an iPhone Shortcut): record it at once (only once).
   useEffect(() => {
     if (!incoming || handledShare.has(incoming)) return;
     handledShare.add(incoming);
-    setText(incoming);
     run(incoming);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming]);
@@ -160,6 +159,13 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
 
   return (
     <SubScreen title={t('sms.title')} onBack={onBack}>
+      {!android && (
+        <section className="card">
+          <h2><Smartphone size={18} /> {t('sms.fasterTitle')}</h2>
+          <p className="muted small">{t('sms.fasterText')}</p>
+        </section>
+      )}
+
       {android && (
         <section className="card">
           <h2><Radio size={18} /> {t('sms.autoTitle')}</h2>
@@ -194,6 +200,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
         </section>
       )}
 
+      {/* Paste box: kept for now (Shahab, 15 Dec); later only in the iPhone version. Android reads SMS by itself. */}
       <section className="card">
         <label className="field">
           <span className="field-label">{t('sms.pasteLabel')}</span>
@@ -256,12 +263,6 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
         )}
       </section>
 
-      {!android && (
-        <section className="card">
-          <h2><Smartphone size={18} /> {t('sms.fasterTitle')}</h2>
-          <p className="muted small">{t('sms.fasterText')}</p>
-        </section>
-      )}
     </SubScreen>
   );
 }

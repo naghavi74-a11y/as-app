@@ -5,7 +5,7 @@
  * people's debts stay right; a plan instalment counts as paid when its entry exists.
  */
 import {
-  db, OPENING_ACCOUNT, type Cheque, type ChequeStatus, type Entry, type EntrySource, type Leg, type Plan, type PlanRow, type Recurring, type Repeat,
+  db, type Cheque, type ChequeStatus, type Entry, type EntrySource, type Leg, type Plan, type PlanRow, type Recurring, type Repeat,
 } from './db';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliToISO, todayISO } from './jalali';
 import { deleteEntry, saveEntry } from './store';
@@ -145,6 +145,9 @@ export interface DueItem {
   auto?: boolean;
   /** Days until due (negative = overdue). */
   days: number;
+  /** Already recorded (e.g. paid today, or recorded by itself this morning); `entryId` = its entry. */
+  done?: boolean;
+  entryId?: string;
 }
 
 export function dueItems(d: { recurring: Recurring[]; plans: Plan[]; cheques: Cheque[]; entries: Entry[] }, today = todayISO(), horizon = 60): DueItem[] {
@@ -169,6 +172,34 @@ export function dueItems(d: { recurring: Recurring[]; plans: Plan[]; cheques: Ch
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
 }
+
+/**
+ * Items due today that are already recorded (paid by hand or by "record by itself" this morning), so Home can
+ * still show everything due today, marked as done (0.8.2: automatic instalments used to vanish from "today").
+ */
+export function doneToday(d: { recurring: Recurring[]; plans: Plan[]; cheques: Cheque[]; entries: Entry[] }, today = todayISO()): DueItem[] {
+  const out: DueItem[] = [];
+  const plans = new Map(d.plans.map((p) => [p.id, p]));
+  const recs = new Map(d.recurring.map((r) => [r.id, r]));
+  for (const e of d.entries) {
+    const s = e.src;
+    if (!s || s.due !== today) continue;
+    if (s.kind === 'plan' && s.n && plans.has(s.id)) {
+      const p = plans.get(s.id)!;
+      out.push({ key: `plan:${p.id}:${s.n}`, type: 'plan', id: p.id, n: s.n, date: today, amount: entryAmount(e), tone: 'out', remind: p.remind, auto: p.auto, days: 0, done: true, entryId: e.id });
+    } else if (s.kind === 'rec' && recs.has(s.id)) {
+      const r = recs.get(s.id)!;
+      out.push({ key: `rec:${r.id}:${today}`, type: 'rec', id: r.id, date: today, amount: entryAmount(e), tone: r.kind === 'expense' ? 'out' : r.kind === 'income' ? 'in' : 'move', remind: r.remind, auto: r.auto, days: 0, done: true, entryId: e.id });
+    }
+  }
+  for (const c of d.cheques) {
+    if (c.due !== today || chequeStatus(c, d.entries) === 'waiting') continue;
+    const e = chequeEntries(c, d.entries)[0];
+    out.push({ key: `cheque:${c.id}`, type: 'cheque', id: c.id, date: today, amount: c.amount, tone: c.dir === 'out' ? 'out' : 'in', remind: c.remind, days: 0, done: true, entryId: e?.id });
+  }
+  return out;
+}
+const entryAmount = (e: Entry) => (e.meta.form === 'combined' ? e.meta.legs.filter((l) => l.side === 'from').reduce((s, l) => s + l.amount, 0) : e.meta.amount);
 
 /** Items to show on Home and count in the badge: overdue, today, or inside their reminder window. */
 export const needsAttention = (i: DueItem) => i.days <= Math.max(0, i.remind);
@@ -200,64 +231,50 @@ export async function advanceRecurring(r: Recurring, due: string) {
   await db.recurring.update(r.id, { next: addRepeat(due, fresh.repeat) });
 }
 
-/** Pays one instalment: from the account to the lender (principal) and to the interest category. */
+/**
+ * Money rules for loans and instalment purchases (Shahab, 15 Dec, 0.8.2):
+ * - A loan received is INCOME (green, category "Loan received"): the account goes up by the amount received.
+ *   It is not a debt/receivable in People, and the principal is never an expense when it comes in.
+ * - Every instalment paid is an EXPENSE (red): the account goes down by the amount paid.
+ * - Fees, commission and down payments are EXPENSES when they are paid.
+ * - What is still to pay lives only in the plan's own schedule (planStatus), separate from people's balances.
+ * Before 0.8.2 a loan was a debt to the lender (person entries); the v9 database upgrade converts those entries.
+ */
+export const LOAN_INCOME_CATEGORY = 'loan_in';
+/** The expense category of a plan's instalments. */
+export const instalmentCategory = (p: Pick<Plan, 'kind' | 'categoryId'>) => (p.kind === 'purchase' ? p.categoryId ?? 'loans.bnpl' : 'loans.bank');
+
+/** Pays one instalment: an expense from the account. */
 export async function payInstalment(p: Plan, row: PlanRow, o: { amount?: number; date?: string; walletId?: string; time?: string; noteLabel: string }) {
   const already = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && e.src.n === row.n).first();
   if (already) return;
   const amount = o.amount ?? rowAmount(row);
-  const principal = Math.min(amount, row.principal);
-  const interest = amount - principal;
   const walletId = o.walletId ?? p.walletId;
   const src: EntrySource = { kind: 'plan', id: p.id, n: row.n, due: row.due };
-  const note = `${p.name} — ${o.noteLabel}`;
-  if (!interest) {
-    await saveEntry({ kind: 'person', date: o.date ?? row.due, time: o.time, note, tags: p.tags, meta: { form: 'person', op: 'pay', personId: p.personId, amount, counter: 'w:' + walletId }, src });
-    return;
-  }
-  const legs: Leg[] = [
-    { id: 'f', side: 'from', type: 'wallet', ref: walletId, amount },
-    ...(principal ? [{ id: 'p', side: 'to' as const, type: 'person' as const, ref: p.personId, amount: principal }] : []),
-    { id: 'i', side: 'to', type: 'category', ref: p.interestCategory, amount: interest },
-  ];
-  await saveEntry({ kind: 'combined', date: o.date ?? row.due, time: o.time, note, tags: p.tags, meta: { form: 'combined', legs }, src });
+  await saveEntry({ kind: 'expense', date: o.date ?? row.due, time: o.time, note: `${p.name} — ${o.noteLabel}`, tags: p.tags, meta: { form: 'simple', amount, walletId, categoryId: instalmentCategory(p) }, src });
 }
 
 /**
- * The entries that open a plan.
- * Loan, new: the money comes into an account. Loan/purchase from before A&S: only the remaining debt
- * (against "opening balance", nothing else changes). Purchase, new: the expense, paid by the down payment
- * and the seller's credit.
+ * The entries that open a plan (only money that really moves):
+ * - Loan, new: the loan comes into the account as income; its fees / down payment (if any) go out as an expense.
+ * - Purchase, new: the down payment (if any) is an expense of the purchase's category.
+ * - From before A&S: nothing (account balances already include it); the remaining instalments are in the schedule.
  */
-export async function openPlan(p: Plan, o: { start: 'new' | 'old'; date: string; downWalletId?: string; label: string }) {
-  const src: EntrySource = { kind: 'plan', id: p.id, act: 'start' };
+export async function openPlan(p: Plan, o: { start: 'new' | 'old'; date: string; downWalletId?: string; label: string; feeLabel?: string }) {
+  if (o.start === 'old') return;
   const note = `${p.name} — ${o.label}`;
-  if (o.start === 'old') {
-    const remaining = planStatus(p, []).left.reduce((s, r) => s + r.principal, 0);
-    if (remaining > 0) await saveEntry({ kind: 'person', date: o.date, note, meta: { form: 'person', op: 'receive', personId: p.personId, amount: remaining, counter: OPENING_ACCOUNT }, src });
-    return;
-  }
   if (p.kind === 'loan') {
-    await saveEntry({ kind: 'person', date: o.date, note, tags: p.tags, meta: { form: 'person', op: 'receive', personId: p.personId, amount: p.principal, counter: 'w:' + p.walletId }, src });
+    await saveEntry({ kind: 'income', date: o.date, note, tags: p.tags, meta: { form: 'simple', amount: p.principal, walletId: p.walletId, categoryId: LOAN_INCOME_CATEGORY }, src: { kind: 'plan', id: p.id, act: 'start' } });
+    if (p.fee) await saveEntry({ kind: 'expense', date: o.date, note: `${p.name} — ${o.feeLabel ?? o.label}`, tags: p.tags, meta: { form: 'simple', amount: p.fee, walletId: o.downWalletId ?? p.walletId, categoryId: p.interestCategory }, src: { kind: 'plan', id: p.id, act: 'down' } });
     return;
   }
-  const price = p.price ?? p.principal + (p.down ?? 0);
-  const down = p.down ?? 0;
-  if (!down) {
-    await saveEntry({ kind: 'person', date: o.date, note, tags: p.tags, meta: { form: 'person', op: 'receive', personId: p.personId, amount: price, counter: 'c:' + (p.categoryId ?? 'loans.bnpl') }, src });
-    return;
-  }
-  const legs: Leg[] = [
-    { id: 'd', side: 'from', type: 'wallet', ref: o.downWalletId ?? p.walletId, amount: down },
-    { id: 's', side: 'from', type: 'person', ref: p.personId, amount: price - down },
-    { id: 'c', side: 'to', type: 'category', ref: p.categoryId ?? 'loans.bnpl', amount: price },
-  ];
-  await saveEntry({ kind: 'combined', date: o.date, note, tags: p.tags, meta: { form: 'combined', legs }, src });
+  if (p.down) await saveEntry({ kind: 'expense', date: o.date, note, tags: p.tags, meta: { form: 'simple', amount: p.down, walletId: o.downWalletId ?? p.walletId, categoryId: p.categoryId ?? 'loans.bnpl' }, src: { kind: 'plan', id: p.id, act: 'down' } });
 }
 
 /** Deletes a plan with its opening entry; paid instalments stay as normal entries unless asked. */
 export async function deletePlan(p: Plan, withPayments: boolean) {
   const list = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id).toArray();
-  for (const e of list) if (withPayments || e.src?.act === 'start') await deleteEntry(e.id);
+  for (const e of list) if (withPayments || e.src?.act === 'start' || e.src?.act === 'down') await deleteEntry(e.id);
   await db.plans.delete(p.id);
 }
 

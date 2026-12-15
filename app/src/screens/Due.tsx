@@ -5,8 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CalendarCheck,
-  ArrowLeftRight, Bell, BellOff, BellRing, CalendarClock, CalendarPlus, Check, CircleDot, FileText, Landmark, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, Trash2, Undo2,
+  ArrowLeftRight, CheckCircle2, Bell, BellOff, BellRing, CalendarClock, CalendarPlus, Check, CircleDot, FileText, Landmark, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, Trash2, Undo2,
 } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon';
 import { ChequeSheet, PlanSheet, RecurringSheet, ScheduleTable, type ChequeSheetState, type PlanSheetState, type RecurringSheetState } from '../components/DueForms';
@@ -15,7 +14,7 @@ import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { bankByCode, defaultBankName } from '../data/banks';
 import { db, type Cheque, type Entry, type Plan, type PlanRow, type Recurring } from '../lib/db';
 import {
-  advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, deletePlan, dueItems, needsAttention, notifyDue, notifyOn, notifySupported, NOTIFY_ON_KEY,
+  advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, deletePlan, doneToday, dueItems, needsAttention, notifyDue, notifyOn, notifySupported, NOTIFY_ON_KEY,
   passCheque, payInstalment, planStatus, recordRecurring, rowAmount, runAuto, setChequeState, type DueItem,
 } from '../lib/due';
 import { chequeName, chequeStatusKey, instalmentLabel, itemTitle, lookMaps, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
@@ -42,9 +41,12 @@ export function useDue(horizon = 60) {
     () => ({ t, lang, cats: lookMaps(cats), wallets: lookMaps(wallets), people: lookMaps(people), recurring: lookMaps(recurring), plans: lookMaps(plans), cheques: lookMaps(cheques) }),
     [t, lang, cats, wallets, people, recurring, plans, cheques],
   );
-  const items = useMemo(() => dueItems({ recurring, plans, cheques, entries }, todayISO(), horizon), [recurring, plans, cheques, entries, horizon]);
+  // Today's date is part of the key, so the list moves on after midnight (local time, like todayISO()).
+  const today = todayISO();
+  const items = useMemo(() => dueItems({ recurring, plans, cheques, entries }, today, horizon), [recurring, plans, cheques, entries, horizon, today]);
+  const done = useMemo(() => doneToday({ recurring, plans, cheques, entries }, today), [recurring, plans, cheques, entries, today]);
   const attention = useMemo(() => items.filter(needsAttention), [items]);
-  return { items, attention, look, recurring, plans, cheques, entries, wallets, cats, people };
+  return { items, attention, done, look, recurring, plans, cheques, entries, wallets, cats, people };
 }
 
 const ToneIcon = ({ i, look }: { i: DueItem; look: DueLook }) => {
@@ -69,11 +71,12 @@ function DueRow({ i, look, onOpen, withAccount }: { i: DueItem; look: DueLook; o
     const acc = wid ? walletName(look.wallets.get(wid), lang) : '';
     if (acc) sub.push(acc);
   }
-  if (i.auto) sub.push(t('due.autoShort'));
+  if (i.done) sub.splice(1, 1, t('due.doneToday'));
+  else if (i.auto) sub.push(t('due.autoShort'));
   return (
     <li>
-      <button type="button" className="tx-row" onClick={() => onOpen(i)}>
-        <span className={'tx-icon ' + kind}><ToneIcon i={i} look={look} /></span>
+      <button type="button" className={'tx-row' + (i.done ? ' is-done' : '')} onClick={() => onOpen(i)}>
+        <span className={'tx-icon ' + kind}>{i.done ? <CheckCircle2 size={20} /> : <ToneIcon i={i} look={look} />}</span>
         <span className="tx-main">
           <b>{itemTitle(i, look)}</b>
           <small className={i.days < 0 ? 'is-out' : undefined}>{sub.join(' · ')}</small>
@@ -519,58 +522,49 @@ export function DueWatcher({ onCount }: { onCount: (n: number) => void }) {
 // =====================================================================================
 // Home card
 // =====================================================================================
-export function DueHomeCard({ onSeeAll, onOpenEntry }: { onSeeAll: () => void; onOpenEntry: (e: Entry) => void }) {
-  const { t, lang } = useSettings();
-  const due = useDue(31);
-  const { look } = due;
-  // Today's instalments and cheques have their own card above (TodayDueCard); not shown twice.
-  const shownAbove = (i: DueItem) => i.days === 0 && (i.type === 'plan' || i.type === 'cheque');
-  const items = due.items.filter((i) => !shownAbove(i));
-  const attention = due.attention.filter((i) => !shownAbove(i));
-  const act = useDueActions(look, onOpenEntry);
-  const soon = attention.length ? attention.slice(0, 4) : items.filter((i) => i.days <= 7).slice(0, 2);
-  if (!items.length) return act.sheets;
-  return (
-    <>
-      <section className="card due-card">
-        <div className="card-head">
-          <h2><CalendarClock size={18} /> {t('due.homeTitle')}</h2>
-          <button type="button" className="link-btn" onClick={onSeeAll}>{t('home.seeAll')}</button>
-        </div>
-        {soon.length ? (
-          <ul className="tx-list">{soon.map((i) => <DueRow key={i.key} i={i} look={look} onOpen={act.open} />)}</ul>
-        ) : (
-          <p className="muted small">{t('due.nothingSoon').replace('{d}', formatJalali(items[0].date, lang, false, false))}</p>
-        )}
-        {attention.length > soon.length && (
-          <button type="button" className="link-btn" onClick={onSeeAll}>{t('due.more').replace('{n}', formatNumber(attention.length - soon.length, lang))}</button>
-        )}
-      </section>
-      {act.sheets}
-    </>
-  );
-}
 
 /**
- * Home: instalments and cheques due today (Shahab, 0.7.0), right under the account cards. Shows an empty state
- * when there are none.
+ * Home: one card for everything due (Shahab, 0.8.2: the old "What's due" and "Today's instalments and cheques"
+ * cards showed the same things; now merged), right under the account cards. Sections: today (all of today's
+ * items, including ones already recorded, marked done), overdue, and coming up. No item is shown twice.
  */
-export function TodayDueCard({ onOpenEntry }: { onOpenEntry: (e: Entry) => void }) {
-  const { t } = useSettings();
-  const { items, look } = useDue(1);
+export function HomeDueCard({ onSeeAll, onOpenEntry }: { onSeeAll: () => void; onOpenEntry: (e: Entry) => void }) {
+  const { t, lang } = useSettings();
+  const due = useDue(31);
+  const { look, items, attention, done, entries } = due;
   const act = useDueActions(look, onOpenEntry);
-  const today = items.filter((i) => i.days === 0 && (i.type === 'plan' || i.type === 'cheque'));
+  const today = [...items.filter((i) => i.days === 0), ...done];
+  const overdue = items.filter((i) => i.days < 0);
+  const ahead = attention.filter((i) => i.days > 0);
+  const soon = ahead.length ? ahead.slice(0, 4) : items.filter((i) => i.days > 0 && i.days <= 7).slice(0, 3);
+  const next = items.find((i) => i.days > 0);
+  const hidden = ahead.length - Math.min(ahead.length, soon.length);
+  const open = (i: DueItem) => {
+    if (i.done && i.entryId) {
+      const e = entries.find((x) => x.id === i.entryId);
+      if (e) return onOpenEntry(e);
+    }
+    act.open(i);
+  };
+  const list = (l: DueItem[]) => <ul className="tx-list">{l.map((i) => <DueRow key={i.key + (i.done ? ':done' : '')} i={i} look={look} onOpen={open} withAccount />)}</ul>;
   return (
     <>
       <section className="card due-card today-card">
         <div className="card-head">
-          <h2><CalendarCheck size={18} /> {t('due.todayTitle')}</h2>
+          <h2><CalendarClock size={18} /> {t('due.homeTitle')}</h2>
+          <button type="button" className="link-btn" onClick={onSeeAll}>{t('home.seeAll')}</button>
         </div>
-        {today.length ? (
-          <ul className="tx-list">{today.map((i) => <DueRow key={i.key} i={i} look={look} onOpen={act.open} withAccount />)}</ul>
-        ) : (
-          <p className="muted small">{t('due.todayEmpty')}</p>
+        <h3 className="due-sub">{t('due.today')}</h3>
+        {today.length ? list(today) : <p className="muted small">{t('due.todayEmpty')}</p>}
+        {overdue.length > 0 && (
+          <>
+            <h3 className="due-sub is-out">{t('due.overdue')}</h3>
+            {list(overdue)}
+          </>
         )}
+        <h3 className="due-sub">{t('due.comingUp')}</h3>
+        {soon.length ? list(soon) : <p className="muted small">{next ? t('due.nothingSoon').replace('{d}', formatJalali(next.date, lang, false, false)) : t('due.nothingAhead')}</p>}
+        {hidden > 0 && <button type="button" className="link-btn" onClick={onSeeAll}>{t('due.more').replace('{n}', formatNumber(hidden, lang))}</button>}
       </section>
       {act.sheets}
     </>

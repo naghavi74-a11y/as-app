@@ -6,7 +6,7 @@ import { formatMoney, unitLabel } from '../lib/format';
 import { isKey, type Key } from '../lib/i18n';
 import { digitsOnly, formatAmount, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
 import { marketList, refreshPrices, setManualPrice, unitPrice } from '../lib/prices';
-import { useSettings } from '../lib/settings';
+import { HIDDEN, useSettings } from '../lib/settings';
 import { usePrices } from '../lib/store';
 import { COINS, FIAT, coinName, coinSym } from '../lib/crypto/coins';
 import { EVM_NETS, netById, netName } from '../lib/crypto/networks';
@@ -96,6 +96,7 @@ export function DigitalWallet({ w }: { w: Wallet }) {
   const p = useMemo(() => walletPortfolio(w, prices, lang), [w, prices, lang]);
   const showIn = w.showIn ?? 'local';
   const usdt = unitPrice('usdt', prices).rials;
+  const { hideBalances } = useSettings();
   const show = (rials: number) =>
     showIn === 'usdt' ? (usdt ? `${formatAmount(rials / usdt, lang)} USDT` : '—') : `${formatMoney(rials, unit, lang)} ${unitLabel(unit, lang)}`;
   const newestPrice = Math.max(0, ...[...prices.values()].map((x) => x.at ?? 0));
@@ -153,7 +154,7 @@ export function DigitalWallet({ w }: { w: Wallet }) {
             </button>
           </span>
         </div>
-        <p className="balance-value num-mixed">{show(p.total)}</p>
+        <p className="balance-value num-mixed">{hideBalances ? HIDDEN : show(p.total)}</p>
         {Math.abs(changePct) >= 0.01 && (
           <p className={'dw-change ' + (p.change24Rials > 0 ? 'is-in' : 'is-out')}>
             {p.change24Rials > 0 ? '+' : '−'}{show(Math.abs(p.change24Rials))} ({pct(changePct, lang)}) {t('dw.change24')}

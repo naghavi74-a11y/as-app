@@ -2,6 +2,68 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-15 · Shahab · 0.8.2 — Due dates & instalments: one Home card, today's instalments, new loan rules
+- **One Home card "Due dates & instalments"** (right under the account cards) replaces the two cards that showed the
+  same things: **Today** (everything due today, including items already recorded, marked "recorded"), **Overdue**,
+  **Coming up**. No item appears twice.
+- **Bug fixed — today's instalments were missing:** an instalment set to "record by itself" was recorded when the app
+  opened on its due day and then vanished from "today". Now it stays, marked recorded (`doneToday()` in `due.ts`).
+  Dates are compared as local calendar days (`todayISO()`), and the list moves on after midnight.
+- **New loan rules (Shahab):** a loan received is **income** (green, new income category "Loan received" `loan_in`)
+  and raises the account; every **instalment is an expense** (red, "Bank loan installment", or the purchase's
+  category); **fees / commission / down payment are expenses** (new optional loan field "Fees, commission or down
+  payment"). Loans are no longer debts in People; what's left lives only in the plan's schedule. Instalment
+  purchases follow the same rule (down payment and each instalment are expenses).
+- **Database v9:** converts plan entries made before (loan receipt → income, instalments → one expense each, opening
+  debts and purchase-on-credit entries removed since no money moved) and adds the "Loan received" category. Old
+  backups are converted the same way when restored (`backup.ts upgradeTables`). Test: `npx tsx tests/loans-v9.test.mts`.
+
+## 2026-12-15 · Shahab · 0.8.1 — UI/UX changes: Google sign-in, automatic-only SMS, cleaner settings
+- **First launch:** a welcome screen offers **Sign in with Google**, explains it is needed for account-based backup
+  (encrypted copy in the user's own Google Drive), and has **Not now**. It never blocks the app; it says sign-in is
+  possible later from More → Security & backup. Shown once per phone (`as.onboard.v1`). In the Android app, leaving
+  it asks Android for SMS access straight away.
+- **Google account for every user:** Security & backup starts with a "Google account" card: sign in (account
+  chooser every time), switch account, sign out. The first account signed in is linked to this phone's data
+  (`lib/account.ts`, `as.account.v1`); signing in with another account asks first. Backups carry the account
+  (inside the encryption) and restoring another account's backup warns first. Android: `chooseAccount()` in
+  `GoogleDrivePlugin.java` (Android account chooser) + `authorize({ email })` for that account.
+- **SMS:** share-to-A&S removed (manifest `share_target`). The paste box stays for now (Shahab's later decision);
+  it will later be shown only in the iPhone version. In the Android app SMS are read automatically. Every SMS now goes through `lib/sms-classify.ts` (banking or not, bank, account,
+  transaction) — the place to plug in an AI classifier later (`useClassifier()`); one-time codes are skipped.
+  `?sms=` / `#sms:` stay only for an automation handing SMS over (iPhone Shortcuts, waiting for Shahab's answer).
+- **Removed:** the hide-balances option on the Security screen (the eye on Home is the only control; the choice is
+  still remembered), the text under "App lock", and the small text under every More row.
+- **For the other side:** no database change. New files `lib/sms-classify.ts`, `lib/account.ts`,
+  `components/GoogleSignIn.tsx`, `components/Onboarding.tsx`. Google sign-in still needs docs/GOOGLE-SETUP.md
+  once; until Google verifies the app, only listed test users (max 100) can sign in.
+
+## 2026-12-15 · Shahab · 0.8.0 — Part 5 "Safe and tidy": lock, hidden balances, encrypted backups
+- **New screen "Security & backup"** (امنیت و پشتیبان): More → Security & backup.
+- **App lock:** a 6-digit PIN; **fingerprint / face** can be turned on (Android app: Android's own prompt; browser:
+  the phone's screen lock via WebAuthn). The app locks when it starts and after **2 minutes in the background**.
+  After 5 wrong PINs it waits 30 s (longer each time). "I forgot my PIN" can only erase this phone's A&S data
+  (then restore a backup). The PIN is kept only as a salted hash (`as.lock.v1` in localStorage).
+- **Hide balances:** the eye on the Home balance card (or the Security screen) shows account balances as ••••••
+  on Home, the Accounts list, an account's page and the digital wallet total. Transactions stay visible. Kept
+  after restart (`settings.hideBalances`).
+- **Backup:** choose a backup password once, then **Save a backup file** (share sheet: Google Drive, Telegram,
+  e-mail, Files) or **Restore from a file** (password needed; replaces this phone's data in one step). File
+  `A&S-backup-<date>.asbackup`: JSON envelope, data zipped and encrypted (PBKDF2-SHA256 120k → AES-256-GCM,
+  `@noble/ciphers`), so nothing is readable without the password. Only the derived key is kept on the phone.
+- **Google Drive:** connect a Google account → back up now / restore from Drive / **automatic backup on/off**
+  (once a day, when the app opens, newest 5 kept) in the app's hidden Drive folder. Needs the one-time Google
+  Cloud setup in `docs/GOOGLE-SETUP.md`; until the Web client ID is set, the browser version shows only the file
+  backup. Android app: native Google account picker (`GoogleDrivePlugin.java`) — needs the Android client too.
+- Sign-in with a mobile number / Google account: needs the Part 6 server; noted on the Security screen.
+- The short guide for new users moved to Part 7 (UI/UX) by Shahab.
+- **For the other side:** no database change. New files `lib/lock.ts`, `lib/backup.ts`, `lib/google-drive.ts`,
+  `lib/google-config.ts`, `lib/auto-backup.ts`, `lib/save-file.ts`, `lib/i18n-sec.ts`, `components/Lock.tsx`,
+  `screens/Security.tsx`, Android `BiometricPlugin.java`, `GoogleDrivePlugin.java`. New packages
+  `@noble/ciphers`, `@capacitor/filesystem`, `@capacitor/share`; Android `androidx.biometric`,
+  `play-services-auth`. New test: `npx tsx tests/backup.test.mts`. A future database version must let `open()`
+  restore older backups (convert the tables) — today every backup is v8.
+
 ## 2026-12-15 · Shahab · 0.7.0 — Part 4 "Bank SMS": paste or (Android app) automatic; Home account row, today's dues
 - **New screen "Bank SMS" (پیامک بانک)**: More → Bank SMS (or `#sms`). **Step 1, paste:** paste one or more bank SMS (an empty line
   between them) and tap **Record**. Shahab's rule: **the transaction is recorded straight away; the user adds the

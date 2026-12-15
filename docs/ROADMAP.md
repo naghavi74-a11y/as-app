@@ -15,9 +15,9 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 | 2 Where it went | Reports, charts, budgets; 0.5.0: reports centre (16 reports, analysis, PDF/Excel/CSV/picture export), projects/events/members | Done |
 | 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Done (0.6.0, fixes in 0.6.2) |
 | 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Debugging (Shahab, 15 Dec): built in 0.7.0 (paste + Android test app), not yet proven on real phones |
-| 5 Safe and tidy | PIN/fingerprint, hide amounts, backup, Excel/PDF (done in Part 2), onboarding | Next |
-| 6 Account and sync | Mobile OTP login, server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs | |
-| 7 Fun layer | Mascot reactions, streaks, badges, goals | |
+| 5 Safe and tidy | PIN/fingerprint lock, hide balances, encrypted backup (file + Google Drive, automatic), Excel/PDF (done in Part 2) | Built in 0.8.0; waiting for test |
+| 6 Account and sync | Mobile OTP login (Shahab: also Google sign-in), server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs | |
+| 7 Fun layer and UI/UX | Mascot reactions, streaks, badges, goals; UI/UX polish incl. the **short guide for new users** (moved here from Part 5 by Shahab — whoever builds this part, Ali or Shahab, must include it) | |
 | 8 Ready for users | Security check, beta, store pages, release | |
 
 ## Ali's design rules (standing)
@@ -103,5 +103,32 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Money to a card of the user's own account = a transfer; same SMS twice is skipped; the account is found by
   account number / card digits / the only account of that bank, else asked once and remembered.
 - Balance in the SMS is compared with A&S; "Match the bank" changes the account's opening balance.
+- 0.8.1 (Shahab): share-to-A&S removed; the paste box stays for now and later only in the iPhone version (iPhone
+  can't read SMS). SMS are read automatically (Android
+  app only: iPhone and browsers can't read SMS; Google Play doesn't allow SMS reading for this kind of app, so the
+  Android app goes to Cafe Bazaar / Myket). Every SMS passes `lib/sms-classify.ts`, ready for an AI classifier.
 - Home (Shahab, 0.7.0): account cards in one horizontal swipeable row; "Today's instalments and cheques" card
   directly under them.
+
+## Loans and instalments rules (0.8.2, 2026-12-15, Shahab)
+- Loan received = income (green), raises the account. Not a receivable/debt in People; the principal is never an
+  expense when received.
+- Instalment paid = expense (red), lowers the account. Never income or a receivable.
+- Fees, commission, down payments = expenses when paid.
+- The repayment schedule stays separate from people's balances. Home shows one "Due dates & instalments" card.
+
+## Part 5 "Safe and tidy" decisions (0.8.0, 2026-12-15, Shahab)
+- Lock: 6-digit PIN, fingerprint/face allowed. Locked at start and after 2 minutes in the background. Forgotten
+  PIN = erase this device's data and restore a backup (no recovery). PIN stored only as a salted hash.
+- Hide balances: account balances only (Home total and cards, Accounts list, account and digital wallet pages);
+  transactions and reports stay visible. The choice is remembered across restarts.
+- Backup: one encrypted file with its own password (PBKDF2 + AES-256-GCM). Save via the share sheet (Google Drive,
+  Telegram, …) or straight to the user's Google Drive (hidden app folder). Automatic backup is an on/off option:
+  once a day to Google Drive, newest 5 kept. Needs a Google Cloud project once: docs/GOOGLE-SETUP.md.
+- Sign-in with a mobile number: needs the Part 6 server.
+- 0.8.1 (Shahab): Google sign-in for every user, offered on first launch with "Not now" (never blocks the app) and
+  later from Security & backup; the signed-in account is linked to the phone's data and its Drive holds the backups.
+  Limits: Google Cloud setup needed once; until Google verifies the app (privacy policy + website) only up to 100
+  listed test users can sign in; Google may refuse Iranian IPs. Hide balances only via the eye on Home. No text under
+  More rows or under App lock.
+- The short guide for new users moved to the UI/UX stage (Part 7), whoever builds it.

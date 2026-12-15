@@ -270,7 +270,6 @@ export const REPORTS_FA = {
 
   // ---------- projects, events, members ----------
   'tag.title': 'پروژه‌ها، رویدادها و اعضا',
-  'tag.menuHint': 'جمع خرج و درآمد هر پروژه، رویداد یا عضو خانواده جدا',
   'tag.project': 'پروژه',
   'tag.event': 'رویداد',
   'tag.member': 'عضو خانواده',
@@ -583,7 +582,6 @@ export const REPORTS_EN: Record<keyof typeof REPORTS_FA, string> = {
   'ins.membersText': 'Each member’s share of this period’s spending:',
 
   'tag.title': 'Projects, events & members',
-  'tag.menuHint': 'Separate totals for each project, event or family member',
   'tag.project': 'Project',
   'tag.event': 'Event',
   'tag.member': 'Household member',

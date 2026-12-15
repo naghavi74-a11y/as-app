@@ -12,13 +12,13 @@ import { accountTotals, statement, walletBalances } from '../lib/ledger';
 import { db, type Entry, type Wallet, type WalletType } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { fromRials, toRials, digitsOnly, localDigits } from '../lib/money';
-import { useSettings } from '../lib/settings';
+import { HIDDEN, useSettings } from '../lib/settings';
 import { archiveWallet, digitalValue, saveWallet, useEntries, usePrices, useWallets, walletName } from '../lib/store';
 import { DigitalWallet } from './Digital';
 
 // ---------------- list ----------------
 export function WalletsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id: string) => void }) {
-  const { t, lang, unit } = useSettings();
+  const { t, lang, unit, hideBalances } = useSettings();
   const wallets = useWallets();
   const entries = useEntries();
   const prices = usePrices();
@@ -50,8 +50,8 @@ export function WalletsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: 
                     {lastDigits(w) ? ` · **${localDigits(lastDigits(w), lang)}` : ''}
                   </small>
                 </span>
-                <span className={'num list-amount' + (v < 0 ? ' is-out' : '')}>
-                  {v < 0 ? '−' : ''}{formatMoney(v, unit, lang)} <small>{unitLabel(unit, lang)}</small>
+                <span className={'num list-amount' + (v < 0 && !hideBalances ? ' is-out' : '')}>
+                  {hideBalances ? HIDDEN : <>{v < 0 ? '−' : ''}{formatMoney(v, unit, lang)} <small>{unitLabel(unit, lang)}</small></>}
                 </span>
               </button>
             </li>
@@ -221,7 +221,7 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
 
 // ---------------- detail ----------------
 export function WalletDetail({ id, onBack, onOpenEntry }: { id: string; onBack: () => void; onOpenEntry: (e: Entry) => void }) {
-  const { t, lang, unit } = useSettings();
+  const { t, lang, unit, hideBalances } = useSettings();
   const toast = useToast();
   const wallets = useWallets(true);
   const entries = useEntries();
@@ -255,8 +255,8 @@ export function WalletDetail({ id, onBack, onOpenEntry }: { id: string; onBack: 
         <>
           <section className="card">
             <p className="muted small">{t('wallets.balance')}</p>
-            <p className={'balance-value' + (bal < 0 ? ' is-out' : '')}>
-              <span className="num">{bal < 0 ? '−' : ''}{formatMoney(bal, unit, lang)}</span> <span className="unit">{unitLabel(unit, lang)}</span>
+            <p className={'balance-value' + (bal < 0 && !hideBalances ? ' is-out' : '')}>
+              {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{bal < 0 ? '−' : ''}{formatMoney(bal, unit, lang)}</span> <span className="unit">{unitLabel(unit, lang)}</span></>}
             </p>
             {w.type === 'bank' && <BankDetails w={w} />}
           </section>

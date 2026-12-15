@@ -6,12 +6,12 @@
  *   arrives while it is open. With the app closed, a notification says a bank transaction arrived; opening the
  *   app records it. (The phone's SMS stay where they are; nothing is sent anywhere.)
  * - Only SMS received after automatic reading was turned on are read, unless the user asks for the last 30 days.
- * - Each SMS goes through the same reader and recorder as pasted ones (sms.ts, sms-record.ts): recorded at once,
- *   details later; duplicates are skipped by their fingerprint.
+ * - Each SMS is first classified (sms-classify.ts: bank or not, which bank, which account, the transaction; ready
+ *   for an AI classifier later), then recorded (sms-record.ts): at once, details later; duplicates are skipped.
  * - An SMS whose account can't be told waits in `as.sms.unassigned` for the user to pick it on the SMS screen.
  */
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import { parseSms, type ParsedSms } from './sms';
+import { classifySms } from './sms-classify';
 import { recordSms } from './sms-record';
 
 interface NativeSms {
@@ -33,13 +33,6 @@ const CHANGED = 'as-sms-changed';
 
 export const isAndroidApp = () => Capacitor.getPlatform() === 'android';
 
-const pad = (n: number) => String(n).padStart(2, '0');
-/** The phone's time of an SMS → local date and time. */
-function stamp(ms: number) {
-  const d = new Date(ms);
-  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
-}
-
 /** SMS waiting for the user to say which account they belong to. */
 export function unassigned(): string[] {
   try {
@@ -56,9 +49,6 @@ export const onSmsChanged = (fn: () => void) => {
   window.addEventListener(CHANGED, fn);
   return () => window.removeEventListener(CHANGED, fn);
 };
-
-/** A read SMS that looks like a real bank transaction (not a friend's message that mentions an amount). */
-const bankLike = (p: ParsedSms) => !!(p.bank || p.balance !== undefined || p.account || p.cardTail);
 
 let running: Promise<number> | null = null;
 
@@ -81,15 +71,12 @@ async function doCheck(sinceArg?: number): Promise<number> {
   let saved = 0;
   const wait = unassigned();
   for (const m of messages) {
-    const p = parseSms(m.body ?? '');
-    if (p && bankLike(p)) {
-      // The SMS's own date and time win; if it has none, the moment the phone received it.
-      const at = stamp(m.date);
-      if (!p.date) p.date = at.date;
-      if (!p.time) p.time = at.time;
-      const res = await recordSms(p);
+    const c = await classifySms({ from: m.address ?? '', body: m.body ?? '', at: m.date });
+    if (c.kind === 'bank-transaction' && c.tx) {
+      // The rules' account guess is redone by recordSms itself; another classifier's (e.g. AI) is used as given.
+      const res = await recordSms(c.tx, c.by === 'rules' ? undefined : c.walletId);
       if (res.status === 'saved') saved++;
-      else if (res.status === 'needWallet' && !wait.includes(p.raw)) wait.push(p.raw);
+      else if (res.status === 'needWallet' && !wait.includes(c.tx.raw)) wait.push(c.tx.raw);
     }
   }
   if (messages.length) localStorage.setItem(SEEN_KEY, String(Math.max(seen, ...messages.map((m) => m.date))));

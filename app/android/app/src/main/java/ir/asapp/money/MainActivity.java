@@ -8,6 +8,9 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Our own native part: catching and reading bank SMS (Part 4).
         registerPlugin(SmsReaderPlugin.class);
+        // Part 5: fingerprint lock and Google Drive backup.
+        registerPlugin(BiometricPlugin.class);
+        registerPlugin(GoogleDrivePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

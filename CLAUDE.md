@@ -60,13 +60,22 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - `app/src/lib/due.ts` — Part 3 "What's due": Jalali repeats, instalment schedules, due list, recording
   (recurring, instalments, cheques), auto-run, .ics and notifications; `due-text.ts` (names), `i18n-due.ts` (texts),
   `report/due-reports.ts`. UI: `screens/Due.tsx`, `components/DueForms.tsx`. Entries made by them carry `entry.src`;
-  an instalment counts as paid when its entry exists. `e:opening` = opening-balance account.
+  an instalment counts as paid when its entry exists. Loan rules (Shahab, 0.8.2): loan received = income
+  (`loan_in`), instalments / fees / down payments = expenses; no person debt for plans. `e:opening` = opening-balance account.
+- `app/src/lib/sms-classify.ts` — every incoming SMS is classified here first (banking or not, bank, account,
+  transaction); an AI classifier plugs in with `useClassifier()`. Manual entry: only the paste box on the SMS screen (Shahab, 15 Dec: kept for now, later only in the iPhone
+  version); no other manual path.
 - `app/src/lib/sms.ts` — Part 4: reads a bank SMS (amount, in/out, balance, date, account, destination card);
   `sms-record.ts` records it (Shahab's rule: recorded at once, details later; `entry.src.kind = 'sms'`,
   `act: 'todo'` until details are added); `i18n-sms.ts`. UI: `screens/Sms.tsx`. Real SMS samples contain names and
   account numbers: tests use made-up ones. Android app: `app/android/` (Capacitor 8; our native code in
   `app/src/main/java/ir/asapp/money/`), `capacitor.config.ts`, `lib/sms-native.ts`; APK built by
   `.github/workflows/android.yml` (Actions → Artifacts). No Android SDK in Claude's container: build there.
+- Part 5: `lib/lock.ts` (PIN hash, 2-minute rule, fingerprint), `components/Lock.tsx` (lock screen, PIN pad),
+  `lib/backup.ts` (encrypted backup file), `lib/account.ts` (which Google account the data belongs to),
+  `components/GoogleSignIn.tsx` + `components/Onboarding.tsx` (first-launch Google sign-in, "Not now"), `lib/google-drive.ts` + `google-config.ts` (Drive backup; setup in
+  `docs/GOOGLE-SETUP.md`), `lib/auto-backup.ts`, `screens/Security.tsx`, `lib/i18n-sec.ts`. A new Dexie version must
+  keep old backups restorable (`backup.ts` `open()`).
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
@@ -97,5 +106,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   three due reports (uses `fake-indexeddb`); run after touching `lib/due.ts`, `ledger.ts` or the db schema.
 - `npx tsx tests/banks.test.mts` — card prefixes, merged banks, the v8 upgrade, per-source fees; run after touching
   `data/banks.ts`, the db schema or combined-entry fees.
+- `npx tsx tests/loans-v9.test.mts` — the v9 upgrade (loan = income, instalments = expenses) on v8 data and old backups.
+- `npx tsx tests/backup.test.mts` — backup encrypt/open/restore; run after touching `lib/backup.ts` or the db schema.
 - `npx tsx tests/sms.test.mts` — bank SMS reading and recording; run after touching `lib/sms.ts` or `sms-record.ts`.
 - Never ask for or store seed phrases / private keys; `recognize()` refuses them — keep it that way.

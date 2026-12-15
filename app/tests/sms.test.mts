@@ -130,5 +130,22 @@ r = await recordSms(parseSms(MELLAT_OUT)!, 'mellat2');
 ok(r.status === 'saved', 'saved after the user picks the account', r);
 ok(matchWallet(parseSms(MELLAT_OUT)!, await db.wallets.toArray())?.id === 'mellat2', 'the account number is remembered for next time');
 
+
+// ---------- classifying (sms-classify.ts: the place an AI classifier will plug in) ----------
+const { classifySms, useClassifier } = await import('../src/lib/sms-classify.ts');
+let c = await classifySms({ from: 'Bank Blu', body: BLU_OUT, at: Date.now() });
+ok(c.kind === 'bank-transaction' && c.tx?.amount === 6_000_000 && c.by === 'rules', 'a bank SMS is a transaction (rules)', c);
+c = await classifySms({ from: '+989120000000', body: 'سلام، فردا ساعت ۵ می‌بینمت', at: Date.now() });
+ok(c.kind === 'not-bank', "a friend's message is not banking", c);
+c = await classifySms({ from: 'Bank', body: 'بانک ملت\nرمز پویا: 123456\nمانده 1,000 ریال', at: Date.now() });
+ok(c.kind === 'bank-other', 'a one-time code is banking but not a transaction', c);
+c = await classifySms({ from: 'x', body: 'بدون تاریخ\nبانک ملت\nبرداشت 10,000 ریال\nمانده 5,000 ریال', at: new Date(2026, 11, 1, 9, 5).getTime() });
+ok(c.tx?.date === '2026-12-01' && c.tx?.time === '09:05', "no date in the SMS: the phone's receive time is used", c.tx);
+useClassifier({ name: 'test-ai', classify: async (m) => (m.body.includes('AI') ? { kind: 'not-bank', confidence: 1, by: 'test-ai' } : null) });
+c = await classifySms({ from: 'x', body: 'AI ' + BLU_OUT, at: Date.now() });
+ok(c.by === 'test-ai', 'an added classifier is asked first', c);
+c = await classifySms({ from: 'x', body: BLU_OUT, at: Date.now() });
+ok(c.by === 'rules', 'when it says "not sure", the rules decide', c);
+
 console.log(fail ? `\n${fail} FAILED` : '\nall passed');
 process.exit(fail ? 1 : 0);

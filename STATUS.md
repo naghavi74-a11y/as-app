@@ -8,11 +8,16 @@ Format: `- [Name, date] task — short note`
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
 ## Waiting for test
+- [Shahab, 2026-12-15] Part 5 "Safe and tidy" (0.8.0): More → Security & backup — 6-digit PIN + fingerprint lock
+  (2 min), hide balances, encrypted backup file, Google Drive backup + automatic (needs docs/GOOGLE-SETUP.md once).
+  0.8.1 on the same branch: Google sign-in on first launch + Security, automatic SMS (paste box kept for now, later iPhone only), AI-ready
+  SMS classifier, settings tidied. 0.8.2: one Home due card, today's instalments fixed, new loan rules (db v9).
 - [Ali, 2026-12-14] Phone test version on GitHub Pages (0.6.1): https://naghavi74-a11y.github.io/as-app/ — Ali to set
   Settings → Pages → Source: GitHub Actions once, then open it on the iPhone.
 
 ## Next up (not claimed)
-- Part 5 "Safe and tidy": PIN/fingerprint lock, hide amounts, backup, onboarding (Shahab asked what's next).
+- Google Cloud setup for Drive backup (docs/GOOGLE-SETUP.md) — Ali or Shahab, then send Claude the Web client ID.
+- Part 7 UI/UX: must include the short guide for new users (Shahab, 15 Dec).
 
 ## Done
 - Part 0 skeleton and look · Part 1 record money · Part 1b cards, combined entries, people ledgers ·
