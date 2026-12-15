@@ -14,7 +14,7 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 | 1 Record money | Wallets, transactions, categories, digital wallets; 1b: card detection, time, combined transactions, double-entry people ledgers; bank logos from Ali | Done (fixes in 0.6.2) |
 | 2 Where it went | Reports, charts, budgets; 0.5.0: reports centre (16 reports, analysis, PDF/Excel/CSV/picture export), projects/events/members | Done |
 | 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Done (0.6.0, fixes in 0.6.2) |
-| 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Next |
+| 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Built in 0.7.0 (paste + Android test app); waiting for test |
 | 5 Safe and tidy | PIN/fingerprint, hide amounts, backup, Excel/PDF, onboarding | |
 | 6 Account and sync | Mobile OTP login, server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs | |
 | 7 Fun layer | Mascot reactions, streaks, badges, goals | |
@@ -93,3 +93,15 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   while the app is opened — real push comes with the Android app / server), **.ics calendar file** with alarms,
   and **per-item days before** (0/1/3/7).
 
+
+## Part 4 "Bank SMS" decisions (0.7.0, 2026-12-15)
+- Shahab: the SMS's transaction is recorded straight away; the user adds the details (category, note) afterwards.
+  Unsorted entries sit under the hidden category "Not sorted yet" and in a "Waiting for details" list.
+- Shahab uses Android, Ali iPhone. iPhone apps can't read SMS: on iPhone it stays paste (or a Shortcut that opens
+  `#sms:<text>`). Android: the Capacitor app (0.7.0) reads new bank SMS by itself after "Turn on"; with the app
+  closed it shows a notification and records on opening. Test APKs come from GitHub Actions, signed with a test key.
+- Money to a card of the user's own account = a transfer; same SMS twice is skipped; the account is found by
+  account number / card digits / the only account of that bank, else asked once and remembered.
+- Balance in the SMS is compared with A&S; "Match the bank" changes the account's opening balance.
+- Home (Shahab, 0.7.0): account cards in one horizontal swipeable row; "Today's instalments and cheques" card
+  directly under them.

@@ -189,6 +189,21 @@ button:disabled { opacity: 0.45; cursor: default; }
 .stat-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--surface); flex: none; }
 
 .wallet-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+/* Home (0.7.0): the account cards are one swipeable row. About 2.3 cards fit on a phone, more on wider screens;
+   the part of the next card that shows tells the user there are more. */
+.home-wallets { container-type: inline-size; }
+.home-wallets .wallet-strip {
+  display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: calc((100% - 2 * 10px) / 2.3);
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 0;
+  scrollbar-width: none; padding-bottom: 2px;
+}
+.home-wallets .wallet-strip::-webkit-scrollbar { display: none; }
+.home-wallets .wallet-tile { scroll-snap-align: start; min-width: 0; }
+@container (min-width: 520px) { .home-wallets .wallet-strip { grid-auto-columns: calc((100% - 3 * 10px) / 3.3); } }
+@container (min-width: 720px) { .home-wallets .wallet-strip { grid-auto-columns: calc((100% - 4 * 10px) / 4.3); } }
+@container (min-width: 960px) { .home-wallets .wallet-strip { grid-auto-columns: calc((100% - 5 * 10px) / 5.3); } }
+.carousel-nav { display: inline-flex; align-items: center; gap: 2px; }
+@media (hover: none) { .carousel-nav .icon-btn { display: none; } }
 .wallet-tile {
   display: grid; gap: 2px; text-align: start;
   border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 12px;
@@ -753,3 +768,18 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .chq-history li { display: flex; align-items: center; gap: 6px; }
 .chq-foot { margin-top: 8px; }
 .foot-row .btn-ghost { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- Part 4: bank SMS (0.7.0) ---------- */
+.sms-card { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; color: var(--purple); font: inherit; font-weight: 600; cursor: pointer; }
+.sms-input { resize: vertical; min-height: 120px; line-height: 1.6; font-size: 14px; }
+.sms-results { display: grid; gap: 12px; }
+.sms-result + .sms-result { border-top: 1px solid var(--line); padding-top: 12px; }
+.sms-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.sms-line .link-btn, .sms-line .small, .sms-result p { display: inline-flex; align-items: center; gap: 4px; }
+.sms-snippet { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.sms-diff { color: var(--muted); margin: 6px 0 0; flex-wrap: wrap; }
+.sms-source { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 13px; }
+.sms-source summary { cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.sms-source pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 8px 0 0; }
+.sms-amt small { font-weight: 400; color: var(--muted); }
+.sms-diff { display: flex !important; align-items: flex-start; gap: 4px; }

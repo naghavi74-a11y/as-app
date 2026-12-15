@@ -11,18 +11,46 @@ import { More } from './screens/More';
 import { PeopleScreen, PersonDetail } from './screens/People';
 import { BudgetsScreen } from './screens/Budgets';
 import { DueScreen, DueWatcher } from './screens/Due';
+import { SmsScreen } from './screens/Sms';
+import { startSmsWatch } from './lib/sms-native';
 import { Reports } from './screens/Reports';
 import { Transactions } from './screens/Transactions';
 import { TagDetail, TagsScreen } from './screens/Tags';
 import { WalletDetail, WalletsScreen } from './screens/Wallets';
 
 /** Routes live in the address hash so the browser Back button works. */
-type Route = Tab | 'wallets' | 'categories' | 'people' | 'budgets' | 'tags' | 'due' | `wallet:${string}` | `person:${string}` | `tag:${string}`;
+type Route = Tab | 'wallets' | 'categories' | 'people' | 'budgets' | 'tags' | 'due' | 'sms' | `wallet:${string}` | `person:${string}` | `tag:${string}`;
 const TABS: Tab[] = ['home', 'transactions', 'reports', 'more'];
-const SUB = ['wallets', 'categories', 'people', 'budgets', 'tags', 'due'];
+const SUB = ['wallets', 'categories', 'people', 'budgets', 'tags', 'due', 'sms'];
+
+/**
+ * A bank SMS handed to the app from outside: the Android share menu (manifest share_target → "?sms=…") or an
+ * iPhone Shortcut ("#sms:…"). Read once at start; the address is cleaned so a reload doesn't record it again.
+ */
+function takeSharedSms(): string | undefined {
+  const q = new URLSearchParams(window.location.search);
+  let text = q.get('sms') || q.get('smst') || '';
+  const h = window.location.hash;
+  if (!text && h.startsWith('#sms:')) {
+    try {
+      text = decodeURIComponent(h.slice(5));
+    } catch {
+      text = h.slice(5);
+    }
+  }
+  if (!text.trim()) return undefined;
+  history.replaceState(null, '', window.location.pathname + '#sms');
+  return text;
+}
+const SHARED_SMS = takeSharedSms();
 
 const readRoute = (): Route => {
-  const h = decodeURIComponent(window.location.hash.replace('#', ''));
+  let h = window.location.hash.replace('#', '');
+  try {
+    h = decodeURIComponent(h);
+  } catch {
+    /* keep it as it is */
+  }
   if (TABS.includes(h as Tab) || SUB.includes(h) || h.startsWith('wallet:') || h.startsWith('person:') || h.startsWith('tag:')) return h as Route;
   return 'home';
 };
@@ -41,6 +69,7 @@ export function App() {
     };
     window.addEventListener('hashchange', onHash);
     refreshDigitalWallets();
+    startSmsWatch();
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
@@ -60,7 +89,7 @@ export function App() {
 
   const tab: Tab = TABS.includes(route as Tab)
     ? (route as Tab)
-    : route === 'wallets' || route.startsWith('wallet:') || route === 'due'
+    : route === 'wallets' || route.startsWith('wallet:') || route === 'due' || route === 'sms'
       ? 'home'
       : 'more';
 
@@ -68,12 +97,13 @@ export function App() {
     <div className="shell">
       <main className="content">
         {route === 'home' && (
-          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onPeople={() => go('people')} onBudgets={() => go('budgets')} onDue={() => go('due')} />
+          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onPeople={() => go('people')} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} />
         )}
         {route === 'due' && <DueScreen onBack={back} onOpenEntry={openEntry} />}
+        {route === 'sms' && <SmsScreen onBack={back} onOpenEntry={openEntry} incoming={SHARED_SMS} />}
         {route === 'transactions' && <Transactions onAdd={openNew} onOpen={openEntry} />}
         {route === 'reports' && <Reports onOpen={openEntry} onPeople={() => go('people')} />}
-        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} onDue={() => go('due')} />}
+        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} onDue={() => go('due')} onSms={() => go('sms')} />}
         {route === 'tags' && <TagsScreen onBack={back} onOpen={(id) => go(`tag:${id}`)} />}
         {route.startsWith('tag:') && <TagDetail id={route.slice(4)} onBack={back} onOpenEntry={openEntry} />}
         {route === 'budgets' && <BudgetsScreen onBack={back} />}

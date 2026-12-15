@@ -2,6 +2,53 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-15 · Shahab · 0.7.0 — Part 4 "Bank SMS": paste or (Android app) automatic; Home account row, today's dues
+- **New screen "Bank SMS" (پیامک بانک)**: More → Bank SMS (or `#sms`). **Step 1, paste:** paste one or more bank SMS (an empty line
+  between them) and tap **Record**. Shahab's rule: **the transaction is recorded straight away; the user adds the
+  details afterwards.**
+  - Money out → an **expense**, money in → an **income**, under the hidden category **"Not sorted yet"**
+    (دسته‌بندی‌نشده). They wait in the **"Waiting for details"** list (on the same screen, and a **Home card**
+    shows how many). Tapping one opens the normal edit form: the SMS text is shown on top, the category is empty
+    and must be picked; saving clears the "waiting" mark. The kind can still be changed (e.g. to a transfer).
+  - Money sent to a card of **another of your own accounts** (e.g. Melli → your Blu card) → a **transfer** between
+    the two, no details needed. If that account's "money in" SMS was recorded first, it is folded into the
+    transfer; if it comes later, it is skipped.
+  - **Same SMS twice → skipped** ("Already recorded").
+  - **Which account:** by account number, card digits, or the only account of that bank. Otherwise the app asks
+    once ("Which account is this SMS from?") and remembers the account number for next time.
+  - **Date and time** come from the SMS (1405/09/12, 1405.09.23, 05/02/11); amounts in toman are turned into rials.
+  - **Balance check:** when the SMS gives the balance and A&S has a different one, the result says so, with
+    **"Match the bank"**, which changes that account's opening balance so the two agree.
+- Formats tested: **Blu** ("… ریال از حساب شما پرید", "موجودی"), **Melli** ("مبلغ: …- ریال", "مانده", "شماره حساب",
+  "مقصد تراکنش", "زمان"), **Mellat** ("حساب…", "برداشت…", "مانده…", "05/02/11-10:32"), plus deposits, "+"/"-"
+  signs, toman, card tails. Other banks use the same labels and should mostly work; send samples if one doesn't.
+- **Android share:** the manifest has a `share_target`, so once A&S is added to the home screen, an SMS can be
+  shared to it (long-press → Share → A&S) and is recorded at once. An iPhone Shortcut can open
+  `…/as-app/#sms:<text>` for the same.
+- **Data (no schema change, no Dexie version):** `Entry.src` can be `{ kind: 'sms', id: <fingerprint>, text, act:
+  'todo' }` (`act` gone once details are added); `Wallet.smsKeys` (learnt account numbers / card tails); categories
+  `unsorted.expense` / `unsorted.income` (hidden, made the first time an SMS is recorded). New files:
+  `lib/sms.ts` (reading), `lib/sms-record.ts` (recording), `lib/i18n-sms.ts`, `screens/Sms.tsx`.
+  New test: `npx tsx tests/sms.test.mts`.
+- **Android app (Part 4 step 2, test build):** the same app inside an Android shell (Capacitor, `app/android/`), with
+  a small native part (`SmsReaderPlugin.java`, `SmsReceiver.java`) that lets it read the SMS inbox. After the user
+  taps **Turn on** (More → Bank SMS, or the Home card) and allows SMS access, every new bank SMS is read and
+  recorded by itself, and the account balance changes at once: right away when the app is open; when it is closed,
+  a notification "a bank transaction arrived" appears and the SMS is recorded as soon as the app opens. Only SMS
+  that arrive after turning it on are read; "Record the bank SMS of the last 30 days" fetches older ones
+  (duplicates skipped). An SMS whose account can't be told waits on the Bank SMS screen for one tap. SMS are only
+  read on the phone; nothing is sent. iPhone apps can't read SMS, so on iPhone it stays paste / share.
+  - The APK is built by GitHub Actions (`.github/workflows/android.yml`) on every push that changes `app/`: Actions
+    tab → "Android test app (APK)" → the run → Artifacts → **A-and-S-android**. Signed with a fixed **test** key in
+    the repo (`app/android/app/test-signing.keystore`, not for a store release), so each build installs over the
+    last and keeps the data. Google Play doesn't allow reading SMS for apps like this; Bazaar/Myket do.
+  - New packages: `@capacitor/core`, `@capacitor/android`, `@capacitor/cli` (8.4). `npx cap sync android` after
+    a web build copies it into the Android project. Outside services go through Android (`CapacitorHttp`).
+- **Home (Shahab):** account cards are now **one swipeable row** (about 2⅓ cards on a phone, more on wider screens;
+  arrows on computers) instead of a tall grid. A new card **"Today's instalments and cheques"** sits right under
+  them (amount, date, account; "nothing due today" when empty); those items are no longer repeated in the
+  "What's due" card.
+
 ## 2026-12-15 · Shahab · 0.6.2 — Bank list fixes, a fee per source in combined transactions, exact last instalment
 - **Banks merged into Sepah** (Ansar, Ghavamin, Hekmat, Kosar, Mehr Eghtesad) are gone from the bank list; their
   cards are recognised as **Sepah**. **Ayandeh** is gone; its cards (636214) are recognised as **Melli**, and Abank

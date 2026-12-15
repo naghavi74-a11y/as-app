@@ -1,0 +1,52 @@
+# Builds the Android test app (APK) — Part 4: the app that reads bank SMS by itself.
+# Runs on pushes that change the app (main and Claude's work branches) and by hand from the Actions tab.
+# The APK is in the run's "Artifacts" (A-and-S-android): download, unzip, install on an Android phone.
+# Test builds share one fixed test key (app/android/app/test-signing.keystore), so each installs over the last.
+name: Android test app (APK)
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['app/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run check
+      # Inside the app there is no /x/ proxy: outside services are called through Android (CapacitorHttp).
+      - run: npx vite build --base=./
+        env:
+          VITE_NO_PROXY: '1'
+      - run: npx cap sync android
+      - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
+        env:
+          AS_VERSION_CODE: ${{ github.run_number }}
+      - run: mv android/app/build/outputs/apk/debug/app-debug.apk "android/app/build/outputs/apk/debug/A-and-S-${{ github.run_number }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: A-and-S-android
+          path: app/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 30
