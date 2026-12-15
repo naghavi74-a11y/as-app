@@ -12,8 +12,8 @@ Newest first. Each entry: date · who · version — what changed, and notes for
   (`lib/account.ts`, `as.account.v1`); signing in with another account asks first. Backups carry the account
   (inside the encryption) and restoring another account's backup warns first. Android: `chooseAccount()` in
   `GoogleDrivePlugin.java` (Android account chooser) + `authorize({ email })` for that account.
-- **SMS: manual entry removed.** No paste box, no share-to-A&S (manifest `share_target` removed). Bank SMS are only
-  read automatically (Android app). Every SMS now goes through `lib/sms-classify.ts` (banking or not, bank, account,
+- **SMS:** share-to-A&S removed (manifest `share_target`). The paste box stays for now (Shahab's later decision);
+  it will later be shown only in the iPhone version. In the Android app SMS are read automatically. Every SMS now goes through `lib/sms-classify.ts` (banking or not, bank, account,
   transaction) — the place to plug in an AI classifier later (`useClassifier()`); one-time codes are skipped.
   `?sms=` / `#sms:` stay only for an automation handing SMS over (iPhone Shortcuts, waiting for Shahab's answer).
 - **Removed:** the hide-balances option on the Security screen (the eye on Home is the only control; the choice is

@@ -62,7 +62,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `report/due-reports.ts`. UI: `screens/Due.tsx`, `components/DueForms.tsx`. Entries made by them carry `entry.src`;
   an instalment counts as paid when its entry exists. `e:opening` = opening-balance account.
 - `app/src/lib/sms-classify.ts` — every incoming SMS is classified here first (banking or not, bank, account,
-  transaction); an AI classifier plugs in with `useClassifier()`. There is NO manual SMS entry (Shahab): don't add one.
+  transaction); an AI classifier plugs in with `useClassifier()`. Manual entry: only the paste box on the SMS screen (Shahab, 15 Dec: kept for now, later only in the iPhone
+  version); no other manual path.
 - `app/src/lib/sms.ts` — Part 4: reads a bank SMS (amount, in/out, balance, date, account, destination card);
   `sms-record.ts` records it (Shahab's rule: recorded at once, details later; `entry.src.kind = 'sms'`,
   `act: 'todo'` until details are added); `i18n-sms.ts`. UI: `screens/Sms.tsx`. Real SMS samples contain names and

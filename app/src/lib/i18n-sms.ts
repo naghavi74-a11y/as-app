@@ -1,6 +1,11 @@
 /** Texts of Part 4 "Bank SMS" (0.7.0). Merged into i18n.ts. */
 export const SMS_FA = {
   'sms.title': 'پیامک بانک',
+  'sms.pasteLabel': 'پیامک بانک را اینجا بچسبان',
+  'sms.pastePh': 'مثلاً:\nبرداشت50,000,000\nمانده1,250,000\n05/09/24-10:32',
+  'sms.pasteHint': 'چند پیامک را هم می‌توانی با هم بچسبانی؛ بینشان یک خط خالی بگذار.',
+  'sms.fromClipboard': 'چسباندن',
+  'sms.record': 'ثبت',
   'sms.clear': 'پاک کردن',
   'sms.saved.expense': 'برداشت ثبت شد',
   'sms.saved.income': 'واریز ثبت شد',
@@ -34,6 +39,11 @@ export const SMS_FA = {
 
 export const SMS_EN: Record<keyof typeof SMS_FA, string> = {
   'sms.title': 'Bank SMS',
+  'sms.pasteLabel': 'Paste the bank SMS here',
+  'sms.pastePh': 'For example:\nبرداشت50,000,000\nمانده1,250,000\n05/09/24-10:32',
+  'sms.pasteHint': 'You can paste several at once, with an empty line between them.',
+  'sms.fromClipboard': 'Paste',
+  'sms.record': 'Record',
   'sms.clear': 'Clear',
   'sms.saved.expense': 'Withdrawal recorded',
   'sms.saved.income': 'Deposit recorded',

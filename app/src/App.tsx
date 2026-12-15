@@ -27,7 +27,7 @@ const SUB = ['wallets', 'categories', 'people', 'budgets', 'tags', 'due', 'sms',
 
 /**
  * A bank SMS handed to the app by an automation ("?sms=…" or "#sms:…", e.g. an iPhone Shortcuts automation that runs
- * when a bank SMS arrives). There is no manual paste/share path (Shahab, 15 Dec). Read once at start; the address is
+ * when a bank SMS arrives). The share path was removed (Shahab, 15 Dec); the paste box stays on the SMS screen for now. Read once at start; the address is
  * cleaned so a reload doesn't record it again.
  */
 function takeSharedSms(): string | undefined {

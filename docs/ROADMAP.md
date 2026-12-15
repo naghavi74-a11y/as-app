@@ -103,7 +103,8 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Money to a card of the user's own account = a transfer; same SMS twice is skipped; the account is found by
   account number / card digits / the only account of that bank, else asked once and remembered.
 - Balance in the SMS is compared with A&S; "Match the bank" changes the account's opening balance.
-- 0.8.1 (Shahab): no manual SMS entry at all (paste box and share removed). SMS are read automatically (Android
+- 0.8.1 (Shahab): share-to-A&S removed; the paste box stays for now and later only in the iPhone version (iPhone
+  can't read SMS). SMS are read automatically (Android
   app only: iPhone and browsers can't read SMS; Google Play doesn't allow SMS reading for this kind of app, so the
   Android app goes to Cafe Bazaar / Myket). Every SMS passes `lib/sms-classify.ts`, ready for an AI classifier.
 - Home (Shahab, 0.7.0): account cards in one horizontal swipeable row; "Today's instalments and cheques" card
