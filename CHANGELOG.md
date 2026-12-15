@@ -9,9 +9,9 @@ Newest first. Each entry: date · who · version — what changed, and notes for
   account that kept its automatic name ("بانک انصار") is renamed ("بانک سپه"), a name the user typed is kept.
 - **Blu** now also detects 62198618 (and 62198619); **Wepod (ویپاد)** 50222915 as before. Saman accounts whose card
   starts 62198618 become Blu.
-- **Bankino logo** added (`public/banks/bankino.svg`, from the MIT `@persianlabs/icons` package). Logos for Wepod,
-  Tobank, Omid Bank, Abank, Banket and Baran were not found in any source reachable from here: they keep the coloured
-  badge until someone supplies the official files. Logo files of the removed banks are deleted.
+- **Neo-bank logos:** Bankino (`bankino.svg`, from the MIT `@persianlabs/icons` package) and Wepod, Tobank, Omid
+  Bank, Abank, Banket, Baran (pictures from Shahab, trimmed and saved as 128×128 `public/banks/<code>.png`; the
+  bank's `logoFile` says which file to use). Logo files of the removed banks are deleted.
 - Add account: the Digital wallet line now says only "رمزارز" / "Crypto".
 - **Combined transaction:** every source *account* row has its own "Bank fee" box (the single fee at the bottom is
   gone). Headings are now "مبدأها" / "مقصدها" (no "از" / "به"). Older combined entries keep working; when edited,
@@ -19,7 +19,8 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - **Income has no bank fee** in the expense/income form (an old income that had a fee still shows it, so it can be
   removed).
 - New expense category **"سرمایه‌گذاری" / "Investment"** (id `investing`), added to existing data too.
-- Transaction lists (Home "Recent", Transactions, reports) no longer show the currency unit under each amount.
+- Transaction lists (Home "Recent", Transactions, reports) and the rows of the due-dates card and the What's due
+  lists (upcoming, repeating, cheques) no longer show the currency unit under each amount.
 - Cheques: the filter chips (All / Cheques I wrote / Cheques I received / **Pending**) now select one at a time;
   "Pending only" is renamed "Pending" ("در انتظار").
 - **Instalments:** the last instalment is never rounded; it takes what is left down to the last rial, so the

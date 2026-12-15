@@ -70,7 +70,6 @@ function DueRow({ i, look, onOpen }: { i: DueItem; look: DueLook; onOpen: (i: Du
         </span>
         <span className={'tx-amount is-' + (i.tone === 'move' ? 'move' : i.tone)}>
           <span className="num">{i.tone === 'out' ? '−' : i.tone === 'in' ? '+' : ''}{formatMoney(i.amount, unit, lang)}</span>
-          <small>{unitLabel(unit, lang)}</small>
         </span>
       </button>
     </li>
@@ -698,7 +697,7 @@ function RecurringList({ list, look, act }: { list: Recurring[]; look: DueLook; 
                     <b>{recurringName(r, look)}</b>
                     <small>{[repeatText(r.repeat, t, lang), r.paused ? t('due.pausedShort') : ended ? t('due.ended') : `${t('due.nextShort')} ${formatJalali(r.next, lang, false, false)}`, r.auto ? t('due.autoShort') : t('due.askShort')].join(' · ')}</small>
                   </span>
-                  <span className={'tx-amount is-' + tone}><span className="num">{formatMoney(r.amount, unit, lang)}</span><small>{unitLabel(unit, lang)}</small></span>
+                  <span className={'tx-amount is-' + tone}><span className="num">{formatMoney(r.amount, unit, lang)}</span></span>
                 </button>
               </li>
             );
@@ -777,7 +776,7 @@ function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Ent
                   <b>{chequeName(c, look)}</b>
                   <small>{[formatJalali(c.due, lang, false, true), t(chequeStatusKey(s)), c.sayad ? `${t('due.sayadShort')} …${localDigits(c.sayad.slice(-4), lang)}` : ''].filter(Boolean).join(' · ')}</small>
                 </span>
-                <span className={'tx-amount is-' + (c.dir === 'out' ? 'out' : 'in')}><span className="num">{c.dir === 'out' ? '−' : '+'}{formatMoney(c.amount, unit, lang)}</span><small>{unitLabel(unit, lang)}</small></span>
+                <span className={'tx-amount is-' + (c.dir === 'out' ? 'out' : 'in')}><span className="num">{c.dir === 'out' ? '−' : '+'}{formatMoney(c.amount, unit, lang)}</span></span>
               </button>
             </li>
           ))}

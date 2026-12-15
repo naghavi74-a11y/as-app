@@ -8,7 +8,7 @@ Format: `- [Name, date] task — short note`
 ## Waiting for test
 - [Shahab, 2026-12-15] Bank list and transaction fixes (0.6.2): merged banks → Sepah, Ayandeh → Melli, Blu
   62198618, Bankino logo, fee per source in combined transactions, no fee on income, Investment category, cheque
-  filters, exact last instalment — Shahab to test (not pushed until Shahab says so).
+  filters, exact last instalment, neo-bank logos — Shahab approved; Ali to test after the PR is merged.
 - [Ali, 2026-12-14] Phone test version on GitHub Pages (0.6.1): https://naghavi74-a11y.github.io/as-app/ — Ali to set
   Settings → Pages → Source: GitHub Actions once, then open it on the iPhone.
 - [Ali, 2026-12-14] Part 3 "What's due" (0.6.0): repeating items (auto or ask, per item), loans and instalment

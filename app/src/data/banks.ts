@@ -20,8 +20,10 @@ export interface Bank {
   prefixes8?: string[];
   /** For a neo-bank: the code of its mother bank. */
   parent?: string;
-  /** true when public/banks/<code>.svg exists (logo files supplied by Ali). */
+  /** true when a logo file exists in public/banks (files supplied by Ali and Shahab). */
   logo?: boolean;
+  /** The logo's file name in public/banks: <code>.svg, or <code>.png for the neo-bank logos from Shahab (0.6.2). */
+  logoFile?: string;
 }
 
 export const BANKS: Bank[] = [
@@ -67,8 +69,13 @@ export const BANKS: Bank[] = [
   { code: 'other', fa: 'سایر', en: 'Other', short: 'بانک', abbr: 'BNK', color: '#6d6887', bins: [] },
 ];
 
-const WITH_LOGO = new Set(["bankino", "blu", "dey", "eghtesad_novin", "gardeshgari", "iranzamin", "karafarin", "keshavarzi", "khavarmianeh", "maskan", "mehr_iran", "mellat", "melli", "parsian", "pasargad", "postbank", "refah", "resalat", "saderat", "saman", "sanat_madan", "sarmayeh", "sepah", "shahr", "sina", "tejarat", "tosee_saderat", "tosee_taavon"]);
-for (const b of BANKS) b.logo = WITH_LOGO.has(b.code);
+const WITH_LOGO = new Set(["abank", "bankino", "banket", "baran", "blu", "dey", "eghtesad_novin", "gardeshgari", "iranzamin", "karafarin", "keshavarzi", "khavarmianeh", "maskan", "mehr_iran", "mellat", "melli", "omidbank", "parsian", "pasargad", "postbank", "refah", "resalat", "saderat", "saman", "sanat_madan", "sarmayeh", "sepah", "shahr", "sina", "tejarat", "tobank", "tosee_saderat", "tosee_taavon", "wepod"]);
+/** Neo-bank logos sent by Shahab as pictures (0.6.2), made into 128×128 PNG files. */
+const PNG_LOGO = new Set(['abank', 'banket', 'baran', 'omidbank', 'tobank', 'wepod']);
+for (const b of BANKS) {
+  b.logo = WITH_LOGO.has(b.code);
+  if (b.logo) b.logoFile = `${b.code}.${PNG_LOGO.has(b.code) ? 'png' : 'svg'}`;
+}
 
 /**
  * Banks taken off the list (0.6.2): merged into Sepah, and Ayandeh (dissolved into Melli). Accounts and cheques
