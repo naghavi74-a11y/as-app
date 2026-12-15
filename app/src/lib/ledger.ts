@@ -37,6 +37,8 @@ export function linesFor(kind: Entry['kind'], meta: EntryMeta): Line[] {
   if (meta.form === 'simple') return simpleLines(kind as 'expense' | 'income' | 'transfer', meta);
   if (meta.form === 'combined') {
     const lines = combinedLines(meta.legs);
+    // Each source account's own bank fee (0.6.2), then the single fee of older entries.
+    for (const l of meta.legs) if (l.fee && l.amount && l.side === 'from' && l.type === 'wallet') lines.push(...feeLines(l.ref, l.fee));
     if (meta.fee && meta.feeWalletId) lines.push(...feeLines(meta.feeWalletId, meta.fee));
     return lines;
   }
@@ -90,7 +92,8 @@ export function entryAmount(e: Entry): number {
 /** The bank fee of an entry, if any. */
 export function entryFee(e: Entry): number {
   const m = e.meta;
-  if (m.form === 'combined') return m.feeWalletId ? m.fee ?? 0 : 0;
+  if (m.form === 'combined')
+    return m.legs.reduce((s, l) => s + (l.fee && l.amount && l.side === 'from' && l.type === 'wallet' ? l.fee : 0), 0) + (m.feeWalletId ? m.fee ?? 0 : 0);
   if (m.form === 'person') return m.counter.startsWith('w:') ? m.fee ?? 0 : 0;
   return m.fee ?? 0;
 }

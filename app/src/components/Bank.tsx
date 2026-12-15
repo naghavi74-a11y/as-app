@@ -12,7 +12,7 @@ export function BankBadge({ code, size = 36 }: { code?: string; size?: number })
   if (b.logo)
     return (
       <span className="bank-logo" style={{ width: size, height: size }} aria-hidden="true">
-        <img src={`${import.meta.env.BASE_URL}banks/${b.code}.svg`} alt="" width={size} height={size} loading="lazy" />
+        <img src={`${import.meta.env.BASE_URL}banks/${b.logoFile}`} alt="" width={size} height={size} loading="lazy" />
       </span>
     );
   const label = lang === 'fa' ? b.short : b.abbr;

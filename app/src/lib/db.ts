@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import { bankByCard, bankByCode, defaultBankName } from '../data/banks';
+import { bankByCard, bankByCode, defaultBankName, MERGED_BANKS, MERGED_NAMES } from '../data/banks';
 import { EXPENSE_TREE, INCOME_TREE, TRANSFER_FEE_CATEGORY, type CatSeed } from '../data/categories';
 import { recognize } from './crypto/recognize';
 import { EVM_NETS } from './crypto/networks';
@@ -163,11 +163,14 @@ export interface Leg {
    * Since 0.5.1; the entry's own `tags` then holds all rows' labels together, for searching.
    */
   tags?: string[];
+  /** A source account's bank fee in rials (side 'from', type 'wallet'). Since 0.6.2; before, one fee per entry. */
+  fee?: number;
 }
 
 /** The form that produced an entry, kept so it can be edited the same way. Lines are the accounting truth. */
 export type EntryMeta =
   | { form: 'simple'; amount: number; walletId: string; toWalletId?: string; categoryId?: string; fee?: number }
+  /** `fee` + `feeWalletId`: the single fee of entries from before 0.6.2 (now each source leg has its own `fee`). */
   | { form: 'combined'; legs: Leg[]; fee?: number; feeWalletId?: string }
   | { form: 'person'; op: PersonOp; personId: string; amount: number; counter: string; fee?: number };
 
@@ -506,6 +509,54 @@ export class ASDatabase extends Dexie {
       plans: 'id',
       cheques: 'id, due, status',
     });
+    // v8 (0.6.2): banks merged into Sepah, and Ayandeh (now Melli), leave the bank list: accounts and received
+    // cheques move to the new bank (an automatic account name follows); cards with Blu's new prefix are labelled
+    // Blu; the new expense category "Investment" is added. Nothing else changes.
+    this.version(8)
+      .stores({
+        wallets: 'id, type, order',
+        categories: 'id, parentId, kind, order',
+        txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+        entries: 'id, date, kind, *accts, *tags, createdAt',
+        people: 'id, name',
+        budgets: 'id',
+        prices: 'asset',
+        tags: 'id, kind, order',
+        recurring: 'id, next',
+        plans: 'id',
+        cheques: 'id, due, status',
+      })
+      .upgrade(async (tx) => {
+        await tx.table('wallets').toCollection().modify((w: Wallet) => {
+          if (w.type !== 'bank') return;
+          const old = w.bankCode;
+          if (old && MERGED_BANKS[old]) {
+            const now = bankByCode(MERGED_BANKS[old])!;
+            const was = MERGED_NAMES[old];
+            if (w.name === `بانک ${was.fa}` || w.name === was.fa) w.name = defaultBankName(now, 'fa');
+            else if (w.name === `${was.en} Bank` || w.name === was.en) w.name = defaultBankName(now, 'en');
+            w.bankCode = now.code;
+          }
+          // A neo-bank card saved under its mother bank (e.g. Blu's 62198618 saved as Saman): label it.
+          const found = w.cardNumber ? bankByCard(w.cardNumber) : undefined;
+          if (found?.parent && found.parent === w.bankCode) {
+            const mother = bankByCode(w.bankCode)!;
+            if (w.name === defaultBankName(mother, 'fa')) w.name = defaultBankName(found, 'fa');
+            else if (w.name === defaultBankName(mother, 'en')) w.name = defaultBankName(found, 'en');
+            w.bankCode = found.code;
+          }
+        });
+        await tx.table('cheques').toCollection().modify((c: Cheque) => {
+          if (c.bank && MERGED_BANKS[c.bank]) c.bank = MERGED_BANKS[c.bank];
+        });
+        if (!(await tx.table('categories').get('investing'))) {
+          const tops = (await tx.table('categories').toArray()).filter((c: Category) => c.kind === 'expense' && !c.parentId);
+          const other = tops.find((c: Category) => c.id === 'expense.other');
+          const order = other ? other.order : tops.length;
+          if (other) await tx.table('categories').update('expense.other', { order: order + 1 });
+          await tx.table('categories').add({ id: 'investing', parentId: null, kind: 'expense', fa: 'سرمایه‌گذاری', en: 'Investment', icon: 'TrendingUp', order, archived: false, builtin: true } satisfies Category);
+        }
+      });
     this.on('populate', (tx) => {
       tx.table('wallets').add({
         id: 'cash',

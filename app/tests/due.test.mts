@@ -56,7 +56,16 @@ const { deleteEntry } = await import('../src/lib/store.ts');
   ok(f.reduce((s, x) => s + x.principal, 0) === 60_000_000 && f.reduce((s, x) => s + x.interest, 0) === 6_000_000, 'fixed instalments: principal + markup split');
   ok(f.every((x) => rowAmount(x) === 11_000_000), 'each fixed instalment is exactly the amount');
   const z = buildSchedule({ principal: 10_000_000, count: 3, first: '2026-01-10' });
-  ok(z.reduce((s, x) => s + rowAmount(x), 0) >= 10_000_000 && z.reduce((s, x) => s + x.principal, 0) === 10_000_000, 'no rate, no amount: principal split');
+  ok(z.reduce((s, x) => s + rowAmount(x), 0) === 10_000_000 && z.reduce((s, x) => s + x.principal, 0) === 10_000_000, 'no rate, no amount: principal split, no made-up markup');
+  // 0.6.2: the last instalment is never rounded; every schedule adds up to the loan to the last rial.
+  const odd = buildSchedule({ principal: 10_000_007, count: 3, first: '2026-01-10' });
+  ok(odd.reduce((s, x) => s + rowAmount(x), 0) === 10_000_007 && odd[0].principal === 3_333_330 && odd[2].principal === 3_333_347, 'no rate: last instalment takes the remaining rials');
+  for (const [P, n, rate] of [[123_456_789, 7, 18], [99_999_991, 24, 23], [5_000_003, 5, 30]] as const) {
+    const g = buildSchedule({ principal: P, count: n, first: '2026-01-10', rate });
+    ok(g.reduce((s, x) => s + x.principal, 0) === P && g.every((x) => x.principal >= 0 && x.interest >= 0), `rate ${rate}%: principal parts = ${P} exactly`);
+  }
+  const fa = buildSchedule({ principal: 10_000_007, count: 3, first: '2026-01-10', amount: 3_500_000 });
+  ok(fa.reduce((s, x) => s + x.principal, 0) === 10_000_007 && fa.reduce((s, x) => s + rowAmount(x), 0) === 10_500_000, 'fixed amount: principal exact, total = amount × count');
 }
 
 // ---------- database flows ----------

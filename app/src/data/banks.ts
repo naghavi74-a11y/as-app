@@ -20,16 +20,18 @@ export interface Bank {
   prefixes8?: string[];
   /** For a neo-bank: the code of its mother bank. */
   parent?: string;
-  /** true when public/banks/<code>.svg exists (logo files supplied by Ali). */
+  /** true when a logo file exists in public/banks (files supplied by Ali and Shahab). */
   logo?: boolean;
+  /** The logo's file name in public/banks: <code>.svg, or <code>.png for the neo-bank logos from Shahab (0.6.2). */
+  logoFile?: string;
 }
 
 export const BANKS: Bank[] = [
-  { code: 'melli', fa: 'ملی', en: 'Melli', short: 'ملی', abbr: 'BMI', color: '#1b4f9c', bins: ['603799', '170019'] },
+  { code: 'melli', fa: 'ملی', en: 'Melli', short: 'ملی', abbr: 'BMI', color: '#1b4f9c', bins: ['603799', '170019', '636214'] }, // 636214: former Ayandeh cards (Ayandeh was dissolved into Melli, 2025)
   { code: 'mellat', fa: 'ملت', en: 'Mellat', short: 'ملت', abbr: 'MLT', color: '#c8102e', bins: ['610433', '991975'] },
   { code: 'saderat', fa: 'صادرات', en: 'Saderat', short: 'صادرات', abbr: 'BSI', color: '#1d3a8a', bins: ['603769'] },
   { code: 'tejarat', fa: 'تجارت', en: 'Tejarat', short: 'تجارت', abbr: 'TJT', color: '#1f4b99', bins: ['627353', '585983'] },
-  { code: 'sepah', fa: 'سپه', en: 'Sepah', short: 'سپه', abbr: 'SPH', color: '#1b5e9e', bins: ['589210'] },
+  { code: 'sepah', fa: 'سپه', en: 'Sepah', short: 'سپه', abbr: 'SPH', color: '#1b5e9e', bins: ['589210', '627381', '639599', '636949', '505801', '639370'] }, // + cards of Ansar, Ghavamin, Hekmat, Kosar, Mehr Eghtesad (merged into Sepah)
   { code: 'keshavarzi', fa: 'کشاورزی', en: 'Keshavarzi', short: 'کشاورزی', abbr: 'BKI', color: '#2e7d32', bins: ['603770', '639217'] },
   { code: 'maskan', fa: 'مسکن', en: 'Maskan', short: 'مسکن', abbr: 'MSK', color: '#e46c0a', bins: ['628023'] },
   { code: 'refah', fa: 'رفاه کارگران', en: 'Refah', short: 'رفاه', abbr: 'RFH', color: '#0f6cbd', bins: ['589463'] },
@@ -49,34 +51,49 @@ export const BANKS: Bank[] = [
   { code: 'khavarmianeh', fa: 'خاورمیانه', en: 'Middle East Bank', short: 'خاورمیانه', abbr: 'MEB', color: '#ad8b00', bins: ['585947'] },
   { code: 'gardeshgari', fa: 'گردشگری', en: 'Gardeshgari', short: 'گردشگری', abbr: 'GRD', color: '#c62828', bins: ['505416'] },
   { code: 'iranzamin', fa: 'ایران‌زمین', en: 'Iran Zamin', short: 'زمین', abbr: 'IZB', color: '#4e342e', bins: ['505785'] },
-  { code: 'ayandeh', fa: 'آینده', en: 'Ayandeh', short: 'آینده', abbr: 'AYN', color: '#5d4037', bins: ['636214'] },
   { code: 'resalat', fa: 'قرض‌الحسنه رسالت', en: 'Resalat', short: 'رسالت', abbr: 'RSL', color: '#2e7d32', bins: ['504172'] },
   { code: 'mehr_iran', fa: 'قرض‌الحسنه مهر ایران', en: 'Mehr Iran', short: 'مهر', abbr: 'MHR', color: '#43a047', bins: ['606373'] },
   { code: 'melal', fa: 'مؤسسه اعتباری ملل', en: 'Melal', short: 'ملل', abbr: 'MLL', color: '#1565c0', bins: ['606256'] },
   { code: 'noor', fa: 'مؤسسه اعتباری نور', en: 'Noor', short: 'نور', abbr: 'NUR', color: '#f9a825', bins: ['507677'] },
-  { code: 'ansar', fa: 'انصار (ادغام در سپه)', en: 'Ansar (now Sepah)', short: 'انصار', abbr: 'ANS', color: '#c62828', bins: ['627381'] },
-  { code: 'ghavamin', fa: 'قوامین (ادغام در سپه)', en: 'Ghavamin (now Sepah)', short: 'قوامین', abbr: 'GHV', color: '#1b7a3a', bins: ['639599'] },
-  { code: 'hekmat', fa: 'حکمت ایرانیان (ادغام در سپه)', en: 'Hekmat (now Sepah)', short: 'حکمت', abbr: 'HKM', color: '#2c3e7a', bins: ['636949'] },
-  { code: 'kosar', fa: 'کوثر (ادغام در سپه)', en: 'Kosar (now Sepah)', short: 'کوثر', abbr: 'KSR', color: '#8e1a5f', bins: ['505801'] },
-  { code: 'mehr_eghtesad', fa: 'مهر اقتصاد (ادغام در سپه)', en: 'Mehr Eghtesad (now Sepah)', short: 'مهر', abbr: 'MEG', color: '#1b8a4a', bins: ['639370'] },
   // ---- Neo-banks (digital banks of a mother bank) ----
-  // Sources (Dec 2026): Blu 6219-86-19 and Wepod 5022-29-15 are listed by several Iranian card-prefix tables
-  // and open-source bank lists. The others share the mother bank's cards with no public product code yet.
-  { code: 'blu', fa: 'بلوبانک', en: 'Blu Bank', short: 'بلو', abbr: 'BLU', color: '#004b87', bins: [], prefixes8: ['62198619'], parent: 'saman' },
+  // Sources (Dec 2026): Blu 6219-86-19 / 6219-86-18 and Wepod 5022-29-15 (given by Shahab, 0.6.2). The others share
+  // the mother bank's cards with no public product code yet. Abank's mother bank Ayandeh is now Melli.
+  { code: 'blu', fa: 'بلوبانک', en: 'Blu Bank', short: 'بلو', abbr: 'BLU', color: '#004b87', bins: [], prefixes8: ['62198619', '62198618'], parent: 'saman' },
   { code: 'wepod', fa: 'ویپاد', en: 'Wepod', short: 'ویپاد', abbr: 'WPD', color: '#0e7490', bins: [], prefixes8: ['50222915'], parent: 'pasargad' },
   { code: 'bankino', fa: 'بانکینو', en: 'Bankino', short: 'بانکینو', abbr: 'BKN', color: '#4f46e5', bins: [], parent: 'khavarmianeh' },
   { code: 'tobank', fa: 'توبانک', en: 'Tobank', short: 'توبانک', abbr: 'TOB', color: '#0284c7', bins: [], parent: 'gardeshgari' },
   { code: 'omidbank', fa: 'امیدبانک', en: 'Omid Bank', short: 'امید', abbr: 'OMD', color: '#1e3a8a', bins: [], parent: 'sepah' },
-  { code: 'abank', fa: 'آبانک', en: 'Abank', short: 'آبانک', abbr: 'ABK', color: '#7c3aed', bins: [], parent: 'ayandeh' },
+  { code: 'abank', fa: 'آبانک', en: 'Abank', short: 'آبانک', abbr: 'ABK', color: '#7c3aed', bins: [], parent: 'melli' },
   { code: 'banket', fa: 'بانکت', en: 'Banket', short: 'بانکت', abbr: 'BKT', color: '#231f20', bins: [], parent: 'mehr_iran' },
   { code: 'baran', fa: 'باران', en: 'Baran', short: 'باران', abbr: 'BRN', color: '#2e7d32', bins: [], parent: 'keshavarzi' },
   { code: 'other', fa: 'سایر', en: 'Other', short: 'بانک', abbr: 'BNK', color: '#6d6887', bins: [] },
 ];
 
-const WITH_LOGO = new Set(["ansar", "ayandeh", "blu", "dey", "eghtesad_novin", "gardeshgari", "ghavamin", "hekmat", "iranzamin", "karafarin", "keshavarzi", "khavarmianeh", "kosar", "maskan", "mehr_eghtesad", "mehr_iran", "mellat", "melli", "parsian", "pasargad", "postbank", "refah", "resalat", "saderat", "saman", "sanat_madan", "sarmayeh", "sepah", "shahr", "sina", "tejarat", "tosee_saderat", "tosee_taavon"]);
-for (const b of BANKS) b.logo = WITH_LOGO.has(b.code);
+const WITH_LOGO = new Set(["abank", "bankino", "banket", "baran", "blu", "dey", "eghtesad_novin", "gardeshgari", "iranzamin", "karafarin", "keshavarzi", "khavarmianeh", "maskan", "mehr_iran", "mellat", "melli", "omidbank", "parsian", "pasargad", "postbank", "refah", "resalat", "saderat", "saman", "sanat_madan", "sarmayeh", "sepah", "shahr", "sina", "tejarat", "tobank", "tosee_saderat", "tosee_taavon", "wepod"]);
+/** Neo-bank logos sent by Shahab as pictures (0.6.2), made into 128×128 PNG files. */
+const PNG_LOGO = new Set(['abank', 'banket', 'baran', 'omidbank', 'tobank', 'wepod']);
+for (const b of BANKS) {
+  b.logo = WITH_LOGO.has(b.code);
+  if (b.logo) b.logoFile = `${b.code}.${PNG_LOGO.has(b.code) ? 'png' : 'svg'}`;
+}
 
-export const bankByCode = (code?: string) => BANKS.find((b) => b.code === code);
+/**
+ * Banks taken off the list (0.6.2): merged into Sepah, and Ayandeh (dissolved into Melli). Accounts and cheques
+ * saved with an old code are moved by the Dexie v8 upgrade; this map also keeps any old code readable.
+ */
+export const MERGED_BANKS: Record<string, string> = {
+  ansar: 'sepah', ghavamin: 'sepah', hekmat: 'sepah', kosar: 'sepah', mehr_eghtesad: 'sepah', ayandeh: 'melli',
+};
+/** Old names of the merged banks, so an account that kept its automatic name is renamed with it. */
+export const MERGED_NAMES: Record<string, { fa: string; en: string }> = {
+  ansar: { fa: 'انصار', en: 'Ansar' }, ghavamin: { fa: 'قوامین', en: 'Ghavamin' }, hekmat: { fa: 'حکمت ایرانیان', en: 'Hekmat' },
+  kosar: { fa: 'کوثر', en: 'Kosar' }, mehr_eghtesad: { fa: 'مهر اقتصاد', en: 'Mehr Eghtesad' }, ayandeh: { fa: 'آینده', en: 'Ayandeh' },
+};
+
+export const bankByCode = (code?: string) => {
+  const c = code && MERGED_BANKS[code] ? MERGED_BANKS[code] : code;
+  return BANKS.find((b) => b.code === c);
+};
 
 /** Recognise the bank from a card number: a neo-bank's 8-digit prefix first, then the bank's 6-digit prefix. */
 export function bankByCard(digits: string): Bank | undefined {

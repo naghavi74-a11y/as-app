@@ -6,12 +6,14 @@ Working name: A&S. Mascot (placeholder): Coin (سکه), a smiling gold coin.
 ## How we build it (agreed Dec 2026)
 Vibe coding, part by part. Each part loops: Claude asks what it needs → builds → automatic checks → short test list → Ali tests on laptop and phone → feedback → fixes → repeat until Ali approves.
 
+Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
+
 | Part | Scope | Status |
 |---|---|---|
 | 0 Skeleton and look | RTL Persian, Vazirmatn, nav, Coin mascot, settings | Done |
-| 1 Record money | Wallets, transactions, categories, digital wallets; 1b: card detection, time, combined transactions, double-entry people ledgers; bank logos from Ali | Built; Ali testing |
-| 2 Where it went | Reports, charts, budgets; 0.5.0: reports centre (16 reports, analysis, PDF/Excel/CSV/picture export), projects/events/members | Built 2026-12-11, waiting for Ali's test |
-| 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Built 2026-12-14 (0.6.0), waiting for Ali's test |
+| 1 Record money | Wallets, transactions, categories, digital wallets; 1b: card detection, time, combined transactions, double-entry people ledgers; bank logos from Ali | Done (fixes in 0.6.2) |
+| 2 Where it went | Reports, charts, budgets; 0.5.0: reports centre (16 reports, analysis, PDF/Excel/CSV/picture export), projects/events/members | Done |
+| 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Done (0.6.0, fixes in 0.6.2) |
 | 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Next |
 | 5 Safe and tidy | PIN/fingerprint, hide amounts, backup, Excel/PDF, onboarding | |
 | 6 Account and sync | Mobile OTP login, server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs | |
@@ -24,7 +26,8 @@ Vibe coding, part by part. Each part loops: Claude asks what it needs → builds
 
 ## Decisions so far
 - Default wallet: only Cash. Bank accounts: 16-digit card number MANDATORY (Luhn-checked), bank auto-detected from the first 6 digits (BIN table in data/banks.ts); account number and Sheba optional. Card numbers stored only on device, shown masked with show/copy.
-- Neo-banks (0.3.2): told apart from the mother bank by card digits 7–8 (Blu 62198619, Wepod 50222915). Bankino, Tobank, Omid, Abank, Banket, Baran listed; their prefix is unknown so the user picks bank or neo-bank.
+- Neo-banks (0.3.2): told apart from the mother bank by card digits 7–8 (Blu 62198619 and 62198618, Wepod 50222915). Bankino, Tobank, Omid, Abank, Banket, Baran listed; their prefix is unknown so the user picks bank or neo-bank.
+- Bank list (0.6.2, Shahab): banks merged into Sepah (Ansar, Ghavamin, Hekmat, Kosar, Mehr Eghtesad) and Ayandeh (now Melli) are off the list; their card prefixes read as Sepah / Melli, and old accounts move automatically (Dexie v8). Abank now sits under Melli.
 - Bank logos: Ali supplied official logo files (33 used, in public/banks/<code>.svg). Banks without a file show a coloured badge with the short name. Sepah's merged banks (Ansar, Ghavamin, Hekmat, Kosar, Mehr Eghtesad) kept as separate entries so old cards are still recognised.
 - Digital wallet (rebuilt in 0.4.0): one field accepts any public address, account key or name; `lib/crypto/recognize.ts` recognises ~100 formats (every EVM network, Bitcoin family incl. xpub/ypub/zpub/Ltub/Mtub/descriptors, TRON, TON, Solana, XRP, Cardano, Cosmos chains, Polkadot/Kusama/Bittensor, NEAR, Aptos, Sui, IOTA, Starknet, Stellar, Algorand, Tezos, Hedera, Filecoin, MultiversX, ICP, Stacks, Arweave, Flow, EOS/WAX/Telos, Hive, Kaspa, Dash, DigiByte, Dogecoin, BCH, BSV, eCash, Zcash, Mina, Nano, Neo, Zilliqa, Waves, Conflux, Oasis, ICON, Ontology, Qtum, Decred, Siacoin, VeChain, Hyperliquid; names: ENS, TON DNS, SNS, ADA Handle). Nothing is rejected: privacy coins (Monero, shielded Zcash), Lightning, and networks with no public service reachable from Iran are saved with a typed amount. Seed phrases and private keys are detected and refused (never stored or sent). Balances are read live (every 3 min while the wallet is open, every network an address could be on once an hour), prices every minute from Nobitex, then Bitpin, then a global price × USDT. Spam tokens without a price are kept apart and can be hidden. Tokens can be added by contract (EVM, Solana). Calls go through `/x/<host>` (allow-list in `lib/crypto/hosts.ts`); the Part 6 server must offer the same path.
 - Categories: Iranian tree (24 expense / 8 income mains, ~150 subs), add/rename/hide at any level; delete only when unused (0.3.5); icon choice for main and sub-categories.

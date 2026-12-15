@@ -53,6 +53,8 @@ const r10 = (v: number) => Math.round(v / 10) * 10; // whole Toman
  * - With an annual rate: equal instalments (the usual bank formula), interest on the remaining debt each month.
  * - Without a rate: `amount` per instalment (or principal ÷ count); anything above the principal is the
  *   markup/fee, spread evenly over the instalments.
+ * Every instalment but the last is in whole Toman; the last one is never rounded: it takes whatever is left,
+ * down to the last rial, so the principal parts add up exactly to the loan (0.6.2).
  */
 export function buildSchedule(o: { principal: number; count: number; first: string; rate?: number; amount?: number; repeat?: Repeat }): PlanRow[] {
   const n = Math.max(1, Math.floor(o.count));
@@ -67,14 +69,21 @@ export function buildSchedule(o: { principal: number; count: number; first: stri
     const A = r10((P * r * (1 + r) ** n) / ((1 + r) ** n - 1));
     let bal = P;
     for (let i = 0; i < n; i++) {
-      const interest = r10(bal * r);
-      const principal = i === n - 1 ? bal : Math.min(bal, A - interest);
+      const last = i === n - 1;
+      const interest = last ? Math.round(bal * r) : r10(bal * r);
+      const principal = last ? bal : Math.min(bal, Math.max(0, A - interest));
       rows.push({ n: i + 1, due: dates[i], principal, interest });
       bal -= principal;
     }
     return rows;
   }
-  const A = o.amount && o.amount > 0 ? Math.round(o.amount) : Math.ceil(P / n / 10) * 10;
+  if (!(o.amount && o.amount > 0)) {
+    // Principal ÷ count, no markup: whole Toman each, the rest (to the rial) on the last one.
+    const each = Math.floor(P / n / 10) * 10;
+    for (let i = 0; i < n; i++) rows.push({ n: i + 1, due: dates[i], principal: i === n - 1 ? P - each * (n - 1) : each, interest: 0 });
+    return rows;
+  }
+  const A = Math.round(o.amount);
   const extra = Math.max(0, A * n - P);
   const each = Math.floor(extra / n / 10) * 10;
   let paid = 0;
