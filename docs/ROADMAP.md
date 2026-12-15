@@ -116,6 +116,9 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Instalment paid = expense (red), lowers the account. Never income or a receivable.
 - Fees, commission, down payments = expenses when paid.
 - The repayment schedule stays separate from people's balances. Home shows one "Due dates & instalments" card.
+- Nothing affects a balance before it is actually paid/received (0.8.3: future loan dates wait for their day).
+- The same money is never counted twice: a bank SMS for a plan's money is linked to the plan's entry (0.8.3).
+- Money borrowed from / lent to a person in People (not an instalment plan) stays a debt there (not changed).
 
 ## Part 5 "Safe and tidy" decisions (0.8.0, 2026-12-15, Shahab)
 - Lock: 6-digit PIN, fingerprint/face allowed. Locked at start and after 2 minutes in the background. Forgotten

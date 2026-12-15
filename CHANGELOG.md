@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-15 · Shahab · 0.8.3 — Loans: money moves only when it really moves, never counted twice
+- Checked 0.8.2 against Shahab's full rules (sections 4 and 5). Fixed the gaps:
+- **A loan received on a later date** no longer raises the balance today: the plan waits (`Plan.pendingStart`) and
+  `runAuto()` records the loan (income) and its fee / down payment (expense) on that day. Until then Home shows it
+  under "Coming up" as "loan arrives" (green).
+- **No double counting with bank SMS:** an SMS for an instalment (same account, same amount, within 5 days of its
+  due date) is recorded as that instalment's payment, not as a second expense; an SMS for money already recorded
+  by the plan (loan arriving, fee, instalment recorded by itself) is only linked to it (`EntrySource.sms`).
+- Scheduled instalments still never touch a balance until paid (by hand, by "record by itself" on the day, or by
+  the bank SMS). No database version change (new optional fields only).
+
 ## 2026-12-15 · Shahab · 0.8.2 — Due dates & instalments: one Home card, today's instalments, new loan rules
 - **One Home card "Due dates & instalments"** (right under the account cards) replaces the two cards that showed the
   same things: **Today** (everything due today, including items already recorded, marked "recorded"), **Overdue**,

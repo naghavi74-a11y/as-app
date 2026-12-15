@@ -160,6 +160,9 @@ export function dueItems(d: { recurring: Recurring[]; plans: Plan[]; cheques: Ch
     }
   }
   for (const p of d.plans) {
+    // A loan to be received on a later day (0.8.3): shown as money coming in; nothing is recorded before that day.
+    const ps = p.pendingStart;
+    if (ps && p.kind === 'loan' && ps.date <= until) out.push({ key: `plan:${p.id}:start`, type: 'plan', id: p.id, n: 0, date: ps.date, amount: p.principal, tone: 'in', remind: p.remind, days: daysBetween(today, ps.date) });
     const { left } = planStatus(p, d.entries);
     for (const row of left) {
       if (row.due > until) break;
@@ -245,13 +248,13 @@ export const LOAN_INCOME_CATEGORY = 'loan_in';
 export const instalmentCategory = (p: Pick<Plan, 'kind' | 'categoryId'>) => (p.kind === 'purchase' ? p.categoryId ?? 'loans.bnpl' : 'loans.bank');
 
 /** Pays one instalment: an expense from the account. */
-export async function payInstalment(p: Plan, row: PlanRow, o: { amount?: number; date?: string; walletId?: string; time?: string; noteLabel: string }) {
+export async function payInstalment(p: Plan, row: PlanRow, o: { amount?: number; date?: string; walletId?: string; time?: string; noteLabel: string; sms?: string }): Promise<string | undefined> {
   const already = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && e.src.n === row.n).first();
-  if (already) return;
+  if (already) return already.id;
   const amount = o.amount ?? rowAmount(row);
   const walletId = o.walletId ?? p.walletId;
-  const src: EntrySource = { kind: 'plan', id: p.id, n: row.n, due: row.due };
-  await saveEntry({ kind: 'expense', date: o.date ?? row.due, time: o.time, note: `${p.name} — ${o.noteLabel}`, tags: p.tags, meta: { form: 'simple', amount, walletId, categoryId: instalmentCategory(p) }, src });
+  const src: EntrySource = { kind: 'plan', id: p.id, n: row.n, due: row.due, ...(o.sms ? { sms: o.sms } : {}) };
+  return (await saveEntry({ kind: 'expense', date: o.date ?? row.due, time: o.time, note: `${p.name} — ${o.noteLabel}`, tags: p.tags, meta: { form: 'simple', amount, walletId, categoryId: instalmentCategory(p) }, src })).id;
 }
 
 /**
@@ -260,8 +263,13 @@ export async function payInstalment(p: Plan, row: PlanRow, o: { amount?: number;
  * - Purchase, new: the down payment (if any) is an expense of the purchase's category.
  * - From before A&S: nothing (account balances already include it); the remaining instalments are in the schedule.
  */
-export async function openPlan(p: Plan, o: { start: 'new' | 'old'; date: string; downWalletId?: string; label: string; feeLabel?: string }) {
+export async function openPlan(p: Plan, o: { start: 'new' | 'old'; date: string; downWalletId?: string; label: string; feeLabel?: string }, today = todayISO()) {
   if (o.start === 'old') return;
+  // Money only moves when it really does: a loan received / purchase made on a later day waits for that day.
+  if (o.date > today) {
+    await db.plans.update(p.id, { pendingStart: { date: o.date, label: o.label, feeLabel: o.feeLabel, downWalletId: o.downWalletId } });
+    return;
+  }
   const note = `${p.name} — ${o.label}`;
   if (p.kind === 'loan') {
     await saveEntry({ kind: 'income', date: o.date, note, tags: p.tags, meta: { form: 'simple', amount: p.principal, walletId: p.walletId, categoryId: LOAN_INCOME_CATEGORY }, src: { kind: 'plan', id: p.id, act: 'start' } });
@@ -341,6 +349,16 @@ export function runAuto(noteLabel: (n: number, of: number) => string, today = to
       if (!r.auto || r.paused) continue;
       for (const date of occurrences(r, today, 60)) {
         await recordRecurring({ ...r, next: date }, date);
+        made++;
+      }
+    }
+    for (const p of await db.plans.toArray()) {
+      const ps = p.pendingStart;
+      if (!ps || ps.date > today) continue;
+      await db.plans.update(p.id, { pendingStart: undefined });
+      const started = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && (e.src.act === 'start' || e.src.act === 'down')).count();
+      if (!started) {
+        await openPlan({ ...p, pendingStart: undefined }, { start: 'new', date: ps.date, downWalletId: ps.downWalletId, label: ps.label, feeLabel: ps.feeLabel }, today);
         made++;
       }
     }

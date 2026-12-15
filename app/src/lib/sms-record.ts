@@ -14,6 +14,7 @@
 import { db, type Category, type Entry, type Wallet } from './db';
 import { addDaysISO, todayISO } from './jalali';
 import { sortKey } from './ledger';
+import { openPlan, payInstalment, planStatus, rowAmount } from './due';
 import { saveEntry } from './store';
 import { smsKey, type ParsedSms } from './sms';
 
@@ -68,7 +69,7 @@ export async function recordSms(p: ParsedSms, walletId?: string): Promise<SmsRes
   await ensureUnsorted();
   const key = smsKey(p.raw);
   const entries = await db.entries.toArray();
-  const dup = entries.find((e) => e.src?.kind === 'sms' && e.src.id === key);
+  const dup = entries.find((e) => (e.src?.kind === 'sms' && e.src.id === key) || e.src?.sms === key);
   if (dup) return { status: 'duplicate', id: dup.id };
 
   const wallets = await db.wallets.toArray();
@@ -106,6 +107,9 @@ export async function recordSms(p: ParsedSms, walletId?: string): Promise<SmsRes
       const transfer = entries.find((e) => e.kind === 'transfer' && e.meta.form === 'simple' && e.meta.toWalletId === wallet!.id && e.meta.amount === p.amount && e.src?.kind === 'sms' && near(e.date, date));
       if (transfer) return { status: 'duplicate', id: transfer.id };
     }
+    // A loan's money arriving, or one of its instalments / fees leaving: the plan's own entry, never a second one.
+    const linked = await linkToPlan(p, wallet, date, time, key, entries);
+    if (linked) return linked;
     kind = p.dir === 'out' ? 'expense' : 'income';
     res = await saveEntry({ kind, date, time, meta: { form: 'simple', amount: p.amount, walletId: wallet.id, categoryId: UNSORTED[kind] }, src: { ...src, act: 'todo' } });
   }
@@ -120,6 +124,51 @@ export async function recordSms(p: ParsedSms, walletId?: string): Promise<SmsRes
     if (diff) balanceDiff = diff;
   }
   return { status: 'saved', id: res.id, kind, walletId: wallet.id, toWalletId: other?.id, balanceDiff };
+}
+
+const within = (a: string, b: string, days: number) => a >= addDaysISO(b, -days) && a <= addDaysISO(b, days);
+
+/**
+ * 0.8.3 (Shahab: "the same transaction must not be counted twice"): a bank SMS for a loan plan's money.
+ * - Money out = an instalment due within 5 days with the same amount → recorded as that instalment's payment (once);
+ *   if the instalment (or a fee / down payment) is already recorded, the SMS is only linked to it.
+ * - Money in = the loan's amount near its receipt date → the loan's receipt (recorded now if it was waiting).
+ * Returns null when the SMS is not about a plan.
+ */
+async function linkToPlan(p: ParsedSms, wallet: Wallet, date: string, time: string, key: string, entries: Entry[]): Promise<SmsResult | null> {
+  const plans = (await db.plans.toArray()).filter((x) => x.walletId === wallet.id || x.pendingStart?.downWalletId === wallet.id);
+  if (!plans.length) return null;
+  const link = async (e: Entry): Promise<SmsResult> => {
+    await db.entries.update(e.id, { src: { ...e.src!, sms: key } });
+    return { status: 'duplicate', id: e.id };
+  };
+  const planEntries = entries.filter((e) => e.src?.kind === 'plan' && !e.src.sms && e.meta.form === 'simple' && e.meta.walletId === wallet.id && e.meta.amount === p.amount && within(e.date, date, 5));
+  if (p.dir === 'out') {
+    const done = planEntries.find((e) => e.kind === 'expense');
+    if (done) return link(done);
+    for (const plan of plans) {
+      const row = planStatus(plan, entries).left.find((r) => rowAmount(r) === p.amount && within(r.due, date, 5));
+      if (row) {
+        const id = await payInstalment(plan, row, { date, time, walletId: wallet.id, noteLabel: `${row.n}/${plan.rows.length}`, sms: key });
+        if (id) return { status: 'saved', id, kind: 'expense', walletId: wallet.id };
+      }
+    }
+    return null;
+  }
+  const got = planEntries.find((e) => e.kind === 'income');
+  if (got) return link(got);
+  for (const plan of plans) {
+    const ps = plan.pendingStart;
+    if (plan.kind !== 'loan' || !ps || plan.principal !== p.amount || !within(ps.date, date, 5)) continue;
+    await db.plans.update(plan.id, { pendingStart: undefined });
+    await openPlan({ ...plan, pendingStart: undefined }, { start: 'new', date, downWalletId: ps.downWalletId, label: ps.label, feeLabel: ps.feeLabel }, date);
+    const start = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === plan.id && e.src.act === 'start').first();
+    if (start) {
+      await db.entries.update(start.id, { time, src: { ...start.src!, sms: key } });
+      return { status: 'saved', id: start.id, kind: 'income', walletId: wallet.id };
+    }
+  }
+  return null;
 }
 
 /** SMS entries still waiting for their details, newest first. */

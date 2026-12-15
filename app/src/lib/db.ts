@@ -211,6 +211,8 @@ export interface EntrySource {
   act?: string;
   /** SMS: the message as pasted. */
   text?: string;
+  /** 0.8.3: fingerprint of the bank SMS that confirmed this entry (e.g. an instalment), so the SMS isn't recorded again. */
+  sms?: string;
 }
 
 /**
@@ -281,6 +283,11 @@ export interface Plan {
   rate?: number;
   /** Loans (0.8.2): fees, commission or down payment paid when the loan is received (an expense). */
   fee?: number;
+  /**
+   * 0.8.3: a loan to be received (or a purchase made) on a later date. Nothing touches any balance until that day;
+   * then runAuto() records the opening entries and removes this.
+   */
+  pendingStart?: { date: string; label: string; feeLabel?: string; downWalletId?: string };
   /** Category for the interest / markup part. */
   interestCategory: string;
   rows: PlanRow[];
