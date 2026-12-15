@@ -183,7 +183,7 @@ export function useDueActions(look: DueLook, onOpenEntry?: (e: Entry) => void) {
   const [chqSheet, setChqSheet] = useState<ChequeSheetState>({ open: false });
   const [planId, setPlanId] = useState<string | null>(null);
   const [chqId, setChqId] = useState<string | null>(null);
-  const open = (i: DueItem) => (i.type === 'cheque' ? setChqId(i.id) : setConfirm({ item: i }));
+  const open = (i: DueItem) => (i.type === 'cheque' ? setChqId(i.id) : i.type === 'plan' && i.n === 0 ? setPlanId(i.id) : setConfirm({ item: i }));
   const edit = (i: DueItem) => {
     setConfirm(null);
     if (i.type === 'rec') setRecSheet({ open: true, edit: look.recurring.get(i.id) });

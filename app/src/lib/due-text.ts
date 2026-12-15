@@ -40,6 +40,7 @@ export function itemTitle(i: DueItem, L: DueLook): string {
   }
   if (i.type === 'plan') {
     const p = L.plans.get(i.id);
+    if (p && i.n === 0) return `${p.name} · ${L.t('due.loanArrives')}`;
     return p ? `${p.name} · ${instalmentLabel(i.n ?? 0, p.rows.length, L.t, L.lang)}` : '';
   }
   const c = L.cheques.get(i.id);

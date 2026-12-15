@@ -190,6 +190,39 @@ const balanced = async () => {
   ok(done.length === 1 && done[0].id === 'fee' && done[0].done && done[0].amount === 10_000_000, "…but still shown for today, marked done", done);
 }
 
+
+// 0.8.3: a loan received on a later day touches no balance until that day; a bank SMS never counts it twice.
+{
+  const rows = buildSchedule({ principal: 40_000_000, count: 2, first: '2027-01-20' });
+  const plan = { id: 'later', kind: 'loan' as const, name: 'Later loan', personId: 'bankmelli', walletId: 'bank', principal: 40_000_000, fee: 400_000, interestCategory: 'loans.interest', rows, auto: false, remind: 3, createdAt: 1 };
+  await db.plans.put(plan);
+  const b0 = (await total()).get('w:bank') ?? 0;
+  await openPlan(plan, { start: 'new', date: '2026-12-20', label: 'start', feeLabel: 'fee' }, today);
+  ok(((await total()).get('w:bank') ?? 0) === b0 && (await db.plans.get('later'))?.pendingStart?.date === '2026-12-20', 'future loan: nothing recorded yet, waits for its day');
+  await runAuto(() => '', '2026-12-19');
+  ok(((await total()).get('w:bank') ?? 0) === b0, 'still nothing the day before');
+  await runAuto(() => '', '2026-12-20');
+  ok(((await total()).get('w:bank') ?? 0) - b0 === 40_000_000 - 400_000 && !(await db.plans.get('later'))?.pendingStart, 'on its day: loan in (income), fee out (expense)');
+  await runAuto(() => '', '2026-12-21');
+  ok(((await total()).get('w:bank') ?? 0) - b0 === 40_000_000 - 400_000, 'recorded only once');
+
+  // Bank SMS for the same money: linked, not recorded again.
+  const { recordSms } = await import('../src/lib/sms-record.ts');
+  const sms = (dir: 'in' | 'out', amount: number, date: string, raw: string) => ({ dir, amount, date, time: '10:00', raw, bank: 'melli' }) as never;
+  let r = await recordSms(sms('in', 40_000_000, '2026-12-20', 'loan in sms'), 'bank');
+  ok(r.status === 'duplicate', 'SMS of the loan arriving: linked to the loan, not a second income', r);
+  r = await recordSms(sms('out', 400_000, '2026-12-20', 'fee sms'), 'bank');
+  ok(r.status === 'duplicate', 'SMS of the fee: linked', r);
+  const b1 = (await total()).get('w:bank') ?? 0;
+  r = await recordSms(sms('out', rowAmount(rows[0]), '2027-01-19', 'inst sms'), 'bank');
+  ok(r.status === 'saved' && planStatus(plan, await db.entries.toArray()).next?.n === 2, 'SMS of instalment #1: recorded as that instalment', r);
+  ok(((await total()).get('w:bank') ?? 0) - b1 === -rowAmount(rows[0]), 'bank went down once');
+  r = await recordSms(sms('out', rowAmount(rows[0]), '2027-01-19', 'inst sms'), 'bank');
+  ok(r.status === 'duplicate', 'same SMS again: skipped', r);
+  await runAuto(() => '', '2027-01-25');
+  ok((await db.entries.toArray()).filter((e) => e.src?.kind === 'plan' && e.src.id === 'later' && e.src.n === 1).length === 1, 'instalment not paid twice');
+}
+
 // v9 upgrade: old plan entries (debt to lender) become income / expenses.
 {
   const { planEntryV9 } = await import('../src/lib/db.ts');
@@ -269,7 +302,7 @@ ok(await balanced(), 'every entry balances');
   ok(ch.tables[0].rows.length === 1 && ch.tables[1].rows.length === 2, 'cheque register lists written and received cheques');
   const pl = R.plansReport(ctx as never, all, d);
   const left = d.plans.reduce((s, p) => s + planStatus(p, entries).leftTotal, 0);
-  ok(pl.summary[0].value === left && pl.tables[0].rows.length === 4, 'instalments report: left to pay adds up');
+  ok(pl.summary[0].value === left && pl.tables[0].rows.length === 5, 'instalments report: left to pay adds up');
   const up = R.upcomingReport(ctx as never, { kind: 'range', from: today, to: '2027-03-20' }, d);
   ok(up.tables[0].rows.length > 0 && up.summary[0].value > 0, `upcoming dues report has ${up.tables[0].rows.length} rows`);
 }
