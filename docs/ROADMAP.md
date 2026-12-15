@@ -14,8 +14,8 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 | 1 Record money | Wallets, transactions, categories, digital wallets; 1b: card detection, time, combined transactions, double-entry people ledgers; bank logos from Ali | Done (fixes in 0.6.2) |
 | 2 Where it went | Reports, charts, budgets; 0.5.0: reports centre (16 reports, analysis, PDF/Excel/CSV/picture export), projects/events/members | Done |
 | 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Done (0.6.0, fixes in 0.6.2) |
-| 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Built in 0.7.0 (paste + Android test app); waiting for test |
-| 5 Safe and tidy | PIN/fingerprint, hide amounts, backup, Excel/PDF, onboarding | |
+| 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Debugging (Shahab, 15 Dec): built in 0.7.0 (paste + Android test app), not yet proven on real phones |
+| 5 Safe and tidy | PIN/fingerprint, hide amounts, backup, Excel/PDF (done in Part 2), onboarding | Next |
 | 6 Account and sync | Mobile OTP login, server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs | |
 | 7 Fun layer | Mascot reactions, streaks, badges, goals | |
 | 8 Ready for users | Security check, beta, store pages, release | |

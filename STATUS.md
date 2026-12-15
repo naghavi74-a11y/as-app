@@ -4,15 +4,15 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
+- [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
+  Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
 ## Waiting for test
-- [Shahab, 2026-12-15] Part 4 "Bank SMS" (0.7.0): paste an SMS → recorded at once, details added later
-  (More → Bank SMS); Android test app (APK from GitHub Actions) that records bank SMS by itself. Home: swipeable
-  account row and "Today's instalments and cheques" card. Shahab tests on Android with real Blu / Melli / Mellat SMS.
 - [Ali, 2026-12-14] Phone test version on GitHub Pages (0.6.1): https://naghavi74-a11y.github.io/as-app/ — Ali to set
   Settings → Pages → Source: GitHub Actions once, then open it on the iPhone.
 
 ## Next up (not claimed)
+- Part 5 "Safe and tidy": PIN/fingerprint lock, hide amounts, backup, onboarding (Shahab asked what's next).
 
 ## Done
 - Part 0 skeleton and look · Part 1 record money · Part 1b cards, combined entries, people ledgers ·
