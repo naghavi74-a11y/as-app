@@ -61,6 +61,10 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   (recurring, instalments, cheques), auto-run, .ics and notifications; `due-text.ts` (names), `i18n-due.ts` (texts),
   `report/due-reports.ts`. UI: `screens/Due.tsx`, `components/DueForms.tsx`. Entries made by them carry `entry.src`;
   an instalment counts as paid when its entry exists. `e:opening` = opening-balance account.
+- `app/src/lib/sms.ts` — Part 4: reads a bank SMS (amount, in/out, balance, date, account, destination card);
+  `sms-record.ts` records it (Shahab's rule: recorded at once, details later; `entry.src.kind = 'sms'`,
+  `act: 'todo'` until details are added); `i18n-sms.ts`. UI: `screens/Sms.tsx`. Real SMS samples contain names and
+  account numbers: tests use made-up ones.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
@@ -91,4 +95,5 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   three due reports (uses `fake-indexeddb`); run after touching `lib/due.ts`, `ledger.ts` or the db schema.
 - `npx tsx tests/banks.test.mts` — card prefixes, merged banks, the v8 upgrade, per-source fees; run after touching
   `data/banks.ts`, the db schema or combined-entry fees.
+- `npx tsx tests/sms.test.mts` — bank SMS reading and recording; run after touching `lib/sms.ts` or `sms-record.ts`.
 - Never ask for or store seed phrases / private keys; `recognize()` refuses them — keep it that way.

@@ -12,6 +12,7 @@ import { budgetStatus } from '../lib/reports';
 import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName, useTags } from '../lib/store';
 import { BudgetBar } from './Budgets';
 import { DueHomeCard } from './Due';
+import { SmsHomeCard } from './Sms';
 
 export function Home({
   onSeeAll,
@@ -21,6 +22,7 @@ export function Home({
   onPeople,
   onBudgets,
   onDue,
+  onSms,
 }: {
   onSeeAll: () => void;
   onOpen: (e: Entry) => void;
@@ -29,6 +31,7 @@ export function Home({
   onPeople: () => void;
   onBudgets: () => void;
   onDue: () => void;
+  onSms: () => void;
 }) {
   const { t, lang, unit } = useSettings();
   const wallets = useWallets();
@@ -96,6 +99,8 @@ export function Home({
           </div>
         </div>
       </section>
+
+      <SmsHomeCard onOpen={onSms} />
 
       <DueHomeCard onSeeAll={onDue} onOpenEntry={onOpen} />
 

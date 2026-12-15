@@ -89,6 +89,11 @@ export interface Wallet {
   customTokens?: CustomToken[];
   /** Token coin keys the user hid (spam). */
   hiddenTokens?: string[];
+  /**
+   * Bank SMS (Part 4, 0.7.0): what in an SMS points to this account, learnt when the user picked this account for
+   * an SMS ('a:<account number>' or 'c:<last 4 card digits>'). No index, so no schema change.
+   */
+  smsKeys?: string[];
   /** Before 0.4.0. Converted to `sources` by the v5 upgrade. */
   addresses?: { id: string; network: Network; address: string }[];
   holdings?: Holding[];
@@ -195,14 +200,17 @@ export interface Entry {
 }
 
 export interface EntrySource {
-  kind: 'rec' | 'plan' | 'cheque';
+  /** 'sms' (0.7.0): recorded from a bank SMS; `id` = the SMS fingerprint (sms.ts smsKey), `text` = the SMS. */
+  kind: 'rec' | 'plan' | 'cheque' | 'sms';
   id: string;
   /** Instalment number (plans). */
   n?: number;
   /** The due date it was recorded for. */
   due?: string;
-  /** Cheques: what was done ('cash', 'pass'). Plans: 'start' / 'down' for the opening entries. */
+  /** Cheques: what was done ('cash', 'pass'). Plans: 'start' / 'down' for the opening entries. SMS: 'todo' = details not added yet. */
   act?: string;
+  /** SMS: the message as pasted. */
+  text?: string;
 }
 
 /**

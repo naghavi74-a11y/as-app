@@ -2,6 +2,36 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-15 · Shahab · 0.7.0 — Part 4 step 1: record transactions from bank SMS
+- **New screen "Bank SMS" (پیامک بانک)**: More → Bank SMS (or `#sms`). Paste one or more bank SMS (an empty line
+  between them) and tap **Record**. Shahab's rule: **the transaction is recorded straight away; the user adds the
+  details afterwards.**
+  - Money out → an **expense**, money in → an **income**, under the hidden category **"Not sorted yet"**
+    (دسته‌بندی‌نشده). They wait in the **"Waiting for details"** list (on the same screen, and a **Home card**
+    shows how many). Tapping one opens the normal edit form: the SMS text is shown on top, the category is empty
+    and must be picked; saving clears the "waiting" mark. The kind can still be changed (e.g. to a transfer).
+  - Money sent to a card of **another of your own accounts** (e.g. Melli → your Blu card) → a **transfer** between
+    the two, no details needed. If that account's "money in" SMS was recorded first, it is folded into the
+    transfer; if it comes later, it is skipped.
+  - **Same SMS twice → skipped** ("Already recorded").
+  - **Which account:** by account number, card digits, or the only account of that bank. Otherwise the app asks
+    once ("Which account is this SMS from?") and remembers the account number for next time.
+  - **Date and time** come from the SMS (1405/09/12, 1405.09.23, 05/02/11); amounts in toman are turned into rials.
+  - **Balance check:** when the SMS gives the balance and A&S has a different one, the result says so, with
+    **"Match the bank"**, which changes that account's opening balance so the two agree.
+- Formats tested: **Blu** ("… ریال از حساب شما پرید", "موجودی"), **Melli** ("مبلغ: …- ریال", "مانده", "شماره حساب",
+  "مقصد تراکنش", "زمان"), **Mellat** ("حساب…", "برداشت…", "مانده…", "05/02/11-10:32"), plus deposits, "+"/"-"
+  signs, toman, card tails. Other banks use the same labels and should mostly work; send samples if one doesn't.
+- **Android share:** the manifest has a `share_target`, so once A&S is added to the home screen, an SMS can be
+  shared to it (long-press → Share → A&S) and is recorded at once. An iPhone Shortcut can open
+  `…/as-app/#sms:<text>` for the same.
+- **Data (no schema change, no Dexie version):** `Entry.src` can be `{ kind: 'sms', id: <fingerprint>, text, act:
+  'todo' }` (`act` gone once details are added); `Wallet.smsKeys` (learnt account numbers / card tails); categories
+  `unsorted.expense` / `unsorted.income` (hidden, made the first time an SMS is recorded). New files:
+  `lib/sms.ts` (reading), `lib/sms-record.ts` (recording), `lib/i18n-sms.ts`, `screens/Sms.tsx`.
+  New test: `npx tsx tests/sms.test.mts`.
+- Next in Part 4: the Android app (Capacitor) that reads bank SMS by itself.
+
 ## 2026-12-15 · Shahab · 0.6.2 — Bank list fixes, a fee per source in combined transactions, exact last instalment
 - **Banks merged into Sepah** (Ansar, Ghavamin, Hekmat, Kosar, Mehr Eghtesad) are gone from the bank list; their
   cards are recognised as **Sepah**. **Ayandeh** is gone; its cards (636214) are recognised as **Melli**, and Abank

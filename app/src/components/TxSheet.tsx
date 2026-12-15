@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Layers, Trash2, Users } from 'lucide-react';
+import { Layers, MessageSquareText, Trash2, Users } from 'lucide-react';
 import { db, newId, type Entry, type EntryKind, type Repeat } from '../lib/db';
 import { addRepeat } from '../lib/due';
 import { isoToJalali } from '../lib/jalali';
@@ -84,7 +84,8 @@ export function TxSheet({
       setFeeOn(!!m.fee);
       setWalletId(m.walletId);
       setToWalletId(m.toWalletId ?? '');
-      setCategoryId(m.categoryId);
+      // From a bank SMS and not sorted yet: no category chosen, so the user picks one.
+      setCategoryId(m.categoryId?.startsWith('unsorted.') ? undefined : m.categoryId);
       when.reset(e);
       setNote(e.note ?? '');
       setTags(e.tags ?? []);
@@ -140,6 +141,11 @@ export function TxSheet({
         repeat: rep, next: addRepeat(date, rep), auto, remind: 1, tags: tags.length ? tags : undefined, note: note.trim() || undefined, createdAt: Date.now(),
       });
       src = { kind: 'rec', id, due: date };
+    }
+    // An entry from a bank SMS: saving the form means its details are added.
+    if (state.edit?.src?.kind === 'sms') {
+      const { act: _done, ...rest } = state.edit.src;
+      src = rest;
     }
     const res = await saveEntry({
       src,
@@ -207,6 +213,13 @@ export function TxSheet({
           <button type="button" className="chip" onClick={onCombined}><Layers size={16} /> {t('tx.combinedLink')}</button>
           <button type="button" className="chip" onClick={onPerson}><Users size={16} /> {t('tx.personLink')}</button>
         </div>
+      )}
+
+      {state.edit?.src?.kind === 'sms' && (
+        <details className="sms-source">
+          <summary><MessageSquareText size={16} /> {t('sms.fromSms')}{state.edit.src.act === 'todo' ? ` · ${t('sms.needDetails')}` : ''}</summary>
+          <pre dir="rtl">{state.edit.src.text}</pre>
+        </details>
       )}
 
       <AmountInput value={amount} onChange={setAmount} tone={kind} label={t('tx.amount')} />

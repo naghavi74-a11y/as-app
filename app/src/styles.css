@@ -753,3 +753,18 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .chq-history li { display: flex; align-items: center; gap: 6px; }
 .chq-foot { margin-top: 8px; }
 .foot-row .btn-ghost { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- Part 4: bank SMS (0.7.0) ---------- */
+.sms-card { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; color: var(--purple); font: inherit; font-weight: 600; cursor: pointer; }
+.sms-input { resize: vertical; min-height: 120px; line-height: 1.6; font-size: 14px; }
+.sms-results { display: grid; gap: 12px; }
+.sms-result + .sms-result { border-top: 1px solid var(--line); padding-top: 12px; }
+.sms-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.sms-line .link-btn, .sms-line .small, .sms-result p { display: inline-flex; align-items: center; gap: 4px; }
+.sms-snippet { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.sms-diff { color: var(--muted); margin: 6px 0 0; flex-wrap: wrap; }
+.sms-source { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 13px; }
+.sms-source summary { cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.sms-source pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 8px 0 0; }
+.sms-amt small { font-weight: 400; color: var(--muted); }
+.sms-diff { display: flex !important; align-items: flex-start; gap: 4px; }

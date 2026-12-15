@@ -1,6 +1,7 @@
 import { CRYPTO_EN, CRYPTO_FA } from './i18n-crypto';
 import { REPORTS_EN, REPORTS_FA } from './i18n-reports';
 import { DUE_EN, DUE_FA } from './i18n-due';
+import { SMS_EN, SMS_FA } from './i18n-sms';
 
 export type Lang = 'fa' | 'en';
 
@@ -187,7 +188,7 @@ const fa = {
   'more.themeDark': 'تیره',
   'more.preview': 'پیش‌نمایش',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۶.۲ — اصلاح فهرست بانک‌ها، کارمزد هر مبدأ در تراکنش ترکیبی، قسط آخر دقیق',
+  'more.version': 'نسخه ۰.۷.۰ — ثبت تراکنش از روی پیامک بانک',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -333,6 +334,7 @@ const fa = {
   ...CRYPTO_FA,
   ...REPORTS_FA,
   ...DUE_FA,
+  ...SMS_FA,
 } as const;
 
 export type Key = keyof typeof fa;
@@ -520,7 +522,7 @@ const en: Record<Key, string> = {
   'more.themeDark': 'Dark',
   'more.preview': 'Preview',
   'more.about': 'About',
-  'more.version': 'Version 0.6.2 — Bank list fixes, a fee per source in combined transactions, exact last instalment',
+  'more.version': 'Version 0.7.0 — Record transactions from bank SMS',
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
@@ -666,6 +668,7 @@ const en: Record<Key, string> = {
   ...CRYPTO_EN,
   ...REPORTS_EN,
   ...DUE_EN,
+  ...SMS_EN,
 };
 
 const dict: Record<Lang, Record<Key, string>> = { fa, en };
