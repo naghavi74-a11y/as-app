@@ -16,7 +16,8 @@ Format: `- [Name, date] task — short note`
   Settings → Pages → Source: GitHub Actions once, then open it on the iPhone.
 
 ## Next up (not claimed)
-- Google Cloud setup for Drive backup (docs/GOOGLE-SETUP.md) — Ali or Shahab, then send Claude the Web client ID.
+- Part 6 "Account and sync" — next stage; waiting for Shahab's answers. Its **last step** is the Google Cloud setup
+  (docs/GOOGLE-SETUP.md, Ali or Shahab, then send Claude the Web client ID).
 - Part 7 UI/UX: must include the short guide for new users (Shahab, 15 Dec).
 
 ## Done
