@@ -62,6 +62,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `report/due-reports.ts`. UI: `screens/Due.tsx`, `components/DueForms.tsx`. Entries made by them carry `entry.src`;
   an instalment counts as paid when its entry exists. Loan rules (Shahab, 0.8.2): loan received = income
   (`loan_in`), instalments / fees / down payments = expenses; no person debt for plans. `e:opening` = opening-balance account.
+- 0.9.1 SMS steps: `lib/sms-pipeline.ts` (save first in `smsInbox` → `sms-filter.ts` codes/ads/logins → rules → AI via
+  server `/api/ai/sms` (`sms-ai.ts` mask, prompt, `validateAi`) → record or review list). Test: `npx tsx tests/sms-pipeline.test.mts`.
+  `SmsReceiver.java` repeats the filter and keeps SMS before notifying. AI provider set on the server only (`server/src/ai.ts`).
 - `app/src/lib/sms-classify.ts` — every incoming SMS is classified here first (banking or not, bank, account,
   transaction); an AI classifier plugs in with `useClassifier()`. Manual entry: only the paste box on the SMS screen (Shahab, 15 Dec: kept for now, later only in the iPhone
   version); no other manual path.

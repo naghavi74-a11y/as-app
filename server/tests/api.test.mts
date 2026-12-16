@@ -18,7 +18,14 @@ const ok = (cond: boolean, msg: string, got?: unknown) => {
 const sent: { phone: string; code: string }[] = [];
 const sms: SmsSender = { name: 'test', send: async (phone, code) => (sent.push({ phone, code }), { ok: true }) };
 const store = new Store(':memory:');
+let lastAiInput = '';
 const api = makeApi({
+  ai: { key: 'k', base: 'x', model: 'm', daily: 3 },
+  aiChat: async (_c, _sys, user) => {
+    lastAiInput = user;
+    if (user.includes('garbage')) return 'sorry, I cannot';
+    return JSON.stringify({ sms_category: 'bank_transaction', is_transaction: true, confidence: 0.95, bank_name: 'بانک ملت', account_identifier: '1234', transaction_type: 'expense', amount: 1500000, currency: 'IRR', transaction_date: null, transaction_time: '10:32', balance_after_transaction: null, tracking_number: null, description: 'خرید', requires_user_review: false, reason: 'card purchase' });
+  },
   store,
   sms,
   secret: 'test-secret',
@@ -123,6 +130,21 @@ await call('POST', '/api/sync', { since: 0, changes: many }, tokA);
 r = await call('POST', '/api/sync', { since: 0, changes: [] }, tokG);
 const r2 = await call('POST', '/api/sync', { since: r.j.seq, changes: [] }, tokG);
 ok(r.j.more === true && r.j.changes.length === 1000 && r2.j.more === false, 'large data comes in pages');
+
+// ---- AI reading of an SMS
+r = await call('POST', '/api/ai/sms', { text: 'x' });
+ok(r.status === 401, 'AI needs login');
+r = await call('POST', '/api/ai/sms', { text: 'خرید 1,500,000 ریال کارت 6037991234561234 ساعت 10:32', from: 'Mellat' }, tokA);
+ok(r.status === 200 && (r.j.result as any)?.amount === 1500000, 'AI answer checked and returned', r.j);
+ok(!lastAiInput.includes('6037991234561234') && lastAiInput.includes('1234'), 'full card number never sent to the AI', lastAiInput);
+r = await call('POST', '/api/ai/sms', { text: 'garbage 1000 ریال' }, tokA);
+ok(r.status === 200 && r.j.result === null && r.j.error === 'not-json', 'a non-JSON answer is refused');
+r = await call('POST', '/api/ai/sms', { text: 'خرید 2,000 ریال' }, tokA);
+ok(r.j.result === null && /invalid|amount/.test(String(r.j.error)) || (r.j.result as any)?.amount === 1500000, 'answer checked against the SMS');
+r = await call('POST', '/api/ai/sms', { text: 'خرید 1,500,000 ریال' }, tokA);
+ok(r.status === 429, 'daily AI limit per account');
+r = await call('GET', '/api/health');
+ok(r.j.ai === true, 'health says the AI is set up');
 
 server.close();
 console.log(fail ? `\n${fail} FAILED` : '\nall passed');

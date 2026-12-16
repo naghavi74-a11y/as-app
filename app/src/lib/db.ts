@@ -376,6 +376,36 @@ export interface Price {
   src?: 'nobitex' | 'bitpin' | 'global' | 'service';
 }
 
+/**
+ * One SMS the phone received (Part 4, 0.9.1, Shahab 16 Dec), saved BEFORE it is read, so none is lost and each is
+ * processed once. Kept on this device only (not synced, not in backups: it holds the raw text).
+ */
+export interface SmsRecord {
+  /** Fingerprint of sender + text (the same SMS from the inbox and from the live receiver gets the same id). */
+  id: string;
+  from: string;
+  body: string;
+  /** When the phone received it (ms). */
+  at: number;
+  /**
+   * new = saved, not read yet · wait = the AI couldn't be reached, tried again later · recorded = an entry exists
+   * (entryId) · review = the user must look at it (why) · ignored = not a transaction (category) · rejected = the user
+   * said it isn't one.
+   */
+  status: 'new' | 'wait' | 'recorded' | 'review' | 'ignored' | 'rejected';
+  category?: string;
+  /** Who decided: 'rules' | 'ai' | 'user'. */
+  by?: string;
+  why?: string;
+  /** Reading of the transaction (amount in rials, dir…) for review and recording. */
+  parsed?: import('./sms').ParsedSms;
+  entryId?: string;
+  /** A&S balance minus the bank's balance in the SMS right after it (when they differ). */
+  balanceDiff?: number;
+  tries?: number;
+  updatedAt: number;
+}
+
 /** Part 1 transaction shape, kept only to convert old data. */
 interface LegacyTx {
   id: string;
@@ -402,6 +432,7 @@ export class ASDatabase extends Dexie {
   recurring!: Table<Recurring, string>;
   plans!: Table<Plan, string>;
   cheques!: Table<Cheque, string>;
+  smsInbox!: Table<SmsRecord, string>;
 
   constructor() {
     super('as-db');
@@ -603,6 +634,21 @@ export class ASDatabase extends Dexie {
           else if (next !== e) await tx.table('entries').put(next);
         }
       });
+    // v10 (0.9.1): every received SMS is saved first (smsInbox) and then read; nothing else changes.
+    this.version(10).stores({
+      wallets: 'id, type, order',
+      categories: 'id, parentId, kind, order',
+      txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+      entries: 'id, date, kind, *accts, *tags, createdAt',
+      people: 'id, name',
+      budgets: 'id',
+      prices: 'asset',
+      tags: 'id, kind, order',
+      recurring: 'id, next',
+      plans: 'id',
+      cheques: 'id, due, status',
+      smsInbox: 'id, status, at',
+    });
     this.on('populate', (tx) => {
       tx.table('wallets').add(cashWallet());
       tx.table('categories').bulkAdd(seedCategories());

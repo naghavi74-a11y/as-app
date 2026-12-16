@@ -102,7 +102,7 @@ export function App() {
     window.addEventListener('hashchange', onHash);
     const offBack = listenBackButton();
     refreshDigitalWallets();
-    startSmsWatch();
+    startSmsWatch(() => { if (window.location.hash !== '#sms') window.location.hash = 'sms'; });
     startAutoBackup();
     return () => {
       window.removeEventListener('hashchange', onHash);

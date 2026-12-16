@@ -2,6 +2,27 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-16 · Shahab · 0.9.1 — Bank SMS read in steps (rules + AI), codes never counted
+- **Root causes fixed:** (1) the Android receiver raised "new transaction" notifications on keywords alone, even for
+  SMS the app then dropped (codes, unknown layouts, unknown account); (2) the code filter knew only a few phrasings,
+  so purchase codes with an amount and a card passed as purchases; (3) the sender was ignored and SMS without a bank
+  name / balance / account / card were thrown away.
+- **Now (Shahab's 5 stages):** every SMS is saved first (`smsInbox`, db v10, id = sender + text fingerprint, so the
+  inbox and the receiver never double it) → `sms-filter.ts` sets aside codes, second passwords, login messages,
+  adverts and reminders by the whole message (also in `SmsReceiver.java`) → clear bank SMS are read by the rules (a
+  bank sender now counts) → unclear ones go to the AI via our server (`/api/ai/sms`, masked text) → `validateAi()`
+  checks the JSON (amount must be in the SMS) → recorded, or put on the SMS screen's **To review** list (fix amount,
+  in/out, account; record or "not a transaction"). Set-aside SMS are listed too, with "this is a transaction".
+- **Notifications:** the receiver keeps each possible transaction SMS before notifying, and the notification opens
+  the SMS screen, where that SMS is (recorded or to review). No notification for codes / adverts, and none while
+  automatic reading is off.
+- **AI:** any OpenAI-compatible service, set on the server only (`AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`); default
+  AvalAI + gpt-4.1-mini. AI offline → the SMS waits and is retried, never lost. Full card / account / Sheba numbers
+  and codes are masked before sending.
+- SMS.ir: `SMS_LINE` can send login codes as a plain message until a verify template is approved.
+- **For the other side:** db v10 (new table `smsInbox`, device only, not synced or backed up). New files:
+  `lib/sms-filter.ts`, `lib/sms-ai.ts`, `lib/sms-pipeline.ts`, `server/src/ai.ts`; test `tests/sms-pipeline.test.mts`.
+
 ## 2026-12-16 · Shahab · 0.9.0 — Part 6: account and sync (first build)
 - **Our server** (`server/`, for Liara, Shahab's pick: free plan): login, sync, the web app itself (the test website)
   and the `/x/` forwarder for prices and blockchains, in one small Node 22 program with no outside packages (SQLite

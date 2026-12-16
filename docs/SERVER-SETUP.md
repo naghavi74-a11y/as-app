@@ -32,6 +32,8 @@ both), sign up (national ID needed), top up a small amount:
   3. Panel → Fast send / verify templates (ارسال سریع → قالب‌ها) → new template. Text, with the parameter written
      exactly like this: `کد ورود A&S: #CODE#` → send for approval, wait, then note the template's number (شناسه).
   4. On the server: `SMS_PROVIDER` = `smsir`, `SMS_API_KEY` = the key, `SMS_TEMPLATE` = the template number.
+     Until a template is approved: `SMS_LINE` = the account's sending line (Shahab's: the 9850003… line) instead of
+     `SMS_TEMPLATE`; the code then goes as a plain message (may not reach numbers that block adverts).
   (Menu names can differ a little in the panel; look for API key and verify template.)
 
 ### Trying phone login before Liara (on a computer)
@@ -50,6 +52,13 @@ The test server (`Start-Test.bat`) can send real codes too:
 Without `.env.local` the code is not sent but shown in the app.
 
 Until this is done, the app says "phone login isn't ready yet" and works without an account.
+
+## 2b. AI for reading bank SMS (0.9.1)
+Unclear bank SMS are read by an AI through the server (the key never goes into the app). Any OpenAI-compatible
+service works; recommended AvalAI (avalai.ir, pay per use, free starting credit):
+`AI_API_KEY` = the service key, optional `AI_BASE_URL` (default `https://api.avalai.ir/v1`), `AI_MODEL` (default
+`gpt-4.1-mini`; `gemini-2.5-flash-lite` is cheaper). Without it, unclear SMS go to the review list on the SMS screen.
+Cost estimate: about 20–80 toman per SMS that reaches the AI (most bank SMS are read by the rules for free).
 
 ## 3. Liara API token
 Liara → account menu → **API** → copy the API token. It is a secret: only paste it in GitHub (step 4).

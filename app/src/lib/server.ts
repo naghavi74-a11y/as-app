@@ -79,6 +79,8 @@ export interface Health {
   ok: boolean;
   sms: boolean;
   google: boolean;
+  /** An AI for reading unclear SMS is set up on the server. */
+  ai?: boolean;
 }
 let health: Promise<Health | null> | null = null;
 /** What the server offers (null = no server). Asked once, again after a failure. */

@@ -12,6 +12,7 @@
  *                   saved card numbers unreadable on the server (phones still have them).
  *   SMS_PROVIDER, SMS_API_KEY, SMS_TEMPLATE   the SMS service for login codes (sms.ts)
  *   GOOGLE_CLIENT_IDS  comma-separated OAuth client IDs (Web + Android) from docs/GOOGLE-SETUP.md
+ *   AI_API_KEY, AI_BASE_URL, AI_MODEL          the AI that reads unclear bank SMS (ai.ts)
  *   PUBLIC_DIR      the built web app (default ./public)
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -21,6 +22,7 @@ import { randomBytes } from 'node:crypto';
 import { forward } from '../../app/src/lib/crypto/forward';
 import { makeApi } from './api';
 import { smsFromEnv } from './sms';
+import { aiFromEnv } from './ai';
 import { defaultFile, Store } from './store';
 
 const TYPES: Record<string, string> = {
@@ -74,6 +76,7 @@ export function startServer() {
     sms: smsFromEnv(),
     secret: secretFrom(dataDir),
     googleClients: (process.env.GOOGLE_CLIENT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+    ai: aiFromEnv(),
   });
   const pub = process.env.PUBLIC_DIR || './public';
   const server = createServer(async (req, res) => {

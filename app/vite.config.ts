@@ -17,7 +17,8 @@ const extProxy = (): Plugin => ({
  * login and sync can be tried without Liara: data in app/.data/, and login codes are not sent by SMS but shown in the
  * app (and printed here). Needs Node 22.5 or newer; with an older Node the app simply has no server.
  * Real SMS: put SMS_PROVIDER, SMS_API_KEY and SMS_TEMPLATE in app/.env.local (never committed; see
- * docs/SERVER-SETUP.md); codes are then sent by SMS and no longer shown.
+ * docs/SERVER-SETUP.md); codes are then sent by SMS and no longer shown. AI_API_KEY (+ AI_BASE_URL, AI_MODEL) there
+ * turns on the AI that reads unclear bank SMS.
  */
 const testApi = (env: Record<string, string>): Plugin => ({
   name: 'as-test-api',
@@ -29,6 +30,7 @@ const testApi = (env: Record<string, string>): Plugin => ({
         const { makeApi } = await s.ssrLoadModule(root + 'api.ts');
         const { Store } = await s.ssrLoadModule(root + 'store.ts');
         const { consoleSms, smsFromEnv } = await s.ssrLoadModule(root + 'sms.ts');
+        const { aiFromEnv } = await s.ssrLoadModule(root + 'ai.ts');
         const real = env.SMS_PROVIDER && env.SMS_PROVIDER !== 'console' ? smsFromEnv(env) : null;
         if (env.SMS_PROVIDER && !real) console.warn('[as] SMS settings in .env.local are incomplete: codes are only shown in the app');
         if (real) console.log(`[as] login codes are sent by SMS (${real.name})`);
@@ -38,6 +40,7 @@ const testApi = (env: Record<string, string>): Plugin => ({
           secret: 'test-server-only',
           googleClients: (env.GOOGLE_CLIENT_IDS || env.VITE_GOOGLE_CLIENT_ID || '').split(',').filter(Boolean),
           showCodes: !real,
+          ai: aiFromEnv(env),
         });
       } catch (e) {
         console.warn('[as] test login server not available:', e instanceof Error ? e.message : e);

@@ -4,6 +4,8 @@
  *   SMS_API_KEY  = the API key from the SMS service's panel
  *   SMS_TEMPLATE = the name (Kavenegar) or number (SMS.ir) of the approved "verify" template; its one parameter is the
  *                  code (Kavenegar: %token%, SMS.ir: #CODE#)
+ *   SMS_LINE     (SMS.ir only, instead of SMS_TEMPLATE) the account's sending line, for a plain message until a
+ *                template is approved
  * Template-based "verify" messages are delivered even to numbers that block advertising SMS, and are the cheapest
  * kind. Without SMS_PROVIDER the server can't send codes (phone login answers "not set up"), except in the test
  * server on a computer (`console`), which only prints the code.
@@ -28,6 +30,25 @@ const kavenegar = (key: string, template: string): SmsSender => ({
       return j.return?.status === 200 ? { ok: true } : { ok: false, why: `kavenegar ${j.return?.status ?? r.status}: ${j.return?.message ?? ''}` };
     } catch (e) {
       return { ok: false, why: `kavenegar: ${String(e)}` };
+    }
+  },
+});
+
+/** SMS.ir without an approved template: a plain message from the account's own line (SMS_LINE). */
+const smsirLine = (key: string, line: string): SmsSender => ({
+  name: 'smsir-line',
+  async send(phone, code) {
+    try {
+      const r = await fetch('https://api.sms.ir/v1/send/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/plain', 'x-api-key': key },
+        body: JSON.stringify({ lineNumber: Number(line), messageText: `کد ورود A&S: ${code}\nاین کد را به کسی ندهید.`, mobiles: [local(phone)] }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const j = (await r.json().catch(() => ({}))) as { status?: number; message?: string };
+      return j.status === 1 ? { ok: true } : { ok: false, why: `smsir-line ${j.status ?? r.status}: ${j.message ?? ''}` };
+    } catch (e) {
+      return { ok: false, why: `smsir-line: ${String(e)}` };
     }
   },
 });
@@ -64,6 +85,9 @@ export function smsFromEnv(env: Record<string, string | undefined> = process.env
   const key = env.SMS_API_KEY || '';
   const tpl = env.SMS_TEMPLATE || '';
   if (p === 'console') return consoleSms();
+  // SMS.ir: a verify template is best (delivered even to numbers that block adverts); until one is approved, the
+  // account's own line (SMS_LINE) sends a plain message.
+  if ((p === 'smsir' || p === 'sms.ir') && key && !tpl && env.SMS_LINE) return smsirLine(key, env.SMS_LINE.replace(/\D/g, ''));
   if (!key || !tpl) return null;
   if (p === 'kavenegar') return kavenegar(key, tpl);
   if (p === 'smsir' || p === 'sms.ir') return smsir(key, tpl);

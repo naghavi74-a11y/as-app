@@ -9,6 +9,7 @@
  *   POST /api/logout                                       → this device's token stops working
  *   POST /api/sync            { since, changes[] }         → { seq, changes[], more }
  *   DELETE /api/account                                    → the account and all its data are deleted
+ *   POST /api/ai/sms          { text, from }               → { result } the AI's checked reading of one SMS (ai.ts)
  *
  * A device sends `Authorization: Bearer <token>`. When it is already logged in, logging in with the other kind (phone
  * or Google) adds it to the same account, so both lead to the same data.
@@ -18,6 +19,7 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { SmsSender } from './sms';
+import { openAiChat, readSms, type AiConfig, type ChatFn } from './ai';
 import type { Store, User } from './store';
 
 /** App tables that are synced (prices are only a cache and are not). */
@@ -38,6 +40,10 @@ export interface ApiOptions {
   googleClients: string[];
   /** Test server only: the code is also returned in the answer. */
   showCodes?: boolean;
+  /** The AI that reads unclear SMS (ai.ts), or null. */
+  ai?: AiConfig | null;
+  /** For tests: replaces the AI service. */
+  aiChat?: ChatFn;
   /** For tests: replaces Google's token check. */
   googleCheck?: (token: string) => Promise<{ aud?: string; azp?: string; email?: string; email_verified?: string | boolean } | null>;
 }
@@ -151,6 +157,7 @@ async function googleTokenInfo(token: string) {
 export function makeApi(o: ApiOptions) {
   const codesPerIp = new Limit(10, 3_600_000);
   const loginsPerIp = new Limit(30, 600_000);
+  const aiPerUser = new Limit(o.ai?.daily ?? 300, 86_400_000);
   const googleCheck = o.googleCheck ?? googleTokenInfo;
 
   const ipOf = (req: IncomingMessage) => String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress || '?';
@@ -182,7 +189,24 @@ export function makeApi(o: ApiOptions) {
   const codeHash = (phone: string, code: string) => createHmac('sha256', o.secret).update(`code:${phone}:${code}`).digest();
 
   const routes: Record<string, (req: IncomingMessage) => Promise<[number, Json]>> = {
-    'GET /api/health': async () => [200, { ok: true, sms: !!o.sms, google: o.googleClients.length > 0 }],
+    'GET /api/health': async () => [200, { ok: true, sms: !!o.sms, google: o.googleClients.length > 0, ai: !!o.ai }],
+
+    'POST /api/ai/sms': async (req) => {
+      const u = mustUser(req);
+      if (!o.ai) throw new Fail(503, 'ai-not-set-up');
+      const b = await body(req, 8192);
+      if (typeof b.text !== 'string' || !b.text.trim()) throw new Fail(400, 'bad-text');
+      if (!aiPerUser.take(u.id)) throw new Fail(429, 'too-many');
+      let r: Awaited<ReturnType<typeof readSms>>;
+      try {
+        r = await readSms(o.ai, o.aiChat ?? openAiChat, b.text, typeof b.from === 'string' ? b.from : '');
+      } catch (e) {
+        console.error('[ai]', e instanceof Error ? e.message : e);
+        throw new Fail(502, 'ai-failed');
+      }
+      if ('error' in r) return [200, { result: null, error: r.error }];
+      return [200, { result: r.result }];
+    },
 
     'POST /api/auth/code': async (req) => {
       const b = await body(req, 4096);

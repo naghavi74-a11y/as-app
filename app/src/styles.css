@@ -844,3 +844,9 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .code-input { letter-spacing: .5em; text-align: center; font-size: 1.4rem; }
 .onboard-card .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; }
 .card > .btn-primary.is-block { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; }
+
+/* 0.9.1: SMS review and set-aside lists */
+.sms-review { display: grid; gap: 8px; }
+.sms-review .foot-row .input { flex: 1; min-width: 0; }
+.sms-aside summary { cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.sms-aside .list li { display: grid; gap: 4px; padding: 8px 0; }
