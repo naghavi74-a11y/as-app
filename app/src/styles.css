@@ -356,7 +356,7 @@ ul.list { padding: 6px 16px; }
 }
 
 /* ---------- sheets ---------- */
-.sheet-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; align-items: end; justify-items: center; background: rgba(18, 17, 24, 0.45); animation: fade 160ms ease; }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 70; display: grid; align-items: end; justify-items: center; background: rgba(18, 17, 24, 0.45); animation: fade 160ms ease; }
 @keyframes fade { from { opacity: 0; } }
 .sheet {
   display: flex; flex-direction: column; width: min(560px, 100%); max-height: 92dvh;
@@ -387,7 +387,7 @@ ul.list { padding: 6px 16px; }
 
 /* ---------- toast ---------- */
 .toast {
-  position: fixed; z-index: 40; inset-inline: 16px; bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom));
+  position: fixed; z-index: 80; inset-inline: 16px; bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom));
   margin: 0 auto; width: fit-content; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 14px;
   background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 14px; font-weight: 600; font-size: 14px;
   opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity 180ms var(--ease), transform 180ms var(--ease);
@@ -838,3 +838,9 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .balance-split .stat { min-width: 0; container-type: inline-size; }
 .balance-split .stat > span:not(.stat-icon) { min-width: 0; }
 .balance-split .stat b { display: block; white-space: nowrap; font-size: clamp(9px, 10cqi, 15px); letter-spacing: -0.3px; }
+
+/* Part 6: login and account */
+.foot-col { display: flex; flex-direction: column; gap: 8px; }
+.code-input { letter-spacing: .5em; text-align: center; font-size: 1.4rem; }
+.onboard-card .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; }
+.card > .btn-primary.is-block { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; }

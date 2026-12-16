@@ -604,20 +604,14 @@ export class ASDatabase extends Dexie {
         }
       });
     this.on('populate', (tx) => {
-      tx.table('wallets').add({
-        id: 'cash',
-        type: 'cash',
-        builtin: 'cash',
-        name: '',
-        initialBalance: 0,
-        archived: false,
-        order: 0,
-        createdAt: Date.now(),
-      } satisfies Wallet);
+      tx.table('wallets').add(cashWallet());
       tx.table('categories').bulkAdd(seedCategories());
     });
   }
 }
+
+/** The built-in cash wallet every new phone starts with. */
+export const cashWallet = (): Wallet => ({ id: 'cash', type: 'cash', builtin: 'cash', name: '', initialBalance: 0, archived: false, order: 0, createdAt: Date.now() });
 
 /** Income category for a loan received (0.8.2). */
 export const LOAN_IN_CATEGORY: Category = { id: 'loan_in', parentId: null, kind: 'income', fa: 'دریافت وام', en: 'Loan received', icon: 'Landmark', order: 0, archived: false, builtin: true };
@@ -693,7 +687,7 @@ export function simpleLines(kind: 'expense' | 'income' | 'transfer', m: Extract<
 
 export const acctsOf = (lines: Line[]) => [...new Set(lines.map((l) => l.a))];
 
-function seedCategories(): Category[] {
+export function seedCategories(): Category[] {
   const out: Category[] = [];
   const walk = (list: CatSeed[], kind: Category['kind'], parentId: string | null, parentIcon?: string) => {
     list.forEach((c, i) => {

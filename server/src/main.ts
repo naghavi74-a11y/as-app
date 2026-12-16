@@ -1,0 +1,98 @@
+/**
+ * A&S server (Part 6), made for Liara (Node platform). One small program, no outside packages:
+ * - /api/…  login (phone code, Google) and sync (api.ts), data in SQLite (store.ts)
+ * - /x/…    forwards price and blockchain calls to the allowed services (the same allow-list as the app)
+ * - every other path: the web app itself (the "test website"), from PUBLIC_DIR
+ *
+ * Settings (environment variables; on Liara: the app → Settings → Environment variables):
+ *   PORT            port to listen on (Liara: 3000)
+ *   DATA_DIR        folder for the database (default: /data when it exists, the Liara disk, so data survives
+ *                   redeploys; otherwise ./data)
+ *   SERVER_SECRET   long random text; signs login codes and encrypts card numbers. Keep it; changing it makes
+ *                   saved card numbers unreadable on the server (phones still have them).
+ *   SMS_PROVIDER, SMS_API_KEY, SMS_TEMPLATE   the SMS service for login codes (sms.ts)
+ *   GOOGLE_CLIENT_IDS  comma-separated OAuth client IDs (Web + Android) from docs/GOOGLE-SETUP.md
+ *   PUBLIC_DIR      the built web app (default ./public)
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { existsSync, readFileSync, writeFileSync, statSync, createReadStream } from 'node:fs';
+import { extname, join, normalize, resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { forward } from '../../app/src/lib/crypto/forward';
+import { makeApi } from './api';
+import { smsFromEnv } from './sms';
+import { defaultFile, Store } from './store';
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+/** The secret from SERVER_SECRET, or one made once and kept next to the database. */
+export function secretFrom(dataDir: string): string {
+  if (process.env.SERVER_SECRET) return process.env.SERVER_SECRET;
+  const f = join(dataDir, 'secret');
+  if (existsSync(f)) return readFileSync(f, 'utf8').trim();
+  const s = randomBytes(32).toString('base64url');
+  writeFileSync(f, s, { mode: 0o600 });
+  console.warn('[as] SERVER_SECRET not set: made one in', f);
+  return s;
+}
+
+function serveFile(dir: string, req: IncomingMessage, res: ServerResponse) {
+  const url = decodeURIComponent((req.url ?? '/').split('?')[0]);
+  const root = resolve(dir);
+  let file = resolve(join(root, normalize(url)));
+  if (!file.startsWith(root)) file = join(root, 'index.html');
+  if (!existsSync(file) || statSync(file).isDirectory()) file = join(root, 'index.html'); // the app's own pages
+  if (!existsSync(file)) {
+    res.statusCode = 404;
+    return res.end('A&S server is running. The web app is not here yet.');
+  }
+  const ext = extname(file);
+  res.setHeader('Content-Type', TYPES[ext] ?? 'application/octet-stream');
+  res.setHeader('Cache-Control', url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+  createReadStream(file).pipe(res);
+}
+
+export function startServer() {
+  const dataDir = process.env.DATA_DIR || (existsSync('/data') ? '/data' : './data');
+  const store = new Store(defaultFile(dataDir));
+  const api = makeApi({
+    store,
+    sms: smsFromEnv(),
+    secret: secretFrom(dataDir),
+    googleClients: (process.env.GOOGLE_CLIENT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+  });
+  const pub = process.env.PUBLIC_DIR || './public';
+  const server = createServer(async (req, res) => {
+    try {
+      if (await api(req, res)) return;
+      if ((req.url ?? '').startsWith('/x/')) return void (await forward(req as never, res as never, () => undefined));
+      serveFile(pub, req, res);
+    } catch (e) {
+      console.error(e);
+      if (!res.headersSent) res.statusCode = 500;
+      res.end();
+    }
+  });
+  const port = Number(process.env.PORT || 3000);
+  server.listen(port, () => console.log(`[as] listening on ${port}; data in ${dataDir}`));
+  const stop = () => server.close(() => (store.close(), process.exit(0)));
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
+  return server;
+}
+
+startServer();

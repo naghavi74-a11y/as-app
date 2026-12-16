@@ -2,6 +2,29 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-16 · Shahab · 0.9.0 — Part 6: account and sync (first build)
+- **Our server** (`server/`, for Liara, Shahab's pick: free plan): login, sync, the web app itself (the test website)
+  and the `/x/` forwarder for prices and blockchains, in one small Node 22 program with no outside packages (SQLite
+  via `node:sqlite`). Deployed by `.github/workflows/server.yml` once the Liara token is in GitHub
+  (`docs/SERVER-SETUP.md`). Server tests: `cd server && npm test`.
+- **Login:** with a mobile number (5-digit code by SMS: Kavenegar or SMS.ir verify templates) or with Google (the
+  server checks the Google token). Logged in already → the other kind is added to the same account. First launch and
+  More → Security & backup offer both, with "Not now".
+- **Sync (Shahab: the same account on any device shows the latest changes):** every change is noted while logged in
+  and sent; changes from other devices come back at login, on opening, every minute and a few seconds after a change.
+  Same record changed on two devices → the newer change wins. Card / account / Sheba numbers are stored encrypted on
+  the server. Another account's data on the phone → asked before it is replaced. Log out keeps or erases this
+  phone's copy. Restoring a backup file while logged in replaces the account's data too.
+- **Backup only when logged in** (Shahab): the backup card asks to log in first (phone or Google).
+- Test server on a computer (`Start-Test.bat` / `npm run dev`) has the same `/api`: login codes are shown in the app
+  instead of being sent (data in `app/.data/`).
+- Fixed: sheets opened from the first-launch screen were hidden behind it.
+- **For the other side:** no database change (still v9). New files: `server/`, `lib/server.ts`, `lib/sync.ts`,
+  `components/Login.tsx`, `lib/crypto/forward.ts` (the `/x/` forwarder, shared by vite and the server). Builds read
+  `VITE_SERVER_URL` and `VITE_GOOGLE_CLIENT_ID` from repo variables `SERVER_URL` / `GOOGLE_WEB_CLIENT_ID`.
+- **Waiting on people:** Liara app + disk + SMS service + GitHub secret (`docs/SERVER-SETUP.md`); last step Google
+  Cloud setup (`docs/GOOGLE-SETUP.md`).
+
 ## 2026-12-15 · Shahab · 0.8.4 — Shahab's 14 fixes
 - **Loans:** "Just received": the one date asked is the **first instalment**; the loan comes in today. "From before":
   the date is the **next instalment**, plus how many were paid; the first instalment is worked out

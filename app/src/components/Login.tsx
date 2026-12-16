@@ -1,0 +1,190 @@
+/**
+ * Logging in (Part 6): with a mobile number (a 5-digit code by SMS) or with Google. Shared by the first-launch screen
+ * and Security & backup. Logged in already → the other kind is added to the same account.
+ *
+ * Google: the Google account is picked with the existing Google sign-in (GoogleSignIn.tsx, which also connects
+ * Google Drive), then its token is checked by our server. If our server isn't reachable, Google sign-in still
+ * connects Google Drive backups as before.
+ * If this phone's data was synced with a different account, the user is asked before it is replaced.
+ */
+import { useEffect, useState, type ReactNode } from 'react';
+import { Smartphone } from 'lucide-react';
+import { googleAccessToken } from '../lib/google-drive';
+import { ApiError, call, deviceName, saveSession, session, type AccountUser } from '../lib/server';
+import { finishLogin, loginKind, syncNow } from '../lib/sync';
+import { useSettings } from '../lib/settings';
+import { useGoogleSignIn } from './GoogleSignIn';
+import { Sheet, useToast } from './ui';
+import type { Key } from '../lib/i18n';
+
+type Step = null | { kind: 'phone'; phone: string; err?: string } | { kind: 'code'; phone: string; code: string; wait: number; err?: string; test?: string };
+interface Login {
+  token: string;
+  user: AccountUser;
+  linked?: boolean;
+}
+
+const KNOWN = ['bad-phone', 'bad-code', 'wrong-code', 'code-expired', 'wait', 'too-many', 'sms-not-set-up', 'sms-failed', 'google-not-set-up', 'google-unreachable', 'bad-token', 'linked-elsewhere', 'offline', 'no-server'];
+export const loginErrorKey = (e: unknown): Key => {
+  if (!(e instanceof ApiError)) return 'lg.err.other';
+  if (e.status === 0) return 'lg.err.offline';
+  if (!e.data.error) return 'lg.err.no-server'; // something answered, but not our server
+  return (`lg.err.${KNOWN.includes(e.code) ? e.code : 'other'}`) as Key;
+};
+
+export const accountName = (u: AccountUser | null | undefined) => (u ? u.phone ?? u.email ?? '' : '');
+
+export function useLogin(onDone?: () => void): { openPhone: () => void; google: () => Promise<void>; busy: boolean; ui: ReactNode } {
+  const { t, lang } = useSettings();
+  const toast = useToast();
+  const [step, setStep] = useState<Step>(null);
+  const [busy, setBusy] = useState(false);
+  const [other, setOther] = useState<Login | null>(null);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    if (step?.kind !== 'code') return;
+    const i = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(i);
+  }, [step?.kind]);
+
+  /** A login (or link) answered by the server. */
+  const done = async (r: Login) => {
+    const cur = session();
+    if (r.linked && cur) {
+      saveSession({ ...cur, token: r.token, user: r.user });
+      setStep(null);
+      toast(t('lg.linked'));
+      syncNow();
+      return onDone?.();
+    }
+    if (loginKind(r.user) === 'other') {
+      setStep(null);
+      return setOther(r);
+    }
+    setStep(null);
+    await finishLogin(r.token, r.user);
+    toast(t('lg.done'));
+    onDone?.();
+  };
+
+  const sendCode = async (phone: string) => {
+    setBusy(true);
+    try {
+      const r = await call<{ wait: number; devCode?: string }>('POST', '/api/auth/code', { phone });
+      setStep({ kind: 'code', phone, code: '', wait: Date.now() + r.wait * 1000, test: r.devCode });
+      if (r.devCode) toast(t('lg.testCode').replace('{c}', r.devCode));
+    } catch (e) {
+      const wait = e instanceof ApiError && e.code === 'wait' ? Number(e.data.wait) || 60 : 0;
+      if (wait && step?.kind === 'code') setStep({ ...step, wait: Date.now() + wait * 1000 });
+      else setStep({ kind: 'phone', phone, err: t(loginErrorKey(e)) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const checkCode = async (code: string) => {
+    if (step?.kind !== 'code') return;
+    setBusy(true);
+    try {
+      await done(await call<Login>('POST', '/api/auth/phone', { phone: step.phone, code, device: deviceName() }));
+    } catch (e) {
+      setStep({ ...step, code, err: t(loginErrorKey(e)) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Google: pick the account (also connects Drive), then log in to our server with its token.
+  const g = useGoogleSignIn(async () => {
+    const token = await googleAccessToken();
+    if (!token) return;
+    setBusy(true);
+    try {
+      await done(await call<Login>('POST', '/api/auth/google', { accessToken: token, device: deviceName() }));
+    } catch (e) {
+      // No server yet: Google Drive backup still works (as in Part 5); other errors are shown.
+      if (!(e instanceof ApiError && (e.status === 0 || !e.data.error))) toast(t(loginErrorKey(e)));
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  const digits = (s: string) => s.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/\D/g, '');
+  const left = step?.kind === 'code' ? Math.max(0, Math.ceil((step.wait - now) / 1000)) : 0;
+  const fmt = (n: number | string) => (lang === 'fa' ? String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]) : String(n));
+
+  const ui = (
+    <>
+      <Sheet
+        open={!!step}
+        onClose={() => setStep(null)}
+        title={t('lg.phone')}
+        footer={
+          step?.kind === 'phone' ? (
+            <button type="button" className="btn-primary is-block" disabled={busy || digits(step.phone).length < 10} onClick={() => sendCode(digits(step.phone))}>{t('lg.sendCode')}</button>
+          ) : step?.kind === 'code' ? (
+            <button type="button" className="btn-primary is-block" disabled={busy || step.code.length !== 5} onClick={() => checkCode(step.code)}>{t('lg.enter')}</button>
+          ) : undefined
+        }
+      >
+        {step?.kind === 'phone' && (
+          <label className="field">
+            <span className="field-label">{t('lg.phoneLabel')}</span>
+            <input className="input" dir="ltr" type="tel" inputMode="tel" autoComplete="tel" placeholder={fmt('09121234567')} value={step.phone} autoFocus
+              onChange={(e) => setStep({ kind: 'phone', phone: e.target.value })}
+              onKeyDown={(e) => e.key === 'Enter' && digits(step.phone).length >= 10 && sendCode(digits(step.phone))} />
+            {step.err && <p className="form-error" role="alert">{step.err}</p>}
+          </label>
+        )}
+        {step?.kind === 'code' && (
+          <>
+            <p className="small">{t('lg.codeSent').replace('{p}', fmt(step.phone))}</p>
+            <label className="field">
+              <span className="field-label">{t('lg.codeLabel')}</span>
+              <input className="input code-input" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={5} value={fmt(step.code)} autoFocus
+                onChange={(e) => {
+                  const code = digits(e.target.value).slice(0, 5);
+                  setStep({ ...step, code, err: undefined });
+                  if (code.length === 5) checkCode(code);
+                }} />
+            </label>
+            {step.test && <p className="muted small">{t('lg.testCode').replace('{c}', fmt(step.test))}</p>}
+            {step.err && <p className="form-error" role="alert">{step.err}</p>}
+            <div className="bk-actions">
+              <button type="button" className="link-btn" disabled={busy || left > 0} onClick={() => sendCode(step.phone)}>{left > 0 ? t('lg.resendIn').replace('{s}', fmt(left)) : t('lg.resend')}</button>
+              <button type="button" className="link-btn" onClick={() => setStep({ kind: 'phone', phone: step.phone })}>{t('lg.changePhone')}</button>
+            </div>
+          </>
+        )}
+      </Sheet>
+
+      <Sheet
+        open={!!other}
+        onClose={() => {
+          if (other) call('POST', '/api/logout', {}, other.token).catch(() => undefined);
+          setOther(null);
+        }}
+        title={t('lg.otherTitle')}
+        footer={
+          <button type="button" className="btn-primary is-block tone-expense" disabled={busy} onClick={async () => {
+            if (!other) return;
+            setBusy(true);
+            await finishLogin(other.token, other.user, true);
+            setBusy(false);
+            setOther(null);
+            toast(t('lg.done'));
+            onDone?.();
+          }}>{t('lg.otherOk')}</button>
+        }
+      >
+        {other && <p>{t('lg.otherText').replace(/\{a\}/g, fmt(accountName(other.user)))}</p>}
+      </Sheet>
+      {g.sheet}
+    </>
+  );
+
+  return { openPhone: () => setStep({ kind: 'phone', phone: '' }), google: g.signIn, busy: busy || g.busy, ui };
+}
+
+export const PhoneIcon = () => <Smartphone size={18} />;

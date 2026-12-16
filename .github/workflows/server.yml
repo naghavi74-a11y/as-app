@@ -1,0 +1,62 @@
+# Part 6: builds our server (server/) together with the web app, tests it, and deploys it to Liara.
+# Runs on pushes to main that change the app or the server, and by hand from the Actions tab.
+# Deploying needs two settings (repo owner, once): Settings → Secrets and variables → Actions →
+#   Secrets:   LIARA_API_TOKEN  (Liara → Account → API)
+#   Variables: LIARA_APP        (the app's name in Liara)
+# Without them the job only builds and tests (and keeps the package in the run's Artifacts: A-and-S-server).
+# Full steps: docs/SERVER-SETUP.md
+name: Server (Liara)
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['app/**', 'server/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      LIARA_API_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Web app (served by the server itself, at its root)
+        working-directory: app
+        run: |
+          npm ci
+          npm run check
+          npx vite build --base=/
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+      - name: 'Server: test and build'
+        working-directory: server
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+      - name: Package for Liara
+        run: |
+          mkdir -p deploy
+          cp server/dist/server.mjs deploy/
+          cp -r app/dist deploy/public
+          cp server/deploy/package.json server/deploy/liara.json deploy/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: A-and-S-server
+          path: deploy
+          retention-days: 14
+      - name: Deploy to Liara
+        if: github.ref == 'refs/heads/main' && env.LIARA_API_TOKEN != '' && vars.LIARA_APP != ''
+        working-directory: deploy
+        run: npx --yes @liara/cli@latest deploy --app "${{ vars.LIARA_APP }}" --api-token "$LIARA_API_TOKEN" --port 3000 --platform node --detach

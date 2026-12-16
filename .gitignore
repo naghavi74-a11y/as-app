@@ -11,3 +11,7 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# Test login server data (Part 6) and the server's database
+app/.data/
+server/data/

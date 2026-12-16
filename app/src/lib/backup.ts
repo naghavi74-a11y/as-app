@@ -10,6 +10,7 @@
  * The password itself is never stored. For automatic backups the derived key and its salt are kept on this device,
  * so a backup can be made without asking; a restore always needs the password.
  */
+import { afterRestore } from './sync';
 import { gcm } from '@noble/ciphers/aes.js';
 import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
@@ -124,6 +125,8 @@ export function upgradeTables(tables: Record<string, unknown[]>, schema: number)
 
 /** Replaces everything in the database with a backup's tables (in one transaction: all or nothing). */
 export async function restoreTables(tables: Record<string, unknown[]>) {
+  const keys = async () => Object.fromEntries(await Promise.all(TABLES.map(async (t) => [t, (await db.table(t).toCollection().primaryKeys()).map(String)] as const)));
+  const before = await keys();
   await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
     for (const t of TABLES) {
       await db.table(t).clear();
@@ -131,6 +134,7 @@ export async function restoreTables(tables: Record<string, unknown[]>) {
       if (Array.isArray(rows) && rows.length) await db.table(t).bulkAdd(rows);
     }
   });
+  afterRestore(before, await keys()); // logged in: the restored data replaces the account's too (Part 6)
 }
 
 export const fileName = (d = new Date()) => `A&S-backup-${d.toISOString().slice(0, 10)}.asbackup`;

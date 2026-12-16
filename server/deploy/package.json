@@ -1,0 +1,7 @@
+{
+  "name": "a-and-s-server",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22" },
+  "scripts": { "start": "node --disable-warning=ExperimentalWarning server.mjs" }
+}
