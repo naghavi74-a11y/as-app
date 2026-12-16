@@ -25,9 +25,29 @@ both), sign up (national ID needed), top up a small amount:
 - **Kavenegar** (kavenegar.com): Panel → *Verify / lookup* → new template, text e.g.
   `کد ورود A&S: %token%` → wait for approval. Then on Liara: `SMS_PROVIDER` = `kavenegar`, `SMS_API_KEY` = the API key
   from the panel, `SMS_TEMPLATE` = the template's name.
-- **SMS.ir** (sms.ir): Panel → *Developers → Verify templates* → new template with one parameter `#CODE#`, e.g.
-  `کد ورود A&S: #CODE#` → wait for approval. Then: `SMS_PROVIDER` = `smsir`, `SMS_API_KEY` = the API key,
-  `SMS_TEMPLATE` = the template's number.
+- **SMS.ir** (sms.ir, Shahab signed up 16 Dec):
+  1. Finish the identity check (احراز هویت) and add a little credit.
+  2. Panel → Developers (برنامه‌نویسان) → API keys → create a new key → copy it. It is a secret: never send it in
+     a chat or put it on GitHub.
+  3. Panel → Fast send / verify templates (ارسال سریع → قالب‌ها) → new template. Text, with the parameter written
+     exactly like this: `کد ورود A&S: #CODE#` → send for approval, wait, then note the template's number (شناسه).
+  4. On the server: `SMS_PROVIDER` = `smsir`, `SMS_API_KEY` = the key, `SMS_TEMPLATE` = the template number.
+  (Menu names can differ a little in the panel; look for API key and verify template.)
+
+### Trying phone login before Liara (on a computer)
+The test server (`Start-Test.bat`) can send real codes too:
+1. In the repo folder, open the `app` folder. Make a new text file named exactly `.env.local` (Notepad: Save as →
+   "All files"), with three lines:
+   ```
+   SMS_PROVIDER=smsir
+   SMS_API_KEY=the key from step 2
+   SMS_TEMPLATE=the template number from step 3
+   ```
+   This file stays on the computer (`.gitignore`), it never goes to GitHub.
+2. Run `Start-Test.bat`. Its window says `login codes are sent by SMS (smsir)`.
+3. On the phone (same Wi-Fi), open the "Network" address → Log in with phone number → the code arrives by SMS.
+   Data is kept on the computer (`app/.data/`) while testing; two phones logged in to one number sync through it.
+Without `.env.local` the code is not sent but shown in the app.
 
 Until this is done, the app says "phone login isn't ready yet" and works without an account.
 

@@ -3,6 +3,9 @@
 The code for backing up to Google Drive is in place (Part 5, 0.8.0): `app/src/lib/google-drive.ts` (web) and
 `GoogleDrivePlugin.java` (Android app). Google only allows it once the app is registered in a Google Cloud project.
 This is done **once**, by Ali or Shahab, with the Google account that should own the app. It is free.
+No credit card is needed for this: if Google offers a "free trial" / billing account, close or skip it. Enabling the
+Drive API and making OAuth clients work without billing. (Shahab, 16 Dec: Google asked for a card; until this is
+done, Google login stays off and phone login is used.)
 
 Backups go to the app's **hidden folder** in each user's own Drive (scope `drive.appdata`): A&S sees only its own
 files, never the user's other files. The files are encrypted with the user's backup password before they leave the

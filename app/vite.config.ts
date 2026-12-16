@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
+import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { forward } from './src/lib/crypto/forward';
 
@@ -16,8 +16,10 @@ const extProxy = (): Plugin => ({
  * The test server on a computer (npm run dev / Start-Test.bat) also answers /api/… like our real server (Part 6), so
  * login and sync can be tried without Liara: data in app/.data/, and login codes are not sent by SMS but shown in the
  * app (and printed here). Needs Node 22.5 or newer; with an older Node the app simply has no server.
+ * Real SMS: put SMS_PROVIDER, SMS_API_KEY and SMS_TEMPLATE in app/.env.local (never committed; see
+ * docs/SERVER-SETUP.md); codes are then sent by SMS and no longer shown.
  */
-const testApi = (): Plugin => ({
+const testApi = (env: Record<string, string>): Plugin => ({
   name: 'as-test-api',
   configureServer(s: ViteDevServer) {
     let handler: Promise<((req: unknown, res: unknown) => Promise<boolean>) | null> | null = null;
@@ -26,13 +28,16 @@ const testApi = (): Plugin => ({
         const root = new URL('../server/src/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
         const { makeApi } = await s.ssrLoadModule(root + 'api.ts');
         const { Store } = await s.ssrLoadModule(root + 'store.ts');
-        const { consoleSms } = await s.ssrLoadModule(root + 'sms.ts');
+        const { consoleSms, smsFromEnv } = await s.ssrLoadModule(root + 'sms.ts');
+        const real = env.SMS_PROVIDER && env.SMS_PROVIDER !== 'console' ? smsFromEnv(env) : null;
+        if (env.SMS_PROVIDER && !real) console.warn('[as] SMS settings in .env.local are incomplete: codes are only shown in the app');
+        if (real) console.log(`[as] login codes are sent by SMS (${real.name})`);
         return makeApi({
           store: new Store(new URL('./.data/as.sqlite', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')),
-          sms: consoleSms(),
+          sms: real ?? consoleSms(),
           secret: 'test-server-only',
-          googleClients: (process.env.GOOGLE_CLIENT_IDS || process.env.VITE_GOOGLE_CLIENT_ID || '').split(',').filter(Boolean),
-          showCodes: true,
+          googleClients: (env.GOOGLE_CLIENT_IDS || env.VITE_GOOGLE_CLIENT_ID || '').split(',').filter(Boolean),
+          showCodes: !real,
         });
       } catch (e) {
         console.warn('[as] test login server not available:', e instanceof Error ? e.message : e);
@@ -48,7 +53,7 @@ const testApi = (): Plugin => ({
   },
 });
 
-export default defineConfig({
-  plugins: [testApi(), extProxy(), react()],
+export default defineConfig(({ mode }) => ({
+  plugins: [testApi(loadEnv(mode, process.cwd(), '')), extProxy(), react()],
   server: { port: 5173 },
-});
+}));
