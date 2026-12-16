@@ -1,0 +1,103 @@
+/**
+ * Our server (Part 6, server/ in the repo, hosted on Liara): login and sync. This file knows where it is, keeps this
+ * device's login, and calls it.
+ *
+ * Where the server is:
+ * - VITE_SERVER_URL (set when the Android app and the GitHub Pages version are built), e.g. https://as-app.liara.run
+ * - otherwise the page's own address: the web app served by the server itself, or the test server on a computer
+ *   (Start-Test.bat), which has the same /api inside.
+ * When no server answers, login says "the server isn't ready yet" and the app works on its own as before.
+ */
+import { Capacitor } from '@capacitor/core';
+
+const ENV_URL = ((import.meta.env?.VITE_SERVER_URL as string | undefined) ?? '').replace(/\/$/, '');
+const SESSION = 'as.session.v1';
+
+export const serverUrl = () => ENV_URL;
+/** Address for /x/… and /api/… calls. */
+export const serverPath = (path: string) => ENV_URL + path;
+/** A server may be reachable (its address is known, or the page itself may be served by it). */
+export const serverPossible = () => !!ENV_URL || (Capacitor.getPlatform() === 'web' && import.meta.env?.VITE_NO_PROXY !== '1');
+
+export interface AccountUser {
+  id: string;
+  phone: string | null;
+  email: string | null;
+}
+interface Saved {
+  token: string;
+  user: AccountUser;
+  since: number;
+}
+
+export function session(): Saved | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION) || 'null') as Saved | null;
+    return s?.token ? s : null;
+  } catch {
+    return null;
+  }
+}
+export const loggedIn = () => !!session();
+export const sessionUser = () => session()?.user ?? null;
+
+export function saveSession(s: Saved | null) {
+  if (s) localStorage.setItem(SESSION, JSON.stringify(s));
+  else localStorage.removeItem(SESSION);
+  window.dispatchEvent(new Event('as-account-changed'));
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, public data: Record<string, unknown> = {}) {
+    super(code);
+  }
+}
+
+/** Calls the server. Throws ApiError (status 0 = server not reachable). */
+export async function call<T = Record<string, unknown>>(method: string, path: string, body?: unknown, token = session()?.token): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(serverPath(path), {
+      method,
+      headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(30000),
+    });
+  } catch {
+    throw new ApiError(0, 'offline');
+  }
+  const j = (await r.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!j) throw new ApiError(r.status || 0, 'no-server');
+  if (!r.ok) {
+    if (r.status === 401 && token && path === '/api/sync') saveSession(null); // logged out elsewhere (account deleted)
+    throw new ApiError(r.status, String(j.error ?? 'error'), j);
+  }
+  return j as T;
+}
+
+export interface Health {
+  ok: boolean;
+  sms: boolean;
+  google: boolean;
+  /** An AI for reading unclear SMS is set up on the server. */
+  ai?: boolean;
+}
+let health: Promise<Health | null> | null = null;
+/** What the server offers (null = no server). Asked once, again after a failure. */
+export function serverHealth(): Promise<Health | null> {
+  if (!serverPossible()) return Promise.resolve(null);
+  if (!health)
+    health = call<Health>('GET', '/api/health').catch(() => {
+      health = null;
+      return null;
+    });
+  return health;
+}
+
+/** A short name for this device, shown nowhere yet but kept with the login (Part 6: "your devices" later). */
+export function deviceName() {
+  const p = Capacitor.getPlatform();
+  const ua = navigator.userAgent;
+  const what = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iPhone' : /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'Mac' : 'Web';
+  return `${what}${p === 'web' ? ' browser' : ' app'}`;
+}

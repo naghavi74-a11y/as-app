@@ -16,6 +16,7 @@
 import { db } from './db';
 import { parseSms, type ParsedSms } from './sms';
 import { matchWallet } from './sms-record';
+import { prefilter } from './sms-filter';
 
 /** One SMS as the phone gives it. */
 export interface IncomingSms {
@@ -58,15 +59,15 @@ export function stamp(ms: number) {
 /** A read SMS that looks like a real bank transaction (not a friend's message that mentions an amount). */
 export const bankLike = (p: ParsedSms) => !!(p.bank || p.balance !== undefined || p.account || p.cardTail);
 
-/** One-time codes and similar bank messages that are not transactions. */
-const OTP = /رمز\s*(پویا|یکبار|دوم)|کد\s*(تایید|تأیید|فعال)|one.?time|OTP|verification/i;
+/** One-time codes, login messages and adverts are never transactions (0.9.1: sms-filter.ts looks at the whole SMS). */
+const notTx = (body: string) => prefilter(body).category !== 'candidate';
 
 /** The built-in reader: text rules (sms.ts) + account matching (sms-record.ts). */
 export const rulesClassifier: SmsClassifier = {
   name: 'rules',
   async classify(sms) {
     const p = parseSms(sms.body ?? '');
-    if (p && bankLike(p) && !OTP.test(sms.body)) {
+    if (p && bankLike(p) && !notTx(sms.body)) {
       const at = stamp(sms.at);
       // The SMS's own date and time win; if it has none, the moment the phone received it.
       if (!p.date) p.date = at.date;
@@ -75,7 +76,7 @@ export const rulesClassifier: SmsClassifier = {
       const w = matchWallet(p, wallets);
       return { kind: 'bank-transaction', confidence: p.bank ? 0.9 : 0.7, bank: p.bank, walletId: w?.id, tx: p, by: 'rules' };
     }
-    if (OTP.test(sms.body ?? '')) return { kind: 'bank-other', confidence: 0.6, by: 'rules' };
+    if (['otp', 'authentication'].includes(prefilter(sms.body ?? '').category)) return { kind: 'bank-other', confidence: 0.6, by: 'rules' };
     return { kind: 'not-bank', confidence: p ? 0.6 : 0.9, by: 'rules' };
   },
 };

@@ -7,9 +7,12 @@ import { LockGate } from './components/Lock';
 import { Onboarding } from './components/Onboarding';
 import { ToastProvider } from './components/ui';
 import { SettingsProvider } from './lib/settings';
+import { startSync } from './lib/sync';
 
 // Ask the browser to keep our database even when the device is low on space.
 navigator.storage?.persist?.().catch(() => {});
+// Part 6: note every change from now on and sync with the account when logged in.
+startSync();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -62,6 +62,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `report/due-reports.ts`. UI: `screens/Due.tsx`, `components/DueForms.tsx`. Entries made by them carry `entry.src`;
   an instalment counts as paid when its entry exists. Loan rules (Shahab, 0.8.2): loan received = income
   (`loan_in`), instalments / fees / down payments = expenses; no person debt for plans. `e:opening` = opening-balance account.
+- 0.9.1 SMS steps: `lib/sms-pipeline.ts` (save first in `smsInbox` → `sms-filter.ts` codes/ads/logins → rules → AI via
+  server `/api/ai/sms` (`sms-ai.ts` mask, prompt, `validateAi`) → record or review list). Test: `npx tsx tests/sms-pipeline.test.mts`.
+  `SmsReceiver.java` repeats the filter and keeps SMS before notifying. AI provider set on the server only (`server/src/ai.ts`).
 - `app/src/lib/sms-classify.ts` — every incoming SMS is classified here first (banking or not, bank, account,
   transaction); an AI classifier plugs in with `useClassifier()`. Manual entry: only the paste box on the SMS screen (Shahab, 15 Dec: kept for now, later only in the iPhone
   version); no other manual path.
@@ -76,6 +79,11 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `components/GoogleSignIn.tsx` + `components/Onboarding.tsx` (first-launch Google sign-in, "Not now"), `lib/google-drive.ts` + `google-config.ts` (Drive backup; setup in
   `docs/GOOGLE-SETUP.md`), `lib/auto-backup.ts`, `screens/Security.tsx`, `lib/i18n-sec.ts`. A new Dexie version must
   keep old backups restorable (`backup.ts` `open()`).
+- Part 6: `server/` (our server for Liara: `api.ts` login + sync, `store.ts` SQLite, `sms.ts` Kavenegar / SMS.ir,
+  `main.ts` also serves the web app and `/x/`; tests `cd server && npm test`; setup `docs/SERVER-SETUP.md`; deployed by
+  `.github/workflows/server.yml`). App side: `lib/server.ts` (address, login token), `lib/sync.ts` (change notes via Dexie
+  hooks, push/pull, newest wins, account switch), `components/Login.tsx`. A new synced table goes in `SYNCED` in both
+  `sync.ts` and `server/src/api.ts`. The vite test server has the same `/api` (codes shown, data in `app/.data/`).
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken

@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Cloud, CloudUpload, Download, Fingerprint, KeyRound, Lock, LogOut, RotateCcw, Upload, UserRound } from 'lucide-react';
+import { Cloud, CloudUpload, Download, Fingerprint, KeyRound, Lock, LogOut, RefreshCw, RotateCcw, Upload, UserRound } from 'lucide-react';
 import { PinPad } from '../components/Lock';
 import { Sheet, SubScreen, useToast } from '../components/ui';
 import { checkPassword, hasPassword, info, makeBackup, open as openBackup, restoreTables, setInfo, setPassword, type OpenError } from '../lib/backup';
-import { GoogleG, useGoogleSignIn } from '../components/GoogleSignIn';
+import { GoogleG } from '../components/GoogleSignIn';
+import { accountName, PhoneIcon, useLogin } from '../components/Login';
+import { sessionUser } from '../lib/server';
+import { logout, pendingCount, syncNow, syncState } from '../lib/sync';
 import { dataOwner, sameAccount } from '../lib/account';
 import { disconnectDrive, downloadBackup, driveAccount, driveAvailable, driveConnected, listBackups, uploadBackup, type DriveFile } from '../lib/google-drive';
 import { formatJalali } from '../components/Inputs';
 import { bioAvailable, bioOn, checkPin, disableBio, enableBio, lockOn, removeLock, setPin } from '../lib/lock';
 import { shareText } from '../lib/save-file';
 import { useSettings } from '../lib/settings';
+import { localDigits } from '../lib/money';
 import type { Key } from '../lib/i18n';
 
 /** Re-reads lock / backup state when it changes. */
@@ -19,9 +23,13 @@ function useTick() {
     const f = () => set((n) => n + 1);
     window.addEventListener('as-lock-changed', f);
     window.addEventListener('as-backup-changed', f);
+    window.addEventListener('as-account-changed', f);
+    window.addEventListener('as-sync-changed', f);
     return () => {
       window.removeEventListener('as-lock-changed', f);
       window.removeEventListener('as-backup-changed', f);
+      window.removeEventListener('as-account-changed', f);
+      window.removeEventListener('as-sync-changed', f);
     };
   }, []);
 }
@@ -46,7 +54,17 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
   const [restore, setRestore] = useState<null | { text: string; password: string; error?: OpenError; ok?: boolean; other?: string }>(null);
   const [driveList, setDriveList] = useState<DriveFile[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const google = useGoogleSignIn();
+  const login = useLogin();
+  const user = sessionUser();
+  const sync = syncState();
+  const [syncing, setSyncing] = useState(false);
+  const [out, setOut] = useState(false);
+  const canBackup = !!user || driveConnected();
+  const doLogout = async (erase: boolean) => {
+    setOut(false);
+    await logout(erase);
+    toast(t('acc2.loggedOut'));
+  };
   const b = info();
 
   useEffect(() => {
@@ -168,24 +186,31 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <SubScreen title={t('sec.title')} onBack={onBack}>
-      {/* ---------- Google account ---------- */}
+      {/* ---------- account (Part 6) ---------- */}
       <section className="card">
-        <h2><GoogleG /> {t('acc.title')}</h2>
-        {driveConnected() ? (
+        <h2><UserRound size={18} /> {t('acc2.title')}</h2>
+        {user ? (
           <>
-            <p className="small">{t('acc.signedInAs').replace('{e}', driveAccount() || 'Google')}</p>
+            <p className="small">{t('acc2.as').replace('{a}', user.phone ? localDigits(user.phone, lang) : accountName(user))}{user.phone && user.email ? ` · ${user.email}` : ''}</p>
+            <p className="muted small">
+              {sync.last ? t('acc2.synced').replace('{d}', when(sync.last, lang)) : t('acc2.never')}
+              {pendingCount() > 0 && ` · ${t('acc2.pending').replace('{n}', String(pendingCount()))}`}
+            </p>
+            {sync.error && <p className="form-error">{t(sync.error === 'offline' ? 'acc2.err.offline' : sync.error === 'update' ? 'acc2.err.update' : 'acc2.err.other')}</p>}
             <div className="bk-actions">
-              <button type="button" className="btn-ghost" disabled={google.busy} onClick={google.signIn}><UserRound size={18} /> {t('acc.switch')}</button>
-              <button type="button" className="link-btn" onClick={disconnectDrive}><LogOut size={16} /> {t('acc.signOut')}</button>
+              <button type="button" className="btn-ghost" disabled={syncing} onClick={async () => { setSyncing(true); await syncNow(); setSyncing(false); }}><RefreshCw size={18} /> {t('acc2.syncNow')}</button>
+              {!user.phone && <button type="button" className="btn-ghost" onClick={login.openPhone}><PhoneIcon /> {t('acc2.addPhone')}</button>}
+              {!user.email && <button type="button" className="btn-ghost" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc2.addGoogle')}</button>}
+              <button type="button" className="link-btn" onClick={() => setOut(true)}><LogOut size={16} /> {t('acc2.logout')}</button>
             </div>
           </>
         ) : (
           <>
-            <p className="muted small">{t('acc.text')}</p>
-            <button type="button" className="btn-google is-block" disabled={google.busy} onClick={google.signIn}><GoogleG /> {t('acc.signIn')}</button>
+            <p className="muted small">{t('lg.text')}</p>
+            <button type="button" className="btn-primary is-block" onClick={login.openPhone}><PhoneIcon /> {t('lg.phone')}</button>
+            <button type="button" className="btn-google is-block" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc.signIn')}</button>
           </>
         )}
-        <p className="muted small">{t('acc.phoneLater')}</p>
       </section>
 
       {/* ---------- lock ---------- */}
@@ -208,9 +233,12 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
         )}
       </section>
 
-      {/* ---------- backup ---------- */}
+      {/* ---------- backup (Shahab, Part 6: only for a logged-in user) ---------- */}
       <section className="card">
         <h2><CloudUpload size={18} /> {t('bk.title')}</h2>
+        {!canBackup ? (
+          <p className="muted small">{t('bk.needLogin')}</p>
+        ) : (<>
         <p className="muted small">{t('bk.text')}</p>
         <p className="small">{b.last ? t('bk.last').replace('{d}', when(b.last, lang)) : t('bk.never')}</p>
 
@@ -229,6 +257,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
         ) : driveConnected() ? (
           <>
             <p className="small">{t('bk.driveAs').replace('{e}', driveAccount() || 'Google')}</p>
+            <button type="button" className="link-btn" onClick={disconnectDrive}><LogOut size={16} /> {t('acc.signOut')}</button>
             <label className="check-row">
               <input type="checkbox" checked={b.auto} disabled={!autoReady && !b.auto} onChange={(e) => setInfo({ auto: e.target.checked })} />
               <span>{t('bk.auto')}<small className="muted"> — {t('bk.autoText')}</small></span>
@@ -244,12 +273,24 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
         ) : (
           <>
             <p className="muted small">{t('bk.driveText')}</p>
-            <button type="button" className="btn-google is-block" disabled={google.busy} onClick={google.signIn}><GoogleG /> {t('acc.signIn')}</button>
+            <button type="button" className="btn-google is-block" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc.signIn')}</button>
           </>
         )}
+        </>)}
       </section>
 
-      {google.sheet}
+      {login.ui}
+
+      {/* log out */}
+      <Sheet open={out} onClose={() => setOut(false)} title={t('acc2.logout')}
+        footer={
+          <div className="foot-col">
+            <button type="button" className="btn-primary is-block" onClick={() => doLogout(false)}>{t('acc2.logoutKeep')}</button>
+            <button type="button" className="btn-ghost is-block tone-expense" onClick={() => doLogout(true)}>{t('acc2.logoutErase')}</button>
+          </div>
+        }>
+        <p>{t('acc2.logoutText')}</p>
+      </Sheet>
 
       {/* PIN steps */}
       <Sheet open={!!pin} onClose={() => { setPinFlow(null); setPinErr(''); }} title={t('sec.lockTitle')}>

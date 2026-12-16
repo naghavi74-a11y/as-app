@@ -2,6 +2,50 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-16 · Shahab · 0.9.1 — Bank SMS read in steps (rules + AI), codes never counted
+- **Root causes fixed:** (1) the Android receiver raised "new transaction" notifications on keywords alone, even for
+  SMS the app then dropped (codes, unknown layouts, unknown account); (2) the code filter knew only a few phrasings,
+  so purchase codes with an amount and a card passed as purchases; (3) the sender was ignored and SMS without a bank
+  name / balance / account / card were thrown away.
+- **Now (Shahab's 5 stages):** every SMS is saved first (`smsInbox`, db v10, id = sender + text fingerprint, so the
+  inbox and the receiver never double it) → `sms-filter.ts` sets aside codes, second passwords, login messages,
+  adverts and reminders by the whole message (also in `SmsReceiver.java`) → clear bank SMS are read by the rules (a
+  bank sender now counts) → unclear ones go to the AI via our server (`/api/ai/sms`, masked text) → `validateAi()`
+  checks the JSON (amount must be in the SMS) → recorded, or put on the SMS screen's **To review** list (fix amount,
+  in/out, account; record or "not a transaction"). Set-aside SMS are listed too, with "this is a transaction".
+- **Notifications:** the receiver keeps each possible transaction SMS before notifying, and the notification opens
+  the SMS screen, where that SMS is (recorded or to review). No notification for codes / adverts, and none while
+  automatic reading is off.
+- **AI:** any OpenAI-compatible service, set on the server only (`AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`); default
+  AvalAI + gpt-4.1-mini. AI offline → the SMS waits and is retried, never lost. Full card / account / Sheba numbers
+  and codes are masked before sending.
+- SMS.ir: `SMS_LINE` can send login codes as a plain message until a verify template is approved.
+- **For the other side:** db v10 (new table `smsInbox`, device only, not synced or backed up). New files:
+  `lib/sms-filter.ts`, `lib/sms-ai.ts`, `lib/sms-pipeline.ts`, `server/src/ai.ts`; test `tests/sms-pipeline.test.mts`.
+
+## 2026-12-16 · Shahab · 0.9.0 — Part 6: account and sync (first build)
+- **Our server** (`server/`, for Liara, Shahab's pick: free plan): login, sync, the web app itself (the test website)
+  and the `/x/` forwarder for prices and blockchains, in one small Node 22 program with no outside packages (SQLite
+  via `node:sqlite`). Deployed by `.github/workflows/server.yml` once the Liara token is in GitHub
+  (`docs/SERVER-SETUP.md`). Server tests: `cd server && npm test`.
+- **Login:** with a mobile number (5-digit code by SMS: Kavenegar or SMS.ir verify templates) or with Google (the
+  server checks the Google token). Logged in already → the other kind is added to the same account. First launch and
+  More → Security & backup offer both, with "Not now".
+- **Sync (Shahab: the same account on any device shows the latest changes):** every change is noted while logged in
+  and sent; changes from other devices come back at login, on opening, every minute and a few seconds after a change.
+  Same record changed on two devices → the newer change wins. Card / account / Sheba numbers are stored encrypted on
+  the server. Another account's data on the phone → asked before it is replaced. Log out keeps or erases this
+  phone's copy. Restoring a backup file while logged in replaces the account's data too.
+- **Backup only when logged in** (Shahab): the backup card asks to log in first (phone or Google).
+- Test server on a computer (`Start-Test.bat` / `npm run dev`) has the same `/api`: login codes are shown in the app
+  instead of being sent (data in `app/.data/`).
+- Fixed: sheets opened from the first-launch screen were hidden behind it.
+- **For the other side:** no database change (still v9). New files: `server/`, `lib/server.ts`, `lib/sync.ts`,
+  `components/Login.tsx`, `lib/crypto/forward.ts` (the `/x/` forwarder, shared by vite and the server). Builds read
+  `VITE_SERVER_URL` and `VITE_GOOGLE_CLIENT_ID` from repo variables `SERVER_URL` / `GOOGLE_WEB_CLIENT_ID`.
+- **Waiting on people:** Liara app + disk + SMS service + GitHub secret (`docs/SERVER-SETUP.md`); last step Google
+  Cloud setup (`docs/GOOGLE-SETUP.md`).
+
 ## 2026-12-15 · Shahab · 0.8.4 — Shahab's 14 fixes
 - **Loans:** "Just received": the one date asked is the **first instalment**; the loan comes in today. "From before":
   the date is the **next instalment**, plus how many were paid; the first instalment is worked out

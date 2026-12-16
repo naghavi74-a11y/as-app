@@ -2,17 +2,16 @@
  * Part 4 "Bank SMS" in the Android app (0.7.0): bank SMS are read from the phone's inbox and recorded by themselves.
  * The native side is android/app/src/main/java/ir/asapp/money/SmsReaderPlugin.java (+ SmsReceiver.java).
  *
- * - The app looks at the inbox when it starts, when it comes back on screen, and right away when a new SMS
- *   arrives while it is open. With the app closed, a notification says a bank transaction arrived; opening the
- *   app records it. (The phone's SMS stay where they are; nothing is sent anywhere.)
+ * - 0.9.1: the receiver keeps every SMS that may be a transaction (codes and adverts are dropped there) and, with
+ *   the app closed, says so in a notification that opens the SMS screen. The app takes those, plus new ones from
+ *   the inbox, saves them and reads them in steps (sms-pipeline.ts). (The phone's SMS stay where they are.)
  * - Only SMS received after automatic reading was turned on are read, unless the user asks for the last 30 days.
  * - Each SMS is first classified (sms-classify.ts: bank or not, which bank, which account, the transaction; ready
  *   for an AI classifier later), then recorded (sms-record.ts): at once, details later; duplicates are skipped.
  * - An SMS whose account can't be told waits in `as.sms.unassigned` for the user to pick it on the SMS screen.
  */
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import { classifySms } from './sms-classify';
-import { recordSms } from './sms-record';
+import { ingest, processPending } from './sms-pipeline';
 
 interface NativeSms {
   address: string;
@@ -24,7 +23,11 @@ interface SmsReaderPlugin {
   openAppSettings(): Promise<void>;
   requestAccess(): Promise<{ sms: boolean }>;
   readInbox(o: { since: number; limit?: number }): Promise<{ messages: NativeSms[] }>;
+  takePending(): Promise<{ messages: NativeSms[] }>;
+  setAuto(o: { on: boolean }): Promise<void>;
+  openedFrom(): Promise<{ sms: boolean }>;
   addListener(event: 'sms', fn: () => void): Promise<PluginListenerHandle>;
+  addListener(event: 'open', fn: (e: { target: string }) => void): Promise<PluginListenerHandle>;
 }
 
 const SmsReader = registerPlugin<SmsReaderPlugin>('SmsReader');
@@ -53,36 +56,38 @@ export const onSmsChanged = (fn: () => void) => {
 
 let running: Promise<number> | null = null;
 
-/** Reads new SMS from the inbox and records the bank ones. Returns how many were recorded. */
+/**
+ * Takes the SMS kept by the receiver and the new ones in the inbox, saves them all (stage 1), then reads them
+ * (sms-pipeline.ts). Returns how many were recorded as transactions.
+ */
 export function checkInbox(since?: number): Promise<number> {
   if (!running) running = doCheck(since).finally(() => (running = null));
   return running;
 }
 
 async function doCheck(sinceArg?: number): Promise<number> {
+  // SMS that waited for an account before 0.9.1 (kept in localStorage): into the SMS list, for review.
+  const old = unassigned();
+  if (old.length) {
+    await ingest(old.map((body) => ({ from: '', body, at: Date.now() })));
+    localStorage.removeItem(WAIT_KEY);
+  }
   const seen = Number(localStorage.getItem(SEEN_KEY) || 0);
-  if (!seen && sinceArg === undefined) return 0; // automatic reading not turned on yet
-  const since = sinceArg ?? seen;
-  let messages: NativeSms[];
-  try {
-    ({ messages } = await SmsReader.readInbox({ since, limit: 500 }));
-  } catch {
-    return 0;
-  }
-  let saved = 0;
-  const wait = unassigned();
-  for (const m of messages) {
-    const c = await classifySms({ from: m.address ?? '', body: m.body ?? '', at: m.date });
-    if (c.kind === 'bank-transaction' && c.tx) {
-      // The rules' account guess is redone by recordSms itself; another classifier's (e.g. AI) is used as given.
-      const res = await recordSms(c.tx, c.by === 'rules' ? undefined : c.walletId);
-      if (res.status === 'saved') saved++;
-      else if (res.status === 'needWallet' && !wait.includes(c.tx.raw)) wait.push(c.tx.raw);
+  if (seen || sinceArg !== undefined) {
+    const kept = await SmsReader.takePending().catch(() => ({ messages: [] as NativeSms[] }));
+    let inbox: NativeSms[] = [];
+    try {
+      ({ messages: inbox } = await SmsReader.readInbox({ since: sinceArg ?? seen, limit: 500 }));
+    } catch {
+      /* no permission: only the kept ones */
     }
+    const all = [...kept.messages, ...inbox];
+    await ingest(all.map((m) => ({ from: m.address ?? '', body: m.body ?? '', at: m.date || Date.now() })));
+    if (inbox.length) localStorage.setItem(SEEN_KEY, String(Math.max(seen, ...inbox.map((m) => m.date))));
   }
-  if (messages.length) localStorage.setItem(SEEN_KEY, String(Math.max(seen, ...messages.map((m) => m.date))));
-  setUnassigned(wait);
-  return saved;
+  const r = await processPending();
+  window.dispatchEvent(new Event(CHANGED));
+  return r.recorded;
 }
 
 /**
@@ -103,6 +108,7 @@ export const openAppSettings = () => SmsReader.openAppSettings().catch(() => und
 export async function turnOn(): Promise<boolean> {
   const { sms } = await SmsReader.requestAccess().catch(() => ({ sms: false }));
   if (sms && !localStorage.getItem(SEEN_KEY)) localStorage.setItem(SEEN_KEY, String(Date.now()));
+  if (sms) await SmsReader.setAuto({ on: true }).catch(() => undefined);
   window.dispatchEvent(new Event(CHANGED));
   return sms;
 }
@@ -112,10 +118,15 @@ export const importRecent = (days = 30) => checkInbox(Date.now() - days * 864000
 
 /** Started once by the app: checks at start, when the app comes back on screen, and on each new SMS. */
 let watching = false;
-export function startSmsWatch() {
+export function startSmsWatch(openSms?: () => void) {
   if (!isAndroidApp() || watching) return;
   watching = true;
+  // The receiver only keeps SMS while reading is on (also for apps updated from before 0.9.1).
+  if (localStorage.getItem(SEEN_KEY)) SmsReader.setAuto({ on: true }).catch(() => undefined);
   checkInbox();
+  // Opened from the bank SMS notification: show the SMS screen (where that SMS is).
+  SmsReader.openedFrom().then((r) => r.sms && openSms?.()).catch(() => undefined);
+  SmsReader.addListener('open', () => openSms?.()).catch(() => undefined);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkInbox();
   });

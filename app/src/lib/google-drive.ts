@@ -205,3 +205,6 @@ export async function listBackups(interactive = false): Promise<DriveFile[]> {
 export async function downloadBackup(id: string): Promise<string> {
   return (await api(`/drive/v3/files/${id}?alt=media`, { interactive: true })).text();
 }
+
+/** The signed-in Google account's current access token (for logging in to our server, Part 6), or null. */
+export const googleAccessToken = () => token(false);

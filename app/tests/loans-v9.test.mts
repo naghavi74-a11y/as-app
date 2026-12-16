@@ -42,7 +42,7 @@ old.close();
 
 const { db } = await import('../src/lib/db.ts');
 await db.open();
-ok(db.verno === 9, 'opened as v9', db.verno);
+ok(db.verno >= 9, 'opened as v9 (or newer)', db.verno);
 const es = new Map((await db.entries.toArray()).map((e) => [e.id, e]));
 const e1 = es.get('e1')!;
 ok(e1.kind === 'income' && e1.meta.form === 'simple' && e1.meta.categoryId === 'loan_in' && e1.lines.some((l) => l.a === 'w:bank' && l.dr === 100), 'loan received became income into the bank');

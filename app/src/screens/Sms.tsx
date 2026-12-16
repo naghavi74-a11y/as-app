@@ -1,28 +1,34 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CheckCircle2, ClipboardPaste, Copy, MessageSquareText, Radio, Smartphone, TriangleAlert } from 'lucide-react';
+import { Ban, CheckCircle2, ClipboardPaste, Copy, MessageSquareText, Radio, Smartphone, Sparkles, TriangleAlert } from 'lucide-react';
 import { WalletChips } from '../components/Inputs';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { SubScreen, useToast } from '../components/ui';
 import { db, type Entry } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
-import { formatNumber } from '../lib/money';
+import { formatNumber, fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
-import { parseSms, splitSms, type ParsedSms } from '../lib/sms';
-import { recordSms, smsTodo, type SmsResult } from '../lib/sms-record';
-import { autoStatus, importRecent, isAndroidApp, openAppSettings, onSmsChanged, setUnassigned, turnOn, unassigned } from '../lib/sms-native';
+import { splitSms, type ParsedSms } from '../lib/sms';
+import { smsTodo } from '../lib/sms-record';
+import { autoStatus, importRecent, isAndroidApp, openAppSettings, onSmsChanged, turnOn } from '../lib/sms-native';
+import { confirmReview, ingest, processOne, setReview, smsId } from '../lib/sms-pipeline';
+import type { SmsRecord } from '../lib/db';
 import { useCategories, usePeople, useWallets } from '../lib/store';
 
 /** Entries recorded from SMS that still wait for their details (live). */
 export const useSmsTodo = () => useLiveQuery(() => smsTodo(), []) ?? [];
 
+/** Saved SMS with this status, newest first (live). */
+export const useSmsList = (status: SmsRecord['status'] | SmsRecord['status'][]) =>
+  useLiveQuery(() => db.smsInbox.where('status').anyOf(Array.isArray(status) ? status : [status]).reverse().sortBy('at'), [String(status)]) ?? [];
+
 /** Home card: how many SMS transactions wait for details. */
 /** Android app: whether automatic reading is on, and the SMS that wait for an account (live). */
 export function useAutoSms() {
-  const [state, setState] = useState({ on: false, permission: false, restricted: false, waiting: [] as string[] });
+  const [state, setState] = useState({ on: false, permission: false, restricted: false });
   useEffect(() => {
     if (!isAndroidApp()) return;
-    const load = () => autoStatus().then((s) => setState({ ...s, waiting: unassigned() }));
+    const load = () => autoStatus().then(setState);
     load();
     const off = onSmsChanged(load);
     document.addEventListener('visibilitychange', load);
@@ -38,6 +44,7 @@ export function SmsHomeCard({ onOpen }: { onOpen: () => void }) {
   const { t, lang } = useSettings();
   const todo = useSmsTodo();
   const auto = useAutoSms();
+  const review = useSmsList('review');
   if (isAndroidApp() && !auto.on)
     return (
       <button type="button" className="card sms-card" onClick={onOpen}>
@@ -45,7 +52,7 @@ export function SmsHomeCard({ onOpen }: { onOpen: () => void }) {
         <span>{t('sms.autoPrompt')}</span>
       </button>
     );
-  const n = todo.length + auto.waiting.length;
+  const n = todo.length + review.length;
   if (!n) return null;
   return (
     <button type="button" className="card sms-card" onClick={onOpen}>
@@ -61,8 +68,7 @@ const handledShare = new Set<string>();
 interface Item {
   key: number;
   text: string;
-  p: ParsedSms | null;
-  res?: SmsResult;
+  rec?: SmsRecord;
 }
 
 export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => void; onOpenEntry: (e: Entry) => void; incoming?: string }) {
@@ -93,12 +99,15 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
   const run = async (all: string) => {
     setBusy(true);
     const out: Item[] = [];
-    for (const s of splitSms(all)) {
-      const p = parseSms(s);
-      out.push({ key: out.length, text: s, p, res: p ? await recordSms(p) : undefined });
+    for (const text of splitSms(all)) {
+      // Pasted SMS go through the same steps as the ones the phone reads (codes and adverts set aside, AI if needed).
+      await ingest([{ from: '', body: text, at: Date.now() }]);
+      const saved = await db.smsInbox.get(smsId('', text));
+      const rec = saved && (saved.status === 'new' || saved.status === 'wait' || saved.status === 'rejected' || saved.status === 'ignored') ? await processOne({ ...saved, status: 'new' }) : saved;
+      out.push({ key: out.length, text, rec });
     }
     setItems(out);
-    if (out.length && out.every((i) => i.res && i.res.status !== 'needWallet')) setText('');
+    if (out.length && out.every((i) => i.rec?.status === 'recorded' || i.rec?.status === 'ignored')) setText('');
     setBusy(false);
   };
 
@@ -110,20 +119,16 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming]);
 
-  const pickWallet = async (i: Item, walletId: string) => {
-    const res = await recordSms(i.p!, walletId);
-    setItems((list) => list.map((x) => (x.key === i.key ? { ...x, res } : x)));
-  };
-
   /** Makes the account's balance in A&S equal the bank's at this SMS, by changing its opening balance. */
-  const fixBalance = async (i: Item) => {
-    if (i.res?.status !== 'saved' || i.res.balanceDiff === undefined) return;
-    const { walletId, balanceDiff } = i.res;
-    const w = await db.wallets.get(walletId);
+  const fixBalance = async (r: SmsRecord) => {
+    if (r.balanceDiff === undefined || !r.entryId) return;
+    const e = await db.entries.get(r.entryId);
+    const walletId = e?.meta.form === 'simple' ? e.meta.walletId : undefined;
+    const w = walletId ? await db.wallets.get(walletId) : undefined;
     if (!w) return;
-    await db.wallets.update(walletId, { initialBalance: (w.initialBalance || 0) - balanceDiff });
-    // Other results of the same account move by the same amount.
-    setItems((list) => list.map((x) => (x.res?.status === 'saved' && x.res.walletId === walletId && x.res.balanceDiff !== undefined ? { ...x, res: { ...x.res, balanceDiff: x.res.balanceDiff - balanceDiff || undefined } } : x)));
+    await db.wallets.update(w.id, { initialBalance: (w.initialBalance || 0) - r.balanceDiff });
+    await db.smsInbox.update(r.id, { balanceDiff: undefined });
+    setItems((list) => list.map((x) => (x.rec?.id === r.id ? { ...x, rec: { ...x.rec, balanceDiff: undefined } } : x)));
     toast(t('sms.fixedBalance'));
   };
 
@@ -140,12 +145,10 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
     setBusy(false);
     toast(t('sms.imported').replace('{n}', formatNumber(n, lang)));
   };
-  /** An SMS the Android app caught but couldn't place: the user picks the account. */
-  const placeWaiting = async (raw: string, walletId: string) => {
-    const p = parseSms(raw);
-    if (p) await recordSms(p, walletId);
-    setUnassigned(unassigned().filter((x) => x !== raw));
-  };
+  const review = useSmsList('review');
+  const setAside = useSmsList(['ignored', 'rejected']).slice(0, 30);
+  const waitAi = useSmsList('wait');
+  const catLabel = (r: SmsRecord) => t((r.status === 'rejected' ? 'sms.cat.rejected' : `sms.cat.${r.category ?? 'other'}`) as never);
 
   const pasteClipboard = async () => {
     try {
@@ -199,22 +202,14 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
         </section>
       )}
 
-      {auto.waiting.length > 0 && (
+      {review.length > 0 && (
         <section className="card sms-results">
-          <h2>{t('sms.pickWallet')}</h2>
-          {auto.waiting.map((raw) => {
-            const p = parseSms(raw);
-            return (
-              <div key={raw} className="sms-result">
-                {p && <b className={p.dir === 'out' ? 'is-out' : 'is-in'}>{money(p.amount, p.dir === 'out' ? '−' : '+')}</b>}
-                <small className="sms-snippet">{raw.slice(0, 80)}</small>
-                <WalletChips wallets={banks} value="" onChange={(id) => placeWaiting(raw, id)} label={t('sms.pickWallet')} />
-              </div>
-            );
-          })}
-          <small className="muted">{t('sms.pickHint')}</small>
+          <h2>{t('sms.reviewTitle')}</h2>
+          <p className="muted small">{t('sms.reviewHint')}</p>
+          {review.map((r) => <ReviewItem key={r.id} r={r} banks={banks} />)}
         </section>
       )}
+      {waitAi.length > 0 && <p className="muted small">{t('sms.wait')}: {formatNumber(waitAi.length, lang)}</p>}
 
       {/* Paste box: kept for now (Shahab, 15 Dec); later only in the iPhone version. Android reads SMS by itself. */}
       <section className="card">
@@ -232,38 +227,36 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
 
       {items.length > 0 && (
         <section className="card sms-results" aria-live="polite">
-          {items.map((i) => (
-            <div key={i.key} className="sms-result">
-              {!i.p ? (
-                <p className="muted"><TriangleAlert size={16} /> {t('sms.notTx')} <small className="sms-snippet">{i.text.slice(0, 60)}</small></p>
-              ) : (
-                <>
-                  <div className="sms-line">
-                    <b className={i.p.dir === 'out' ? 'is-out' : 'is-in'}>{money(i.p.amount, i.p.dir === 'out' ? '−' : '+')}</b>
-                    {i.res?.status === 'saved' && (
-                      <button type="button" className="link-btn" onClick={() => openSaved((i.res as { id: string }).id)}>
-                        <CheckCircle2 size={16} /> {t(`sms.saved.${i.res.kind}`)}
-                      </button>
-                    )}
-                    {i.res?.status === 'duplicate' && <span className="muted small"><Copy size={14} /> {t('sms.duplicate')}</span>}
-                  </div>
-                  {i.res?.status === 'needWallet' && (
-                    <div className="field">
-                      <span className="field-label">{t('sms.pickWallet')}</span>
-                      <WalletChips wallets={banks} value="" onChange={(id) => pickWallet(i, id)} label={t('sms.pickWallet')} />
-                      <small className="muted">{t('sms.pickHint')}</small>
+          {items.map((i) => {
+            const r = i.rec;
+            const p = r?.parsed;
+            return (
+              <div key={i.key} className="sms-result">
+                {!r || r.status === 'ignored' || r.status === 'rejected' ? (
+                  <p className="muted"><TriangleAlert size={16} /> {r ? catLabel(r) : t('sms.notTx')} <small className="sms-snippet">{i.text.slice(0, 60)}</small></p>
+                ) : (
+                  <>
+                    <div className="sms-line">
+                      {p && <b className={p.dir === 'out' ? 'is-out' : 'is-in'}>{money(p.amount, p.dir === 'out' ? '−' : '+')}</b>}
+                      {r.status === 'recorded' && r.entryId && (
+                        <button type="button" className="link-btn" onClick={() => openSaved(r.entryId!)}>
+                          {r.why === 'already recorded' ? <><Copy size={14} /> {t('sms.duplicate')}</> : <><CheckCircle2 size={16} /> {t(p?.dir === 'in' ? 'sms.saved.income' : 'sms.saved.expense')}</>}
+                        </button>
+                      )}
+                      {r.status === 'review' && <span className="muted small">{t('sms.toReview')}</span>}
+                      {r.status === 'wait' && <span className="muted small">{t('sms.wait')}</span>}
                     </div>
-                  )}
-                  {i.res?.status === 'saved' && i.res.balanceDiff !== undefined && i.p.balance !== undefined && (
-                    <p className="small sms-diff">
-                      <TriangleAlert size={14} /> <span>{fill(t('sms.balanceDiff'), { bank: money(i.p.balance), app: money(i.p.balance + i.res.balanceDiff) })}</span>
-                      <button type="button" className="link-btn" onClick={() => fixBalance(i)}>{t('sms.fixBalance')}</button>
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          ))}
+                    {r.status === 'recorded' && r.balanceDiff !== undefined && p?.balance !== undefined && (
+                      <p className="small sms-diff">
+                        <TriangleAlert size={14} /> <span>{fill(t('sms.balanceDiff'), { bank: money(p.balance), app: money(p.balance + r.balanceDiff) })}</span>
+                        <button type="button" className="link-btn" onClick={() => fixBalance(r)}>{t('sms.fixBalance')}</button>
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })}
         </section>
       )}
 
@@ -279,6 +272,56 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
         )}
       </section>
 
+      {setAside.length > 0 && (
+        <details className="card sms-aside">
+          <summary><Ban size={16} /> {t('sms.ignoredTitle')} ({formatNumber(setAside.length, lang)})</summary>
+          <p className="muted small">{t('sms.ignoredHint')}</p>
+          <ul className="list">
+            {setAside.map((r) => (
+              <li key={r.id} className="sms-result">
+                <small className="muted">{catLabel(r)}</small>
+                <small className="sms-snippet">{r.body.slice(0, 90)}</small>
+                <button type="button" className="link-btn" onClick={() => setReview(r.id, true)}>{t('sms.isTx')}</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </SubScreen>
+  );
+}
+
+/** One SMS under review: amount, in / out and account can be fixed, then recorded or rejected. */
+function ReviewItem({ r, banks }: { r: SmsRecord; banks: import('../lib/db').Wallet[] }) {
+  const { t, lang, unit } = useSettings();
+  const toast = useToast();
+  // Shown and typed in the user's unit (toman by default); stored in rials.
+  const [amount, setAmount] = useState(r.parsed?.amount ? String(fromRials(r.parsed.amount, unit)) : '');
+  const [dir, setDir] = useState<'out' | 'in'>(r.parsed?.dir ?? 'out');
+  const [busy, setBusy] = useState(false);
+  const ok = Number(amount) > 0;
+  const save = async (walletId: string) => {
+    if (!ok) return toast(t('sms.amount'));
+    setBusy(true);
+    const p: ParsedSms = { ...(r.parsed ?? { raw: r.body }), raw: r.body, amount: toRials(Number(amount), unit), dir } as ParsedSms;
+    await confirmReview(r.id, p, walletId);
+    setBusy(false);
+  };
+  const why = r.why === 'needWallet' ? t('sms.why.needWallet') : t('sms.why.unsure');
+  return (
+    <div className="sms-result sms-review">
+      <small className="muted">{r.by === 'ai' && <><Sparkles size={12} /> {t('sms.byAi')} · </>}{why}</small>
+      <small className="sms-snippet">{r.body.slice(0, 160)}</small>
+      <div className="foot-row">
+        <input className="input num-input" dir="ltr" inputMode="numeric" aria-label={t('sms.amount')} placeholder={unitLabel(unit, lang)} value={amount ? formatNumber(Number(amount), lang) : ''} onChange={(e) => setAmount(e.target.value.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/\D/g, ''))} />
+        <div className="segmented is-toned" role="group">
+          <button type="button" className={dir === 'out' ? 'is-on tone-expense' : ''} onClick={() => setDir('out')}>{t('sms.out')}</button>
+          <button type="button" className={dir === 'in' ? 'is-on tone-income' : ''} onClick={() => setDir('in')}>{t('sms.in')}</button>
+        </div>
+      </div>
+      <span className="field-label">{t('sms.pickWallet')}</span>
+      <WalletChips wallets={banks} value="" onChange={(id) => !busy && save(id)} label={t('sms.pickWallet')} />
+      <button type="button" className="link-btn" onClick={() => setReview(r.id, false)}><Ban size={14} /> {t('sms.reject')}</button>
+    </div>
   );
 }

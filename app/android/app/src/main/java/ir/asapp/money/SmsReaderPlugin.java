@@ -64,6 +64,56 @@ public class SmsReaderPlugin extends Plugin {
         notifyListeners("sms", new JSObject(), true);
     }
 
+    /** Opened from the bank SMS notification: tell the web part to show the SMS screen. */
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        if (intent != null && "sms".equals(intent.getStringExtra(SmsReceiver.OPEN_EXTRA))) {
+            intent.removeExtra(SmsReceiver.OPEN_EXTRA);
+            JSObject o = new JSObject();
+            o.put("target", "sms");
+            notifyListeners("open", o, true);
+        }
+    }
+
+    /** Whether the app was started by the bank SMS notification (asked once at start). */
+    @PluginMethod
+    public void openedFrom(PluginCall call) {
+        JSObject r = new JSObject();
+        Intent i = getActivity() != null ? getActivity().getIntent() : null;
+        boolean sms = i != null && "sms".equals(i.getStringExtra(SmsReceiver.OPEN_EXTRA));
+        if (sms) i.removeExtra(SmsReceiver.OPEN_EXTRA);
+        r.put("sms", sms);
+        call.resolve(r);
+    }
+
+    /** Turns the receiver on / off (it ignores SMS while automatic reading is off). */
+    @PluginMethod
+    public void setAuto(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getContext().getSharedPreferences(SmsReceiver.PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean("auto", on).apply();
+        call.resolve();
+    }
+
+    /** SMS the receiver kept while the app was closed (emptied after this): [{ address, body, date }]. */
+    @PluginMethod
+    public void takePending(PluginCall call) {
+        org.json.JSONArray list = SmsReceiver.take(getContext());
+        JSArray out = new JSArray();
+        for (int i = 0; i < list.length(); i++) {
+            org.json.JSONObject m = list.optJSONObject(i);
+            if (m == null) continue;
+            JSObject o = new JSObject();
+            o.put("address", m.optString("address", ""));
+            o.put("body", m.optString("body", ""));
+            o.put("date", m.optLong("date", 0L));
+            out.put(o);
+        }
+        JSObject r = new JSObject();
+        r.put("messages", out);
+        call.resolve(r);
+    }
+
     private boolean smsGranted() {
         return getPermissionState("sms") == PermissionState.GRANTED;
     }
