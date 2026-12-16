@@ -7,6 +7,10 @@ Format: `- [Name, date] task — short note`
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
+- [2026-12-16] Part 6 "Account and sync" — server on Liara (free plan, Shahab's pick), login with phone code or
+  Google, sync of the same account on every device, backup only when logged in. **Last step: Google Cloud setup**
+  (docs/GOOGLE-SETUP.md), Claude reminds the team.
+
 ## Waiting for test
 - [Shahab, 2026-12-15] Part 5 "Safe and tidy" (0.8.0): More → Security & backup — 6-digit PIN + fingerprint lock
   (2 min), hide balances, encrypted backup file, Google Drive backup + automatic (needs docs/GOOGLE-SETUP.md once).
@@ -16,8 +20,6 @@ Format: `- [Name, date] task — short note`
   Settings → Pages → Source: GitHub Actions once, then open it on the iPhone.
 
 ## Next up (not claimed)
-- Part 6 "Account and sync" — next stage; waiting for Shahab's answers. Its **last step** is the Google Cloud setup
-  (docs/GOOGLE-SETUP.md, Ali or Shahab, then send Claude the Web client ID).
 - Part 7 UI/UX: must include the short guide for new users (Shahab, 15 Dec).
 
 ## Done
