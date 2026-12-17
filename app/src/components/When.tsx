@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarDays, Clock, RotateCcw } from 'lucide-react';
 import type { Wallet } from '../lib/db';
 import { addDaysISO, todayISO } from '../lib/jalali';
-import { localDigits } from '../lib/money';
+import { defaultFeeShown, TRANSFER_TYPES, type FeeState, type TransferType } from '../lib/bank-fees';
+import { formatNumber, localDigits, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { defaultWhen, isOtherThanNow, nowTime, rememberWhen } from '../lib/when';
 import { AmountInput, formatJalali, JalaliCalendar, WalletSelect } from './Inputs';
-import { Sheet } from './ui';
+import { Segmented, Sheet } from './ui';
 
 /** Date + time state of an entry form. While untouched on a new entry, it saves the exact moment of saving. */
 export function useWhen() {
@@ -154,41 +155,60 @@ function TimeSheet({ value, onClose, onPick }: { value?: string; onClose: () => 
   );
 }
 
-/** "Bank fee" tick box; when ticked, the fee amount (and, in combined entries, which account pays it). */
+/**
+ * "Bank fee" tick box. When ticked: how the money is sent (card-to-card, Paya, Satna, Pol), which fills in the
+ * default fee for this amount (`lib/bank-fees.ts`), and the fee amount, which the user can change.
+ * `amount`: the money sent, in the display unit. `wallets`: in combined entries, which account pays the fee.
+ */
 export function FeeField({
-  on,
-  setOn,
-  value,
-  onChange,
+  fee,
+  setFee,
+  amount,
   wallets,
   walletId,
   setWalletId,
 }: {
-  on: boolean;
-  setOn: (v: boolean) => void;
-  value: number;
-  onChange: (v: number) => void;
+  fee: FeeState;
+  setFee: (patch: Partial<FeeState>) => void;
+  amount: number;
   wallets?: Wallet[];
   walletId?: string;
   setWalletId?: (v: string) => void;
 }) {
-  const { t } = useSettings();
+  const { t, lang, unit } = useSettings();
+  const suggested = defaultFeeShown(fee.type, toRials(amount, unit), unit);
+  // Until the user types their own fee, it follows the amount and the transfer type.
+  useEffect(() => {
+    if (fee.on && fee.auto && fee.value !== suggested) setFee({ value: suggested });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fee.on, fee.auto, fee.value, suggested]);
+  const typeOptions = TRANSFER_TYPES.map((v) => ({ value: v, label: t(('fee.type.' + v) as 'fee.type.card') }));
   return (
     <div className="field fee-field">
       <label className="check is-strong">
-        <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+        <input type="checkbox" checked={fee.on} onChange={(e) => setFee({ on: e.target.checked })} />
         <span>{t('fee.check')}</span>
       </label>
-      {on && (
+      {fee.on && (
         <>
-          <AmountInput value={value} onChange={onChange} tone="expense" label={t('fee.amount')} big={false} />
+          <div className="field">
+            <span className="field-label">{t('fee.type')}</span>
+            {/* Choosing a type always puts its default fee back. */}
+            <Segmented<TransferType> label={t('fee.type')} value={fee.type} onChange={(v) => setFee({ type: v, auto: true })} options={typeOptions} />
+          </div>
+          <AmountInput value={fee.value} onChange={(v) => setFee({ value: v, auto: false })} tone="expense" label={t('fee.amount')} big={false} />
+          {!fee.auto && fee.value !== suggested && (
+            <button type="button" className="link-btn is-tiny fee-default" onClick={() => setFee({ auto: true })}>
+              {t('fee.useDefault')} {formatNumber(suggested, lang)} {t(unit === 'toman' ? 'unit.toman' : 'unit.rial')}
+            </button>
+          )}
           {wallets && setWalletId && (
             <div className="field">
               <span className="field-label">{t('fee.wallet')}</span>
               <WalletSelect wallets={wallets} value={walletId ?? ''} onChange={setWalletId} />
             </div>
           )}
-          <p className="hint">{wallets ? t('fee.hintPick') : t('fee.hint')}</p>
+          <p className="hint">{t('fee.typeHint')} {wallets ? t('fee.hintPick') : t('fee.hint')}</p>
         </>
       )}
     </div>

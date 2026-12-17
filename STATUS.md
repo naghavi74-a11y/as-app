@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-17] 0.9.2 default bank fee by transfer type (Card-to-Card, Paya, Satna, Pol): tick Bank fee on
+  an expense, transfer, People pay or combined entry, pick the type, check the fee, change it by hand.
 - [Shahab, 2026-12-15] Part 5 "Safe and tidy" (0.8.0): More → Security & backup — 6-digit PIN + fingerprint lock
   (2 min), hide balances, encrypted backup file, Google Drive backup + automatic (needs docs/GOOGLE-SETUP.md once).
   0.8.1 on the same branch: Google sign-in on first launch + Security, automatic SMS (paste box kept for now, later iPhone only), AI-ready

@@ -6,6 +6,7 @@ import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, PersonField, WalletChips } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
+import { loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 type Via = 'wallet' | 'category' | 'opening';
@@ -33,8 +34,8 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
   const [via, setVia] = useState<Via>('wallet');
   const [walletId, setWalletId] = useState('cash');
   const [categoryId, setCategoryId] = useState<string | undefined>();
-  const [fee, setFee] = useState(0);
-  const [feeOn, setFeeOn] = useState(false);
+  const [fee, setFeeState] = useState<FeeState>(newFee);
+  const setFee = (patch: Partial<FeeState>) => setFeeState((f) => ({ ...f, ...patch }));
   const when = useWhen();
   const [note, setNote] = useState('');
   const [tags, setTags] = useState<string[]>([]);
@@ -53,8 +54,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
       setVia(isWallet ? 'wallet' : m.counter.startsWith('e:') ? 'opening' : 'category');
       if (isWallet) setWalletId(m.counter.slice(2));
       else if (m.counter.startsWith('c:')) setCategoryId(m.counter.slice(2));
-      setFee(fromRials(m.fee ?? 0, unit));
-      setFeeOn(!!m.fee);
+      setFeeState(loadFee(m.fee, m.feeType, unit));
       when.reset(e);
       setNote(e.note ?? '');
       setTags(e.tags ?? []);
@@ -65,8 +65,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
       setVia('wallet');
       setWalletId(money[0]?.id ?? 'cash');
       setCategoryId(undefined);
-      setFee(0);
-      setFeeOn(false);
+      setFeeState(newFee());
       when.reset();
       setNote('');
       setTags([]);
@@ -81,8 +80,8 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
     if (!amount) return setError(t('tx.needAmount'));
     const counter = useVia === 'opening' ? OPENING_ACCOUNT : useVia === 'wallet' ? (walletId ? 'w:' + walletId : '') : categoryId ? 'c:' + categoryId : '';
     if (!counter) return setError(t('op.needCounter'));
-    const withFee = feeOn && useVia === 'wallet';
-    if (withFee && !fee) return setError(t('fee.need'));
+    const withFee = fee.on && useVia === 'wallet';
+    if (withFee && !fee.value) return setError(t('fee.need'));
     const { date, time } = when.commit();
     const res = await saveEntry({
       id: state.edit?.id,
@@ -91,7 +90,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
       time,
       note: note.trim(),
       tags,
-      meta: { form: 'person', op, personId, amount: toRials(amount, unit), counter, fee: withFee && fee ? toRials(fee, unit) : undefined },
+      meta: { form: 'person', op, personId, amount: toRials(amount, unit), counter, fee: withFee && fee.value ? toRials(fee.value, unit) : undefined, feeType: withFee && fee.value ? fee.type : undefined },
     });
     savedToast(res, state.edit ? t('tx.updated') : t('tx.saved'));
     onClose();
@@ -169,7 +168,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
         </div>
       )}
 
-      {useVia === 'wallet' && <FeeField on={feeOn} setOn={setFeeOn} value={fee} onChange={setFee} />}
+      {useVia === 'wallet' && <FeeField fee={fee} setFee={setFee} amount={amount} />}
 
 
       <label className="field">

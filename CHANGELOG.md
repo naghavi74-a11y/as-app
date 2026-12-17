@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-17 · Shahab · 0.9.2 — Default bank fee by transfer type
+- **Bank fee → Transfer type:** ticking "Bank fee" now shows four types: **Card-to-Card, Paya, Satna, Pol**. The type
+  and the amount fill in the default fee from Shahab's fee file (worked out in rials, shown in Toman / Rial):
+  Card-to-Card 1,100 Toman up to 1M Toman + 350 Toman for each started million after that (Shahab, 17 Dec: 5M Toman = 2,500); Paya 0.01% (2,400 – 30,000);
+  Satna 0.02% (at most 350,000); Pol 0.02% (5,000 – 100,000).
+- The fee follows the amount until the user types their own; then it stays, and a "Use the default fee: …" link puts
+  the default back. Choosing a type always puts that type's default. Works in expense / transfer, People pay/receive,
+  and each source account of a combined entry.
+- Saved entries keep the fee exactly as saved when reopened (not recalculated). Old entries open as Card-to-Card.
+- **For the other side:** new optional field `feeType` ('card' | 'paya' | 'satna' | 'pol') on simple and person
+  `meta` and on combined `Leg`s. Not indexed, so no new Dexie version; old data and backups open as before.
+  New file `lib/bank-fees.ts` (the formulas), test `npx tsx tests/bank-fees.test.mts`.
+
 ## 2026-12-16 · Shahab · 0.9.1 — Bank SMS read in steps (rules + AI), codes never counted
 - **Root causes fixed:** (1) the Android receiver raised "new transaction" notifications on keywords alone, even for
   SMS the app then dropped (codes, unknown layouts, unknown account); (2) the code filter knew only a few phrasings,
