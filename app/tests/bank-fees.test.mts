@@ -4,10 +4,11 @@ import { defaultFeeRials, defaultFeeShown, loadFee } from '../src/lib/bank-fees.
 
 const M = 1_000_000;
 // Card-to-card: the lookup table of the file.
+// Card-to-card (Shahab, 17 Dec): 1,100 Toman up to 1M Toman, 350 Toman more per started million (5M Toman = 2,500).
 const card: [number, number][] = [
-  [0, 11_000], [10_000, 11_000], [10 * M, 11_000], [10 * M + 1, 15_000], [20 * M, 15_000], [20 * M + 1, 19_000],
-  [30 * M, 19_000], [40 * M, 23_000], [50 * M, 27_000], [60 * M, 31_000], [70 * M, 35_000], [80 * M, 39_000],
-  [90 * M, 43_000], [90 * M + 1, 47_000], [100 * M, 47_000],
+  [0, 11_000], [10_000, 11_000], [10 * M, 11_000], [10 * M + 1, 14_500], [20 * M, 14_500], [20 * M + 1, 18_000],
+  [30 * M, 18_000], [40 * M, 21_500], [50 * M, 25_000], [60 * M, 28_500], [70 * M, 32_000], [80 * M, 35_500],
+  [90 * M, 39_000], [90 * M + 1, 42_500], [100 * M, 42_500],
 ];
 for (const [a, f] of card) assert.equal(defaultFeeRials('card', a), f, `card ${a}`);
 
@@ -33,6 +34,7 @@ assert.equal(defaultFeeRials('pol', 900 * M), 100_000);
 
 // Shown in Toman: whole numbers.
 assert.equal(defaultFeeShown('card', 5 * M, 'toman'), 1_100);
+assert.equal(defaultFeeShown('card', 50 * M, 'toman'), 2_500);
 assert.equal(defaultFeeShown('card', 5 * M, 'rial'), 11_000);
 assert.equal(defaultFeeShown('satna', 123_456_789, 'toman'), 2_469);
 

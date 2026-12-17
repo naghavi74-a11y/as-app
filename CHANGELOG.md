@@ -5,7 +5,7 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 ## 2026-12-17 · Shahab · 0.9.2 — Default bank fee by transfer type
 - **Bank fee → Transfer type:** ticking "Bank fee" now shows four types: **Card-to-Card, Paya, Satna, Pol**. The type
   and the amount fill in the default fee from Shahab's fee file (worked out in rials, shown in Toman / Rial):
-  Card-to-Card 11,000 rials up to 10M + 4,000 for each started 10M after that (Shahab's corrected file, same day); Paya 0.01% (2,400 – 30,000);
+  Card-to-Card 1,100 Toman up to 1M Toman + 350 Toman for each started million after that (Shahab, 17 Dec: 5M Toman = 2,500); Paya 0.01% (2,400 – 30,000);
   Satna 0.02% (at most 350,000); Pol 0.02% (5,000 – 100,000).
 - The fee follows the amount until the user types their own; then it stays, and a "Use the default fee: …" link puts
   the default back. Choosing a type always puts that type's default. Works in expense / transfer, People pay/receive,
