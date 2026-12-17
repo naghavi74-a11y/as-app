@@ -2,14 +2,14 @@ import { fromRials } from './money';
 import type { Unit } from './settings';
 
 /**
- * Default bank fees for money sent out (Shahab's fee file, 17 Dec, CBI circular 1403–1404).
+ * Default bank fees for money sent out (Shahab's fee file, 17 Dec, updated CBI tariff: card-to-card 11,000 + 4,000).
  * Everything is worked out in rials; the result is only a suggestion: the user can always change the fee.
  */
 export type TransferType = 'card' | 'paya' | 'satna' | 'pol';
 export const TRANSFER_TYPES: TransferType[] = ['card', 'paya', 'satna', 'pol'];
 
-/** Card-to-card (Shetab): 7,200 rials up to 10M, then 2,800 more for each started 10M. */
-const CARD = { base: 10_000_000, baseFee: 7_200, step: 10_000_000, stepFee: 2_800 };
+/** Card-to-card (Shetab): 11,000 rials up to 10M, then 4,000 more for each started 10M. */
+const CARD = { base: 10_000_000, baseFee: 11_000, step: 10_000_000, stepFee: 4_000 };
 /** Percentage of the amount, kept between a floor and a cap (rials). */
 const PCT: Record<Exclude<TransferType, 'card'>, { rate: number; min: number; max: number }> = {
   paya: { rate: 0.0001, min: 2_400, max: 30_000 }, // Paya (single): 0.01%, 2,400 – 30,000
