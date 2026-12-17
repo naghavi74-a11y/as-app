@@ -117,4 +117,5 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - `npx tsx tests/loans-v9.test.mts` — the v9 upgrade (loan = income, instalments = expenses) on v8 data and old backups.
 - `npx tsx tests/backup.test.mts` — backup encrypt/open/restore; run after touching `lib/backup.ts` or the db schema.
 - `npx tsx tests/sms.test.mts` — bank SMS reading and recording; run after touching `lib/sms.ts` or `sms-record.ts`.
+- `npx tsx tests/bank-fees.test.mts` — default bank fees by transfer type (`lib/bank-fees.ts`, Shahab's fee file).
 - Never ask for or store seed phrases / private keys; `recognize()` refuses them — keep it that way.

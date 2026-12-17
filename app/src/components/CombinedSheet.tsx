@@ -7,13 +7,14 @@ import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, PersonField, WalletSelect } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
+import { loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { TagFields } from './TagFields';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 /** A leg as edited on screen: amount (and a source account's bank fee) in the display unit (Toman or Rial). */
-type Row = Omit<Leg, 'amount' | 'fee'> & { value: number; feeOn?: boolean; feeValue?: number };
+type Row = Omit<Leg, 'amount' | 'fee' | 'feeType'> & { value: number; fee: FeeState };
 
-const blank = (side: Leg['side'], type: Leg['type'] = 'wallet'): Row => ({ id: newId(), side, type, ref: '', value: 0 });
+const blank = (side: Leg['side'], type: Leg['type'] = 'wallet'): Row => ({ id: newId(), side, type, ref: '', value: 0, fee: newFee() });
 /** Rows that are income or expense can carry their own project / event / member. */
 const canTag = (l: Pick<Leg, 'type' | 'side' | 'forCategory'>) => l.type === 'category' || (l.type === 'person' && l.side === 'to' && !!l.forCategory);
 /** Each source account can carry its own bank fee (0.6.2). */
@@ -43,12 +44,11 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
     if (edit && edit.meta.form === 'combined') {
       // Entries from 0.5.0 had labels for the whole entry: give them to each row that can carry one.
       const old = !edit.meta.legs.some((l) => l.tags?.length) ? edit.tags : undefined;
-      const loaded: Row[] = edit.meta.legs.map(({ amount, fee: lf, ...l }) => ({
+      const loaded: Row[] = edit.meta.legs.map(({ amount, fee: lf, feeType, ...l }) => ({
         ...l,
         tags: l.tags ?? (old && canTag(l) ? old : undefined),
         value: fromRials(amount, unit),
-        feeOn: !!lf,
-        feeValue: lf ? fromRials(lf, unit) : 0,
+        fee: loadFee(lf, feeType, unit),
       }));
       // Before 0.6.2 one fee was paid by one account: move it under that source account (or the first one).
       let legacy: { fee: number; walletId: string } | undefined;
@@ -56,8 +56,7 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
       if (oldFee && feeWalletId) {
         const target = loaded.find((r) => canFee(r) && r.ref === feeWalletId) ?? loaded.find((r) => canFee(r) && r.ref);
         if (target) {
-          target.feeOn = true;
-          target.feeValue = (target.feeValue ?? 0) + fromRials(oldFee, unit);
+          target.fee = { ...target.fee, on: true, auto: false, value: target.fee.value + fromRials(oldFee, unit) };
         } else legacy = { fee: oldFee, walletId: feeWalletId };
       }
       setRows(loaded);
@@ -79,6 +78,7 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
   const diff = totalFrom - totalTo;
 
   const update = (id: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const updateFee = (id: string, patch: Partial<FeeState>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, fee: { ...r.fee, ...patch } } : r)));
   const remove = (id: string) => setRows((rs) => rs.filter((r) => r.id !== id));
   const fillRest = (r: Row) => {
     const other = r.side === 'from' ? totalTo - (totalFrom - r.value) : totalFrom - (totalTo - r.value);
@@ -90,11 +90,11 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
     if (!used.some((r) => r.side === 'from') || !used.some((r) => r.side === 'to')) return setError(t('cmb.needLegs'));
     if (used.some((r) => !r.ref)) return setError(t('cmb.needRef'));
     if (diff !== 0) return setError(t('cmb.needBalance'));
-    if (used.some((r) => canFee(r) && r.feeOn && !r.feeValue)) return setError(t('fee.need'));
-    const legs: Leg[] = used.map(({ value, feeOn, feeValue, ...r }) => {
+    if (used.some((r) => canFee(r) && r.fee.on && !r.fee.value)) return setError(t('fee.need'));
+    const legs: Leg[] = used.map(({ value, fee: rf, ...r }) => {
       const forCategory = r.type === 'person' ? r.forCategory : undefined;
-      const fee = canFee(r) && feeOn && feeValue ? toRials(feeValue, unit) : undefined;
-      const leg: Leg = { ...r, amount: toRials(value, unit), forCategory, fee };
+      const fee = canFee(r) && rf.on && rf.value ? toRials(rf.value, unit) : undefined;
+      const leg: Leg = { ...r, amount: toRials(value, unit), forCategory, fee, feeType: fee ? rf.type : undefined };
       leg.tags = canTag(leg) && r.tags?.length ? r.tags : undefined;
       return leg;
     });
@@ -146,7 +146,7 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
         {list.map((r) => (
           <div key={r.id} className="cmb-row">
             <div className="cmb-row-top">
-              <Segmented<Leg['type']> label={t('cmb.typeWallet')} value={r.type} onChange={(v) => update(r.id, { type: v, ref: '', forCategory: undefined, tags: undefined, feeOn: false, feeValue: 0 })} options={typeOptions} />
+              <Segmented<Leg['type']> label={t('cmb.typeWallet')} value={r.type} onChange={(v) => update(r.id, { type: v, ref: '', forCategory: undefined, tags: undefined, fee: newFee() })} options={typeOptions} />
               {list.length > 1 && (
                 <button type="button" className="icon-btn is-quiet" onClick={() => remove(r.id)} aria-label={t('cmb.remove')} title={t('cmb.remove')}>
                   <X size={18} />
@@ -162,7 +162,7 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
             {diff !== 0 && (
               <button type="button" className="link-btn is-tiny" onClick={() => fillRest(r)}>{t('cmb.fill')}</button>
             )}
-            {canFee(r) && <FeeField on={!!r.feeOn} setOn={(v) => update(r.id, { feeOn: v })} value={r.feeValue ?? 0} onChange={(v) => update(r.id, { feeValue: v })} />}
+            {canFee(r) && <FeeField fee={r.fee} setFee={(p) => updateFee(r.id, p)} amount={r.value} />}
             {side === 'to' && r.type === 'person' && (
               <div className="field">
                 <span className="field-label">{t('cmb.forCategory')}</span>

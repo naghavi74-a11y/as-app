@@ -47,6 +47,7 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 - Every entry (expense, income, transfer, people, combined) has an adjustable date AND time, shown right under the amount. Default = the moment of saving. If the user saves 2 entries in a row with another date/time, the next new entry starts at the previous entry's date and time (note shown + "back to now" link). This carry-over ends when an entry is saved at "now", or after 1 hour without saving.
 - Picker: date = Today / Yesterday / 2 days ago chips + Jalali calendar; time = tap an hour (00–23 grid), tap minutes (5-minute steps), "Now" button.
 - Every entry has a "Bank fee" tick box; when ticked, the fee amount is entered and taken from the same account (combined entries: pick which account, default the first source). Fees are recorded as the expense "Bank fees › Transfer fees" and shown under the amount in red in the lists.
+- 0.9.2 (Shahab, 17 Dec): with the fee ticked, the user picks the transfer type (Card-to-Card, Paya, Satna, Pol); it fills in the default fee from Shahab's fee file (`lib/bank-fees.ts`), which the user can change.
 
 ## Technology
 - React 19 + TypeScript 5.9 + Vite 7 web app (PWA). lucide-react icons. Dexie (IndexedDB) offline database. Sheets render via portal.

@@ -5,6 +5,7 @@ import { recognize } from './crypto/recognize';
 import { EVM_NETS } from './crypto/networks';
 import type { Bal, CustomToken } from './crypto/readers';
 import type { FailKind } from './crypto/net';
+import type { TransferType } from './bank-fees';
 
 export type WalletType = 'cash' | 'bank' | 'digital';
 /** Networks of the first digital-wallet version (before 0.4.0); kept to convert old data. */
@@ -170,14 +171,17 @@ export interface Leg {
   tags?: string[];
   /** A source account's bank fee in rials (side 'from', type 'wallet'). Since 0.6.2; before, one fee per entry. */
   fee?: number;
+  /** How the money was sent, which set the default fee (0.9.2): card-to-card, Paya, Satna or Pol. */
+  feeType?: TransferType;
 }
 
 /** The form that produced an entry, kept so it can be edited the same way. Lines are the accounting truth. */
 export type EntryMeta =
-  | { form: 'simple'; amount: number; walletId: string; toWalletId?: string; categoryId?: string; fee?: number }
+  /** `feeType` (0.9.2): card-to-card, Paya, Satna or Pol, chosen with the bank fee. Older entries have none. */
+  | { form: 'simple'; amount: number; walletId: string; toWalletId?: string; categoryId?: string; fee?: number; feeType?: TransferType }
   /** `fee` + `feeWalletId`: the single fee of entries from before 0.6.2 (now each source leg has its own `fee`). */
   | { form: 'combined'; legs: Leg[]; fee?: number; feeWalletId?: string }
-  | { form: 'person'; op: PersonOp; personId: string; amount: number; counter: string; fee?: number };
+  | { form: 'person'; op: PersonOp; personId: string; amount: number; counter: string; fee?: number; feeType?: TransferType };
 
 export interface Entry {
   id: string;
