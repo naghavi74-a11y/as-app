@@ -1,4 +1,5 @@
-import { Banknote, Wallet as WalletIcon } from 'lucide-react';
+import { Banknote, ChartLine, Coins, FileText, Gem, Layers, Shapes, Wallet as WalletIcon } from 'lucide-react';
+import { presetById } from '../data/assets';
 import { bankByCode } from '../data/banks';
 import type { Wallet } from '../lib/db';
 import { localDigits } from '../lib/money';
@@ -24,9 +25,24 @@ export function BankBadge({ code, size = 36 }: { code?: string; size?: number })
   );
 }
 
-/** Icon for any money account: bank badge, cash note or digital wallet. */
+const ASSET_ICON = { metal: Gem, coin: Coins, stock: ChartLine, fund: Layers, bond: FileText, other: Shapes, currency: Banknote };
+
+/** Icon for an asset (0.9.7): the currency sign, or the group's icon, on a gold badge. */
+export function AssetMark({ w, size = 36 }: { w: Wallet; size?: number }) {
+  const g = w.asset?.group ?? 'other';
+  const sign = g === 'currency' ? presetById(w.asset?.preset ?? '')?.badge : undefined;
+  const Icon = ASSET_ICON[g];
+  return (
+    <span className="bank-badge" style={{ width: size, height: size, background: 'var(--warn)', fontSize: Math.max(9, size * (sign && sign.length > 2 ? 0.26 : 0.42)) }} aria-hidden="true">
+      {sign ?? <Icon size={size * 0.5} />}
+    </span>
+  );
+}
+
+/** Icon for any account: bank badge, cash note, digital wallet or asset. */
 export function WalletMark({ w, size = 36 }: { w: Wallet; size?: number }) {
   if (w.type === 'bank') return <BankBadge code={w.bankCode} size={size} />;
+  if (w.type === 'asset') return <AssetMark w={w} size={size} />;
   return (
     <span className="bank-badge" style={{ width: size, height: size, background: w.type === 'digital' ? 'var(--purple)' : 'var(--mint)' }} aria-hidden="true">
       {w.type === 'digital' ? <WalletIcon size={size * 0.5} /> : <Banknote size={size * 0.5} />}

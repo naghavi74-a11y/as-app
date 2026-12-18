@@ -19,6 +19,9 @@ const EXTRA = [
   'tonapi.io',
   'api.trongrid.io',
   'solana-rpc.publicnode.com',
+  // Asset prices (0.9.7): gold, coins, currencies (tgju.org) and the Tehran stock exchange (tsetmc.com)
+  'call1.tgju.org',
+  'cdn.tsetmc.com',
 ];
 
 const hostOf = (url: string) => url.replace(/^https:\/\//, '').split('/')[0].toLowerCase();

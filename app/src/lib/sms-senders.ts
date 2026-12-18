@@ -1,19 +1,19 @@
 /**
- * Bank senders (Shahab, 18 Dec): which SMS senders (short codes, numbers, names) are banks.
+ * Bank senders: which SMS senders (short codes, numbers, names) are banks.
  *
- * - Every sender gets a verdict once, kept in `smsSenders`: bank (and which bank) or not a bank.
- * - SMS from a sender already known as "not a bank" are not read at all.
- * - A sender seen for the first time is checked ONCE: by its name when it says it (e.g. "Bank Mellat", "BLU"), by its
- *   number when it is a personal mobile number (09…: never a bank, and never sent to the AI), otherwise by the AI on
- *   that one SMS (masked text). Its later SMS use that verdict, so the AI never looks at the same sender twice.
+ * Ali, 18 Dec (0.9.7) — by KEYWORDS, no AI (rolls back the 0.9.6 AI check):
+ * - A sender seen for the first time is checked once: its name and its SMS (every SMS of it the app has) are looked at
+ *   for bank keywords (bank names, "بانک", balance, Sheba, Paya, Satna, card-to-card, ATM …, see BANK_KEYWORDS).
+ *   Keywords found → a bank sender: its SMS (now and later) are used by the app.
+ *   No keywords → not a bank, for good: its SMS are never read again.
+ * - A personal mobile number (09…) is never a bank (banks don't send from these; scam SMS do).
  * - Banks change sender numbers: a new number is simply a new sender, checked the same way.
- * - The user can correct any verdict on the SMS screen (by: 'user' is never changed by the app).
+ * - The user can still correct any verdict on the SMS screen (by: 'user' is never changed by the app).
  * Pure helpers here; the pipeline (sms-pipeline.ts) uses them.
  */
 import { BANKS } from '../data/banks';
 import { db, type SmsSender } from './db';
 import { findBank, normalizeSms } from './sms';
-import type { AiSmsResult } from './sms-ai';
 import { bankSender } from './sms-filter';
 
 /** One key per sender: digits / letters only, lower case; +98 / 0098 / 98 / 0 in front of a mobile number unified. */
@@ -37,24 +37,26 @@ export function bankFromName(name: string | null | undefined): string | undefine
   return BANKS.find((b) => b.fa === low || b.short === low || b.en.toLowerCase() === low || b.abbr.toLowerCase() === low)?.code;
 }
 
-/** Verdict without the AI: by name or by number. undefined = the AI must look. */
-export function senderByRules(key: string): Pick<SmsSender, 'status' | 'bank' | 'why'> | undefined {
-  if (personalNumber(key)) return { status: 'other', why: 'personal number' };
-  if (/[a-zآ-ی]/i.test(key)) {
-    const bank = bankFromName(key);
-    if (bank || bankSender(key)) return { status: 'bank', bank, why: 'bank name' };
-  }
-  return undefined;
+/**
+ * Words only banks use in their SMS. Shops and services also say "تومان", "خرید" or "پرداخت", so those alone are not
+ * enough; these are.
+ */
+export const BANK_KEYWORDS =
+  /بانک|\bbank|مانده|موجودی|سپرده|شبا|sheba|پایا|ساتنا|کارت\s*به\s*کارت|خودپرداز|عابر\s*بانک|\batm\b|برداشت|واریز|انتقال\s*وجه|حساب\s*(?:شما|جاری|سپرده|قرض)|بدهکار|بستانکار|قرض\s*الحسنه|\bblu\b|ویپاد|wepod|بانکینو|bankino|توبانک|tobank/i;
+
+/** The sender's name or any of these SMS has bank keywords. */
+export function hasBankKeywords(key: string, bodies: string[]): boolean {
+  if (/[a-zآ-ی]/i.test(key) && (bankFromName(key) || bankSender(key) || BANK_KEYWORDS.test(key))) return true;
+  return bodies.some((b) => BANK_KEYWORDS.test(normalizeSms(b ?? '').replace(/\u200c/g, ' ')) || !!findBank(normalizeSms(b ?? '')));
 }
 
-/** SMS kinds that only a bank sends. */
-const BANK_KINDS = new Set(['bank_transaction', 'bank_info']);
-
-/** Verdict from the AI's reading of one SMS of this sender. */
-export function senderByAi(v: Pick<AiSmsResult, 'sms_category' | 'bank_name' | 'is_transaction'>): Pick<SmsSender, 'status' | 'bank' | 'why'> {
-  const bank = bankFromName(v.bank_name);
-  if (v.bank_name || BANK_KINDS.has(v.sms_category) || v.is_transaction) return { status: 'bank', bank, why: `AI: ${v.sms_category}` };
-  return { status: 'other', why: `AI: ${v.sms_category}` };
+/** The verdict for a new sender, by its number / name and the keywords in its SMS. Always decides (no waiting). */
+export function senderByKeywords(key: string, bodies: string[]): Pick<SmsSender, 'status' | 'bank' | 'why'> {
+  if (personalNumber(key)) return { status: 'other', why: 'personal number' };
+  if (!hasBankKeywords(key, bodies)) return { status: 'other', why: 'no bank keywords' };
+  let bank = /[a-zآ-ی]/i.test(key) ? bankFromName(key) : undefined;
+  for (const b of bodies) bank ??= findBank(normalizeSms(b ?? ''));
+  return { status: 'bank', bank, why: 'bank keywords' };
 }
 
 export const getSender = (key: string) => db.smsSenders.get(key);

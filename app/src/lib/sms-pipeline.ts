@@ -17,18 +17,18 @@
  * The AI being offline never loses an SMS: it stays 'wait' and is tried again on the next run; after 3 failed tries
  * it goes to review.
  *
- * 0.9.6 (Shahab, 18 Dec), before all of this: the SENDER (sms-senders.ts). A sender already known as "not a bank" →
- * the SMS is set aside unread. A sender seen for the first time is checked once (name, personal number, or the AI on
- * this SMS). Unknown sender while the AI can't be asked → the SMS waits (not shown for review). Pasted SMS (no sender)
- * skip this step. From a bank sender, the rules record an SMS by themselves only when it clearly says money moved;
- * anything else (e.g. a code that also names an amount) is decided by the AI.
+ * Before all of this: the SENDER (sms-senders.ts). 0.9.7 (Ali, 18 Dec): by bank KEYWORDS, no AI. A sender already
+ * known as "not a bank" → the SMS is set aside unread. A sender seen for the first time is checked once: its name and
+ * all its SMS the app has are searched for bank keywords; found → bank sender (its SMS are used), not found → not a
+ * bank for good. Pasted SMS (no sender) skip this step. From a bank sender, the rules record an SMS by themselves only
+ * when it clearly says money moved; anything else goes to the review list (or the AI, web version only).
  */
 import { db, type SmsRecord } from './db';
 import { type ParsedSms, parseSms, smsKey } from './sms';
 import { aiToParsed, maskForAi, validateAi, type AiSmsResult } from './sms-ai';
 import { bankLike, stamp } from './sms-classify';
 import { bankSender, doneTx, prefilter } from './sms-filter';
-import { getSender, personalNumber, saveSender, senderByAi, senderByRules, senderKey } from './sms-senders';
+import { getSender, saveSender, senderByKeywords, senderKey } from './sms-senders';
 import { recordSms } from './sms-record';
 import { ApiError, call, loggedIn, serverHealth } from './server';
 
@@ -68,7 +68,7 @@ export type AiReader = (text: string, from: string) => Promise<unknown | null>;
  * Unclear SMS go to the "To review" list there instead. The web version keeps the AI step.
  */
 export const SMS_AI = import.meta.env?.VITE_SMS_AI !== 'off';
-/** Why an SMS waits for its sender to be checked (by the AI or by the user on the SMS screen). */
+/** Why an SMS waited for its sender to be checked (0.9.6 only; such SMS are read again in v12). */
 export const WAIT_SENDER = 'sender not checked yet';
 
 /** Default: our server's /api/ai/sms (needs login and an AI set up on the server). Throws when offline. */
@@ -103,24 +103,17 @@ export async function processOne(r: SmsRecord): Promise<SmsRecord> {
     return next;
   };
   const key = senderKey(r.from);
-  // Stage 0: the sender. Answers the AI gave while checking it are reused for this SMS.
+  // Stage 0: the sender, by bank keywords in its name and in every SMS of it the app has (decided once, no AI).
   let answer: unknown | null | undefined;
   let bank: string | undefined;
   if (key) {
     let sender = await getSender(key);
     if (!sender) {
-      const byRules = senderByRules(key);
-      if (byRules) sender = await saveSender(key, byRules, 'rules', personalNumber(key) ? undefined : r.body);
-    }
-    if (!sender) {
-      // A code / login message / advert says nothing sure about the sender: wait for one that does.
-      if (prefilter(r.body).category !== 'candidate') return done({ status: 'ignored', category: prefilter(r.body).category, by: 'rules', why: prefilter(r.body).reason });
-      const a = await askAi(r);
-      if (a === 'later' || a === null) return done({ status: 'wait', why: WAIT_SENDER });
-      const c = validateAi(a, r.body);
-      if (!c.ok) return done({ status: 'wait', why: WAIT_SENDER });
-      sender = await saveSender(key, senderByAi(c.value), 'ai', r.body);
-      answer = a;
+      const bodies = (await db.smsInbox.toArray()).filter((x) => senderKey(x.from) === key).map((x) => x.body);
+      if (!bodies.includes(r.body)) bodies.push(r.body);
+      const v = senderByKeywords(key, bodies);
+      const sample = v.status === 'bank' ? bodies.find((b) => b && prefilter(b).category === 'candidate') ?? r.body : undefined;
+      sender = await saveSender(key, v, 'keywords', sample);
     }
     if (sender.status === 'other') return done({ status: 'ignored', category: 'other', by: sender.by === 'user' ? 'user' : 'rules', why: 'not a bank sender' });
     bank = sender.bank;

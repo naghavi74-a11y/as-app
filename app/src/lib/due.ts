@@ -237,7 +237,6 @@ export async function recordRecurring(r: Recurring, due: string, o: { amount?: n
       date: o.date ?? due,
       time: o.time,
       note: r.note,
-      tags: r.tags,
       meta: { form: 'simple', amount: o.amount ?? r.amount, walletId: o.walletId ?? r.walletId, toWalletId: r.kind === 'transfer' ? r.toWalletId : undefined, categoryId: r.kind === 'transfer' ? undefined : r.categoryId },
       ...withSrc({ kind: 'rec', id: r.id, due }),
     });
@@ -270,7 +269,7 @@ export async function payInstalment(p: Plan, row: PlanRow, o: { amount?: number;
   const amount = o.amount ?? rowAmount(row);
   const walletId = o.walletId ?? p.walletId;
   const src: EntrySource = { kind: 'plan', id: p.id, n: row.n, due: row.due, ...(o.sms ? { sms: o.sms } : {}) };
-  return (await saveEntry({ kind: 'expense', date: o.date ?? row.due, time: o.time, note: `${p.name} — ${o.noteLabel}`, tags: p.tags, meta: { form: 'simple', amount, walletId, categoryId: instalmentCategory(p) }, src })).id;
+  return (await saveEntry({ kind: 'expense', date: o.date ?? row.due, time: o.time, note: `${p.name} — ${o.noteLabel}`, meta: { form: 'simple', amount, walletId, categoryId: instalmentCategory(p) }, src })).id;
 }
 
 /**
@@ -288,11 +287,11 @@ export async function openPlan(p: Plan, o: { start: 'new' | 'old'; date: string;
   }
   const note = `${p.name} — ${o.label}`;
   if (p.kind === 'loan') {
-    await saveEntry({ kind: 'income', date: o.date, note, tags: p.tags, meta: { form: 'simple', amount: p.principal, walletId: p.walletId, categoryId: LOAN_INCOME_CATEGORY }, src: { kind: 'plan', id: p.id, act: 'start' } });
-    if (p.fee) await saveEntry({ kind: 'expense', date: o.date, note: `${p.name} — ${o.feeLabel ?? o.label}`, tags: p.tags, meta: { form: 'simple', amount: p.fee, walletId: o.downWalletId ?? p.walletId, categoryId: p.interestCategory }, src: { kind: 'plan', id: p.id, act: 'down' } });
+    await saveEntry({ kind: 'income', date: o.date, note, meta: { form: 'simple', amount: p.principal, walletId: p.walletId, categoryId: LOAN_INCOME_CATEGORY }, src: { kind: 'plan', id: p.id, act: 'start' } });
+    if (p.fee) await saveEntry({ kind: 'expense', date: o.date, note: `${p.name} — ${o.feeLabel ?? o.label}`, meta: { form: 'simple', amount: p.fee, walletId: o.downWalletId ?? p.walletId, categoryId: p.interestCategory }, src: { kind: 'plan', id: p.id, act: 'down' } });
     return;
   }
-  if (p.down) await saveEntry({ kind: 'expense', date: o.date, note, tags: p.tags, meta: { form: 'simple', amount: p.down, walletId: o.downWalletId ?? p.walletId, categoryId: p.categoryId ?? 'loans.bnpl' }, src: { kind: 'plan', id: p.id, act: 'down' } });
+  if (p.down) await saveEntry({ kind: 'expense', date: o.date, note, meta: { form: 'simple', amount: p.down, walletId: o.downWalletId ?? p.walletId, categoryId: p.categoryId ?? 'loans.bnpl' }, src: { kind: 'plan', id: p.id, act: 'down' } });
 }
 
 /** Deletes a plan with its opening entry; paid instalments stay as normal entries unless asked. */
@@ -306,7 +305,7 @@ export async function deletePlan(p: Plan, withPayments: boolean) {
 export async function cashCheque(c: Cheque, o: { date: string; walletId: string; note: string }) {
   await clearChequeEntries(c);
   const src: EntrySource = { kind: 'cheque', id: c.id, act: 'cash', due: c.due };
-  const base = { date: o.date, note: o.note, tags: c.tags, src };
+  const base = { date: o.date, note: o.note, src };
   if (c.dir === 'out') {
     if (c.personId && c.categoryId) {
       await saveEntry({ ...base, kind: 'combined', meta: { form: 'combined', legs: [{ id: 'f', side: 'from', type: 'wallet', ref: o.walletId, amount: c.amount }, { id: 't', side: 'to', type: 'person', ref: c.personId, amount: c.amount, forCategory: c.categoryId }] } });
@@ -333,7 +332,7 @@ export async function passCheque(c: Cheque, o: { date: string; toPersonId?: stri
   const to: Leg = o.toPersonId
     ? { id: 't', side: 'to', type: 'person', ref: o.toPersonId, amount: c.amount, forCategory: o.toCategory }
     : { id: 't', side: 'to', type: 'category', ref: o.toCategory ?? '', amount: c.amount };
-  await saveEntry({ kind: 'combined', date: o.date, note: o.note, tags: c.tags, meta: { form: 'combined', legs: [from, to] }, src: { kind: 'cheque', id: c.id, act: 'pass', due: c.due } });
+  await saveEntry({ kind: 'combined', date: o.date, note: o.note, meta: { form: 'combined', legs: [from, to] }, src: { kind: 'cheque', id: c.id, act: 'pass', due: c.due } });
   await setChequeStatus(c, 'passed', o.date, { passedTo: o.toPersonId, passedCategory: o.toCategory });
 }
 

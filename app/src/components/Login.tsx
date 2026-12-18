@@ -152,7 +152,8 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
             {step.test && <p className="muted small">{t('lg.testCode').replace('{c}', fmt(step.test))}</p>}
             {step.err && <p className="form-error" role="alert">{step.err}</p>}
             <div className="bk-actions">
-              <button type="button" className="link-btn" disabled={busy || left > 0} onClick={() => sendCode(step.phone)}>{left > 0 ? t('lg.resendIn').replace('{s}', fmt(left)) : t('lg.resend')}</button>
+              {/* No timer on screen (Ali, 18 Dec): "send again" just appears once the server allows a new code. */}
+              {left <= 0 && <button type="button" className="link-btn" disabled={busy} onClick={() => sendCode(step.phone)}>{t('lg.resend')}</button>}
               <button type="button" className="link-btn" onClick={() => setStep({ kind: 'phone', phone: step.phone })}>{t('lg.changePhone')}</button>
             </div>
           </>

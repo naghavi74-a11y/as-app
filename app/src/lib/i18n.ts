@@ -1,6 +1,7 @@
 import { CRYPTO_EN, CRYPTO_FA } from './i18n-crypto';
 import { REPORTS_EN, REPORTS_FA } from './i18n-reports';
 import { DUE_EN, DUE_FA } from './i18n-due';
+import { ASSETS_EN, ASSETS_FA } from './i18n-assets';
 import { SMS_EN, SMS_FA } from './i18n-sms';
 import { SEC_EN, SEC_FA } from './i18n-sec';
 
@@ -198,7 +199,7 @@ const fa = {
   'more.themeDark': 'تیره',
   'more.preview': 'پیش‌نمایش',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۹.۶ — فرستنده‌های بانکی را هوش مصنوعی یک بار می‌شناسد',
+  'more.version': 'نسخه ۰.۹.۷ — دارایی‌ها، شناخت فرستنده‌ی بانکی با واژه‌ها، کد ورود ۱۰ دقیقه‌ای',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -344,6 +345,7 @@ const fa = {
   ...CRYPTO_FA,
   ...REPORTS_FA,
   ...DUE_FA,
+  ...ASSETS_FA,
   ...SMS_FA,
   ...SEC_FA,
 } as const;
@@ -542,7 +544,7 @@ const en: Record<Key, string> = {
   'more.themeDark': 'Dark',
   'more.preview': 'Preview',
   'more.about': 'About',
-  'more.version': 'Version 0.9.6 — AI recognises bank senders once',
+  'more.version': 'Version 0.9.7 — Assets, bank senders by keywords, 10-minute login code',
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
@@ -688,6 +690,7 @@ const en: Record<Key, string> = {
   ...CRYPTO_EN,
   ...REPORTS_EN,
   ...DUE_EN,
+  ...ASSETS_EN,
   ...SMS_EN,
   ...SEC_EN,
 };

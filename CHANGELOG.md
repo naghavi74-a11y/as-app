@@ -2,6 +2,46 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-18 · Ali · 0.9.7 — Ali's corrections: login code 10 min, bank senders by keywords (no AI), Assets
+- **Login code:** an SMS login code now works for **10 minutes** (was 3; `CODE_LIFE` in `server/src/api.ts`). The app
+  shows **no timer**: "Send the code again" simply appears once the server allows a new code (60 s, unchanged).
+- **Bank senders by KEYWORDS — rolls back the 0.9.6 AI sender check (Ali's decision). Shahab, please read:**
+  - A new sender is checked once by its name and **all its SMS the app has**, for bank keywords (`BANK_KEYWORDS` in
+    `lib/sms-senders.ts`: بانک / bank names, مانده, موجودی, سپرده, شبا, پایا, ساتنا, کارت به کارت, خودپرداز, برداشت,
+    واریز, انتقال وجه, بدهکار/بستانکار …). Found → a bank sender, its SMS (now and later) are used. Not found → not a
+    bank **for good**: its SMS are never read again. Personal numbers (09…) stay "never a bank". The user can still
+    correct any sender on the SMS screen. `by: 'keywords'` is the new verdict source.
+  - No AI for senders anywhere; no more "waiting for the sender check". The Android build is back to
+    `VITE_SMS_AI: 'off'` (as in 0.9.5): in the APK no SMS text goes to the AI; unclear SMS from a bank go to "To review".
+    The web version keeps the AI only for unclear SMS *content* from a bank sender (as before).
+  - **db v12** upgrade: senders the 0.9.6 AI judged are dropped and checked again by keywords; SMS that waited for the
+    AI or were set aside because of an AI verdict are read again. User decisions are kept.
+- **What's due:** no project / event / member labels on anything What's due makes. (The forms no longer showed the
+  fields since 0.8.4; now repeating items, instalments and cheques also stop copying old labels onto the entries they
+  record, and "This repeats" in the normal form doesn't copy them either.)
+- **New: Assets (More → دارایی‌ها)**, Ali's design:
+  - One screen with everything owned: cash & bank accounts, crypto (digital wallets), gold & metals (18k, 24k, melted
+    gold per mesghal, silver 999/925, platinum, copper), gold coins (Emami, Bahar Azadi, half, quarter, gram coin),
+    currencies (USD, EUR, GBP, AED, TRY, CNY, CAD, AUD, CHF, IQD), stocks, funds (commodity, fixed-income, equity),
+    bonds, and anything else. Total at today's prices; each group with its subtotal.
+  - **Prices automatic where possible (Ali's answer):** gold, coins, metals, currencies from tgju.org's price file
+    (`call1.tgju.org/ajax.json`, rials); platinum and copper = world price in dollars × free-market dollar; stocks,
+    exchange-traded funds and bonds by **symbol search on tsetmc.com** (`cdn.tsetmc.com`). Through `/x/` (test server;
+    in the phone versions through our Liara server's `/x/`, which allows these hosts once deployed). No live price →
+    the user types one. Prices refresh at most every 5 minutes.
+  - **Buy / sell move money (Ali's answer):** buy = transfer from an account into the asset (purple, not an expense);
+    sell = combined entry: asset at average cost (+ profit to "Profit from gold, FX or crypto") → account (+ loss to the
+    new expense category **"Loss on selling assets"** `investing.loss`). "Already own it" adds the quantity without
+    moving money (cost optional; if not given, the first price found becomes the cost).
+  - **Home:** an eye next to every item on the Assets screen decides what shows on Home. Assets show in a new
+    "Assets" row under the accounts; hidden cash/bank/crypto accounts leave the accounts row. Home's total now includes
+    assets at today's price. Balance sheet: assets at today's value (trial balance unchanged, at cost).
+- **For the other side (data):** wallet type `'asset'` with `wallet.asset` (group, preset, unit, qty0, price source,
+  typed price); `wallet.home` (false = hidden on Home); `entry.aq = { w, q, price }` on trades (an entry with `aq` opens
+  its asset, not the normal forms); `isMoney(w)` (cash/bank) replaces `type !== 'digital'` for "money accounts" — use
+  it for any account picker. New files: `lib/assets.ts`, `data/assets.ts`, `screens/Assets.tsx`, `lib/i18n-assets.ts`;
+  tests `npx tsx tests/assets.test.mts`, updated `sms-senders.test.mts` (keywords + v12) and `sms-pipeline.test.mts`.
+
 ## 2026-12-18 · Shahab · 0.9.6 — Bank senders recognised by AI once; Play Protect test APKs
 - **Bank senders (Shahab's design):** every SMS sender (short code, number or name) gets a verdict once, kept in the
   new table `smsSenders` (db v11): a bank (and which bank) or not a bank.

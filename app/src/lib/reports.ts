@@ -1,4 +1,5 @@
 import type { Budget, Category, Entry, Person, Wallet } from './db';
+import { isMoney } from './db';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO } from './jalali';
 
 // ---------------- periods ----------------
@@ -141,7 +142,7 @@ export function topExpenses(entries: Entry[], cats: Map<string, Category>, from:
 /** Money in, money out and closing balance of every cash and bank account. */
 export function walletFlows(entries: Entry[], wallets: Wallet[], from: string, to: string) {
   return wallets
-    .filter((w) => w.type !== 'digital')
+    .filter((w) => isMoney(w))
     .map((w) => {
       const key = 'w:' + w.id;
       let inn = 0;
@@ -161,8 +162,8 @@ export function walletFlows(entries: Entry[], wallets: Wallet[], from: string, t
 
 /** Cash + bank balances + money owed to you − money you owe, at each month end. */
 export function netWorthSeries(entries: Entry[], wallets: Wallet[], endY: number, endM: number, n = 12) {
-  const opening = wallets.filter((w) => w.type !== 'digital').reduce((s, w) => s + (w.initialBalance || 0), 0);
-  const money = new Set(wallets.filter((w) => w.type !== 'digital').map((w) => 'w:' + w.id));
+  const opening = wallets.filter((w) => isMoney(w)).reduce((s, w) => s + (w.initialBalance || 0), 0);
+  const money = new Set(wallets.filter((w) => isMoney(w)).map((w) => 'w:' + w.id));
   return lastMonths(endY, endM, n).map((mo) => {
     let v = opening;
     for (const e of entries) {

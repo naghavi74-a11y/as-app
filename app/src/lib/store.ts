@@ -92,12 +92,12 @@ export async function saveEntry(input: EntryInput): Promise<{ id: string; newlyO
 export const setBudget = (id: string, amount: number) => db.budgets.put({ id, amount, createdAt: Date.now() } satisfies Budget);
 export const removeBudget = (id: string) => db.budgets.delete(id);
 
-type EntryInput = { id?: string; kind: EntryKind; date: string; time?: string; note?: string; meta: EntryMeta; tags?: string[]; src?: EntrySource };
+type EntryInput = { id?: string; kind: EntryKind; date: string; time?: string; note?: string; meta: EntryMeta; tags?: string[]; src?: EntrySource; aq?: Entry['aq'] };
 async function writeEntry(input: EntryInput) {
   const lines = linesFor(input.kind, input.meta);
   if (!isBalanced(lines)) throw new Error('Unbalanced entry');
   const now = Date.now();
-  const base = { kind: input.kind, date: input.date, time: input.time || undefined, note: input.note || undefined, meta: input.meta, lines, accts: acctsOf(lines), tags: input.tags?.length ? input.tags : undefined, ...(input.src ? { src: input.src } : {}) };
+  const base = { kind: input.kind, date: input.date, time: input.time || undefined, note: input.note || undefined, meta: input.meta, lines, accts: acctsOf(lines), tags: input.tags?.length ? input.tags : undefined, ...(input.src ? { src: input.src } : {}), ...(input.aq ? { aq: input.aq } : {}) };
   if (input.id) {
     const old = await db.entries.get(input.id);
     await db.entries.put({ ...old!, ...base, id: input.id, updatedAt: now });

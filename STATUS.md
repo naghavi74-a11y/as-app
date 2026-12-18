@@ -4,11 +4,6 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-18] Ali's 4 corrections: (1) login code valid 10 minutes, no timer shown; (2) **bank senders by
-  keywords, no AI** (rolls back the 0.9.6 AI sender check — Shahab, please read the CHANGELOG entry before touching
-  `sms-senders.ts`); (3) no projects/events/members in What's due; (4) new **Assets** screen (More): cash, accounts,
-  crypto, stocks, metals, coins, bonds, currencies, commodity and fixed-income funds; buy/sell moves money; Home shows
-  the assets the user picks. Touches server/src/api.ts, Login, sms-senders, DueForms, db.ts (new version), Home, More.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
@@ -17,9 +12,13 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Ali, 2026-12-18] 0.9.7 Ali's corrections: phone login code works 10 minutes with no timer on screen; bank senders
+  by keywords (no AI) — SMS screen → "SMS senders" shows "by bank words"; What's due makes no project/event/member
+  labels; **Assets** (More → دارایی‌ها): add gold / coins / currency / stock / fund, buy and sell from an account, prices,
+  eye = show on Home. Shahab: the sender rule changed (see CHANGELOG 0.9.7) — please check with real bank SMS.
 - [Shahab, 2026-12-18] 0.9.6 Play Protect + bank senders: install both APKs of the newest Android build (normal and
   "-check"), say which one Play Protect accepts. On the SMS screen, "SMS senders": banks found by the AI, non-banks
-  skipped; fix any that are wrong.
+  skipped; fix any that are wrong. (0.9.7: the AI sender check was replaced by bank keywords, Ali's decision.)
 - [Shahab, 2026-12-18] 0.9.4 SMS login: install the new APK (or open the phone test link), "Log in with mobile",
   enter your number, the code arrives by SMS, enter it. Also: tap the coin on Home to see its line as a pop-up.
 - [Shahab, 2026-12-17] 0.9.2 default bank fee by transfer type (Card-to-Card, Paya, Satna, Pol): tick Bank fee on

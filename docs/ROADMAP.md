@@ -149,3 +149,13 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Limits: Google may refuse requests from servers in Iran (then phone login); device clocks decide "newest"; the
   free plan may have no disk (then data is lost on each update: use a disk before real users).
 
+## Ali's corrections and Assets (0.9.7, 2026-12-18, Ali)
+- Login code valid 10 minutes; no countdown on screen.
+- Bank senders by **keywords, no AI** (replaces 0.9.6): bank words in a new sender's name or SMS → a bank sender,
+  its SMS used; none → not a bank for good. The APK sends no SMS text to the AI (`VITE_SMS_AI=off`).
+- What's due makes no project / event / member labels.
+- **Assets** (More → دارایی‌ها): cash, accounts, crypto, gold & metals, gold coins, currencies, stocks, funds (commodity,
+  fixed-income), bonds, other. Prices automatic where possible (tgju.org; tsetmc.com by symbol), otherwise typed.
+  Buying and selling move money (buy = transfer into the asset; sell = cost back + profit as income or loss as
+  expense). The user picks which items show on Home (under the accounts). Assets are wallets of type `asset`.
+

@@ -68,7 +68,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   (`loan_in`), instalments / fees / down payments = expenses; no person debt for plans. `e:opening` = opening-balance account.
 - 0.9.1 SMS steps: `lib/sms-pipeline.ts` (save first in `smsInbox` → `sms-filter.ts` codes/ads/logins → rules → AI via
   server `/api/ai/sms` (`sms-ai.ts` mask, prompt, `validateAi`) → record or review list). Test: `npx tsx tests/sms-pipeline.test.mts`.
-  Senders first (0.9.6, `lib/sms-senders.ts`, table `smsSenders`): each sender checked once (personal number → not a bank, never sent to the AI; bank name → bank; else the AI on one SMS); non-bank senders' SMS are not read; the user's verdict wins. `SmsReceiver.java` keeps nothing and has no code/password word lists; no installer check or "restricted settings" guide in the APK (Play Protect, Shahab 18 Dec). Android builds also make an `-check` APK (other app id + key) for Play Protect tests. Test: `npx tsx tests/sms-senders.test.mts`. AI provider set on the server only (`server/src/ai.ts`).
+  Senders first (`lib/sms-senders.ts`, table `smsSenders`; **0.9.7, Ali: by bank KEYWORDS, no AI**): each sender checked once by its name and all its SMS (`BANK_KEYWORDS`); keywords → bank sender, its SMS used; none → not a bank for good, its SMS never read; personal numbers never banks; the user's verdict wins. The APK is built with `VITE_SMS_AI=off`. `SmsReceiver.java` keeps nothing and has no code/password word lists; no installer check or "restricted settings" guide in the APK (Play Protect, Shahab 18 Dec). Android builds also make an `-check` APK (other app id + key) for Play Protect tests. Test: `npx tsx tests/sms-senders.test.mts`. AI provider set on the server only (`server/src/ai.ts`).
 - `app/src/lib/sms-classify.ts` — every incoming SMS is classified here first (banking or not, bank, account,
   transaction); an AI classifier plugs in with `useClassifier()`. Manual entry: only the paste box on the SMS screen (Shahab, 15 Dec: kept for now, later only in the iPhone
   version); no other manual path.
@@ -88,6 +88,11 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `.github/workflows/server.yml`). App side: `lib/server.ts` (address, login token), `lib/sync.ts` (change notes via Dexie
   hooks, push/pull, newest wins, account switch), `components/Login.tsx`. A new synced table goes in `SYNCED` in both
   `sync.ts` and `server/src/api.ts`. The vite test server has the same `/api` (codes shown, data in `app/.data/`).
+- Assets (0.9.7, Ali): `lib/assets.ts` (quantity = `asset.qty0` + `entry.aq.q`; cost = the wallet's ledger balance;
+  value = quantity × price; buy / sell entries; prices from tgju.org and tsetmc.com via `/x/`, on Pages/APK via the
+  Liara server's `/x/`), `data/assets.ts` (presets and price keys), `screens/Assets.tsx`, `lib/i18n-assets.ts`. An asset
+  is a wallet of type `'asset'`: use `isMoney(w)` (db.ts) for any account picker so assets are never paid from.
+  `wallet.home === false` hides an item from Home. Test: `npx tsx tests/assets.test.mts`.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
@@ -121,5 +126,6 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - `npx tsx tests/loans-v9.test.mts` — the v9 upgrade (loan = income, instalments = expenses) on v8 data and old backups.
 - `npx tsx tests/backup.test.mts` — backup encrypt/open/restore; run after touching `lib/backup.ts` or the db schema.
 - `npx tsx tests/sms.test.mts` — bank SMS reading and recording; run after touching `lib/sms.ts` or `sms-record.ts`.
+- `npx tsx tests/assets.test.mts` — assets: quantity, cost, buy/sell with profit/loss, prices from tgju/tsetmc answers.
 - `npx tsx tests/bank-fees.test.mts` — default bank fees by transfer type (`lib/bank-fees.ts`, Shahab's fee file).
 - Never ask for or store seed phrases / private keys; `recognize()` refuses them — keep it that way.

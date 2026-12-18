@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from 'lucide-react';
-import { OPENING_ACCOUNT, type Entry, type PersonOp } from '../lib/db';
+import { OPENING_ACCOUNT, type Entry, type PersonOp, isMoney } from '../lib/db';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
@@ -26,7 +26,7 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
   const people = usePeople();
   const wallets = useWallets();
   const cats = useCategories();
-  const money = wallets.filter((w) => w.type !== 'digital');
+  const money = wallets.filter((w) => isMoney(w));
 
   const [op, setOp] = useState<PersonOp>('pay');
   const [personId, setPersonId] = useState('');

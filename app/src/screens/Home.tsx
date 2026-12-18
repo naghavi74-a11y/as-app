@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from
 import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
 import { TxRow, type Lookups } from '../components/TxRow';
-import type { Entry } from '../lib/db';
+import { isMoney, type Entry } from '../lib/db';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
 import { isoToJalali, jalaliMonthRange, todayISO } from '../lib/jalali';
 import { accountTotals, periodTotals, sortKey, walletBalances } from '../lib/ledger';
@@ -13,6 +13,8 @@ import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople
 import { BudgetBar } from './Budgets';
 import { HomeDueCard } from './Due';
 import { SmsHomeCard } from './Sms';
+import { HomeAssets } from './Assets';
+import { assetValue } from '../lib/assets';
 
 export function Home({
   onSeeAll,
@@ -22,6 +24,8 @@ export function Home({
   onBudgets,
   onDue,
   onSms,
+  onAsset,
+  onAssets,
 }: {
   onSeeAll: () => void;
   onOpen: (e: Entry) => void;
@@ -30,6 +34,8 @@ export function Home({
   onBudgets: () => void;
   onDue: () => void;
   onSms: () => void;
+  onAsset: (id: string) => void;
+  onAssets: () => void;
 }) {
   const { t, lang, unit, hideBalances, set } = useSettings();
   const wallets = useWallets();
@@ -61,8 +67,12 @@ export function Home({
     [cats, wallets, people, tags],
   );
   const digital = wallets.filter((w) => w.type === 'digital').map((w) => ({ w, v: digitalValue(w, prices) }));
-  const cashBank = wallets.filter((w) => w.type !== 'digital').reduce((s, w) => s + (balances.get(w.id) ?? 0), 0);
-  const total = cashBank + digital.reduce((a, d) => a + d.v.rials, 0);
+  const cashBank = wallets.filter(isMoney).reduce((s, w) => s + (balances.get(w.id) ?? 0), 0);
+  // Assets (0.9.7) count at today's price, like digital wallets.
+  const assets = wallets.filter((w) => w.type === 'asset').reduce((s, w) => s + assetValue(w, entries, totals, prices), 0);
+  const total = cashBank + digital.reduce((a, d) => a + d.v.rials, 0) + assets;
+  // The accounts row: money accounts and digital wallets the user keeps on Home (eye on the Assets screen).
+  const shownWallets = wallets.filter((w) => w.type !== 'asset' && w.home !== false);
 
   const [jy, jm] = isoToJalali(todayISO());
   const [from, to] = jalaliMonthRange(jy, jm);
@@ -91,7 +101,7 @@ export function Home({
         <p className={'balance-value' + (total < 0 && !hideBalances ? ' is-out' : '')}>
           {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{total < 0 ? '−' : ''}{money(total)}</span> <span className="unit">{u}</span></>}
         </p>
-        {digital.length > 0 && <p className="muted small">{t('home.digitalIncluded')}</p>}
+        {assets ? <p className="muted small">{t('home.assetsIncluded')}</p> : digital.length > 0 && <p className="muted small">{t('home.digitalIncluded')}</p>}
         <div className="balance-split">
           <div className="stat is-in">
             <span className="stat-icon"><ArrowDown size={16} /></span>
@@ -114,7 +124,7 @@ export function Home({
           </span>
         </div>
         <div className="wallet-strip" ref={strip}>
-          {wallets.map((w) => {
+          {shownWallets.map((w) => {
             const v = w.type === 'digital' ? digital.find((d) => d.w.id === w.id)!.v.rials : balances.get(w.id) ?? 0;
             return (
               <button key={w.id} type="button" className="wallet-tile" onClick={() => onWallet(w.id)}>
@@ -130,6 +140,8 @@ export function Home({
           </button>
         </div>
       </section>
+
+      <HomeAssets onOpen={onAsset} onAll={onAssets} />
 
       <HomeDueCard onSeeAll={onDue} onOpenEntry={onOpen} />
 

@@ -16,7 +16,7 @@ import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { dataOwner } from './account';
-import { db, LOAN_IN_CATEGORY, planEntryV9, type Category, type Entry, type Plan } from './db';
+import { db, LOAN_IN_CATEGORY, ASSET_LOSS_CATEGORY, planEntryV9, type Category, type Entry, type Plan } from './db';
 
 export const BACKUP_FORMAT = 1;
 const ITER = 120_000;
@@ -119,6 +119,11 @@ export function upgradeTables(tables: Record<string, unknown[]>, schema: number)
       cats.push({ ...LOAN_IN_CATEGORY, order });
     }
     tables = { ...tables, entries, categories: cats };
+  }
+  if (schema < 12) {
+    // v12 (0.9.7): the "loss on selling assets" expense category, under Investment.
+    const cats = (tables.categories ?? []) as Category[];
+    if (cats.some((c) => c.id === 'investing') && !cats.some((c) => c.id === ASSET_LOSS_CATEGORY.id)) tables = { ...tables, categories: [...cats, { ...ASSET_LOSS_CATEGORY }] };
   }
   return tables;
 }

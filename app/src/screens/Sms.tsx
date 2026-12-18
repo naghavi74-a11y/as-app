@@ -331,7 +331,7 @@ function SendersCard({ waiting }: { waiting: SmsRecord[] }) {
     const b = code ? BANKS.find((x) => x.code === code) : undefined;
     return b ? defaultBankName(b, lang) : '';
   };
-  const byText = (s: { by: string; id: string }) => (s.by === 'rules' && personalNumber(s.id) ? t('sms.personal') : t(`sms.by.${s.by}` as never));
+  const byText = (s: { by: string; id: string }) => ((s.by === 'rules' || s.by === 'keywords') && personalNumber(s.id) ? t('sms.personal') : t(`sms.by.${s.by}` as never));
   if (!senders.length && !unchecked.length) return null;
   return (
     <details className="card sms-senders" open={unchecked.length > 0}>

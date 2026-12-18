@@ -188,7 +188,10 @@ export const EXPENSE_TREE: CatSeed[] = [
     { id: 'work.coworking', fa: 'فضای کار اشتراکی', en: 'Co-working space', icon: 'Building' },
   ]},
   // 0.6.2: money put into an investment (added to existing data by the Dexie v8 upgrade).
-  { id: 'investing', fa: 'سرمایه‌گذاری', en: 'Investment', icon: 'TrendingUp' },
+  { id: 'investing', fa: 'سرمایه‌گذاری', en: 'Investment', icon: 'TrendingUp', children: [
+    // 0.9.7: an asset sold for less than it cost (added to existing data by the Dexie v12 upgrade).
+    { id: 'investing.loss', fa: 'زیان فروش دارایی', en: 'Loss on selling assets', icon: 'TrendingDown' },
+  ]},
   { id: 'expense.other', fa: 'سایر هزینه‌ها', en: 'Other expenses', icon: 'CircleEllipsis' },
 ];
 

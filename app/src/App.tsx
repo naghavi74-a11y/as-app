@@ -21,11 +21,12 @@ import { Reports } from './screens/Reports';
 import { Transactions } from './screens/Transactions';
 import { TagDetail, TagsScreen } from './screens/Tags';
 import { WalletDetail, WalletsScreen } from './screens/Wallets';
+import { AssetDetail, AssetsScreen } from './screens/Assets';
 
 /** Routes live in the address hash so the browser Back button works. */
-type Route = Tab | 'wallets' | 'categories' | 'people' | 'budgets' | 'tags' | 'due' | 'sms' | 'security' | `wallet:${string}` | `person:${string}` | `tag:${string}`;
+type Route = Tab | 'wallets' | 'categories' | 'people' | 'budgets' | 'tags' | 'due' | 'sms' | 'security' | 'assets' | `asset:${string}` | `wallet:${string}` | `person:${string}` | `tag:${string}`;
 const TABS: Tab[] = ['home', 'transactions', 'reports', 'more'];
-const SUB = ['wallets', 'categories', 'people', 'budgets', 'tags', 'due', 'sms', 'security'];
+const SUB = ['wallets', 'categories', 'people', 'budgets', 'tags', 'due', 'sms', 'security', 'assets'];
 
 /**
  * A bank SMS handed to the app by an automation ("?sms=…" or "#sms:…", e.g. an iPhone Shortcuts automation that runs
@@ -83,7 +84,7 @@ const readRoute = (): Route => {
   } catch {
     /* keep it as it is */
   }
-  if (TABS.includes(h as Tab) || SUB.includes(h) || h.startsWith('wallet:') || h.startsWith('person:') || h.startsWith('tag:')) return h as Route;
+  if (TABS.includes(h as Tab) || SUB.includes(h) || h.startsWith('wallet:') || h.startsWith('asset:') || h.startsWith('person:') || h.startsWith('tag:')) return h as Route;
   return 'home';
 };
 
@@ -118,6 +119,8 @@ export function App() {
   const openNew = () => setTxSheet({ open: true, kind: 'expense' });
   /** Opens the right form for any entry. */
   const openEntry = (e: Entry) => {
+    // An asset buy or sale (0.9.7) opens its asset: its quantity and cost belong together.
+    if (e.aq) return go(`asset:${e.aq.w}`);
     if (e.meta.form === 'combined') setCombined({ open: true, edit: e });
     else if (e.meta.form === 'person') setPersonSheet({ open: true, edit: e });
     else setTxSheet({ open: true, kind: e.kind as TxSheetState['kind'], edit: e });
@@ -134,14 +137,16 @@ export function App() {
     <div className="shell">
       <main className="content">
         {route === 'home' && (
-          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} />
+          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} onAsset={(id) => go(`asset:${id}`)} onAssets={() => go('assets')} />
         )}
         {route === 'due' && <DueScreen onBack={back} onOpenEntry={openEntry} />}
         {route === 'security' && <SecurityScreen onBack={back} />}
         {route === 'sms' && <SmsScreen onBack={back} onOpenEntry={openEntry} incoming={SHARED_SMS} />}
         {route === 'transactions' && <Transactions onAdd={openNew} onOpen={openEntry} />}
         {route === 'reports' && <Reports onOpen={openEntry} onPeople={() => go('people')} />}
-        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} onDue={() => go('due')} onSms={() => go('sms')} onSecurity={() => go('security')} />}
+        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} onDue={() => go('due')} onSms={() => go('sms')} onSecurity={() => go('security')} onAssets={() => go('assets')} />}
+        {route === 'assets' && <AssetsScreen onBack={back} onOpenWallet={(id) => go(`wallet:${id}`)} onOpenAsset={(id) => go(`asset:${id}`)} />}
+        {route.startsWith('asset:') && <AssetDetail id={route.slice(6)} onBack={back} />}
         {route === 'tags' && <TagsScreen onBack={back} onOpen={(id) => go(`tag:${id}`)} />}
         {route.startsWith('tag:') && <TagDetail id={route.slice(4)} onBack={back} onOpenEntry={openEntry} />}
         {route === 'budgets' && <BudgetsScreen onBack={back} />}

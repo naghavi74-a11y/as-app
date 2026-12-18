@@ -866,3 +866,22 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .sms-senders h3 { margin: 14px 0 4px; }
 .sms-sender .sms-line { gap: 8px; }
 .sms-bank-pick { flex: 1; min-width: 0; padding-block: 6px; font-size: 14px; }
+
+/* ---------- Assets (0.9.7) ---------- */
+.asset-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-inline-end: 12px; }
+.asset-group-head .num { font-size: 14px; }
+.asset-row { display: flex; align-items: center; gap: 2px; }
+.asset-row > .list-row { flex: 1; min-width: 0; }
+.asset-val { display: grid; justify-items: end; gap: 2px; }
+.asset-val small { font-size: 12px; }
+.qty-row { display: flex; align-items: center; gap: 8px; }
+.qty-row .input { max-width: 180px; }
+.search-row { display: flex; gap: 8px; }
+.search-row .input { flex: 1; }
+.search-row .btn-ghost { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.hit-list { list-style: none; margin: 6px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; max-height: 260px; overflow: auto; }
+.trade-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.trade-row:last-child { border-bottom: 0; }
+.trade-q { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--purple); }
+.asset-price { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.asset-price > span { display: grid; gap: 2px; }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import type { Category, Person, Wallet } from '../lib/db';
+import { isMoney } from '../lib/db';
 import {
   addDaysISO, isoToJalali, jalaliMonthLength, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO, weekdayOf,
 } from '../lib/jalali';
@@ -85,7 +86,7 @@ export function WalletChips({
   return (
     <div className="chips" role="radiogroup" aria-label={label}>
       {wallets
-        .filter((w) => w.type !== 'digital' && w.id !== exclude)
+        .filter((w) => isMoney(w) && w.id !== exclude)
         .map((w) => (
           <button
             key={w.id}
@@ -402,7 +403,7 @@ export function WalletSelect({ wallets, value, onChange }: { wallets: Wallet[]; 
     <select className="input" value={value} onChange={(e) => onChange(e.target.value)} aria-label={t('cmb.typeWallet')}>
       <option value="">{t('cmb.pick')}</option>
       {wallets
-        .filter((w) => w.type !== 'digital')
+        .filter((w) => isMoney(w))
         .map((w) => {
           const tail = w.cardNumber?.slice(-4) ?? w.cardLast4;
           return (

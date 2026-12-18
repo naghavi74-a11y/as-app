@@ -6,6 +6,7 @@ import {
 import { DateField, CategoryField } from '../components/Inputs';
 import { Segmented, Sheet, useToast } from '../components/ui';
 import type { Entry, TagKind } from '../lib/db';
+import { isMoney } from '../lib/db';
 import { EXT, exportDoc, type ExportFormat } from '../lib/export';
 import { canShareFiles, download, share } from '../lib/export/share';
 import { formatMoney, unitLabel } from '../lib/format';
@@ -13,6 +14,15 @@ import type { Key } from '../lib/i18n';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO } from '../lib/jalali';
 import { localDigits, toRials } from '../lib/money';
 import { analyze } from '../lib/report/analysis';
+import { assetValue } from '../lib/assets';
+import { accountTotals } from '../lib/ledger';
+
+let lastTotals: { e: unknown; m: Map<string, number> } | null = null;
+/** Account totals, computed once per entries list. */
+const totalsOf = (entries: Parameters<typeof accountTotals>[0]) => {
+  if (lastTotals?.e !== entries) lastTotals = { e: entries, m: accountTotals(entries) };
+  return lastTotals.m;
+};
 import { chequesReport, plansReport, upcomingReport } from '../lib/report/due-reports';
 import {
   ALL_FROM, ALL_TO, accountStatement, balanceSheet, budgetReport, cashFlow, categoryLedger, categoryMatrix, debtsReport, incomeStatement, journal,
@@ -133,6 +143,7 @@ export function useReportCtx(): RCtx {
       t,
       today: todayISO(),
       digitalValue: (w) => digitalValue(w, prices).rials,
+      assetValue: (w) => assetValue(w, entries, totalsOf(entries), prices),
       due: { recurring, plans, cheques },
     }),
     [entries, cats, wallets, people, tags, budgets, lang, unit, t, prices, recurring, plans, cheques],
@@ -466,7 +477,7 @@ export function ReportScreen({
   const [exporting, setExporting] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [catKind, setCatKind] = useState<'expense' | 'income'>(ctx.catMap.get(initial?.categoryId ?? '')?.kind ?? 'expense');
-  const money = ctx.wallets.filter((w) => w.type !== 'digital' && !w.archived);
+  const money = ctx.wallets.filter((w) => isMoney(w) && !w.archived);
   const f = params.filter ?? {};
   const filterText = useMemo(() => {
     const parts: string[] = [];

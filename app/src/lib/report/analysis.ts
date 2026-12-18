@@ -4,6 +4,7 @@
  * Each finding is computed from the double-entry lines, so it agrees with every report.
  */
 import type { Entry } from '../db';
+import { isMoney } from '../db';
 import { addDaysISO, isoToJalali, jalaliMonthRange } from '../jalali';
 import { entryFee } from '../ledger';
 import { formatNumber } from '../money';
@@ -280,8 +281,8 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
 
   // 11. How long the money lasts
   {
-    const moneyKeys = new Set(ctx.wallets.filter((w) => w.type !== 'digital').map((w) => 'w:' + w.id));
-    let cash = ctx.wallets.filter((w) => w.type !== 'digital').reduce((s, w) => s + (w.initialBalance || 0), 0);
+    const moneyKeys = new Set(ctx.wallets.filter((w) => isMoney(w)).map((w) => 'w:' + w.id));
+    let cash = ctx.wallets.filter((w) => isMoney(w)).reduce((s, w) => s + (w.initialBalance || 0), 0);
     for (const e of ctx.entries) if (e.date <= end) for (const l of e.lines) if (moneyKeys.has(l.a)) cash += l.dr - l.cr;
     const last90 = ctx.entries.filter((e) => e.date > addDaysISO(end, -90) && e.date <= end).reduce((s, e) => s + kindAmount(ctx, e, 'expense'), 0);
     const perMonth = last90 / 3;

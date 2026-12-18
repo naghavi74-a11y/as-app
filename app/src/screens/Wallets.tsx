@@ -19,7 +19,8 @@ import { DigitalWallet } from './Digital';
 // ---------------- list ----------------
 export function WalletsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id: string) => void }) {
   const { t, lang, unit, hideBalances } = useSettings();
-  const wallets = useWallets();
+  // Assets (0.9.7) live on their own screen.
+  const wallets = useWallets().filter((w) => w.type !== 'asset');
   const entries = useEntries();
   const prices = usePrices();
   const balances = useMemo(() => walletBalances(wallets, accountTotals(entries)), [wallets, entries]);

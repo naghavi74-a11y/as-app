@@ -1,10 +1,10 @@
-import { CalendarClock, ChevronLeft, ChevronRight, FolderKanban, Gauge, ListTree, MessageSquareText, ShieldCheck, Users, Wallet } from 'lucide-react';
+import { CalendarClock, ChevronLeft, ChevronRight, FolderKanban, Gauge, Gem, ListTree, MessageSquareText, ShieldCheck, Users, Wallet } from 'lucide-react';
 import { Segmented } from '../components/ui';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Lang } from '../lib/i18n';
 import { useSettings, type Theme, type Unit } from '../lib/settings';
 
-export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onDue, onSms, onSecurity }: { onWallets: () => void; onCategories: () => void; onPeople: () => void; onBudgets: () => void; onTags: () => void; onDue: () => void; onSms: () => void; onSecurity: () => void }) {
+export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onDue, onSms, onSecurity, onAssets }: { onAssets: () => void; onWallets: () => void; onCategories: () => void; onPeople: () => void; onBudgets: () => void; onTags: () => void; onDue: () => void; onSms: () => void; onSecurity: () => void }) {
   const { t, lang, unit, theme, set, dir } = useSettings();
   const Go = dir === 'rtl' ? ChevronLeft : ChevronRight;
 
@@ -17,6 +17,11 @@ export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onD
         <button type="button" className="list-row" onClick={onWallets}>
           <span className="list-icon"><Wallet size={20} /></span>
           <span className="list-main"><b>{t('wallets.title')}</b></span>
+          <Go size={18} className="muted" />
+        </button>
+        <button type="button" className="list-row" onClick={onAssets}>
+          <span className="list-icon"><Gem size={20} /></span>
+          <span className="list-main"><b>{t('as.title')}</b></span>
           <Go size={18} className="muted" />
         </button>
         <button type="button" className="list-row" onClick={onPeople}>

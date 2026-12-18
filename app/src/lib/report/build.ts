@@ -4,6 +4,7 @@
  */
 import { TRANSFER_FEE_CATEGORY } from '../../data/categories';
 import type { Budget, Category, Cheque, Entry, Line, Person, Plan, Recurring, Tag, TagKind, Wallet } from '../db';
+import { isMoney } from '../db';
 import type { Key, Lang } from '../i18n';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
 import { entryAmount, entryFee, sortKey, walletNet } from '../ledger';
@@ -27,6 +28,8 @@ export interface RCtx {
   today: string;
   /** Current value of a digital wallet in rials (for the balance sheet). */
   digitalValue?: (w: Wallet) => number;
+  /** Today's value of an asset wallet (0.9.7); without it, assets count at cost. */
+  assetValue?: (w: Wallet) => number;
   /** Repeating items, instalment plans and cheques (0.6.0). */
   due?: { recurring: Recurring[]; plans: Plan[]; cheques: Cheque[] };
 }
@@ -73,7 +76,7 @@ export function acctName(ctx: RCtx, key: string): string {
 export function acctType(ctx: RCtx, key: string): string {
   if (key.startsWith('w:')) {
     const w = ctx.wallets.find((x) => x.id === key.slice(2));
-    return w?.type === 'bank' ? ctx.t('rp.typeBank') : w?.type === 'digital' ? ctx.t('rp.typeDigital') : ctx.t('rp.typeCash');
+    return w?.type === 'bank' ? ctx.t('rp.typeBank') : w?.type === 'digital' ? ctx.t('rp.typeDigital') : w?.type === 'asset' ? ctx.t('rp.typeAsset') : ctx.t('rp.typeCash');
   }
   if (key.startsWith('p:')) return ctx.t('rp.typePerson');
   if (key.startsWith('c:')) return ctx.catMap.get(key.slice(2))?.kind === 'income' ? ctx.t('rep.income') : ctx.t('rep.expense');
@@ -579,7 +582,9 @@ export function balanceSheet(ctx: RCtx, span: Span): ReportDoc {
   let L = 0;
   for (const w of ctx.wallets.filter((x) => !x.archived || totals.get('w:' + x.id))) {
     if (w.type === 'digital') continue;
-    const b = (w.initialBalance || 0) + (totals.get('w:' + w.id) ?? 0);
+    const cost = (w.initialBalance || 0) + (totals.get('w:' + w.id) ?? 0);
+    // Assets at today's price when the sheet is for today (like digital wallets), else at cost.
+    const b = w.type === 'asset' && to >= ctx.today && ctx.assetValue ? ctx.assetValue(w) : cost;
     if (b > 0) { assets.push({ cells: { name: walletName(w, ctx.lang), type: acctType(ctx, 'w:' + w.id), amount: b } }); A += b; }
     else if (b < 0) { liabs.push({ cells: { name: walletName(w, ctx.lang), type: t('rp.overdrawn'), amount: -b } }); L -= b; }
   }
@@ -830,9 +835,9 @@ export function transactionsReport(ctx: RCtx, span: Span, f: TxFilter, filterTex
 // =====================================================================================
 export function cashFlow(ctx: RCtx, span: Span): ReportDoc {
   const { t, lang } = ctx;
-  const money = new Set(ctx.wallets.filter((w) => w.type !== 'digital').map((w) => 'w:' + w.id));
+  const money = new Set(ctx.wallets.filter((w) => isMoney(w)).map((w) => 'w:' + w.id));
   const names = lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN;
-  const opening0 = ctx.wallets.filter((w) => w.type !== 'digital').reduce((s, w) => s + (w.initialBalance || 0), 0);
+  const opening0 = ctx.wallets.filter((w) => isMoney(w)).reduce((s, w) => s + (w.initialBalance || 0), 0);
   const days = span.kind === 'month';
   const buckets = days
     ? (() => {
@@ -866,7 +871,7 @@ export function cashFlow(ctx: RCtx, span: Span): ReportDoc {
     rows.push({ cells: { period: b.label, in: i || undefined, out: o || undefined, net: i - o, balance: bal } });
   }
   const per = ctx.wallets
-    .filter((w) => w.type !== 'digital')
+    .filter((w) => isMoney(w))
     .map((w) => {
       const key = 'w:' + w.id;
       let open = w.initialBalance || 0;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Layers, MessageSquareText, Trash2, Users } from 'lucide-react';
-import { db, newId, type Entry, type EntryKind, type Repeat } from '../lib/db';
+import { db, newId, type Entry, type EntryKind, type Repeat, isMoney } from '../lib/db';
 import { addRepeat } from '../lib/due';
 import { isoToJalali } from '../lib/jalali';
 import { AutoField, RepeatField } from './DueForms';
@@ -53,7 +53,7 @@ export function TxSheet({
   const savedToast = useSavedToast();
   const wallets = useWallets();
   const cats = useCategories();
-  const money = wallets.filter((w) => w.type !== 'digital');
+  const money = wallets.filter((w) => isMoney(w));
 
   const [kind, setKind] = useState<SimpleKind>('expense');
   const [amount, setAmount] = useState(0);
@@ -137,7 +137,7 @@ export function TxSheet({
       const id = newId();
       await db.recurring.put({
         id, kind, amount: toRials(amount, unit), walletId, toWalletId: kind === 'transfer' ? toWalletId : undefined, categoryId: kind === 'transfer' ? undefined : categoryId,
-        repeat: rep, next: addRepeat(date, rep), auto, remind: 1, tags: tags.length ? tags : undefined, note: note.trim() || undefined, createdAt: Date.now(),
+        repeat: rep, next: addRepeat(date, rep), auto, remind: 1, note: note.trim() || undefined, createdAt: Date.now(),
       });
       src = { kind: 'rec', id, due: date };
     }

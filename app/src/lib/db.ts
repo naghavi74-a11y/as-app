@@ -7,7 +7,39 @@ import type { Bal, CustomToken } from './crypto/readers';
 import type { FailKind } from './crypto/net';
 import type { TransferType } from './bank-fees';
 
-export type WalletType = 'cash' | 'bank' | 'digital';
+/** 'asset' (0.9.7): something owned that has a market price (gold, coins, currencies, stocks, funds, bonds…). */
+export type WalletType = 'cash' | 'bank' | 'digital' | 'asset';
+
+/** Money accounts: cash and bank (what is paid from / into). Digital wallets and assets are valued at market. */
+export const isMoney = (w: { type: WalletType }) => w.type === 'cash' || w.type === 'bank';
+
+/** Where an asset's live price comes from (0.9.7). */
+export type AssetSource =
+  /** tgju.org market key, in rials per unit (gold per gram, coins per piece, currencies per unit). `mul` scales it. */
+  | { kind: 'tgju'; key: string; mul?: number }
+  /** A world price in US dollars (tgju key) × the dollar in rials × `mul` (platinum, copper). */
+  | { kind: 'tgjuUsd'; key: string; mul: number }
+  /** Tehran stock exchange / Farabourse (tsetmc.com) instrument: stocks, ETFs and traded funds, bonds. */
+  | { kind: 'tse'; insCode: string; symbol: string }
+  | { kind: 'none' };
+
+/** What an asset wallet holds. Its ledger balance (w:<id>) is what it cost; its value is quantity × price. */
+export interface AssetInfo {
+  /** 'metal' | 'coin' | 'currency' | 'stock' | 'fund' | 'bond' | 'other' — the group on the Assets screen. */
+  group: 'metal' | 'coin' | 'currency' | 'stock' | 'fund' | 'bond' | 'other';
+  /** Preset id from data/assets.ts ('gold18', 'emami', 'usd'…), or 'custom'. */
+  preset: string;
+  /** Unit word key: 'gram' | 'mesghal' | 'piece' | 'unit' | 'share' | 'kg' | 'ounce'. */
+  unit: string;
+  /** Quantity owned when added (before A&S); trades add `entry.aq.q`. */
+  qty0: number;
+  src: AssetSource;
+  /** A price typed by the user (rials per unit), used when there is no live price. */
+  price?: number;
+  priceAt?: number;
+  /** Owned before, cost not given and no price yet: the first price found sets the cost (profit counts from then). */
+  costTBD?: boolean;
+}
 /** Networks of the first digital-wallet version (before 0.4.0); kept to convert old data. */
 export type Network = 'tron' | 'ton' | 'evm' | 'btc';
 
@@ -95,6 +127,10 @@ export interface Wallet {
    * an SMS ('a:<account number>' or 'c:<last 4 card digits>'). No index, so no schema change.
    */
   smsKeys?: string[];
+  /** Asset wallets (type 'asset', 0.9.7): what is held and where its price comes from. */
+  asset?: AssetInfo;
+  /** Shown on Home (0.9.7, chosen on the Assets screen). Missing = shown. */
+  home?: boolean;
   /** Before 0.4.0. Converted to `sources` by the v5 upgrade. */
   addresses?: { id: string; network: Network; address: string }[];
   holdings?: Holding[];
@@ -201,6 +237,11 @@ export interface Entry {
   tags?: string[];
   /** What made this entry (0.6.0): a recurring item, an instalment of a plan, or a cheque. */
   src?: EntrySource;
+  /**
+   * Asset trade (0.9.7): the asset wallet and the quantity it gained (+, bought) or lost (−, sold), with the price per
+   * unit. The money side is a normal transfer (buy) or combined entry (sell, with the gain or loss).
+   */
+  aq?: { w: string; q: number; price: number };
 }
 
 export interface EntrySource {
@@ -377,7 +418,7 @@ export interface Price {
   /** Change over the last 24 hours, in percent. */
   change24?: number;
   /** Where the price came from. */
-  src?: 'nobitex' | 'bitpin' | 'global' | 'service';
+  src?: 'nobitex' | 'bitpin' | 'global' | 'service' | 'tgju' | 'tse';
 }
 
 /**
@@ -420,8 +461,9 @@ export interface SmsSender {
   status: 'bank' | 'other';
   /** Bank code (data/banks.ts) when known. */
   bank?: string;
-  /** Who decided: 'rules' (name / personal number), 'ai', or 'user' (never changed by the app). */
-  by: 'rules' | 'ai' | 'user';
+  /** Who decided: 'keywords' (0.9.7: bank keywords in its name / SMS), 'rules' (name / personal number, 0.9.6),
+   *  'ai' (0.9.6 only, re-checked by keywords in v12), or 'user' (never changed by the app). */
+  by: 'keywords' | 'rules' | 'ai' | 'user';
   why?: string;
   /** Start of one SMS from this sender, to show on the senders list. */
   sample?: string;
@@ -704,6 +746,44 @@ export class ASDatabase extends Dexie {
             r.updatedAt = Date.now();
           });
       });
+    // v12 (0.9.7, Ali 18 Dec): bank senders by KEYWORDS, no AI. Senders the 0.9.6 AI judged are forgotten and checked
+    // again by keywords; SMS that waited for the AI, or were set aside because the AI said "not a bank", are read again.
+    // Assets need no new table (asset wallets); the "loss on selling assets" expense category is added.
+    this.version(12)
+      .stores({
+        wallets: 'id, type, order',
+        categories: 'id, parentId, kind, order',
+        txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+        entries: 'id, date, kind, *accts, *tags, createdAt',
+        people: 'id, name',
+        budgets: 'id',
+        prices: 'asset',
+        tags: 'id, kind, order',
+        recurring: 'id, next',
+        plans: 'id',
+        cheques: 'id, due, status',
+        smsInbox: 'id, status, at',
+        smsSenders: 'id, status',
+      })
+      .upgrade(async (tx) => {
+        const aiSenders = new Set<string>();
+        await tx
+          .table('smsSenders')
+          .filter((s: SmsSender) => s.by === 'ai')
+          .each((s: SmsSender) => void aiSenders.add(s.id));
+        if (aiSenders.size) await tx.table('smsSenders').bulkDelete([...aiSenders]);
+        await tx
+          .table('smsInbox')
+          .filter((r: SmsRecord) => r.by !== 'user' && (r.status === 'wait' || (r.status === 'ignored' && r.why === 'not a bank sender')))
+          .modify((r: SmsRecord) => {
+            r.status = 'new';
+            r.why = undefined;
+            r.tries = 0;
+            r.updatedAt = Date.now();
+          });
+        const cats = tx.table('categories');
+        if ((await cats.get('investing')) && !(await cats.get(ASSET_LOSS_CATEGORY.id))) await cats.add({ ...ASSET_LOSS_CATEGORY });
+      });
     this.on('populate', (tx) => {
       tx.table('wallets').add(cashWallet());
       tx.table('categories').bulkAdd(seedCategories());
@@ -713,6 +793,11 @@ export class ASDatabase extends Dexie {
 
 /** The built-in cash wallet every new phone starts with. */
 export const cashWallet = (): Wallet => ({ id: 'cash', type: 'cash', builtin: 'cash', name: '', initialBalance: 0, archived: false, order: 0, createdAt: Date.now() });
+
+/** Expense category for a loss when an asset is sold for less than it cost (0.9.7). */
+export const ASSET_LOSS_CATEGORY: Category = { id: 'investing.loss', parentId: 'investing', kind: 'expense', fa: 'زیان فروش دارایی', en: 'Loss on selling assets', icon: 'TrendingDown', order: 0, archived: false, builtin: true };
+/** Income category for a gain when an asset is sold for more than it cost. */
+export const ASSET_GAIN_CATEGORY = 'investment.sale';
 
 /** Income category for a loan received (0.8.2). */
 export const LOAN_IN_CATEGORY: Category = { id: 'loan_in', parentId: null, kind: 'income', fa: 'دریافت وام', en: 'Loan received', icon: 'Landmark', order: 0, archived: false, builtin: true };

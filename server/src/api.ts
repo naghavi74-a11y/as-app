@@ -26,7 +26,8 @@ import type { Store, User } from './store';
 export const SYNCED = ['wallets', 'categories', 'entries', 'people', 'budgets', 'tags', 'recurring', 'plans', 'cheques'] as const;
 const SECRET_FIELDS: Record<string, string[]> = { wallets: ['cardNumber', 'accountNumber', 'sheba'] };
 
-const CODE_LIFE = 3 * 60_000;
+/** A login code works for 10 minutes (Ali, 18 Dec); the app shows no timer. */
+const CODE_LIFE = 10 * 60_000;
 const RESEND_GAP = 60_000;
 const MAX_TRIES = 5;
 const PAGE = 1000;

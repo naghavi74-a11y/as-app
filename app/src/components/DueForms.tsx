@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Landmark, ShoppingBag, Trash2, X } from 'lucide-react';
 import { BANKS, defaultBankName } from '../data/banks';
-import { db, newId, type Cheque, type Plan, type PlanRow, type Recurring, type Repeat } from '../lib/db';
+import { db, newId, type Cheque, type Plan, type PlanRow, type Recurring, type Repeat, isMoney } from '../lib/db';
 import { addRepeat, buildSchedule, firstFromNext, rowAmount, runAuto, openPlan, validSayad } from '../lib/due';
 import { instalmentLabel } from '../lib/due-text';
 import { isoToJalali, todayISO } from '../lib/jalali';
@@ -115,7 +115,7 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
   const toast = useToast();
   const wallets = useWallets();
   const cats = useCategories();
-  const money = wallets.filter((w) => w.type !== 'digital');
+  const money = wallets.filter((w) => isMoney(w));
   const [kind, setKind] = useState<Recurring['kind']>('expense');
   const [amount, setAmount] = useState(0);
   const [walletId, setWalletId] = useState('');
@@ -127,7 +127,6 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
   const [auto, setAuto] = useState(false);
   const [remind, setRemind] = useState(1);
   const [paused, setPaused] = useState(false);
-  const [tags, setTags] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
@@ -146,7 +145,6 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
     setAuto(r?.auto ?? false);
     setRemind(r?.remind ?? 1);
     setPaused(!!r?.paused);
-    setTags(r?.tags ?? []);
     setNote(r?.note ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.open, state.edit]);
@@ -169,7 +167,7 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
       auto,
       remind,
       paused: paused || undefined,
-      tags: tags.length ? tags : undefined,
+      tags: undefined,
       note: note.trim() || undefined,
       createdAt: state.edit?.createdAt ?? Date.now(),
     };
@@ -274,7 +272,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const wallets = useWallets();
   const cats = useCategories();
   const people = usePeople();
-  const money = wallets.filter((w) => w.type !== 'digital');
+  const money = wallets.filter((w) => isMoney(w));
   const u = unitLabel(unit, lang);
   const fmt = (r: number) => formatMoney(r, unit, lang);
   const edit = state.edit;
@@ -296,7 +294,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const [inst, setInst] = useState(0);
   const [auto, setAuto] = useState(false);
   const [remind, setRemind] = useState(3);
-  const [tags, setTags] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState('');
@@ -312,7 +309,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       setWalletId(edit.walletId);
       setAuto(edit.auto);
       setRemind(edit.remind);
-      setTags(edit.tags ?? []);
       setNote(edit.note ?? '');
       return;
     }
@@ -334,7 +330,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
     setInst(0);
     setAuto(false);
     setRemind(3);
-    setTags([]);
     setNote('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.open, edit]);
@@ -362,7 +357,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const submit = async () => {
     if (edit) {
       if (!name.trim()) return setError(t('due.needName'));
-      await db.plans.update(edit.id, { name: name.trim(), walletId, auto, remind, tags: tags.length ? tags : undefined, note: note.trim() || undefined });
+      await db.plans.update(edit.id, { name: name.trim(), walletId, auto, remind, tags: undefined, note: note.trim() || undefined });
       await runAuto((n, of) => instalmentLabel(n, of, t, lang));
       toast({ text: t('due.saved') });
       return onClose();
@@ -392,7 +387,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       rows: rows.map((r) => (r.n <= k ? { ...r, pre: true } : r)),
       auto,
       remind,
-      tags: tags.length ? tags : undefined,
+      tags: undefined,
       note: note.trim() || undefined,
       createdAt: Date.now(),
     };
@@ -616,7 +611,6 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
   const [issued, setIssued] = useState('');
   const [registered, setRegistered] = useState(false);
   const [remind, setRemind] = useState(3);
-  const [tags, setTags] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
@@ -636,7 +630,6 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
     setIssued(c?.issued ?? '');
     setRegistered(!!c?.registered);
     setRemind(c?.remind ?? 3);
-    setTags(c?.tags ?? []);
     setNote(c?.note ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.open, state.edit, state.dir]);
@@ -661,7 +654,7 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
       serial: serial.trim() || undefined,
       registered: registered || undefined,
       remind,
-      tags: tags.length ? tags : undefined,
+      tags: undefined,
       note: note.trim() || undefined,
     } as Cheque;
     await db.cheques.put(c);
