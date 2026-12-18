@@ -410,6 +410,25 @@ export interface SmsRecord {
   updatedAt: number;
 }
 
+/**
+ * One SMS sender and whether it is a bank (0.9.6, Shahab 18 Dec; sms-senders.ts). Checked once, by its name, its
+ * number or the AI; SMS from senders that aren't banks are not read. On this device only (not synced, not in backups).
+ */
+export interface SmsSender {
+  /** senderKey(): the short code / number / name, normalised. */
+  id: string;
+  status: 'bank' | 'other';
+  /** Bank code (data/banks.ts) when known. */
+  bank?: string;
+  /** Who decided: 'rules' (name / personal number), 'ai', or 'user' (never changed by the app). */
+  by: 'rules' | 'ai' | 'user';
+  why?: string;
+  /** Start of one SMS from this sender, to show on the senders list. */
+  sample?: string;
+  firstAt: number;
+  updatedAt: number;
+}
+
 /** Part 1 transaction shape, kept only to convert old data. */
 interface LegacyTx {
   id: string;
@@ -437,6 +456,7 @@ export class ASDatabase extends Dexie {
   plans!: Table<Plan, string>;
   cheques!: Table<Cheque, string>;
   smsInbox!: Table<SmsRecord, string>;
+  smsSenders!: Table<SmsSender, string>;
 
   constructor() {
     super('as-db');
@@ -653,6 +673,37 @@ export class ASDatabase extends Dexie {
       cheques: 'id, due, status',
       smsInbox: 'id, status, at',
     });
+    // v11 (0.9.6): bank senders. SMS put on the review list by the app before (many not from banks) are read again
+    // through the sender check; the ones the user already decided on stay as they are.
+    this.version(11)
+      .stores({
+        wallets: 'id, type, order',
+        categories: 'id, parentId, kind, order',
+        txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+        entries: 'id, date, kind, *accts, *tags, createdAt',
+        people: 'id, name',
+        budgets: 'id',
+        prices: 'asset',
+        tags: 'id, kind, order',
+        recurring: 'id, next',
+        plans: 'id',
+        cheques: 'id, due, status',
+        smsInbox: 'id, status, at',
+        smsSenders: 'id, status',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('smsInbox')
+          .where('status')
+          .equals('review')
+          .modify((r: SmsRecord) => {
+            if (r.by === 'user' || !r.from) return;
+            r.status = 'new';
+            r.why = undefined;
+            r.tries = 0;
+            r.updatedAt = Date.now();
+          });
+      });
     this.on('populate', (tx) => {
       tx.table('wallets').add(cashWallet());
       tx.table('categories').bulkAdd(seedCategories());

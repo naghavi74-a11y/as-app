@@ -2,6 +2,33 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-18 · Shahab · 0.9.6 — Bank senders recognised by AI once; Play Protect test APKs
+- **Bank senders (Shahab's design):** every SMS sender (short code, number or name) gets a verdict once, kept in the
+  new table `smsSenders` (db v11): a bank (and which bank) or not a bank.
+  - Checked once: a personal mobile number (09…) → not a bank, by rules, and its SMS are **never sent to the AI**; a
+    sender named after a bank ("Bank Mellat", "BLU") → that bank, by rules; any other new sender → the AI reads that
+    one SMS (masked) and says bank or not and which bank. Later SMS from the same sender reuse the verdict: the AI
+    never looks at a known sender again. A bank's new number is just a new sender, checked the same way.
+  - SMS from senders that aren't banks are set aside unread. No more shop / service SMS on the review list.
+  - From a bank sender the rules record an SMS by themselves only when it clearly says money moved (withdrawn,
+    deposited, balance); a code that names an amount is set aside, and anything unclear is decided by the AI.
+  - Without the AI (offline / not logged in) an unknown sender's SMS wait instead of flooding the review list.
+  - SMS screen (Android): new "SMS senders" list: waiting / banks / not banks, with who decided (AI, name or number,
+    you); the user can mark any sender as a bank (and pick the bank) or not a bank. The user's verdict is never changed
+    by the app; changing it reads that sender's SMS again.
+  - v11 upgrade: SMS the app had put on the review list (not ones the user decided) are read again through the sender
+    check. Pasted SMS (no sender) work as before. Code: `lib/sms-senders.ts`, `sms-pipeline.ts`; test
+    `npx tsx tests/sms-senders.test.mts` (also the v11 upgrade).
+- **Android / Play Protect:** 0.9.5 was still flagged. Removed from the APK: the check of which app store installed it
+  and the button + steps that sent the user to "Allow restricted settings" (malware uses exactly that path, so Play
+  Protect watches for it). If SMS permission is off, the app now just says to allow it in the phone's settings. The
+  AI step is on again in the APK (only for new senders and unclear bank SMS).
+- **Test APKs:** each Android build now makes two APKs: `A-and-S-<n>.apk` (as always) and `A-and-S-<n>-check.apk`
+  ("A&S check": app id `ir.asapp.money.check`, its own test key `check-signing.keystore`, installs next to the normal
+  one). If only "check" passes Play Protect, Google is judging our old test key / app id, not the code.
+- **For the other side:** new table `smsSenders` (device only: not synced, not in backups). New Android build
+  variables `AS_APP_ID`, `AS_SIGN`.
+
 ## 2026-12-18 · Shahab · 0.9.5 — Android app no longer looks harmful to Google Play Protect
 - **Problem:** Play Protect called the 0.9.4 APK harmful (build 11, 0.8.3, had passed). Since 0.9.1 the app had
   the pattern Play Protect treats as an SMS stealer: the SMS receiver held word lists for one-time codes and

@@ -53,6 +53,9 @@ export function prefilter(body: string): FilterResult {
   return { category: 'candidate', reason: 'mentions an amount of money' };
 }
 
+/** The SMS says money already moved (withdrawn, deposited, balance…). */
+export const doneTx = (body: string) => DONE_TX.test(normalizeSms(body ?? '').replace(/\u200c/g, ' '));
+
 /** Bank-like sender: a bank's name, or a service number (+98700…, 2000…, 3000…, 9830…, 1000…). */
 export function bankSender(from: string): boolean {
   const f = normalizeSms(from ?? '').replace(/\s+/g, '').toLowerCase();
