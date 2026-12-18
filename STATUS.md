@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-18] 0.9.4 SMS login: install the new APK (or open the phone test link), "Log in with mobile",
+  enter your number, the code arrives by SMS, enter it. Also: tap the coin on Home to see its line as a pop-up.
 - [Shahab, 2026-12-17] 0.9.2 default bank fee by transfer type (Card-to-Card, Paya, Satna, Pol): tick Bank fee on
   an expense, transfer, People pay or combined entry, pick the type, check the fee, change it by hand.
 - [Shahab, 2026-12-15] Part 5 "Safe and tidy" (0.8.0): More → Security & backup — 6-digit PIN + fingerprint lock

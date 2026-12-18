@@ -2,6 +2,22 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-18 · Shahab · 0.9.4 — SMS login works; the coin talks when tapped
+- **Phone login said "A&S server isn't set up yet" (two causes, both fixed):**
+  1. The Android app and the GitHub Pages version were built without the server's address (the GitHub variable
+     `SERVER_URL` was never set), so they asked themselves for `/api/…` and got a web page back. Now
+     `lib/server.ts` uses our Liara server `https://as-app-server.liara.run` (`LIVE_SERVER`) whenever the app has no
+     `/api` of its own (Android app, Pages). `VITE_SERVER_URL` still wins when set; the test server on a computer and the
+     web app served by the server still use their own address.
+  2. The server couldn't send codes: SMS.ir refused the line `98500031613164490` as "invalid line" (the API wants
+     `500031613164490`, and 17 digits were rounded by JavaScript anyway). Fixed live on Liara (`SMS_LINE` changed,
+     18 Dec, checked: SMS.ir accepted a code). In `server/src/sms.ts` the line is now sent as exact digits, a leading 98
+     is dropped, and if SMS.ir still refuses the line the server uses the account's own line from SMS.ir. Tests in
+     `server/tests/api.test.mts`.
+- **Home:** the coin's line ("I'm Coin! …") is no longer a box on the screen; tap the coin at the top to see it as a
+  small pop-up (closes on a tap elsewhere or after a few seconds). Shahab's request.
+- **For the other side:** nothing to set. (Ali, optional: GitHub variable `SERVER_URL` is no longer needed.)
+
 ## 2026-12-18 · Shahab · 0.9.3 — Phone test link always shows the app (never the README page)
 - **Problem:** https://naghavi74-a11y.github.io/as-app/ sometimes showed the README page instead of the app. GitHub
   Pages is still set to "Deploy from a branch", so on every push GitHub publishes the README page *and* our workflow

@@ -4,8 +4,8 @@
  *   SMS_API_KEY  = the API key from the SMS service's panel
  *   SMS_TEMPLATE = the name (Kavenegar) or number (SMS.ir) of the approved "verify" template; its one parameter is the
  *                  code (Kavenegar: %token%, SMS.ir: #CODE#)
- *   SMS_LINE     (SMS.ir only, instead of SMS_TEMPLATE) the account's sending line, for a plain message until a
- *                template is approved
+ *   SMS_LINE     (SMS.ir only, instead of SMS_TEMPLATE) the account's sending line, with or without 98, for a
+ *                plain message until a template is approved
  * Template-based "verify" messages are delivered even to numbers that block advertising SMS, and are the cheapest
  * kind. Without SMS_PROVIDER the server can't send codes (phone login answers "not set up"), except in the test
  * server on a computer (`console`), which only prints the code.
@@ -34,24 +34,59 @@ const kavenegar = (key: string, template: string): SmsSender => ({
   },
 });
 
+/**
+ * SMS.ir sending line as SMS.ir knows it. Panels and SMS show it with the country code (98500031613164490), the API
+ * wants it without (500031613164490), and 17 digits don't even fit in a JS number (it was rounded and refused as
+ * "invalid line", 18 Dec). So: digits only, a leading 98 dropped when the rest is still a full line number.
+ */
+export const smsirLineNumber = (line: string) => {
+  const d = line.replace(/\D/g, '');
+  return d.length > 12 && d.startsWith('98') ? d.slice(2) : d;
+};
+
+/** SMS.ir's answer for a line the account doesn't have. */
+const BAD_LINE = 101;
+
 /** SMS.ir without an approved template: a plain message from the account's own line (SMS_LINE). */
-const smsirLine = (key: string, line: string): SmsSender => ({
-  name: 'smsir-line',
-  async send(phone, code) {
-    try {
-      const r = await fetch('https://api.sms.ir/v1/send/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'text/plain', 'x-api-key': key },
-        body: JSON.stringify({ lineNumber: Number(line), messageText: `کد ورود A&S: ${code}\nاین کد را به کسی ندهید.`, mobiles: [local(phone)] }),
-        signal: AbortSignal.timeout(15000),
-      });
-      const j = (await r.json().catch(() => ({}))) as { status?: number; message?: string };
-      return j.status === 1 ? { ok: true } : { ok: false, why: `smsir-line ${j.status ?? r.status}: ${j.message ?? ''}` };
-    } catch (e) {
-      return { ok: false, why: `smsir-line: ${String(e)}` };
-    }
-  },
-});
+export const smsirLine = (key: string, line: string, fetcher: typeof fetch = fetch): SmsSender => {
+  let current = smsirLineNumber(line);
+  const send = async (phone: string, code: string) => {
+    const r = await fetcher('https://api.sms.ir/v1/send/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/plain', 'x-api-key': key },
+      // lineNumber written as the exact digits (a JS number would round a long line)
+      body: `{"lineNumber":${current},"messageText":${JSON.stringify(`کد ورود A&S: ${code}\nاین کد را به کسی ندهید.`)},"mobiles":[${JSON.stringify(local(phone))}]}`,
+      signal: AbortSignal.timeout(15000),
+    });
+    return { r, j: (await r.json().catch(() => ({}))) as { status?: number; message?: string } };
+  };
+  /** The account's own lines, to recover from a mistyped SMS_LINE. */
+  const accountLine = async (): Promise<string | null> => {
+    const r = await fetcher('https://api.sms.ir/v1/line', { headers: { Accept: 'application/json', 'x-api-key': key }, signal: AbortSignal.timeout(15000) });
+    const j = (await r.json().catch(() => ({}))) as { data?: unknown };
+    const lines = Array.isArray(j.data) ? j.data.map((x) => String(x)) : [];
+    return lines.find((l) => current.endsWith(l) || l.endsWith(current)) ?? lines[0] ?? null;
+  };
+  return {
+    name: 'smsir-line',
+    async send(phone, code) {
+      try {
+        let { r, j } = await send(phone, code);
+        if (j.status === BAD_LINE) {
+          const l = await accountLine();
+          if (l && l !== current) {
+            console.error(`[sms] SMS_LINE ${current} refused by SMS.ir; using the account's line ${l}`);
+            current = l;
+            ({ r, j } = await send(phone, code));
+          }
+        }
+        return j.status === 1 ? { ok: true } : { ok: false, why: `smsir-line ${j.status ?? r.status}: ${j.message ?? ''}` };
+      } catch (e) {
+        return { ok: false, why: `smsir-line: ${String(e)}` };
+      }
+    },
+  };
+};
 
 const smsir = (key: string, template: string): SmsSender => ({
   name: 'smsir',
@@ -87,7 +122,7 @@ export function smsFromEnv(env: Record<string, string | undefined> = process.env
   if (p === 'console') return consoleSms();
   // SMS.ir: a verify template is best (delivered even to numbers that block adverts); until one is approved, the
   // account's own line (SMS_LINE) sends a plain message.
-  if ((p === 'smsir' || p === 'sms.ir') && key && !tpl && env.SMS_LINE) return smsirLine(key, env.SMS_LINE.replace(/\D/g, ''));
+  if ((p === 'smsir' || p === 'sms.ir') && key && !tpl && env.SMS_LINE) return smsirLine(key, env.SMS_LINE);
   if (!key || !tpl) return null;
   if (p === 'kavenegar') return kavenegar(key, tpl);
   if (p === 'smsir' || p === 'sms.ir') return smsir(key, tpl);

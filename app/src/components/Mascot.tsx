@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+
 type Mood = 'happy' | 'wink' | 'hopeful';
 
 /** "Coin" (سکه), the placeholder mascot. A final character can replace it in Part 7. */
@@ -47,5 +49,41 @@ export function Mascot({ size = 96, mood = 'happy', bob = true }: { size?: numbe
       {/* sparkle */}
       <path d="M98 18 l2.4 6 6 2.4 -6 2.4 -2.4 6 -2.4 -6 -6 -2.4 6 -2.4 z" fill="#7c5cff" />
     </svg>
+  );
+}
+
+/**
+ * The coin at the top of Home: tapping it shows its line in a small pop-up bubble (Shahab, 18 Dec: instead of a box
+ * that was always on the screen). Closes on a second tap, a tap elsewhere, Escape, or after a few seconds.
+ */
+export function CoinTip({ mood, text }: { mood: Mood; text: string }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const timer = window.setTimeout(() => setOpen(false), 6000);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  return (
+    <div className="coin-tip" ref={box}>
+      <button type="button" className="coin-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Coin">
+        <Mascot size={56} mood={mood} />
+      </button>
+      {open && (
+        <p className="coin-pop" role="status">
+          {text}
+        </p>
+      )}
+    </div>
   );
 }

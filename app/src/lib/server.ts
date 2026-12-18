@@ -3,14 +3,19 @@
  * device's login, and calls it.
  *
  * Where the server is:
- * - VITE_SERVER_URL (set when the Android app and the GitHub Pages version are built), e.g. https://as-app.liara.run
+ * - VITE_SERVER_URL, when set at build time (GitHub variable SERVER_URL)
+ * - otherwise, in the Android app and the GitHub Pages version (no /api of their own): our Liara server, LIVE_SERVER.
+ *   Until 0.9.4 they had no address at all (SERVER_URL was never set), so phone login said "server isn't ready".
  * - otherwise the page's own address: the web app served by the server itself, or the test server on a computer
  *   (Start-Test.bat), which has the same /api inside.
  * When no server answers, login says "the server isn't ready yet" and the app works on its own as before.
  */
 import { Capacitor } from '@capacitor/core';
 
-const ENV_URL = ((import.meta.env?.VITE_SERVER_URL as string | undefined) ?? '').replace(/\/$/, '');
+/** Our server on Liara (app "as-app-server"). */
+export const LIVE_SERVER = 'https://as-app-server.liara.run';
+const noOwnApi = Capacitor.getPlatform() !== 'web' || import.meta.env?.VITE_NO_PROXY === '1';
+const ENV_URL = ((import.meta.env?.VITE_SERVER_URL as string | undefined) || (noOwnApi ? LIVE_SERVER : '')).replace(/\/$/, '');
 const SESSION = 'as.session.v1';
 
 export const serverUrl = () => ENV_URL;
