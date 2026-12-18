@@ -55,9 +55,16 @@ export async function ingest(list: IncomingSms[]): Promise<string[]> {
 /** The AI step, swappable (tests use a stand-in). null = not available right now. */
 export type AiReader = (text: string, from: string) => Promise<unknown | null>;
 
+/**
+ * Android app: SMS text never leaves the phone (VITE_SMS_AI=off in android.yml). Shahab, 18 Dec: Google Play Protect
+ * called the 0.9.4 APK harmful; an app that reads SMS and sends their text to a server looks like an SMS stealer.
+ * Unclear SMS go to the "To review" list there instead. The web version keeps the AI step.
+ */
+export const SMS_AI = import.meta.env?.VITE_SMS_AI !== 'off';
+
 /** Default: our server's /api/ai/sms (needs login and an AI set up on the server). Throws when offline. */
 export const serverAi: AiReader = async (text, from) => {
-  if (!loggedIn()) return null;
+  if (!SMS_AI || !loggedIn()) return null;
   const h = await serverHealth();
   if (!h?.ai) return null;
   const r = await call<{ result: unknown }>('POST', '/api/ai/sms', { text: maskForAi(text), from: from.slice(0, 40) });

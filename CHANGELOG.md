@@ -2,6 +2,21 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-18 · Shahab · 0.9.5 — Android app no longer looks harmful to Google Play Protect
+- **Problem:** Play Protect called the 0.9.4 APK harmful (build 11, 0.8.3, had passed). Since 0.9.1 the app had
+  the pattern Play Protect treats as an SMS stealer: the SMS receiver held word lists for one-time codes and
+  passwords, kept copies of SMS texts, and (since 0.9.4 gave the APK the server address) unclear SMS were sent to the
+  server for AI reading.
+- **Fix (Android app only):**
+  - `SmsReceiver.java` is back to the 0.8.3 way: it keeps nothing and has no code / password word lists. It only
+    raises a notification for an SMS that clearly reports a finished transaction (amount + withdrawn / deposited /
+    balance); the app reads the SMS from the inbox and sorts it on the phone (`sms-filter.ts`). Old leftover copies
+    are deleted. `takePending` stays but always returns nothing.
+  - SMS text never leaves the phone: built with `VITE_SMS_AI=off`, the AI step is skipped and unclear SMS go to the
+    SMS screen's "To review" list. The web version keeps the AI step. Login and sync still use the server.
+- **For the other side:** if Play Protect still warns, the next things to change are the debug build type and the
+  test signing key. Store builds are judged by Google Play's own review.
+
 ## 2026-12-18 · Shahab · 0.9.4 — SMS login works; the coin talks when tapped
 - **Phone login said "A&S server isn't set up yet" (two causes, both fixed):**
   1. The Android app and the GitHub Pages version were built without the server's address (the GitHub variable

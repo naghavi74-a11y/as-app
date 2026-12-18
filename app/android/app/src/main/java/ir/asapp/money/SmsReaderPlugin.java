@@ -95,22 +95,12 @@ public class SmsReaderPlugin extends Plugin {
         call.resolve();
     }
 
-    /** SMS the receiver kept while the app was closed (emptied after this): [{ address, body, date }]. */
+    /** Older versions kept SMS in the receiver; nothing is kept now, so this is always empty (the app reads the inbox). */
     @PluginMethod
     public void takePending(PluginCall call) {
-        org.json.JSONArray list = SmsReceiver.take(getContext());
-        JSArray out = new JSArray();
-        for (int i = 0; i < list.length(); i++) {
-            org.json.JSONObject m = list.optJSONObject(i);
-            if (m == null) continue;
-            JSObject o = new JSObject();
-            o.put("address", m.optString("address", ""));
-            o.put("body", m.optString("body", ""));
-            o.put("date", m.optLong("date", 0L));
-            out.put(o);
-        }
+        SmsReceiver.clearOld(getContext());
         JSObject r = new JSObject();
-        r.put("messages", out);
+        r.put("messages", new JSArray());
         call.resolve(r);
     }
 
