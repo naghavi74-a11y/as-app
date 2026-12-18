@@ -19,7 +19,8 @@ Format: `- [Name, date] task — short note`
   0.8.1 on the same branch: Google sign-in on first launch + Security, automatic SMS (paste box kept for now, later iPhone only), AI-ready
   SMS classifier, settings tidied. 0.8.2: one Home due card, today's instalments fixed, new loan rules (db v9). 0.8.3: future loan dates wait; bank SMS never double-counts plan money. 0.8.4: Shahab's 14 fixes (loan dates, Home, Back button, SMS permission help).
 - [Ali, 2026-12-14] Phone test version on GitHub Pages (0.6.1): https://naghavi74-a11y.github.io/as-app/ — Ali to set
-  Settings → Pages → Source: GitHub Actions once, then open it on the iPhone.
+  Settings → Pages → Source: GitHub Actions once, then open it on the iPhone. Since 0.9.3 (Shahab, 18 Dec) the link
+  shows the app even before that setting (the deploy waits for the README build and checks the live site).
 
 ## Next up (not claimed)
 - Part 7 UI/UX: must include the short guide for new users (Shahab, 15 Dec).

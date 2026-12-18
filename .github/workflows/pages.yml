@@ -1,5 +1,8 @@
 # Publishes the phone test version to GitHub Pages: https://naghavi74-a11y.github.io/as-app/
-# Runs on every push to main (and by hand from the Actions tab). Needs Settings → Pages → Source: "GitHub Actions".
+# Runs on every push to main (and by hand from the Actions tab). Should have Settings → Pages → Source: "GitHub Actions".
+# While the source is still "Deploy from a branch", GitHub ALSO publishes the README page on every push, and whichever
+# finishes last is what phones see. So the deploy below waits for that README build to finish and then publishes the
+# app on top of it, and the last step opens the live site and fails the run if it is not the app.
 name: Phone test version (GitHub Pages)
 
 on:
@@ -11,6 +14,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write # read GitHub's own "pages build and deployment" runs; start this workflow again if needed
 
 concurrency:
   group: pages
@@ -49,5 +53,39 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # GitHub's branch build (README page) starts on the same push; let it finish first so it cannot cover the app.
+      - name: Wait for GitHub's README build to finish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 90); do
+            busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=dynamic&per_page=20" \
+              --jq '[.workflow_runs[] | select(.name == "pages build and deployment" and .status != "completed")] | length')
+            echo "README builds still running: $busy"
+            [ "$busy" = "0" ] && exit 0
+            sleep 10
+          done
+          echo "::warning::GitHub's README build is still running after 15 minutes; publishing the app anyway."
       - id: deployment
         uses: actions/deploy-pages@v4
+      # The site must be the app (index.html with <div id="root"> and our /as-app/assets/ files), never the README.
+      - name: Check the live site is the app, not the README page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for i in $(seq 1 18); do
+            sleep 10
+            page=$(curl -fsSL "${URL}?check=${GITHUB_SHA}-${GITHUB_RUN_ATTEMPT}-$i" || true)
+            if echo "$page" | grep -q 'id="root"' && echo "$page" | grep -q '/as-app/assets/'; then
+              echo "OK: ${URL} shows the app."
+              exit 0
+            fi
+            echo "Not the app yet (try $i)."
+          done
+          echo "::error::${URL} does not show the app (probably the README page from GitHub's branch build)."
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            echo "Publishing again with a fresh run (no README build runs for it)."
+            gh workflow run pages.yml --ref main -R "$GITHUB_REPOSITORY" || true
+          fi
+          exit 1

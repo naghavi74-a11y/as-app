@@ -43,6 +43,10 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   https://naghavi74-a11y.github.io/as-app/ (base `/as-app/`, `VITE_NO_PROXY=1`: no `/x/` proxy there). Use
   `import.meta.env.BASE_URL` for files in `public/`, never a path starting with `/`. Don't push a broken build:
   it goes live on the phones.
+  The link must always show the app, never the README page (Shahab): after **every** push to `main`, check that the
+  "Phone test version (GitHub Pages)" run is green, including its step "Check the live site is the app". If it is red,
+  fix it before anything else. (Root cause: Pages source is still "Deploy from a branch" until Ali sets it to
+  "GitHub Actions"; the workflow waits for that README build and publishes the app after it.)
 - `app/src/lib/` — logic: `db.ts` (data types, Dexie schema), `ledger.ts` (double-entry), `store.ts`
   (hooks and saves), `reports.ts`, `jalali.ts`, `money.ts`, `when.ts`, `prices.ts` (Nobitex → Bitpin →
   global), `card.ts`, `btcxpub.ts`, `i18n.ts` + `i18n-crypto.ts` (all texts, fa + en), `settings.tsx`.
