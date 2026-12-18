@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-18 · Shahab · 0.9.3 — Phone test link always shows the app (never the README page)
+- **Problem:** https://naghavi74-a11y.github.io/as-app/ sometimes showed the README page instead of the app. GitHub
+  Pages is still set to "Deploy from a branch", so on every push GitHub publishes the README page *and* our workflow
+  publishes the app at the same time; whichever finished last won (on 17 Dec the README won by 2 seconds).
+- **Fix (`.github/workflows/pages.yml`):** the deploy now waits until GitHub's README build has finished and then
+  publishes the app on top of it. A last step opens the live site and checks it is the app; if not, the run fails
+  (red in Actions) and starts itself again once (a hand-started run has no README build, so the app wins).
+- **For the other side (Ali, repo owner):** the clean fix is still one setting: Settings → Pages → Build and
+  deployment → Source: **GitHub Actions**. Then the README build stops completely. Nothing else to do.
+- **Rule:** after every push to `main`, Claude checks that the Pages run is green, including the step
+  "Check the live site is the app".
+
 ## 2026-12-17 · Shahab · 0.9.2 — Default bank fee by transfer type
 - **Bank fee → Transfer type:** ticking "Bank fee" now shows four types: **Card-to-Card, Paya, Satna, Pol**. The type
   and the amount fill in the default fee from Shahab's fee file (worked out in rials, shown in Toman / Rial):
