@@ -16,6 +16,8 @@ Format: `- [Name, date] task — short note`
   by keywords (no AI) — SMS screen → "SMS senders" shows "by bank words"; What's due makes no project/event/member
   labels; **Assets** (More → دارایی‌ها): add gold / coins / currency / stock / fund, buy and sell from an account, prices,
   eye = show on Home. Shahab: the sender rule changed (see CHANGELOG 0.9.7) — please check with real bank SMS.
+  **Server: needs a redeploy on Liara** (the GitHub auto-deploy is off: no `LIARA_API_TOKEN` / `LIARA_APP`): the 10-minute
+  code and the asset price sites (tgju, tsetmc) on the phone versions go live only after it.
 - [Shahab, 2026-12-18] 0.9.6 Play Protect + bank senders: install both APKs of the newest Android build (normal and
   "-check"), say which one Play Protect accepts. On the SMS screen, "SMS senders": banks found by the AI, non-banks
   skipped; fix any that are wrong. (0.9.7: the AI sender check was replaced by bank keywords, Ali's decision.)
