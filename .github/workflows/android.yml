@@ -40,6 +40,8 @@ jobs:
       - run: npx vite build --base=./
         env:
           VITE_NO_PROXY: '1'
+          # SMS text never leaves the phone in the Android app (no AI step): Play Protect, 18 Dec (sms-pipeline.ts).
+          VITE_SMS_AI: 'off'
           # Part 6: our server on Liara (login and sync). Repo → Settings → Secrets and variables → Actions → Variables.
           VITE_SERVER_URL: ${{ vars.SERVER_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
