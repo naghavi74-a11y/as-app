@@ -10,9 +10,10 @@ import { WalletMark } from '../components/Bank';
 import { AmountInput, formatJalali, WalletChips } from '../components/Inputs';
 import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { useWhen, WhenField } from '../components/When';
-import { ASSET_GROUPS, ASSET_PRESETS, EXCHANGE_GROUPS, GROUP_UNIT, presetById } from '../data/assets';
+import { ASSET_GROUPS, ASSET_PRESETS, EXCHANGE_GROUPS, FUND_KINDS, GROUP_UNIT, OFFICIAL_NAME_GROUPS, presetById, type FundKind } from '../data/assets';
 import {
-  addAsset, assetRow, buyAsset, costOf, refreshAssetPrices, roundQty, searchTse, sellAsset, setTypedPrice, type AssetRow, type TseHit,
+  addAsset, assetRow, buyAsset, costOf, lastPriceReport, priceKey, quote, refreshAssetPrices, roundQty, searchTse, sellAsset, setTypedPrice,
+  type AssetRow, type Quote, type TseHit, type TseSearch,
 } from '../lib/assets';
 import { db, isMoney, type AssetInfo, type AssetSource, type Entry, type Wallet } from '../lib/db';
 import type { Key } from '../lib/i18n';
@@ -95,7 +96,12 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset }: { onBack: ()
       </section>
     );
 
-  const groups = ASSET_GROUPS.map((g) => ({ g, rows: d.assets.filter((a) => a.w.asset!.group === g) })).filter((x) => x.rows.length);
+  // Funds are shown by kind (fixed-income, commodity, equity) so each is easy to find.
+  const sections = ASSET_GROUPS.flatMap((g) =>
+    g === 'fund' ? FUND_KINDS.map((k) => ({ key: `fund.${k}`, title: t(`as.fund.${k}Title` as Key), rows: d.assets.filter((a) => a.w.asset!.group === 'fund' && (a.w.asset!.sub ?? 'equity') === k) })) : [{ key: g, title: t(`as.g.${g}` as Key), rows: d.assets.filter((a) => a.w.asset!.group === g) }],
+  ).filter((x) => x.rows.length);
+  const report = lastPriceReport();
+  const priceNote = [report?.market, report?.exchange].includes('server-old') ? t('as.fail.server-old') : report?.market === 'approx' ? t('as.note.approx') : report?.market === 'unreachable' || report?.exchange === 'unreachable' ? t('as.note.unreachable') : '';
 
   return (
     <SubScreen
@@ -120,16 +126,17 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset }: { onBack: ()
 
       {simple(t('as.money'), d.money)}
       {simple(t('as.crypto'), d.crypto)}
-      {groups.map(({ g, rows }) => (
-        <section key={g} className="card list asset-group">
-          <div className="asset-group-head"><h2 className="list-title">{t(`as.g.${g}` as Key)}</h2><b className="num">{money(rows.reduce((s, r) => s + r.value, 0))}</b></div>
+      {priceNote && d.assets.length > 0 && <p className="hint is-warn">{priceNote}</p>}
+      {sections.map(({ key, title, rows }) => (
+        <section key={key} className="card list asset-group">
+          <div className="asset-group-head"><h2 className="list-title">{title}</h2><b className="num">{money(rows.reduce((s, r) => s + r.value, 0))}</b></div>
           {rows.map((a) => (
             <div key={a.w.id} className="asset-row">
               <button type="button" className="list-row" onClick={() => onOpenAsset(a.w.id)}>
                 <WalletMark w={a.w} size={36} />
                 <span className="list-main">
                   <b>{walletName(a.w, lang)}</b>
-                  <small>{qtyText(a.qty, a.w.asset!.unit, t, lang)}{a.price.from === 'none' ? ` · ${t('as.noPrice')}` : ''}</small>
+                  <small>{[a.w.asset!.fullName, qtyText(a.qty, a.w.asset!.unit, t, lang), a.price.from === 'none' ? t('as.noPrice') : a.price.approx ? t('as.approx') : ''].filter(Boolean).join(' · ')}</small>
                 </span>
                 <span className="asset-val">
                   <b className="num">{money(a.value)}</b>
@@ -175,14 +182,14 @@ function AddAssetSheet({ open, onClose, onAdded }: { open: boolean; onClose: () 
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   const wallets = useWallets();
-  const prices = usePrices();
   const when = useWhen();
   const [group, setGroup] = useState<Group>('metal');
   const [preset, setPreset] = useState('gold18');
+  const [sub, setSub] = useState<FundKind>('fixed');
   const [name, setName] = useState('');
   const [hit, setHit] = useState<TseHit | null>(null);
   const [query, setQuery] = useState('');
-  const [hits, setHits] = useState<TseHit[] | null>(null);
+  const [found, setFound] = useState<TseSearch | null>(null);
   const [searching, setSearching] = useState(false);
   const [unitKey, setUnitKey] = useState('unit');
   const [qty, setQty] = useState('');
@@ -190,12 +197,13 @@ function AddAssetSheet({ open, onClose, onAdded }: { open: boolean; onClose: () 
   const [paid, setPaid] = useState(0);
   const [walletId, setWalletId] = useState('');
   const [typed, setTyped] = useState(0);
+  const [quoteNow, setQuoteNow] = useState<Quote | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!open) return;
-    setGroup('metal'); setPreset('gold18'); setName(''); setHit(null); setQuery(''); setHits(null); setQty(''); setHow('buy');
-    setPaid(0); setTyped(0); setError(''); setUnitKey('unit');
+    setGroup('metal'); setPreset('gold18'); setSub('fixed'); setName(''); setHit(null); setQuery(''); setFound(null); setQty(''); setHow('buy');
+    setPaid(0); setTyped(0); setError(''); setUnitKey('unit'); setQuoteNow(null);
     setWalletId(wallets.find((w) => w.type === 'bank')?.id ?? wallets.find(isMoney)?.id ?? 'cash');
     when.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -204,39 +212,71 @@ function AddAssetSheet({ open, onClose, onAdded }: { open: boolean; onClose: () 
   const presets = ASSET_PRESETS.filter((p) => p.group === group);
   const exchange = EXCHANGE_GROUPS.has(group);
   const p = presets.length ? presetById(preset) : undefined;
-  const unitOf = p?.unit ?? (exchange ? GROUP_UNIT[group] : group === 'other' ? unitKey : GROUP_UNIT[group]);
+  const unitOf = p?.unit ?? (group === 'other' ? unitKey : GROUP_UNIT[group]);
   const src: AssetSource = p ? p.src : hit ? { kind: 'tse', insCode: hit.insCode, symbol: hit.symbol } : { kind: 'none' };
-  const finalName = name.trim() || (p ? (lang === 'fa' ? p.fa : p.en) : hit ? hit.symbol : '');
+  const nameBox = !OFFICIAL_NAME_GROUPS.has(group);
+  const finalName = exchange ? hit?.symbol ?? '' : p && !nameBox ? (lang === 'fa' ? p.fa : p.en) : name.trim() || (p ? (lang === 'fa' ? p.fa : p.en) : '');
   const q = parseDecimal(qty);
-  // A live price we already have helps fill in the amount paid.
-  const key = src.kind === 'tgju' ? `tgju:${src.key}` : src.kind === 'tse' ? `tse:${src.insCode}` : src.kind === 'tgjuUsd' ? `tgjuUsd:${src.key}` : '';
-  const live = key ? prices.get(key)?.rials ?? 0 : 0;
+  const live = quoteNow?.rials ?? 0;
+
+  // Today's price of what was picked, to fill in the amount (and the cost of something owned before).
+  useEffect(() => {
+    if (!open) return;
+    let stop = false;
+    setQuoteNow(null);
+    if (src.kind === 'none') return;
+    quote(src, p?.id).then((r) => !stop && setQuoteNow(r));
+    return () => {
+      stop = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, preset, group, hit?.insCode]);
+
+  // Search as the user types (stocks, funds, bonds).
+  useEffect(() => {
+    if (!open || !exchange || hit) return;
+    const term = query.trim();
+    if (term.length < 2) return setFound(null);
+    let stop = false;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      const r = await searchTse(term);
+      if (!stop) {
+        setFound(r);
+        setSearching(false);
+      }
+    }, 450);
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+      setSearching(false);
+    };
+  }, [query, open, exchange, hit]);
 
   const pickGroup = (g: Group) => {
     setGroup(g);
     const first = ASSET_PRESETS.find((x) => x.group === g);
     setPreset(first?.id ?? '');
-    setHit(null); setHits(null); setQuery(''); setError('');
-  };
-  const search = async () => {
-    setSearching(true);
-    try {
-      setHits(await searchTse(query));
-    } finally {
-      setSearching(false);
-    }
+    setHit(null); setFound(null); setQuery(''); setError(''); setName('');
   };
 
   const submit = async () => {
+    if (exchange && !hit) return setError(t('as.needSymbol'));
     if (!finalName) return setError(t('as.needName'));
     if (!(q > 0)) return setError(t('as.needQty'));
     if (how === 'buy' && !paid) return setError(t('as.needPaid'));
     if (how === 'buy' && !walletId) return setError(t('as.needAccount'));
-    const info: Omit<AssetInfo, 'qty0'> = { group, preset: p?.id ?? 'custom', unit: unitOf, src, ...(typed ? { price: toRials(typed, unit), priceAt: Date.now() } : {}) };
+    const info: Omit<AssetInfo, 'qty0'> = {
+      group, preset: p?.id ?? 'custom', unit: unitOf, src,
+      ...(group === 'fund' ? { sub } : {}),
+      ...(hit?.name ? { fullName: hit.name } : {}),
+      ...(typed ? { price: toRials(typed, unit), priceAt: Date.now() } : {}),
+    };
     // Owned before with no cost given: today's value stands in for the cost, so profit counts from today.
     const unitNow = live || (typed ? toRials(typed, unit) : 0);
     const cost0 = how === 'own' ? toRials(paid, unit) || Math.round(unitNow * q) : 0;
     const w = await addAsset({ name: finalName, info: { ...info, ...(how === 'own' && !cost0 ? { costTBD: true } : {}) }, qty0: how === 'own' ? q : 0, cost0 });
+    if (quoteNow && priceKey(src)) await db.prices.put({ asset: priceKey(src)!, rials: quoteNow.rials, change24: quoteNow.change24, at: Date.now(), src: quoteNow.src });
     if (how === 'buy') {
       const { date, time } = when.commit();
       await buyAsset(w, { qty: q, amount: toRials(paid, unit), walletId, date, time, note: `${t('as.bought')} ${finalName}` });
@@ -247,18 +287,31 @@ function AddAssetSheet({ open, onClose, onAdded }: { open: boolean; onClose: () 
     onAdded(w.id);
   };
 
+  const searchNote = found?.why ? t(`as.fail.${found.why}` as Key) : found && !found.hits.length ? t('as.noHits') : '';
+
   return (
     <Sheet open={open} onClose={onClose} title={t('as.add')} full footer={<button type="button" className="btn-primary is-block" onClick={submit}>{t('save')}</button>}>
       <div className="field">
         <span className="field-label">{t('as.kind')}</span>
         <div className="chips" role="radiogroup" aria-label={t('as.kind')}>
           {ASSET_GROUPS.map((g) => (
-            <button key={g} type="button" role="radio" aria-checked={group === g} className={'chip is-select' + (group === g ? ' is-on' : '')} onClick={() => pickGroup(g)}>{t(`as.g.${g}` as Key)}</button>
+            <button key={g} type="button" role="radio" aria-checked={group === g} className={'chip is-select' + (group === g ? ' is-on' : '')} onClick={() => pickGroup(g)}>{t(g === 'fund' ? 'as.g.fundChip' : (`as.g.${g}` as Key))}</button>
           ))}
         </div>
-        {group === 'fund' && <p className="hint">{t('as.fundHint')}</p>}
-        {group === 'bond' && <p className="hint">{t('as.bondHint')}</p>}
       </div>
+
+      {group === 'fund' && (
+        <div className="field">
+          <span className="field-label">{t('as.fundKind')}</span>
+          <div className="chips" role="radiogroup" aria-label={t('as.fundKind')}>
+            {FUND_KINDS.map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={sub === k} className={'chip is-select' + (sub === k ? ' is-on' : '')} onClick={() => setSub(k)}>{t(`as.fund.${k}` as Key)}</button>
+            ))}
+          </div>
+          <p className="hint">{t(`as.fund.${sub}Hint` as Key)}</p>
+        </div>
+      )}
+      {group === 'bond' && <p className="hint">{t('as.bondHint')}</p>}
 
       {presets.length > 0 && (
         <div className="field">
@@ -275,21 +328,29 @@ function AddAssetSheet({ open, onClose, onAdded }: { open: boolean; onClose: () 
       {exchange && (
         <div className="field">
           <span className="field-label">{t('as.symbol')}</span>
-          <div className="search-row">
-            <input className="input" value={query} placeholder={t(group === 'stock' ? 'as.symbolPhStock' : group === 'fund' ? 'as.symbolPhFund' : 'as.symbolPhBond')} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} />
-            <button type="button" className="btn-ghost" onClick={search} disabled={searching || query.trim().length < 2}><Search size={18} /> {t('as.find')}</button>
-          </div>
-          {hit && <p className="hint is-in">✓ {hit.symbol}{hit.name ? ` — ${hit.name}` : ''}</p>}
-          {hits && !hits.length && <p className="hint">{t('as.noHits')}</p>}
-          {hits && hits.length > 0 && !hit && (
-            <ul className="hit-list">
-              {hits.map((h) => (
-                <li key={h.insCode}><button type="button" className="list-row" onClick={() => setHit(h)}><span className="list-main"><b>{h.symbol}</b><small>{h.name}</small></span></button></li>
-              ))}
-            </ul>
+          {hit ? (
+            <div className="picked">
+              <span><b>{hit.symbol}</b>{hit.name && <small className="muted">{hit.name}</small>}</span>
+              <button type="button" className="link-btn" onClick={() => { setHit(null); setFound(null); setQuery(''); }}>{t('as.otherSymbol')}</button>
+            </div>
+          ) : (
+            <>
+              <div className="search-row">
+                <Search size={18} className="muted" />
+                <input className="input" value={query} autoFocus placeholder={t(group === 'stock' ? 'as.symbolPhStock' : group === 'bond' ? 'as.symbolPhBond' : (`as.fund.${sub}Ph` as Key))} onChange={(e) => setQuery(e.target.value)} />
+                {searching && <RefreshCw size={16} className="spin muted" />}
+              </div>
+              {searchNote && <p className={'hint' + (found?.why ? ' is-warn' : '')}>{searchNote}</p>}
+              {found && found.hits.length > 0 && (
+                <ul className="hit-list">
+                  {found.hits.map((h) => (
+                    <li key={h.insCode}><button type="button" className="list-row" onClick={() => { setHit(h); setError(''); }}><span className="list-main"><b>{h.symbol}</b><small>{h.name}</small></span></button></li>
+                  ))}
+                </ul>
+              )}
+              <p className="hint">{t('as.symbolHint')}</p>
+            </>
           )}
-          {hit && <button type="button" className="link-btn" onClick={() => { setHit(null); setHits(null); }}>{t('as.otherSymbol')}</button>}
-          <p className="hint">{t('as.symbolHint')}</p>
         </div>
       )}
 
@@ -304,10 +365,19 @@ function AddAssetSheet({ open, onClose, onAdded }: { open: boolean; onClose: () 
         </div>
       )}
 
-      <label className="field">
-        <span className="field-label">{t('as.name')}{(p || hit) && <small> ({t('optional')})</small>}</span>
-        <input className="input" value={name} placeholder={finalName || t('as.namePh')} onChange={(e) => setName(e.target.value)} />
-      </label>
+      {nameBox && (
+        <label className="field">
+          <span className="field-label">{t('as.name')}{p && <small> ({t('optional')})</small>}</span>
+          <input className="input" value={name} placeholder={p ? (lang === 'fa' ? p.fa : p.en) : t('as.namePh')} onChange={(e) => setName(e.target.value)} />
+        </label>
+      )}
+
+      {quoteNow && (
+        <p className="hint">
+          {t('as.todayPrice').replace('{u}', t(`as.unit.${unitOf}` as Key))}: <b className="num">{formatMoney(quoteNow.rials, unit, lang)}</b> {unitLabel(unit, lang)}
+          {quoteNow.src === 'approx' && ` (${t('as.approx')})`}
+        </p>
+      )}
 
       <QtyInput value={qty} onChange={setQty} label={t('as.qty')} unit={unitOf} />
 
@@ -332,7 +402,7 @@ function AddAssetSheet({ open, onClose, onAdded }: { open: boolean; onClose: () 
           <p className="hint">{t('as.cost0Hint')}</p>
         </>
       )}
-      {src.kind === 'none' && (
+      {src.kind === 'none' && group === 'other' && (
         <>
           <AmountInput value={typed} onChange={setTyped} label={t('as.typedPrice')} big={false} />
           <p className="hint">{t('as.typedPriceHint')}</p>
@@ -366,7 +436,8 @@ export function AssetDetail({ id, onBack }: { id: string; onBack: () => void }) 
   const trades = d.entries.filter((e) => e.aq?.w === id).sort((x, y) => (y.date + (y.time ?? '')).localeCompare(x.date + (x.time ?? '')));
   const avg = a.qty > 0 ? a.cost / a.qty : 0;
   const pct = a.cost > 0 && a.price.rials ? (a.gain / a.cost) * 100 : 0;
-  const srcText = info.src.kind === 'tse' ? `tsetmc · ${info.src.symbol}` : info.src.kind === 'none' ? '' : 'tgju';
+  const srcText = info.src.kind === 'tse' ? `tsetmc · ${info.src.symbol}` : info.src.kind === 'none' ? '' : a.price.approx ? t('as.approxSrc') : 'tgju';
+  const canRename = !OFFICIAL_NAME_GROUPS.has(info.group);
 
   const removeTrade = async (e: Entry) => {
     await deleteEntry(e.id);
@@ -382,6 +453,7 @@ export function AssetDetail({ id, onBack }: { id: string; onBack: () => void }) 
 
   return (
     <SubScreen title={walletName(w, lang)} onBack={onBack}>
+      {info.fullName && <p className="muted small">{info.fullName}</p>}
       <section className="card balance-card">
         <div className="balance-top">
           <p className="muted small">{t('as.value')}</p>
@@ -404,7 +476,7 @@ export function AssetDetail({ id, onBack }: { id: string; onBack: () => void }) 
             <small className="muted">{t('as.price').replace('{u}', t(`as.unit.${info.unit}` as Key))}</small>
             <b className="num">{a.price.rials ? `${formatMoney(a.price.rials, unit, lang)} ${u}` : t('as.noPrice')}</b>
             <small className="muted">
-              {a.price.from === 'live' ? `${t('as.live')} · ${srcText}${a.price.at ? ' · ' + new Date(a.price.at).toLocaleTimeString(lang === 'fa' ? 'fa-IR' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}` : a.price.from === 'typed' ? t('as.typed') : info.src.kind === 'none' ? t('as.noSource') : t('as.liveMissing')}
+              {a.price.from === 'live' ? `${a.price.approx ? t('as.approx') : t('as.live')} · ${srcText}${a.price.at ? ' · ' + new Date(a.price.at).toLocaleTimeString(lang === 'fa' ? 'fa-IR' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}` : a.price.from === 'typed' ? t('as.typed') : info.src.kind === 'none' ? t('as.noSource') : t('as.liveMissing')}
             </small>
           </span>
           <button type="button" className="chip" onClick={() => setPriceOpen(true)}>{t('as.setPrice')}</button>
@@ -444,7 +516,7 @@ export function AssetDetail({ id, onBack }: { id: string; onBack: () => void }) 
         ) : (
           <>
             <button type="button" className="btn-ghost is-danger" onClick={() => setAsking(true)} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
-            <button type="button" className="btn-ghost" onClick={() => setRename(w.name)}>{t('as.rename')}</button>
+            {canRename && <button type="button" className="btn-ghost" onClick={() => setRename(w.name)}>{t('as.rename')}</button>}
           </>
         )}
       </div>

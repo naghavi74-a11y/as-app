@@ -876,8 +876,10 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .asset-val small { font-size: 12px; }
 .qty-row { display: flex; align-items: center; gap: 8px; }
 .qty-row .input { max-width: 180px; }
-.search-row { display: flex; gap: 8px; }
+.search-row { display: flex; gap: 8px; align-items: center; }
 .search-row .input { flex: 1; }
+.picked { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.picked > span { display: grid; gap: 2px; }
 .search-row .btn-ghost { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .hit-list { list-style: none; margin: 6px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; max-height: 260px; overflow: auto; }
 .trade-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }

@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { TRANSFER_FEE_CATEGORY } from '../data/categories';
+import { presetById } from '../data/assets';
 import { db, newId, type Budget, type Category, type Entry, type EntryKind, type EntryMeta, type EntrySource, type Person, type Tag, type Wallet } from './db';
 import { budgetStatus, monthOf } from './reports';
 import type { Lang } from './i18n';
@@ -15,6 +16,11 @@ export function catName(c: Category | undefined, lang: Lang): string {
 
 export function walletName(w: Wallet | undefined, lang: Lang): string {
   if (!w) return '';
+  // Coins and currencies (0.9.8) always show their official name, in the app's language.
+  if (w.type === 'asset' && (w.asset?.group === 'coin' || w.asset?.group === 'currency')) {
+    const p = presetById(w.asset.preset);
+    if (p) return lang === 'fa' ? p.fa : p.en;
+  }
   if (w.name) return w.name;
   if (w.builtin === 'cash') return lang === 'fa' ? 'نقد' : 'Cash';
   return '';

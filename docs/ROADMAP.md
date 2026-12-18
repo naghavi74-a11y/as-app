@@ -158,4 +158,6 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   fixed-income), bonds, other. Prices automatic where possible (tgju.org; tsetmc.com by symbol), otherwise typed.
   Buying and selling move money (buy = transfer into the asset; sell = cost back + profit as income or loss as
   expense). The user picks which items show on Home (under the accounts). Assets are wallets of type `asset`.
-
+- 0.9.8: asset prices try our server, then the site directly, then a back-up from the world price (Nobitex PAXG /
+  USDT, CoinGecko rates), marked "approximate". Coins, currencies, stocks, funds and bonds use their official names.
+  Funds have a kind: fixed-income, commodity, equity & mixed. Liara must run the latest server for tgju / tsetmc.

@@ -14,6 +14,7 @@ import { ASSET_GAIN_CATEGORY, ASSET_LOSS_CATEGORY, db, newId, type AssetInfo, ty
 import { NO_PROXY, px } from './crypto/net';
 import { serverUrl } from './server';
 import { saveEntry } from './store';
+import { presetById, type AssetPreset } from '../data/assets';
 
 export type PriceMap = Map<string, Price>;
 
@@ -42,6 +43,8 @@ export interface UnitPrice {
   /** Rials per unit (0 = unknown). */
   rials: number;
   from: 'live' | 'typed' | 'none';
+  /** A back-up price from the world market (tgju unreachable). */
+  approx?: boolean;
   at?: number;
   change24?: number;
 }
@@ -52,7 +55,7 @@ export function unitPrice(w: Wallet, prices: PriceMap): UnitPrice {
   if (!a) return { rials: 0, from: 'none' };
   const k = priceKey(a.src);
   const p = k ? prices.get(k) : undefined;
-  if (p?.rials) return { rials: p.rials, from: 'live', at: p.at, change24: p.change24 };
+  if (p?.rials) return { rials: p.rials, from: 'live', approx: p.src === 'approx', at: p.at, change24: p.change24 };
   if (a.price) return { rials: a.price, from: 'typed', at: a.priceAt };
   return { rials: 0, from: 'none' };
 }
@@ -154,31 +157,71 @@ export async function addAsset(o: { name: string; info: Omit<AssetInfo, 'qty0'>;
 }
 
 // =====================================================================================
-// Prices
+// Prices (0.9.8: several routes and a back-up, so a price always comes from somewhere)
 // =====================================================================================
-/** Our server's /x/ (test server, or Liara in the phone versions); the price sites refuse browsers. */
-function viaServer(url: string): string {
-  if (NO_PROXY && serverUrl()) return `${serverUrl()}/x/${url.replace(/^https:\/\//, '')}`;
-  return px(url);
+/**
+ * Why a call failed, for the screen: 'server-old' = our server doesn't allow this site yet (it needs the latest
+ * version), 'unreachable' = no answer from any route, 'bad' = the site answered something we can't read.
+ */
+export type FetchFail = 'server-old' | 'unreachable' | 'bad';
+export type Fetched<T> = { ok: true; data: T } | { ok: false; why: FetchFail };
+
+/** The routes to try for an outside site, in order. */
+export function routes(url: string): string[] {
+  const out: string[] = [];
+  if (NO_PROXY && serverUrl()) out.push(`${serverUrl()}/x/${url.replace(/^https:\/\//, '')}`);
+  else out.push(px(url));
+  // Phone versions: also straight to the site (the Android app isn't limited by browsers' site rules).
+  if (NO_PROXY) out.push(url);
+  return out;
 }
 
-async function getJson<T>(url: string): Promise<T | null> {
-  for (let i = 0; i < 2; i++) {
-    try {
-      const r = await fetch(viaServer(url), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
-      if (r.ok) return (await r.json()) as T;
-      if (r.status < 500 && r.status !== 429) return null;
-    } catch {
-      /* try once more */
+type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
+let fetcher: Fetcher = (url, init) => fetch(url, init);
+/** Tests replace the network. */
+export const setFetcher = (f: Fetcher) => (fetcher = f);
+
+export async function fetchJson<T>(url: string, timeoutMs = 20000): Promise<Fetched<T>> {
+  let why: FetchFail = 'unreachable';
+  for (const u of routes(url)) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const r = await fetcher(u, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
+        if (r.ok) {
+          const text = await r.text();
+          try {
+            return { ok: true, data: JSON.parse(text) as T };
+          } catch {
+            why = 'bad';
+            break;
+          }
+        }
+        if (r.status === 403) {
+          const text = await r.text().catch(() => '');
+          if (/host not allowed/i.test(text)) why = 'server-old';
+          break;
+        }
+        if (r.status >= 500 || r.status === 429) {
+          await new Promise((res) => setTimeout(res, 1200));
+          continue;
+        }
+        break;
+      } catch {
+        if (attempt === 0) await new Promise((res) => setTimeout(res, 800));
+      }
     }
-    await new Promise((res) => setTimeout(res, 1500));
   }
-  return null;
+  return { ok: false, why };
 }
 
-/** "2,865,000" / "1,302.60" → number. */
+/** "2,865,000" / "1,302.60" / "۲٬۸۶۵٬۰۰۰" → number. */
 export const tgjuNumber = (s: unknown): number => {
-  const n = Number(String(s ?? '').replace(/,/g, '').trim());
+  const t = String(s ?? '')
+    .replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)))
+    .replace(/[٬,]/g, '')
+    .replace(/٫/g, '.')
+    .trim();
+  const n = Number(t);
   return Number.isFinite(n) ? n : 0;
 };
 
@@ -198,8 +241,47 @@ export function tgjuPrice(file: TgjuFile, s: Extract<AssetSource, { kind: 'tgju'
   return { rials: Math.round(p * usd * s.mul), change24 };
 }
 
+/** The world prices behind the back-up: rials per troy ounce of fine gold / silver, rials per US dollar, and
+ *  CoinGecko's rates (units of each currency per bitcoin). */
+export interface WorldPrices {
+  xauRials: number;
+  xagRials: number;
+  usdRials: number;
+  rates: Record<string, number>;
+}
+const OUNCE_G = 31.1034768;
+
+/** Back-up price for a preset (rials per unit), or 0. */
+export function approxPrice(a: AssetPreset['approx'], w: WorldPrices): number {
+  if (!a) return 0;
+  if ('metal' in a) {
+    const perOunce = a.metal === 'xau' ? w.xauRials : w.xagRials;
+    return perOunce ? Math.round((perOunce / OUNCE_G) * a.fine) : 0;
+  }
+  if (a.fx === 'usd') return Math.round(w.usdRials);
+  const usd = w.rates.usd;
+  const x = w.rates[a.fx];
+  return usd && x && w.usdRials ? Math.round((usd / x) * w.usdRials) : 0;
+}
+
+/** Nobitex (USDT, PAXG) + CoinGecko rates → world prices in rials. */
+export function worldPrices(nobitex: unknown, coingecko: unknown): WorldPrices | null {
+  const st = (nobitex as { stats?: Record<string, { latest?: string }> } | null)?.stats ?? {};
+  const usdRials = tgjuNumber(st['usdt-rls']?.latest);
+  const paxg = tgjuNumber(st['paxg-rls']?.latest);
+  const raw = (coingecko as { rates?: Record<string, { value?: number }> } | null)?.rates ?? {};
+  const rates: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw)) if (typeof v?.value === 'number' && v.value > 0) rates[k] = v.value;
+  if (!usdRials) return null;
+  const xauRials = paxg || (rates.usd && rates.xau ? (rates.usd / rates.xau) * usdRials : 0);
+  // Silver: through the gold/silver ratio when gold came from Nobitex, else from the rates.
+  const xagRials = rates.xau && rates.xag && xauRials ? (xauRials * rates.xau) / rates.xag : 0;
+  return { xauRials, xagRials, usdRials, rates };
+}
+
 /** Arabic yeh / kaf → Persian (tsetmc writes symbols with Arabic letters). */
-export const faLetters = (s: string) => (s ?? '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ').trim();
+export const faLetters = (s: string) => (s ?? '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim();
+const arLetters = (s: string) => faLetters(s).replace(/ی/g, 'ي').replace(/ک/g, 'ك');
 
 export interface TseHit {
   insCode: string;
@@ -207,37 +289,64 @@ export interface TseHit {
   name: string;
 }
 
-/** tsetmc's search answer → instruments (newest shape: { instrumentSearch: [...] }). */
+/** tsetmc's search answer → instruments ({ instrumentSearch: [...] }, or any list of instrument objects). */
 export function tseHits(j: unknown): TseHit[] {
-  const arr = (j && typeof j === 'object' ? Object.values(j as Record<string, unknown>).find(Array.isArray) : null) as Record<string, unknown>[] | null;
+  const arr = Array.isArray(j) ? j : j && typeof j === 'object' ? (Object.values(j as Record<string, unknown>).find(Array.isArray) as unknown[] | undefined) : undefined;
   if (!arr) return [];
   const out: TseHit[] = [];
-  for (const x of arr) {
-    const insCode = String(x.insCode ?? '');
-    const symbol = faLetters(String(x.lVal18AFC ?? x.symbol ?? ''));
-    if (!/^\d{5,25}$/.test(insCode) || !symbol) continue;
-    // Old symbols kept for history are marked "حذف" / have no last date in some answers: skip those.
-    if (x.deleted === true) continue;
-    out.push({ insCode, symbol, name: faLetters(String(x.lVal30 ?? x.name ?? '')) });
+  const seen = new Set<string>();
+  for (const raw of arr) {
+    const x = raw as Record<string, unknown>;
+    const insCode = String(x?.insCode ?? x?.InsCode ?? '');
+    const symbol = faLetters(String(x?.lVal18AFC ?? x?.LVal18AFC ?? x?.symbol ?? ''));
+    if (!/^\d{5,25}$/.test(insCode) || !symbol || seen.has(insCode)) continue;
+    if (x.deleted === true || x.lastDate === 0) continue;
+    seen.add(insCode);
+    out.push({ insCode, symbol, name: faLetters(String(x?.lVal30 ?? x?.LVal30 ?? x?.name ?? '')) });
   }
-  return out.slice(0, 20);
+  return out.slice(0, 30);
 }
 
-export async function searchTse(q: string): Promise<TseHit[]> {
-  const term = faLetters(q).replace(/ی/g, 'ي').replace(/ک/g, 'ك');
-  if (term.length < 2) return [];
-  const j = await getJson<unknown>(`https://cdn.tsetmc.com/api/Instrument/GetInstrumentSearch/${encodeURIComponent(term)}`);
-  return tseHits(j);
+export type TseSearch = { hits: TseHit[]; why?: FetchFail };
+
+export async function searchTse(q: string): Promise<TseSearch> {
+  const term = arLetters(q);
+  if (term.length < 2) return { hits: [] };
+  const r = await fetchJson<unknown>(`https://cdn.tsetmc.com/api/Instrument/GetInstrumentSearch/${encodeURIComponent(term)}`);
+  if (!r.ok) return { hits: [], why: r.why };
+  const hits = tseHits(r.data);
+  // Exact symbol first, then symbols that start with what was typed.
+  const t = faLetters(q);
+  hits.sort((a, b) => Number(b.symbol === t) - Number(a.symbol === t) || Number(b.symbol.startsWith(t)) - Number(a.symbol.startsWith(t)));
+  return { hits };
 }
 
 /** tsetmc's closing price answer → rials per share / unit (final price, else last trade). */
 export function tsePrice(j: unknown): { rials: number; change24: number } | null {
-  const c = (j as { closingPriceInfo?: Record<string, number> } | null)?.closingPriceInfo;
+  const o = j as { closingPriceInfo?: Record<string, number> } & Record<string, number>;
+  const c = o?.closingPriceInfo ?? (o && typeof o.pClosing === 'number' ? o : undefined);
   if (!c) return null;
   const rials = Math.round(Number(c.pClosing) || Number(c.pDrCotVal) || 0);
-  if (!rials) return null;
+  if (!(rials > 0)) return null;
   const y = Number(c.priceYesterday) || 0;
   return { rials, change24: y ? ((rials - y) / y) * 100 : 0 };
+}
+
+/** How the last price update went (for the Assets screen). */
+export interface PriceReport {
+  at: number;
+  /** tgju (gold, coins, currencies): ok, back-up used, or why it failed. */
+  market?: 'ok' | 'approx' | FetchFail;
+  /** tsetmc (stocks, funds, bonds). */
+  exchange?: 'ok' | FetchFail;
+}
+const REPORT_KEY = 'as.assetPrices.v1';
+export function lastPriceReport(): PriceReport | null {
+  try {
+    return JSON.parse(localStorage.getItem(REPORT_KEY) || 'null');
+  } catch {
+    return null;
+  }
 }
 
 const STALE_MS = 5 * 60 * 1000;
@@ -250,28 +359,60 @@ export function refreshAssetPrices(force = false): Promise<number> {
     const assets = (await db.wallets.where('type').equals('asset').toArray()).filter((w) => !w.archived && w.asset);
     const now = Date.now();
     const old = new Map((await db.prices.toArray()).map((p) => [p.asset, p]));
-    const fresh = (k: string) => !force && (old.get(k)?.at ?? 0) > now - STALE_MS;
-    const want = assets.map((w) => w.asset!.src).filter((s) => {
-      const k = priceKey(s);
+    // A back-up price is replaced as soon as a real one can be had.
+    const fresh = (k: string) => !force && old.get(k)?.src !== 'approx' && (old.get(k)?.at ?? 0) > now - STALE_MS;
+    const want = assets.filter((w) => {
+      const k = priceKey(w.asset!.src);
       return k && !fresh(k);
     });
     if (!want.length) return 0;
+    const report: PriceReport = { at: now };
     const put: Price[] = [];
-    if (want.some((s) => s.kind === 'tgju' || s.kind === 'tgjuUsd')) {
-      const file = await getJson<TgjuFile>('https://call1.tgju.org/ajax.json');
-      if (file)
-        for (const s of want)
-          if (s.kind === 'tgju' || s.kind === 'tgjuUsd') {
-            const p = tgjuPrice(file, s);
-            if (p) put.push({ asset: priceKey(s)!, rials: p.rials, change24: p.change24, at: now, src: 'tgju' });
-          }
+    const market = want.filter((w) => w.asset!.src.kind === 'tgju' || w.asset!.src.kind === 'tgjuUsd');
+    if (market.length) {
+      const f = await fetchJson<TgjuFile>('https://call1.tgju.org/ajax.json');
+      const missing: Wallet[] = [];
+      for (const w of market) {
+        const s = w.asset!.src as Extract<AssetSource, { kind: 'tgju' | 'tgjuUsd' }>;
+        const p = f.ok ? tgjuPrice(f.data, s) : null;
+        if (p) put.push({ asset: priceKey(s)!, rials: p.rials, change24: p.change24, at: now, src: 'tgju' });
+        else missing.push(w);
+      }
+      report.market = f.ok ? 'ok' : f.why;
+      // Back-up for whatever tgju didn't give: world prices through Nobitex and CoinGecko.
+      if (missing.length) {
+        const [nb, cg] = await Promise.all([
+          fetchJson<unknown>('https://apiv2.nobitex.ir/market/stats?srcCurrency=usdt,paxg&dstCurrency=rls'),
+          fetchJson<unknown>('https://api.coingecko.com/api/v3/exchange_rates'),
+        ]);
+        const wp = worldPrices(nb.ok ? nb.data : null, cg.ok ? cg.data : null);
+        let used = false;
+        for (const w of missing) {
+          const r = wp ? approxPrice(presetById(w.asset!.preset)?.approx, wp) : 0;
+          if (!r) continue;
+          // Keep a real price from before rather than a back-up, if it is less than a day old.
+          const k = priceKey(w.asset!.src)!;
+          const prev = old.get(k);
+          if (prev?.rials && prev.src !== 'approx' && (prev.at ?? 0) > now - 864e5) continue;
+          put.push({ asset: k, rials: r, change24: 0, at: now, src: 'approx' });
+          used = true;
+        }
+        if (used && !f.ok) report.market = 'approx';
+      }
     }
-    const tse = [...new Set(want.filter((s): s is Extract<AssetSource, { kind: 'tse' }> => s.kind === 'tse').map((s) => s.insCode))];
+    const tse = [...new Set(want.map((w) => w.asset!.src).filter((s): s is Extract<AssetSource, { kind: 'tse' }> => s.kind === 'tse').map((s) => s.insCode))];
     for (const code of tse) {
-      const p = tsePrice(await getJson<unknown>(`https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceInfo/${code}`));
+      const r = await fetchJson<unknown>(`https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceInfo/${code}`);
+      const p = r.ok ? tsePrice(r.data) : null;
       if (p) put.push({ asset: `tse:${code}`, rials: p.rials, change24: p.change24, at: now, src: 'tse' });
+      report.exchange = p ? (report.exchange ?? 'ok') : r.ok ? 'bad' : r.why;
     }
     if (put.length) await db.prices.bulkPut(put);
+    try {
+      localStorage.setItem(REPORT_KEY, JSON.stringify(report));
+    } catch {
+      /* not important */
+    }
     // Assets owned before with no cost given: the first price found becomes their cost.
     const found = new Map(put.map((p) => [p.asset, p.rials ?? 0]));
     for (const w of assets) {
@@ -282,6 +423,32 @@ export function refreshAssetPrices(force = false): Promise<number> {
     return put.length;
   })().finally(() => (busy = null));
   return busy;
+}
+
+export interface Quote {
+  rials: number;
+  change24: number;
+  src: 'tgju' | 'tse' | 'approx';
+}
+
+/** Today's price of something not held yet (for the add form). null = none found. */
+export async function quote(s: AssetSource, presetId?: string): Promise<Quote | null> {
+  if (s.kind === 'tse') {
+    const r = await fetchJson<unknown>(`https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceInfo/${s.insCode}`);
+    const p = r.ok ? tsePrice(r.data) : null;
+    return p ? { ...p, src: 'tse' } : null;
+  }
+  if (s.kind !== 'tgju' && s.kind !== 'tgjuUsd') return null;
+  const f = await fetchJson<TgjuFile>('https://call1.tgju.org/ajax.json');
+  const p = f.ok ? tgjuPrice(f.data, s) : null;
+  if (p) return { ...p, src: 'tgju' };
+  const [nb, cg] = await Promise.all([
+    fetchJson<unknown>('https://apiv2.nobitex.ir/market/stats?srcCurrency=usdt,paxg&dstCurrency=rls'),
+    fetchJson<unknown>('https://api.coingecko.com/api/v3/exchange_rates'),
+  ]);
+  const wp = worldPrices(nb.ok ? nb.data : null, cg.ok ? cg.data : null);
+  const r = wp ? approxPrice(presetById(presetId ?? '')?.approx, wp) : 0;
+  return r ? { rials: r, change24: 0, src: 'approx' } : null;
 }
 
 /** Sets (or clears, with 0) the price the user typed. */

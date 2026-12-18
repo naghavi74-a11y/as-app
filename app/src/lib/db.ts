@@ -29,6 +29,10 @@ export interface AssetInfo {
   group: 'metal' | 'coin' | 'currency' | 'stock' | 'fund' | 'bond' | 'other';
   /** Preset id from data/assets.ts ('gold18', 'emami', 'usd'…), or 'custom'. */
   preset: string;
+  /** Funds (0.9.8): 'fixed' (درآمد ثابت), 'commodity' (کالایی), 'equity' (سهامی و مختلط). */
+  sub?: 'fixed' | 'commodity' | 'equity';
+  /** Exchange instruments: the official full name on tsetmc (the wallet name is the symbol). */
+  fullName?: string;
   /** Unit word key: 'gram' | 'mesghal' | 'piece' | 'unit' | 'share' | 'kg' | 'ounce'. */
   unit: string;
   /** Quantity owned when added (before A&S); trades add `entry.aq.q`. */
@@ -418,7 +422,8 @@ export interface Price {
   /** Change over the last 24 hours, in percent. */
   change24?: number;
   /** Where the price came from. */
-  src?: 'nobitex' | 'bitpin' | 'global' | 'service' | 'tgju' | 'tse';
+  /** 'approx' (0.9.8): worked out from the world price (Nobitex PAXG / USDT, CoinGecko rates) when tgju is unreachable. */
+  src?: 'nobitex' | 'bitpin' | 'global' | 'service' | 'tgju' | 'tse' | 'approx';
 }
 
 /**

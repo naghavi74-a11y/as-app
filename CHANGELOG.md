@@ -2,6 +2,30 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-18 · Ali · 0.9.8 — Assets: prices that load, working search, official names, fixed-income funds
+- **Why no price loaded (checked live from Ali's browser, 18 Dec):** the phone versions read prices through our Liara
+  server's `/x/`, and the server on Liara still runs the old version, which answers `403 host not allowed` for
+  `call1.tgju.org` and `cdn.tsetmc.com` (Nobitex and CoinGecko answer fine). The sites themselves refuse browsers
+  (CORS). **The Liara server must be redeployed once** (see STATUS); after that every price route works.
+- **Bullet-proof price loading (`lib/assets.ts`):**
+  - Every call tries our server's `/x/` first, then the site directly (works in the Android app, CapacitorHttp).
+  - **Back-up prices** when tgju can't be read: gold from Nobitex PAXG (one ounce of fine gold, in rials), silver via
+    CoinGecko's gold/silver ratio, currencies via CoinGecko rates × Nobitex USDT, coins as their gold content. Marked
+    "approximate" everywhere; a real price under a day old is kept instead. No back-up for platinum, copper, stocks.
+  - The Assets screen says what went wrong ("server must be updated", "site unreachable", "approximate prices")
+    instead of failing silently. Status kept in `localStorage` `as.assetPrices.v1`.
+- **Search (stocks, funds, bonds):** searches as you type (Arabic ي/ك handled, exact symbol first), and says why
+  nothing came back (old server / unreachable / nothing found) instead of "no symbol found".
+- **Official names (Ali):** no name box for coins, currencies, stocks, funds and bonds. Coins and currencies always
+  show their official name (in the app's language, `walletName()`); exchange items use their symbol with the official
+  full name from tsetmc under it (`asset.fullName`). Name box only for gold & metals (optional) and "other". Exchange
+  items must be picked from the search list. No rename for official-name items.
+- **Fixed-income funds (Ali's question):** Funds are now "Funds (fixed-income, commodity…)" with a kind to pick:
+  **fixed-income / commodity / equity & mixed** (`asset.sub`), each with examples, and each kind has its own section on
+  the Assets screen ("صندوق‌های درآمد ثابت" …).
+- The add form shows today's price of what is picked (live or approximate) and uses it for "at today's price".
+- Tests: `tests/assets.test.mts` (back-up prices, routes and failures with the network replaced, refresh).
+
 ## 2026-12-18 · Ali · 0.9.7 — Ali's corrections: login code 10 min, bank senders by keywords (no AI), Assets
 - **Login code:** an SMS login code now works for **10 minutes** (was 3; `CODE_LIFE` in `server/src/api.ts`). The app
   shows **no timer**: "Send the code again" simply appears once the server allows a new code (60 s, unchanged).
