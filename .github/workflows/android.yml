@@ -47,14 +47,15 @@ jobs:
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
         env:
           AS_VERSION_CODE: ${{ github.run_number }}
-      - run: mv android/app/build/outputs/apk/debug/app-debug.apk "android/app/build/outputs/apk/debug/A-and-S-${{ github.run_number }}.apk"
+      # Kept outside the build folder: the second build below empties it.
+      - run: mkdir -p apk-out && mv android/app/build/outputs/apk/debug/app-debug.apk "apk-out/A-and-S-${{ github.run_number }}.apk"
       # Play Protect test (Shahab, 18 Dec): the same app under another app id, name and test key. It installs next to
       # the normal one. If only this one passes, Google judges our old key / app id, not the code.
       - name: Side-by-side "check" APK (other app id and key)
         run: |
           sed -i 's|<string name="app_name">A&amp;S</string>|<string name="app_name">A\&amp;S check</string>|' android/app/src/main/res/values/strings.xml
           cd android && ./gradlew assembleDebug --no-daemon
-          mv app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/A-and-S-${{ github.run_number }}-check.apk"
+          mv app/build/outputs/apk/debug/app-debug.apk "../apk-out/A-and-S-${{ github.run_number }}-check.apk"
         env:
           AS_VERSION_CODE: ${{ github.run_number }}
           AS_APP_ID: ir.asapp.money.check
@@ -62,5 +63,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: A-and-S-android
-          path: app/android/app/build/outputs/apk/debug/*.apk
+          path: app/apk-out/*.apk
+          if-no-files-found: error
           retention-days: 30
