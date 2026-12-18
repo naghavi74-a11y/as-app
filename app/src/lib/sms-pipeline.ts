@@ -16,12 +16,19 @@
  *
  * The AI being offline never loses an SMS: it stays 'wait' and is tried again on the next run; after 3 failed tries
  * it goes to review.
+ *
+ * 0.9.6 (Shahab, 18 Dec), before all of this: the SENDER (sms-senders.ts). A sender already known as "not a bank" →
+ * the SMS is set aside unread. A sender seen for the first time is checked once (name, personal number, or the AI on
+ * this SMS). Unknown sender while the AI can't be asked → the SMS waits (not shown for review). Pasted SMS (no sender)
+ * skip this step. From a bank sender, the rules record an SMS by themselves only when it clearly says money moved;
+ * anything else (e.g. a code that also names an amount) is decided by the AI.
  */
 import { db, type SmsRecord } from './db';
 import { type ParsedSms, parseSms, smsKey } from './sms';
 import { aiToParsed, maskForAi, validateAi, type AiSmsResult } from './sms-ai';
 import { bankLike, stamp } from './sms-classify';
-import { bankSender, prefilter } from './sms-filter';
+import { bankSender, doneTx, prefilter } from './sms-filter';
+import { getSender, personalNumber, saveSender, senderByAi, senderByRules, senderKey } from './sms-senders';
 import { recordSms } from './sms-record';
 import { ApiError, call, loggedIn, serverHealth } from './server';
 
@@ -61,6 +68,8 @@ export type AiReader = (text: string, from: string) => Promise<unknown | null>;
  * Unclear SMS go to the "To review" list there instead. The web version keeps the AI step.
  */
 export const SMS_AI = import.meta.env?.VITE_SMS_AI !== 'off';
+/** Why an SMS waits for its sender to be checked (by the AI or by the user on the SMS screen). */
+export const WAIT_SENDER = 'sender not checked yet';
 
 /** Default: our server's /api/ai/sms (needs login and an AI set up on the server). Throws when offline. */
 export const serverAi: AiReader = async (text, from) => {
@@ -76,6 +85,16 @@ export const setAiReader = (f: AiReader) => (ai = f);
 
 const usable = (p: ParsedSms | null, from: string) => !!p && (bankLike(p) || bankSender(from));
 
+/** Asks the AI about one SMS. 'later' = not reachable now (try again); null = no AI here. */
+async function askAi(r: SmsRecord): Promise<unknown | null | 'later'> {
+  try {
+    return await ai(r.body, r.from);
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 0 || e.status >= 500 || e.status === 429)) return 'later';
+    return null;
+  }
+}
+
 /** Stages 2–5 for one saved SMS. */
 export async function processOne(r: SmsRecord): Promise<SmsRecord> {
   const done = async (patch: Partial<SmsRecord>) => {
@@ -83,6 +102,30 @@ export async function processOne(r: SmsRecord): Promise<SmsRecord> {
     await db.smsInbox.put(next);
     return next;
   };
+  const key = senderKey(r.from);
+  // Stage 0: the sender. Answers the AI gave while checking it are reused for this SMS.
+  let answer: unknown | null | undefined;
+  let bank: string | undefined;
+  if (key) {
+    let sender = await getSender(key);
+    if (!sender) {
+      const byRules = senderByRules(key);
+      if (byRules) sender = await saveSender(key, byRules, 'rules', personalNumber(key) ? undefined : r.body);
+    }
+    if (!sender) {
+      // A code / login message / advert says nothing sure about the sender: wait for one that does.
+      if (prefilter(r.body).category !== 'candidate') return done({ status: 'ignored', category: prefilter(r.body).category, by: 'rules', why: prefilter(r.body).reason });
+      const a = await askAi(r);
+      if (a === 'later' || a === null) return done({ status: 'wait', why: WAIT_SENDER });
+      const c = validateAi(a, r.body);
+      if (!c.ok) return done({ status: 'wait', why: WAIT_SENDER });
+      sender = await saveSender(key, senderByAi(c.value), 'ai', r.body);
+      answer = a;
+    }
+    if (sender.status === 'other') return done({ status: 'ignored', category: 'other', by: sender.by === 'user' ? 'user' : 'rules', why: 'not a bank sender' });
+    bank = sender.bank;
+  }
+
   const f = prefilter(r.body);
   if (f.category !== 'candidate') return done({ status: 'ignored', category: f.category, by: 'rules', why: f.reason });
 
@@ -90,20 +133,21 @@ export async function processOne(r: SmsRecord): Promise<SmsRecord> {
     const at = stamp(r.at);
     if (!p.date) p.date = at.date;
     if (!p.time) p.time = at.time;
+    if (!p.bank && bank) p.bank = bank;
     return p;
   };
   const rules = parseSms(r.body);
-  // Stage 3a: a clear transaction by the rules.
-  if (rules && usable(rules, r.from)) return record(fill(rules), 'rules', done);
+  // Stage 3a: a clear transaction by the rules. From a known bank sender the SMS must also say the money moved.
+  if (rules && usable(rules, r.from) && (!key || doneTx(r.body))) return record(fill(rules), 'rules', done);
 
   // Stage 3b: the AI.
-  let answer: unknown | null = null;
-  try {
-    answer = await ai(r.body, r.from);
-  } catch (e) {
-    const tries = (r.tries ?? 0) + 1;
-    if (tries < 3 && e instanceof ApiError && (e.status === 0 || e.status >= 500 || e.status === 429)) return done({ status: 'wait', tries, why: 'AI not reachable' });
-    answer = null;
+  if (answer === undefined) {
+    const a = await askAi(r);
+    if (a === 'later') {
+      const tries = (r.tries ?? 0) + 1;
+      if (tries < 3) return done({ status: 'wait', tries, why: 'AI not reachable' });
+      answer = null;
+    } else answer = a;
   }
   if (answer === null) {
     // No AI: what the rules read goes to the user; no amount at all → not a transaction.
@@ -119,6 +163,24 @@ export async function processOne(r: SmsRecord): Promise<SmsRecord> {
   if (!p) return done({ status: 'review', by: 'ai', category: v.sms_category, why: v.reason || 'unsure' });
   if (c.review) return done({ status: 'review', by: 'ai', category: v.sms_category, parsed: fill(p), why: c.why ?? v.reason });
   return record(fill(p), 'ai', done);
+}
+
+/**
+ * The user says what a sender is (SMS screen). Its SMS are read again: a bank's set-aside / waiting ones from the
+ * start; a non-bank's waiting / review ones are set aside.
+ */
+export async function setSender(key: string, status: 'bank' | 'other', bank?: string) {
+  await saveSender(key, { status, bank, why: 'user' }, 'user');
+  const mine = (await db.smsInbox.toArray()).filter((r) => senderKey(r.from) === key);
+  for (const r of mine) {
+    if (r.by === 'user' && (r.status === 'recorded' || r.status === 'rejected')) continue;
+    if (status === 'other' && (r.status === 'new' || r.status === 'wait' || r.status === 'review'))
+      await db.smsInbox.put({ ...r, status: 'ignored', category: 'other', by: 'user', why: 'not a bank sender', updatedAt: Date.now() });
+    if (status === 'bank' && (r.status === 'wait' || (r.status === 'ignored' && r.why === 'not a bank sender')))
+      await db.smsInbox.put({ ...r, status: 'new', why: undefined, tries: 0, updatedAt: Date.now() });
+  }
+  await processPending();
+  window.dispatchEvent(new Event('as-sms-changed'));
 }
 
 /** Stage 5: records a clear transaction. */

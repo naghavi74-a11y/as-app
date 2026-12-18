@@ -68,7 +68,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   (`loan_in`), instalments / fees / down payments = expenses; no person debt for plans. `e:opening` = opening-balance account.
 - 0.9.1 SMS steps: `lib/sms-pipeline.ts` (save first in `smsInbox` → `sms-filter.ts` codes/ads/logins → rules → AI via
   server `/api/ai/sms` (`sms-ai.ts` mask, prompt, `validateAi`) → record or review list). Test: `npx tsx tests/sms-pipeline.test.mts`.
-  `SmsReceiver.java` keeps nothing and has no code/password word lists; the Android APK never sends SMS text to the server (`VITE_SMS_AI=off`): Google Play Protect flagged 0.9.4 for that (Shahab, 18 Dec). AI provider set on the server only (`server/src/ai.ts`).
+  Senders first (0.9.6, `lib/sms-senders.ts`, table `smsSenders`): each sender checked once (personal number → not a bank, never sent to the AI; bank name → bank; else the AI on one SMS); non-bank senders' SMS are not read; the user's verdict wins. `SmsReceiver.java` keeps nothing and has no code/password word lists; no installer check or "restricted settings" guide in the APK (Play Protect, Shahab 18 Dec). Android builds also make an `-check` APK (other app id + key) for Play Protect tests. Test: `npx tsx tests/sms-senders.test.mts`. AI provider set on the server only (`server/src/ai.ts`).
 - `app/src/lib/sms-classify.ts` — every incoming SMS is classified here first (banking or not, bank, account,
   transaction); an AI classifier plugs in with `useClassifier()`. Manual entry: only the paste box on the SMS screen (Shahab, 15 Dec: kept for now, later only in the iPhone
   version); no other manual path.

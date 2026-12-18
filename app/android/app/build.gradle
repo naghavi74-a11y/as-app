@@ -4,12 +4,13 @@ android {
     namespace = "ir.asapp.money"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "ir.asapp.money"
+        // AS_APP_ID: a second, side-by-side test app (android.yml "check" APK, Play Protect test, 18 Dec).
+        applicationId System.getenv("AS_APP_ID") ?: "ir.asapp.money"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI sets AS_VERSION_CODE to the build number, so each test build can update the one before.
         versionCode = Integer.parseInt(System.getenv("AS_VERSION_CODE") ?: "1")
-        versionName = "0.9.5"
+        versionName = "0.9.6"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -26,10 +27,18 @@ android {
             keyAlias 'astest'
             keyPassword 'android'
         }
+        // A second test key for the side-by-side "check" APK (AS_SIGN=check), to tell whether Play Protect judges
+        // the app or our old test key / app id (Shahab, 18 Dec).
+        check {
+            storeFile file('check-signing.keystore')
+            storePassword 'android'
+            keyAlias 'ascheck'
+            keyPassword 'android'
+        }
     }
     buildTypes {
         debug {
-            signingConfig signingConfigs.test
+            signingConfig System.getenv("AS_SIGN") == "check" ? signingConfigs.check : signingConfigs.test
         }
         release {
             minifyEnabled false

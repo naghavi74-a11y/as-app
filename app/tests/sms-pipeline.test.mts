@@ -99,12 +99,18 @@ const wep = entries.find((e) => e.id === byBody(txs[7][1]).entryId)!;
 ok(wep.kind === 'income' && wep.meta.form === 'simple' && wep.meta.amount === 5_000_000, 'toman converted to rials (500,000 T = 5,000,000 R)', wep.meta);
 ok((await processPending()).recorded === 0 && (await db.entries.count()) === 8, 'running again records nothing twice');
 
-// Unclear SMS without AI → review, with what the rules read.
+// Unclear SMS from an unknown sender without AI → waits for the sender check (not on the review list, 0.9.6).
 const unclear = 'مبلغ 300,000 ریال کسر شد';
 await ingest([{ from: 'Unknown', body: unclear, at: now }]);
 await processPending();
 let u = (await db.smsInbox.toArray()).find((x) => x.body === unclear)!;
-ok(u.status === 'review' && u.parsed?.amount === 300000, 'unclear SMS, no AI → review list (not recorded)', u);
+ok(u.status === 'wait' && u.why === 'sender not checked yet', 'unknown sender, no AI → waits for its sender to be checked', u);
+// The same SMS pasted (no sender) → review, with what the rules read.
+const pasted = 'مبلغ 410,000 ریال کسر شد';
+await ingest([{ from: '', body: pasted, at: now }]);
+await processPending();
+u = (await db.smsInbox.toArray()).find((x) => x.body === pasted)!;
+ok(u.status === 'review' && u.parsed?.amount === 410000, 'pasted unclear SMS, no AI → review list (not recorded)', u);
 
 // With AI: offline → wait (kept), then answers.
 const unclear2 = 'برداشت 75,000 ریال - کارمزد خدمات';
@@ -115,7 +121,7 @@ setAiReader(async () => {
 await ingest([{ from: '', body: unclear2, at: now }]);
 await processPending();
 u = (await db.smsInbox.toArray()).find((x) => x.body === unclear2)!;
-ok(u.status === 'wait' && aiCalls === 1, 'AI offline → SMS kept and waits (not lost)', u);
+ok(u.status === 'wait' && aiCalls === 2, 'AI offline → SMS kept and waits (not lost; the unknown sender asked too)', u);
 setAiReader(async () => ({ ...good, amount: 75000, account_identifier: null, transaction_date: null, transaction_time: null, balance_after_transaction: null }));
 await processPending();
 u = (await db.smsInbox.toArray()).find((x) => x.body === unclear2)!;

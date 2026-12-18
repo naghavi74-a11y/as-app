@@ -10,8 +10,10 @@ import { formatNumber, fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { splitSms, type ParsedSms } from '../lib/sms';
 import { smsTodo } from '../lib/sms-record';
-import { autoStatus, importRecent, isAndroidApp, openAppSettings, onSmsChanged, turnOn } from '../lib/sms-native';
-import { confirmReview, ingest, processOne, setReview, smsId } from '../lib/sms-pipeline';
+import { autoStatus, importRecent, isAndroidApp, onSmsChanged, turnOn } from '../lib/sms-native';
+import { confirmReview, ingest, processOne, setReview, setSender, smsId, WAIT_SENDER } from '../lib/sms-pipeline';
+import { personalNumber, senderKey } from '../lib/sms-senders';
+import { BANKS, defaultBankName } from '../data/banks';
 import type { SmsRecord } from '../lib/db';
 import { useCategories, usePeople, useWallets } from '../lib/store';
 
@@ -25,7 +27,7 @@ export const useSmsList = (status: SmsRecord['status'] | SmsRecord['status'][]) 
 /** Home card: how many SMS transactions wait for details. */
 /** Android app: whether automatic reading is on, and the SMS that wait for an account (live). */
 export function useAutoSms() {
-  const [state, setState] = useState({ on: false, permission: false, restricted: false });
+  const [state, setState] = useState({ on: false, permission: false });
   useEffect(() => {
     if (!isAndroidApp()) return;
     const load = () => autoStatus().then(setState);
@@ -185,18 +187,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
             <>
               <p className="muted small">{t('sms.autoText')}</p>
               <button type="button" className="btn-primary is-block" onClick={enableAuto}>{t('sms.autoTurnOn')}</button>
-              {(auto.restricted || denied) && (
-                <div className="sms-restricted">
-                  <p className="small"><b>{t('sms.restrictedTitle')}</b></p>
-                  <ol className="small">
-                    <li>{t('sms.restricted1')}</li>
-                    <li>{t('sms.restricted2')}</li>
-                    <li>{t('sms.restricted3')}</li>
-                    <li>{t('sms.restricted4')}</li>
-                  </ol>
-                  <button type="button" className="btn-ghost is-block" onClick={openAppSettings}>{t('sms.openSettings')}</button>
-                </div>
-              )}
+              {denied && <p className="small sms-restricted">{t('sms.permOff')}</p>}
             </>
           )}
         </section>
@@ -209,7 +200,9 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
           {review.map((r) => <ReviewItem key={r.id} r={r} banks={banks} />)}
         </section>
       )}
-      {waitAi.length > 0 && <p className="muted small">{t('sms.wait')}: {formatNumber(waitAi.length, lang)}</p>}
+      {waitAi.filter((r) => r.why !== WAIT_SENDER).length > 0 && <p className="muted small">{t('sms.wait')}: {formatNumber(waitAi.filter((r) => r.why !== WAIT_SENDER).length, lang)}</p>}
+
+      {android && <SendersCard waiting={waitAi.filter((r) => r.why === WAIT_SENDER)} />}
 
       {/* Paste box: kept for now (Shahab, 15 Dec); later only in the iPhone version. Android reads SMS by itself. */}
       <section className="card">
@@ -323,5 +316,93 @@ function ReviewItem({ r, banks }: { r: SmsRecord; banks: import('../lib/db').Wal
       <WalletChips wallets={banks} value="" onChange={(id) => !busy && save(id)} label={t('sms.pickWallet')} />
       <button type="button" className="link-btn" onClick={() => setReview(r.id, false)}><Ban size={14} /> {t('sms.reject')}</button>
     </div>
+  );
+}
+
+/** Senders: which are banks (and which bank), which aren't, and which wait to be checked. The user can change any. */
+function SendersCard({ waiting }: { waiting: SmsRecord[] }) {
+  const { t, lang } = useSettings();
+  const senders = useLiveQuery(() => db.smsSenders.toArray(), []) ?? [];
+  const banks = senders.filter((s) => s.status === 'bank').sort((a, b) => a.id.localeCompare(b.id));
+  const others = senders.filter((s) => s.status === 'other').sort((a, b) => b.updatedAt - a.updatedAt);
+  // Unchecked senders, one row each, with one of their SMS.
+  const unchecked = [...new Map(waiting.map((r) => [senderKey(r.from), r])).entries()];
+  const bankName = (code?: string) => {
+    const b = code ? BANKS.find((x) => x.code === code) : undefined;
+    return b ? defaultBankName(b, lang) : '';
+  };
+  const byText = (s: { by: string; id: string }) => (s.by === 'rules' && personalNumber(s.id) ? t('sms.personal') : t(`sms.by.${s.by}` as never));
+  if (!senders.length && !unchecked.length) return null;
+  return (
+    <details className="card sms-senders" open={unchecked.length > 0}>
+      <summary>{t('sms.sendersTitle')} ({formatNumber(senders.length + unchecked.length, lang)})</summary>
+      <p className="muted small">{t('sms.sendersHint')}</p>
+      {unchecked.length > 0 && (
+        <>
+          <h3 className="small">{t('sms.sendersWait')}</h3>
+          <p className="muted small">{t('sms.sendersWaitHint')}</p>
+          <ul className="list">
+            {unchecked.map(([key, r]) => (
+              <SenderRow key={key} id={key} sample={r.body}>
+                <BankPick onPick={(code) => setSender(key, 'bank', code)} />
+                <button type="button" className="link-btn" onClick={() => setSender(key, 'other')}>{t('sms.notBank')}</button>
+              </SenderRow>
+            ))}
+          </ul>
+        </>
+      )}
+      {banks.length > 0 && (
+        <>
+          <h3 className="small">{t('sms.sendersBank')}</h3>
+          <ul className="list">
+            {banks.map((s) => (
+              <SenderRow key={s.id} id={s.id} sample={s.sample} note={[bankName(s.bank), byText(s)].filter(Boolean).join(' · ')}>
+                <BankPick value={s.bank} onPick={(code) => setSender(s.id, 'bank', code)} />
+                <button type="button" className="link-btn" onClick={() => setSender(s.id, 'other')}>{t('sms.notBank')}</button>
+              </SenderRow>
+            ))}
+          </ul>
+        </>
+      )}
+      {others.length > 0 && (
+        <>
+          <h3 className="small">{t('sms.sendersOther')}</h3>
+          <ul className="list">
+            {others.slice(0, 60).map((s) => (
+              <SenderRow key={s.id} id={s.id} sample={personalNumber(s.id) ? undefined : s.sample} note={byText(s)}>
+                <BankPick onPick={(code) => setSender(s.id, 'bank', code)} label={t('sms.isBank')} />
+              </SenderRow>
+            ))}
+          </ul>
+        </>
+      )}
+    </details>
+  );
+}
+
+function SenderRow({ id, sample, note, children }: { id: string; sample?: string; note?: string; children: ReactNode }) {
+  return (
+    <li className="sms-result sms-sender">
+      <div className="sms-line">
+        <b dir="ltr" className="num">{id}</b>
+        {note && <small className="muted">{note}</small>}
+      </div>
+      {sample && <small className="sms-snippet">{sample.slice(0, 90)}</small>}
+      <div className="foot-row">{children}</div>
+    </li>
+  );
+}
+
+/** "Which bank?" list; choosing one (or "don't know") marks the sender as a bank. */
+function BankPick({ value, onPick, label }: { value?: string; onPick: (code?: string) => void; label?: string }) {
+  const { t, lang } = useSettings();
+  return (
+    <select className="input sms-bank-pick" aria-label={label ?? t('sms.whichBank')} value={value ?? ''} onChange={(e) => onPick(e.target.value === '-' ? undefined : e.target.value || undefined)}>
+      <option value="" disabled={!!value}>{label ?? t('sms.isBank')} — {t('sms.whichBank')}</option>
+      <option value="-">{t('sms.bankUnknown')}</option>
+      {BANKS.map((b) => (
+        <option key={b.code} value={b.code}>{defaultBankName(b, lang)}</option>
+      ))}
+    </select>
   );
 }

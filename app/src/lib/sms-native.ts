@@ -2,9 +2,9 @@
  * Part 4 "Bank SMS" in the Android app (0.7.0): bank SMS are read from the phone's inbox and recorded by themselves.
  * The native side is android/app/src/main/java/ir/asapp/money/SmsReaderPlugin.java (+ SmsReceiver.java).
  *
- * - 0.9.1: the receiver keeps every SMS that may be a transaction (codes and adverts are dropped there) and, with
- *   the app closed, says so in a notification that opens the SMS screen. The app takes those, plus new ones from
- *   the inbox, saves them and reads them in steps (sms-pipeline.ts). (The phone's SMS stay where they are.)
+ * - The receiver keeps nothing (0.9.5); with the app closed it raises a notification for an SMS that clearly reports
+ *   a transaction. The app reads new SMS from the inbox, saves them and reads them in steps (sms-pipeline.ts):
+ *   senders first (sms-senders.ts, 0.9.6), then codes / rules / AI. (The phone's SMS stay where they are.)
  * - Only SMS received after automatic reading was turned on are read, unless the user asks for the last 30 days.
  * - Each SMS is first classified (sms-classify.ts: bank or not, which bank, which account, the transaction; ready
  *   for an AI classifier later), then recorded (sms-record.ts): at once, details later; duplicates are skipped.
@@ -19,8 +19,7 @@ interface NativeSms {
   date: number;
 }
 interface SmsReaderPlugin {
-  status(): Promise<{ sms: boolean; sideloaded?: boolean; sdk?: number }>;
-  openAppSettings(): Promise<void>;
+  status(): Promise<{ sms: boolean }>;
   requestAccess(): Promise<{ sms: boolean }>;
   readInbox(o: { since: number; limit?: number }): Promise<{ messages: NativeSms[] }>;
   takePending(): Promise<{ messages: NativeSms[] }>;
@@ -90,19 +89,12 @@ async function doCheck(sinceArg?: number): Promise<number> {
   return r.recorded;
 }
 
-/**
- * Whether automatic reading is on (permission given and turned on in the app). `restricted`: Android 13+ and the app
- * was installed from an APK file, so Android blocks the SMS permission until "Allow restricted settings" is turned
- * on in App info (apps from Cafe Bazaar / Myket / Google Play aren't blocked this way).
- */
-export async function autoStatus(): Promise<{ on: boolean; permission: boolean; restricted: boolean }> {
-  if (!isAndroidApp()) return { on: false, permission: false, restricted: false };
-  const st = await SmsReader.status().catch(() => ({ sms: false, sideloaded: false, sdk: 0 }));
-  return { on: st.sms && !!localStorage.getItem(SEEN_KEY), permission: st.sms, restricted: !st.sms && !!st.sideloaded && (st.sdk ?? 0) >= 33 };
+/** Whether automatic reading is on (permission given and turned on in the app). */
+export async function autoStatus(): Promise<{ on: boolean; permission: boolean }> {
+  if (!isAndroidApp()) return { on: false, permission: false };
+  const st = await SmsReader.status().catch(() => ({ sms: false }));
+  return { on: st.sms && !!localStorage.getItem(SEEN_KEY), permission: st.sms };
 }
-
-/** Opens the app's "App info" page in Android settings. */
-export const openAppSettings = () => SmsReader.openAppSettings().catch(() => undefined);
 
 /** Asks Android for SMS access and turns automatic reading on from now. */
 export async function turnOn(): Promise<boolean> {

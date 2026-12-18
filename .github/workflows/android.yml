@@ -40,8 +40,6 @@ jobs:
       - run: npx vite build --base=./
         env:
           VITE_NO_PROXY: '1'
-          # SMS text never leaves the phone in the Android app (no AI step): Play Protect, 18 Dec (sms-pipeline.ts).
-          VITE_SMS_AI: 'off'
           # Part 6: our server on Liara (login and sync). Repo → Settings → Secrets and variables → Actions → Variables.
           VITE_SERVER_URL: ${{ vars.SERVER_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
@@ -50,6 +48,17 @@ jobs:
         env:
           AS_VERSION_CODE: ${{ github.run_number }}
       - run: mv android/app/build/outputs/apk/debug/app-debug.apk "android/app/build/outputs/apk/debug/A-and-S-${{ github.run_number }}.apk"
+      # Play Protect test (Shahab, 18 Dec): the same app under another app id, name and test key. It installs next to
+      # the normal one. If only this one passes, Google judges our old key / app id, not the code.
+      - name: Side-by-side "check" APK (other app id and key)
+        run: |
+          sed -i 's|<string name="app_name">A&amp;S</string>|<string name="app_name">A\&amp;S check</string>|' android/app/src/main/res/values/strings.xml
+          cd android && ./gradlew assembleDebug --no-daemon
+          mv app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/A-and-S-${{ github.run_number }}-check.apk"
+        env:
+          AS_VERSION_CODE: ${{ github.run_number }}
+          AS_APP_ID: ir.asapp.money.check
+          AS_SIGN: check
       - uses: actions/upload-artifact@v4
         with:
           name: A-and-S-android

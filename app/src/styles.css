@@ -861,3 +861,8 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .sms-review .foot-row .input { flex: 1; min-width: 0; }
 .sms-aside summary { cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .sms-aside .list li { display: grid; gap: 4px; padding: 8px 0; }
+/* 0.9.6: SMS senders list */
+.sms-senders summary { font-weight: 700; cursor: pointer; }
+.sms-senders h3 { margin: 14px 0 4px; }
+.sms-sender .sms-line { gap: 8px; }
+.sms-bank-pick { flex: 1; min-width: 0; padding-block: 6px; font-size: 14px; }

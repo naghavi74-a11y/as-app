@@ -12,8 +12,9 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
-- [Shahab, 2026-12-18] 0.9.5 Android APK passes Google Play Protect: install the newest APK; Play Protect should not
-  call it harmful. Bank SMS still recorded on the phone; unclear ones go to "To review" (no AI in the APK).
+- [Shahab, 2026-12-18] 0.9.6 Play Protect + bank senders: install both APKs of the newest Android build (normal and
+  "-check"), say which one Play Protect accepts. On the SMS screen, "SMS senders": banks found by the AI, non-banks
+  skipped; fix any that are wrong.
 - [Shahab, 2026-12-18] 0.9.4 SMS login: install the new APK (or open the phone test link), "Log in with mobile",
   enter your number, the code arrives by SMS, enter it. Also: tap the coin on Home to see its line as a pop-up.
 - [Shahab, 2026-12-17] 0.9.2 default bank fee by transfer type (Card-to-Card, Paya, Satna, Pol): tick Bank fee on

@@ -2,7 +2,6 @@ package ir.asapp.money;
 
 import android.Manifest;
 import android.content.Intent;
-import android.provider.Settings;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -112,36 +111,7 @@ public class SmsReaderPlugin extends Plugin {
     public void status(PluginCall call) {
         JSObject r = new JSObject();
         r.put("sms", smsGranted());
-        // Android 13+ blocks "restricted" permissions (SMS among them) for apps installed from an APK file rather
-        // than an app store: the request then fails without asking. The user must allow it in App info first.
-        r.put("sideloaded", sideloaded());
-        r.put("sdk", Build.VERSION.SDK_INT);
         call.resolve(r);
-    }
-
-    /** True when the app wasn't installed by an app store (e.g. from a downloaded APK file). */
-    private boolean sideloaded() {
-        try {
-            String pkg = getContext().getPackageName();
-            String installer;
-            if (Build.VERSION.SDK_INT >= 30) {
-                installer = getContext().getPackageManager().getInstallSourceInfo(pkg).getInstallingPackageName();
-            } else {
-                installer = getContext().getPackageManager().getInstallerPackageName(pkg);
-            }
-            return installer == null || installer.equals("com.google.android.packageinstaller") || installer.equals("com.android.packageinstaller");
-        } catch (Exception e) {
-            return true;
-        }
-    }
-
-    /** Opens this app's "App info" page (where "Allow restricted settings" and the SMS permission are). */
-    @PluginMethod
-    public void openAppSettings(PluginCall call) {
-        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        getContext().startActivity(i);
-        call.resolve();
     }
 
     @PluginMethod

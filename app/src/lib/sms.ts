@@ -116,7 +116,7 @@ const BANK_WORDS: [RegExp, string][] = [
   [/اعتباری\s*ملل|melalbank/i, 'melal'],
 ];
 
-function findBank(s: string): string | undefined {
+export function findBank(s: string): string | undefined {
   for (const [re, code] of BANK_WORDS) if (re.test(s)) return BANKS.some((b) => b.code === code) ? code : undefined;
   return undefined;
 }
