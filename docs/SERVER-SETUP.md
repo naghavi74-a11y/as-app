@@ -32,7 +32,8 @@ both), sign up (national ID needed), top up a small amount:
   3. Panel → Fast send / verify templates (ارسال سریع → قالب‌ها) → new template. Text, with the parameter written
      exactly like this: `کد ورود A&S: #CODE#` → send for approval, wait, then note the template's number (شناسه).
   4. On the server: `SMS_PROVIDER` = `smsir`, `SMS_API_KEY` = the key, `SMS_TEMPLATE` = the template number.
-     Until a template is approved: `SMS_LINE` = the account's sending line (Shahab's: the 9850003… line) instead of
+     Until a template is approved: `SMS_LINE` = the account's sending line as the API lists it, without 98 (Shahab's:
+     `500031613164490`; with 98 it is accepted too since 0.9.4) instead of
      `SMS_TEMPLATE`; the code then goes as a plain message (may not reach numbers that block adverts).
   (Menu names can differ a little in the panel; look for API key and verify template.)
 

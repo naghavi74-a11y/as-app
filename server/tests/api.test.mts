@@ -5,7 +5,7 @@
 import { createServer } from 'node:http';
 import { makeApi, normPhone } from '../src/api.ts';
 import { Store } from '../src/store.ts';
-import type { SmsSender } from '../src/sms.ts';
+import { smsirLine, smsirLineNumber, type SmsSender } from '../src/sms.ts';
 
 let fail = 0;
 const ok = (cond: boolean, msg: string, got?: unknown) => {
@@ -145,6 +145,24 @@ r = await call('POST', '/api/ai/sms', { text: 'خرید 1,500,000 ریال' }, t
 ok(r.status === 429, 'daily AI limit per account');
 r = await call('GET', '/api/health');
 ok(r.j.ai === true, 'health says the AI is set up');
+
+// SMS.ir line (18 Dec: 98500031613164490 was rounded by Number() and refused as "invalid line")
+ok(smsirLineNumber('98500031613164490') === '500031613164490', 'SMS.ir line: leading 98 dropped');
+ok(smsirLineNumber('3000 1234') === '30001234', 'SMS.ir line: short line kept');
+{
+  const bodies: string[] = [];
+  const fake = (async (url: string, init?: { body?: string }) => {
+    if (url.endsWith('/v1/line')) return new Response(JSON.stringify({ status: 1, data: [500031613164490] }));
+    bodies.push(String(init?.body));
+    const line = /"lineNumber":(\d+)/.exec(String(init?.body))?.[1];
+    return new Response(JSON.stringify(line === '500031613164490' ? { status: 1 } : { status: 101, message: 'bad line' }));
+  }) as unknown as typeof fetch;
+  let res = await smsirLine('k', '98500031613164490', fake).send('989121234567', '12345');
+  ok(res.ok && bodies[0].includes('"lineNumber":500031613164490') && bodies[0].includes('"09121234567"'), 'SMS.ir line: exact digits sent', bodies);
+  bodies.length = 0;
+  res = await smsirLine('k', '999', fake).send('989121234567', '12345');
+  ok(res.ok && bodies.length === 2, "SMS.ir line: a refused line falls back to the account's own line", bodies);
+}
 
 server.close();
 console.log(fail ? `\n${fail} FAILED` : '\nall passed');

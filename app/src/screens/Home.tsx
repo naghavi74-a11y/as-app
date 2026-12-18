@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react';
 import { CardTail, WalletMark } from '../components/Bank';
-import { Mascot } from '../components/Mascot';
+import { CoinTip } from '../components/Mascot';
 import { TxRow, type Lookups } from '../components/TxRow';
 import type { Entry } from '../lib/db';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
@@ -78,10 +78,8 @@ export function Home({
         <div>
           <h1 className="hello home-date">{todayJalali(lang)}</h1>
         </div>
-        <Mascot size={56} mood={entries.length ? 'wink' : 'hopeful'} />
+        <CoinTip mood={entries.length ? 'wink' : 'hopeful'} text={t('home.mascotLine')} />
       </header>
-
-      {!entries.length && <p className="bubble">{t('home.mascotLine')}</p>}
 
       <section className="card balance-card" aria-label={t('home.totalBalance')}>
         <div className="balance-top">
