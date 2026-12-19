@@ -579,7 +579,7 @@ function TradeSheet({ mode, a, onClose }: { mode: 'buy' | 'sell' | null; a: Asse
     const note = `${t(mode === 'buy' ? 'as.bought' : 'as.sold')} ${walletName(a.w, lang)}`;
     if (mode === 'buy') await buyAsset(a.w, { qty: q, amount: rials, walletId, date, time, note });
     else await sellAsset(a.w, { qty: roundQty(Math.min(q, a.qty)), amount: rials, walletId, date, time, note }, a.qty, a.cost);
-    toast(t('tx.saved'));
+    toast({ text: t('tx.saved'), tone: 'ok' });
     onClose();
   };
 

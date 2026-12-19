@@ -2,6 +2,28 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-19 · Shahab · 0.10.0 — New look "Lapis & Saffron" (Part 7, first pass) — NOT on main until Shahab approves
+- **Colours (60-30-10):** 60% calm light surfaces, 30% lapis blue (the total card on Home, the menu, titles, links,
+  picked items), 10% saffron yellow (the add button, main buttons, the marker under the active tab). Money colours
+  unchanged: every expense red, income green, transfers violet (`--transfer`; no longer the same colour as buttons).
+  Dark mode has the same three layers.
+- **Type:** titles, the Home total and the amount in the add form use Lalezar (Persian poster face, bundled from npm
+  `@fontsource/lalezar`, works offline); all other text stays Vazirmatn.
+- **Home:** the total sits on a lapis "vault" card (tile pattern, gold flecks) and rolls up to its value on load; a bar
+  shows how much of this month's income is spent. New **quick add** row: Expense, Income, Transfer, Combined open the
+  right form in one tap.
+- **Menu:** a floating lapis dock with a saffron add button; a saffron marker slides to the active tab.
+- **More:** the tools are tiles in three groups (My money / Planning / Setup and security) instead of one long list.
+- **Motion:** buttons give a small spring when pressed; sheets spring up with a blurred background; the type switch
+  (Expense / Income / Transfer) slides a coloured thumb; saves show a toast with a saffron tick; screens slide in and
+  out (View Transitions, where the browser has them). All of it is off when the phone asks for less motion.
+- **Short guide for new users** (Shahab's Part 7 rule): three cards shown once after the welcome screen, with Skip;
+  More → "Getting started" opens it again (`as.guide.v1`).
+- Lock screen and welcome screen use the same lapis look; web app icon recoloured (the Android launcher icon is not
+  changed yet).
+- For the other side: new texts in `lib/i18n-ui.ts`; new `components/Guide.tsx`; `useCountUp` and `reducedMotion` in
+  `components/ui.tsx`; toasts take `tone: 'ok'` for the tick. No data or schema changes.
+
 ## 2026-12-18 · Ali · 0.9.8 — Assets: prices that load, working search, official names, fixed-income funds
 - **Why no price loaded (checked live from Ali's browser, 18 Dec):** the phone versions read prices through our Liara
   server's `/x/`, and the server on Liara still runs the old version, which answers `403 host not allowed` for

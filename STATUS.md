@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-19] 0.10.0 Part 7 new look "Lapis & Saffron" (colours 60-30-10, quick add, More tiles, motion, short
+  guide for new users). **Only on the branch, not on main:** Shahab checks the preview and says go before it is pushed.
 - [Ali, 2026-12-18] 0.9.8 Assets fixes: prices with a back-up, search as you type, official names, fund kinds
   (fixed-income / commodity / equity). **Needs the Liara server redeployed** to read tgju and tsetmc on the phones.
 - [Ali, 2026-12-18] 0.9.7 Ali's corrections: phone login code works 10 minutes with no timer on screen; bank senders
@@ -36,7 +38,7 @@ Format: `- [Name, date] task — short note`
   shows the app even before that setting (the deploy waits for the README build and checks the live site).
 
 ## Next up (not claimed)
-- Part 7 UI/UX: must include the short guide for new users (Shahab, 15 Dec).
+- Part 7 UI/UX: first pass in 0.10.0 (see Waiting for test); still to do: streaks, badges, goals.
 
 ## Done
 - Part 0 skeleton and look · Part 1 record money · Part 1b cards, combined entries, people ledgers ·

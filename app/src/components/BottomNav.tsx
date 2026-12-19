@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { ChartPie, Ellipsis, House, List, Plus } from 'lucide-react';
 import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 
 export type Tab = 'home' | 'transactions' | 'reports' | 'more';
+/** Column of each tab in the dock (the add button is column 2). */
+const COLUMN: Record<Tab, number> = { home: 0, transactions: 1, reports: 3, more: 4 };
 
 export function BottomNav({ tab, onTab, onAdd, badge }: { tab: Tab; onTab: (t: Tab) => void; onAdd: () => void; badge?: Partial<Record<Tab, number>> }) {
   const { t, lang } = useSettings();
@@ -23,7 +25,9 @@ export function BottomNav({ tab, onTab, onAdd, badge }: { tab: Tab; onTab: (t: T
   );
 
   return (
-    <nav className="nav" aria-label={t('appName')}>
+    <nav className="nav" aria-label={t('appName')} style={{ '--i': COLUMN[tab] } as CSSProperties}>
+      {/* Part 7: the saffron marker that slides under the active tab. */}
+      <span className="nav-mark" aria-hidden="true" />
       <div className="nav-brand" aria-hidden="true">
         A<span>&amp;</span>S
       </div>

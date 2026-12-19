@@ -296,7 +296,7 @@ export function ExportSheet({ doc, span, open, onClose }: { doc: ReportDoc; span
         if (r !== 'cancelled') toast(r === 'shared' ? t('exp.shared') : t('exp.saved'));
       } else {
         download(blob, name);
-        toast(t('exp.saved'));
+        toast({ text: t('exp.saved'), tone: 'ok' });
       }
       onClose();
     } catch (e) {

@@ -16,6 +16,7 @@
     "@capacitor/core": "^8.4.3",
     "@capacitor/filesystem": "^8.1.6",
     "@capacitor/share": "^8.0.3",
+    "@fontsource/lalezar": "^5.3.1",
     "@noble/ciphers": "^2.5.0",
     "@noble/curves": "^2.5.0",
     "@noble/hashes": "^2.5.0",

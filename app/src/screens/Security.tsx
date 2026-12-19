@@ -87,7 +87,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
       }
       setPin(p);
       setPinFlow(null);
-      return toast(t('sec.pinSaved'));
+      return toast({ text: t('sec.pinSaved'), tone: 'ok' });
     }
     // 'old': the current PIN first (change or turn off)
     if (!checkPin(p)) return wrong();
@@ -114,7 +114,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
     if (pw.a !== pw.b) return toast(t('bk.pwMismatch'));
     setPassword(pw.a);
     setPw(null);
-    toast(t('bk.pwSaved'));
+    toast({ text: t('bk.pwSaved'), tone: 'ok' });
   };
 
   const backupFile = async () => {

@@ -1,6 +1,9 @@
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { Guide, guideDone } from './components/Guide';
+import { reducedMotion } from './components/ui';
 import { BottomNav, type Tab } from './components/BottomNav';
 import { CombinedSheet } from './components/CombinedSheet';
 import { PersonOpSheet, type PersonSheetState } from './components/PersonOpSheet';
@@ -77,6 +80,9 @@ function listenBackButton(): () => void {
   };
 }
 
+/** How deep a screen is: the tabs 0, their screens 1, one item (an account, a person…) 2. Decides the slide direction. */
+const depth = (r: Route) => (TABS.includes(r as Tab) ? 0 : SUB.includes(r) ? 1 : 2);
+
 const readRoute = (): Route => {
   let h = window.location.hash.replace('#', '');
   try {
@@ -94,11 +100,24 @@ export function App() {
   const [combined, setCombined] = useState<{ open: boolean; edit?: Entry }>({ open: false });
   const [personSheet, setPersonSheet] = useState<PersonSheetState>({ open: false });
   const [dueCount, setDueCount] = useState(0);
+  // Part 7: the short guide, once, the first time the app opens after the welcome screen.
+  const [guide, setGuide] = useState(() => !guideDone());
+  const current = useRef(route);
 
   useEffect(() => {
     const onHash = () => {
-      setRoute(readRoute());
-      window.scrollTo({ top: 0 });
+      const next = readRoute();
+      const apply = () => {
+        flushSync(() => setRoute(next));
+        current.current = next;
+        window.scrollTo({ top: 0 });
+      };
+      // Part 7: screens slide in (forward) or out (back) where the browser supports View Transitions.
+      if (!('startViewTransition' in document) || reducedMotion() || next === current.current) return apply();
+      const a = depth(current.current);
+      const b = depth(next);
+      document.documentElement.dataset.nav = b === a ? 'tab' : b > a ? 'fwd' : 'back';
+      document.startViewTransition(apply);
     };
     window.addEventListener('hashchange', onHash);
     const offBack = listenBackButton();
@@ -117,6 +136,8 @@ export function App() {
   const back = () => (history.length > 1 ? history.back() : go('home'));
 
   const openNew = () => setTxSheet({ open: true, kind: 'expense' });
+  /** Part 7 quick add on Home. */
+  const quick = (k: TxSheetState['kind'] | 'combined') => (k === 'combined' ? setCombined({ open: true }) : setTxSheet({ open: true, kind: k }));
   /** Opens the right form for any entry. */
   const openEntry = (e: Entry) => {
     // An asset buy or sale (0.9.7) opens its asset: its quantity and cost belong together.
@@ -137,14 +158,14 @@ export function App() {
     <div className="shell">
       <main className="content">
         {route === 'home' && (
-          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} onAsset={(id) => go(`asset:${id}`)} onAssets={() => go('assets')} />
+          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} onAsset={(id) => go(`asset:${id}`)} onAssets={() => go('assets')} onQuick={quick} />
         )}
         {route === 'due' && <DueScreen onBack={back} onOpenEntry={openEntry} />}
         {route === 'security' && <SecurityScreen onBack={back} />}
         {route === 'sms' && <SmsScreen onBack={back} onOpenEntry={openEntry} incoming={SHARED_SMS} />}
         {route === 'transactions' && <Transactions onAdd={openNew} onOpen={openEntry} />}
         {route === 'reports' && <Reports onOpen={openEntry} onPeople={() => go('people')} />}
-        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} onDue={() => go('due')} onSms={() => go('sms')} onSecurity={() => go('security')} onAssets={() => go('assets')} />}
+        {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} onDue={() => go('due')} onSms={() => go('sms')} onSecurity={() => go('security')} onAssets={() => go('assets')} onGuide={() => setGuide(true)} />}
         {route === 'assets' && <AssetsScreen onBack={back} onOpenWallet={(id) => go(`wallet:${id}`)} onOpenAsset={(id) => go(`asset:${id}`)} />}
         {route.startsWith('asset:') && <AssetDetail id={route.slice(6)} onBack={back} />}
         {route === 'tags' && <TagsScreen onBack={back} onOpen={(id) => go(`tag:${id}`)} />}
@@ -168,6 +189,7 @@ export function App() {
       />
       <CombinedSheet open={combined.open} edit={combined.edit} onClose={() => setCombined({ open: false })} />
       <PersonOpSheet state={personSheet} onClose={() => setPersonSheet({ open: false })} />
+      {guide && <Guide onClose={() => setGuide(false)} />}
     </div>
   );
 }

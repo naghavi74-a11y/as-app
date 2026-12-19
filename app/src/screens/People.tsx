@@ -107,7 +107,7 @@ function PersonForm({ person, onClose, onSaved }: { person: Partial<Person> | nu
   const save = async () => {
     if (!name.trim()) return;
     const id = await savePerson({ id: person?.id, name: name.trim(), phone: digitsOnly(phone) || undefined, role });
-    toast(t('people.saved'));
+    toast({ text: t('people.saved'), tone: 'ok' });
     onSaved(id);
   };
   return (

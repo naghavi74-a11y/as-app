@@ -1,6 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'vazirmatn/Vazirmatn-Variable-font-face.css';
+// Part 7: Lalezar, the Tehran cinema-poster face, for titles and the big amounts only.
+import '@fontsource/lalezar/arabic-400.css';
+import '@fontsource/lalezar/latin-400.css';
 import './styles.css';
 import { App } from './App';
 import { LockGate } from './components/Lock';

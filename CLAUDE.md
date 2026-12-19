@@ -99,6 +99,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **Every expense / withdrawal / debt increase is RED everywhere.** Income and money owed to you green,
   transfers neutral/purple.
 - **Minimalist design** (flat surfaces, hairline borders, one accent). Other styles only where asked.
+  Part 7 look (0.10.0, Shahab): "Lapis & Saffron", 60-30-10 = mist surfaces / lapis (`--lapis`, `--lapis-deep`) / saffron
+  (`--saffron`, main buttons and the add button only). Transfers use `--transfer` (violet), never the brand colours.
+  Titles and big amounts use `var(--display)` (Lalezar); body Vazirmatn. Motion respects reduced-motion.
 - **Money is stored as integer rials.** Convert only for display/input (`money.ts`).
 - **Dates are stored as Gregorian `YYYY-MM-DD` and shown as Jalali** (`jalali.ts`, tested 2015–2045).
   Every entry has a time `HH:MM`.

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Minus, Plus } from 'lucide-react';
+import { useCountUp } from '../components/ui';
+import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
 import { TxRow, type Lookups } from '../components/TxRow';
@@ -26,6 +28,7 @@ export function Home({
   onSms,
   onAsset,
   onAssets,
+  onQuick,
 }: {
   onSeeAll: () => void;
   onOpen: (e: Entry) => void;
@@ -36,6 +39,8 @@ export function Home({
   onSms: () => void;
   onAsset: (id: string) => void;
   onAssets: () => void;
+  /** Part 7 quick add: opens the add form on this kind, or the combined form. */
+  onQuick: (k: 'expense' | 'income' | 'transfer' | 'combined') => void;
 }) {
   const { t, lang, unit, hideBalances, set } = useSettings();
   const wallets = useWallets();
@@ -80,6 +85,10 @@ export function Home({
 
   const over = budgetStatus(budgets, entries, cats, jy, jm).filter((b) => b.over);
 
+  // The vault: the total rolls up once on load; the bar shows how much of this month's income is spent.
+  const rolled = useCountUp(total);
+  const spentPct = income > 0 ? Math.round((expense / income) * 100) : 0;
+
   const recent = [...entries].sort((a, b) => sortKey(b).localeCompare(sortKey(a))).slice(0, 5);
 
   return (
@@ -91,7 +100,7 @@ export function Home({
         <CoinTip mood={entries.length ? 'wink' : 'hopeful'} text={t('home.mascotLine')} />
       </header>
 
-      <section className="card balance-card" aria-label={t('home.totalBalance')}>
+      <section className="card balance-card vault" aria-label={t('home.totalBalance')}>
         <div className="balance-top">
           <p className="muted small">{t('home.totalBalance')}</p>
           <button type="button" className="icon-btn is-quiet" onClick={() => set({ hideBalances: !hideBalances })} aria-pressed={hideBalances} aria-label={hideBalances ? t('sec.showBal') : t('sec.hideBal')} title={hideBalances ? t('sec.showBal') : t('sec.hideBal')}>
@@ -99,7 +108,7 @@ export function Home({
           </button>
         </div>
         <p className={'balance-value' + (total < 0 && !hideBalances ? ' is-out' : '')}>
-          {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{total < 0 ? '−' : ''}{money(total)}</span> <span className="unit">{u}</span></>}
+          {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{rolled < 0 ? '−' : ''}{money(rolled)}</span> <span className="unit">{u}</span></>}
         </p>
         {assets ? <p className="muted small">{t('home.assetsIncluded')}</p> : digital.length > 0 && <p className="muted small">{t('home.digitalIncluded')}</p>}
         <div className="balance-split">
@@ -112,7 +121,18 @@ export function Home({
             <span><small>{t('home.expense')}</small><b className="num">{money(expense)}</b></span>
           </div>
         </div>
+        <div className="vault-meter">
+          <small>{income > 0 ? t('ui.spentOfIncome').replace('{p}', `${formatNumber(spentPct, lang)}${lang === 'fa' ? '٪' : '%'}`) : t('ui.noIncomeYet')}</small>
+          {income > 0 && <span className="vault-track"><span style={{ width: `${Math.min(100, spentPct)}%` }} /></span>}
+        </div>
       </section>
+
+      <nav className="quick" aria-label={t('ui.quick')}>
+        <button type="button" className="quick-btn is-expense" onClick={() => onQuick('expense')}><span className="quick-ico"><Minus size={20} strokeWidth={2.4} /></span>{t('kind.expense')}</button>
+        <button type="button" className="quick-btn is-income" onClick={() => onQuick('income')}><span className="quick-ico"><Plus size={20} strokeWidth={2.4} /></span>{t('kind.income')}</button>
+        <button type="button" className="quick-btn is-transfer" onClick={() => onQuick('transfer')}><span className="quick-ico"><ArrowLeftRight size={19} /></span>{t('kind.transfer')}</button>
+        <button type="button" className="quick-btn is-combined" onClick={() => onQuick('combined')}><span className="quick-ico"><Layers size={19} /></span>{t('kind.combined')}</button>
+      </nav>
 
       <section className="home-wallets">
         <div className="section-head">

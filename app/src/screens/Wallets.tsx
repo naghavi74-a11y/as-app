@@ -129,7 +129,7 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
       sheba: type === 'bank' ? sheba || undefined : undefined,
       initialBalance: type === 'digital' ? 0 : toRials(opening, unit),
     });
-    toast(t('wallets.saved'));
+    toast({ text: t('wallets.saved'), tone: 'ok' });
     onSaved(id);
   };
 

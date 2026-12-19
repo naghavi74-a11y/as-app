@@ -47,7 +47,7 @@ export function Mascot({ size = 96, mood = 'happy', bob = true }: { size?: numbe
       )}
       {mood !== 'hopeful' && <path d="M54 71 Q60 75 66 71" fill="#ff6b81" />}
       {/* sparkle */}
-      <path d="M98 18 l2.4 6 6 2.4 -6 2.4 -2.4 6 -2.4 -6 -6 -2.4 6 -2.4 z" fill="#7c5cff" />
+      <path d="M98 18 l2.4 6 6 2.4 -6 2.4 -2.4 6 -2.4 -6 -6 -2.4 6 -2.4 z" fill="#2b3bb8" />
     </svg>
   );
 }

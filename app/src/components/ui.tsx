@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useSettings } from '../lib/settings';
@@ -6,7 +6,8 @@ import { useSettings } from '../lib/settings';
 // ---------------- Toast with optional action (e.g. Undo) ----------------
 interface ToastMsg {
   text: string;
-  tone?: 'warn';
+  /** 'ok' shows the saffron tick (a save worked); 'warn' is red. */
+  tone?: 'warn' | 'ok';
   action?: { label: string; run: () => void };
 }
 const ToastCtx = createContext<(m: ToastMsg | string) => void>(() => {});
@@ -19,12 +20,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const next = typeof m === 'string' ? { text: m } : m;
     setMsg(next);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setMsg(null), next.action || next.tone ? 5000 : 2400);
+    timer.current = window.setTimeout(() => setMsg(null), next.action || next.tone === 'warn' ? 5000 : 2400);
   }, []);
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      <div className={'toast' + (msg ? ' is-on' : '') + (msg?.tone === 'warn' ? ' is-warn' : '')} role="status" aria-live="polite">
+      <div className={'toast' + (msg ? ' is-on' : '') + (msg?.tone ? ' is-' + msg.tone : '')} role="status" aria-live="polite">
         <span>{msg?.text}</span>
         {msg?.action && (
           <button
@@ -190,8 +191,11 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   tone?: boolean;
 }) {
+  // The thumb behind the picked option slides to it (styles.css: --i, --n, data-tone).
+  const i = options.findIndex((o) => o.value === value);
+  const style = i >= 0 ? ({ '--i': i, '--n': options.length } as CSSProperties) : undefined;
   return (
-    <div className={'segmented' + (tone ? ' is-toned' : '')} role="radiogroup" aria-label={label}>
+    <div className={'segmented' + (tone ? ' is-toned' : '')} role="radiogroup" aria-label={label} style={style} data-tone={tone && i >= 0 ? options[i].tone : undefined}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -230,7 +234,7 @@ export function useSavedToast() {
   const toast = useToast();
   const { t, lang } = useSettings();
   return async (res: { newlyOver: string[] }, okText: string) => {
-    if (!res.newlyOver.length) return toast(okText);
+    if (!res.newlyOver.length) return toast({ text: okText, tone: 'ok' });
     const { db } = await import('../lib/db');
     const names: string[] = [];
     for (const id of res.newlyOver) {
@@ -243,3 +247,34 @@ export function useSavedToast() {
     toast({ text: t('bud.overToast').replace('{name}', names.join('، ')), tone: 'warn' });
   };
 }
+
+/**
+ * A number that rolls to its new value (Part 7): from 0 on first show, then from the old value when it changes.
+ * Off when the user asked for less motion.
+ */
+export function useCountUp(target: number, ms = 900): number {
+  const [shown, setShown] = useState(() => (reducedMotion() ? target : 0));
+  const from = useRef(shown);
+  useEffect(() => {
+    if (reducedMotion()) {
+      setShown(target);
+      from.current = target;
+      return;
+    }
+    const start = performance.now();
+    const a = from.current;
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / ms);
+      const eased = 1 - Math.pow(1 - k, 3);
+      const v = Math.round(a + (target - a) * eased);
+      from.current = v;
+      setShown(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return shown;
+}
+export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -140,7 +140,7 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
       done: kind === 'member' ? undefined : done,
     });
     onClose();
-    toast(t('tx.saved'));
+    toast({ text: t('tx.saved'), tone: 'ok' });
   };
   const remove = async () => {
     if (!tag.id) return;

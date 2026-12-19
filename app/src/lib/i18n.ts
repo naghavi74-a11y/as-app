@@ -4,6 +4,7 @@ import { DUE_EN, DUE_FA } from './i18n-due';
 import { ASSETS_EN, ASSETS_FA } from './i18n-assets';
 import { SMS_EN, SMS_FA } from './i18n-sms';
 import { SEC_EN, SEC_FA } from './i18n-sec';
+import { UI_EN, UI_FA } from './i18n-ui';
 
 export type Lang = 'fa' | 'en';
 
@@ -199,7 +200,7 @@ const fa = {
   'more.themeDark': 'تیره',
   'more.preview': 'پیش‌نمایش',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۹.۸ — دارایی‌ها: قیمت پشتیبان، جستجوی نماد، صندوق‌های درآمد ثابت',
+  'more.version': 'نسخه ۰.۱۰.۰ — ظاهر تازه «لاجورد و زعفران»، ثبت سریع روی خانه، راهنمای شروع',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -348,6 +349,7 @@ const fa = {
   ...ASSETS_FA,
   ...SMS_FA,
   ...SEC_FA,
+  ...UI_FA,
 } as const;
 
 export type Key = keyof typeof fa;
@@ -544,7 +546,7 @@ const en: Record<Key, string> = {
   'more.themeDark': 'Dark',
   'more.preview': 'Preview',
   'more.about': 'About',
-  'more.version': 'Version 0.9.8 — Assets: back-up prices, symbol search, fixed-income funds',
+  'more.version': 'Version 0.10.0 — New look "Lapis & Saffron", quick add on Home, getting-started guide',
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
@@ -693,6 +695,7 @@ const en: Record<Key, string> = {
   ...ASSETS_EN,
   ...SMS_EN,
   ...SEC_EN,
+  ...UI_EN,
 };
 
 const dict: Record<Lang, Record<Key, string>> = { fa, en };

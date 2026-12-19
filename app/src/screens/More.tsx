@@ -1,65 +1,48 @@
-import { CalendarClock, ChevronLeft, ChevronRight, FolderKanban, Gauge, Gem, ListTree, MessageSquareText, ShieldCheck, Users, Wallet } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { CalendarClock, FolderKanban, Gauge, Gem, ListTree, MessageSquareText, ShieldCheck, Sparkles, Users, Wallet } from 'lucide-react';
 import { Segmented } from '../components/ui';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Lang } from '../lib/i18n';
 import { useSettings, type Theme, type Unit } from '../lib/settings';
 
-export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onDue, onSms, onSecurity, onAssets }: { onAssets: () => void; onWallets: () => void; onCategories: () => void; onPeople: () => void; onBudgets: () => void; onTags: () => void; onDue: () => void; onSms: () => void; onSecurity: () => void }) {
-  const { t, lang, unit, theme, set, dir } = useSettings();
-  const Go = dir === 'rtl' ? ChevronLeft : ChevronRight;
+export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onDue, onSms, onSecurity, onAssets, onGuide }: { onGuide: () => void; onAssets: () => void; onWallets: () => void; onCategories: () => void; onPeople: () => void; onBudgets: () => void; onTags: () => void; onDue: () => void; onSms: () => void; onSecurity: () => void }) {
+  const { t, lang, unit, theme, set } = useSettings();
+  const groups: { title: string; items: { label: string; icon: ReactNode; go: () => void }[] }[] = [
+    { title: t('ui.groupMoney'), items: [
+      { label: t('wallets.title'), icon: <Wallet size={21} />, go: onWallets },
+      { label: t('as.title'), icon: <Gem size={21} />, go: onAssets },
+      { label: t('people.title'), icon: <Users size={21} />, go: onPeople },
+    ] },
+    { title: t('ui.groupPlan'), items: [
+      { label: t('due.title'), icon: <CalendarClock size={21} />, go: onDue },
+      { label: t('bud.title'), icon: <Gauge size={21} />, go: onBudgets },
+      { label: t('tag.title'), icon: <FolderKanban size={21} />, go: onTags },
+    ] },
+    { title: t('ui.groupPhone'), items: [
+      { label: t('cats.title'), icon: <ListTree size={21} />, go: onCategories },
+      { label: t('sms.title'), icon: <MessageSquareText size={21} />, go: onSms },
+      { label: t('sec.title'), icon: <ShieldCheck size={21} />, go: onSecurity },
+    ] },
+  ];
 
   return (
     <div className="screen">
       <h1 className="screen-title">{t('more.title')}</h1>
 
-      <section className="card list">
-        <h2 className="list-title">{t('more.manage')}</h2>
-        <button type="button" className="list-row" onClick={onWallets}>
-          <span className="list-icon"><Wallet size={20} /></span>
-          <span className="list-main"><b>{t('wallets.title')}</b></span>
-          <Go size={18} className="muted" />
-        </button>
-        <button type="button" className="list-row" onClick={onAssets}>
-          <span className="list-icon"><Gem size={20} /></span>
-          <span className="list-main"><b>{t('as.title')}</b></span>
-          <Go size={18} className="muted" />
-        </button>
-        <button type="button" className="list-row" onClick={onPeople}>
-          <span className="list-icon"><Users size={20} /></span>
-          <span className="list-main"><b>{t('people.title')}</b></span>
-          <Go size={18} className="muted" />
-        </button>
-        <button type="button" className="list-row" onClick={onDue}>
-          <span className="list-icon"><CalendarClock size={20} /></span>
-          <span className="list-main"><b>{t('due.title')}</b></span>
-          <Go size={18} className="muted" />
-        </button>
-        <button type="button" className="list-row" onClick={onSecurity}>
-          <span className="list-icon"><ShieldCheck size={20} /></span>
-          <span className="list-main"><b>{t('sec.title')}</b></span>
-          <Go size={18} className="muted" />
-        </button>
-        <button type="button" className="list-row" onClick={onSms}>
-          <span className="list-icon"><MessageSquareText size={20} /></span>
-          <span className="list-main"><b>{t('sms.title')}</b></span>
-          <Go size={18} className="muted" />
-        </button>
-        <button type="button" className="list-row" onClick={onTags}>
-          <span className="list-icon"><FolderKanban size={20} /></span>
-          <span className="list-main"><b>{t('tag.title')}</b></span>
-          <Go size={18} className="muted" />
-        </button>
-        <button type="button" className="list-row" onClick={onBudgets}>
-          <span className="list-icon"><Gauge size={20} /></span>
-          <span className="list-main"><b>{t('bud.title')}</b></span>
-          <Go size={18} className="muted" />
-        </button>
-        <button type="button" className="list-row" onClick={onCategories}>
-          <span className="list-icon"><ListTree size={20} /></span>
-          <span className="list-main"><b>{t('cats.title')}</b></span>
-          <Go size={18} className="muted" />
-        </button>
-      </section>
+      {/* Part 7: the tools in three small groups of tiles, so each one is found at a glance. */}
+      {groups.map((g) => (
+        <section key={g.title} className="more-group" aria-label={g.title}>
+          <h2>{g.title}</h2>
+          <div className="more-grid">
+            {g.items.map((it) => (
+              <button key={it.label} type="button" className="more-tile" onClick={it.go}>
+                <span className="list-icon">{it.icon}</span>
+                {it.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
 
       <section className="card settings">
         <h2>{t('more.settings')}</h2>
@@ -103,6 +86,7 @@ export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onD
       <section className="card">
         <h2>{t('more.about')}</h2>
         <p className="muted">{t('more.version')}</p>
+        <button type="button" className="link-btn more-guide" onClick={onGuide}><Sparkles size={16} /> {t('ui.guide')}</button>
       </section>
     </div>
   );

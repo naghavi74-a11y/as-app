@@ -17,12 +17,13 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 | 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Debugging (Shahab, 15 Dec): built in 0.7.0; 0.9.1 (16 Dec) reads in steps: codes set aside, review list, AI via server (AvalAI proposed); not yet proven on real phones |
 | 5 Safe and tidy | PIN/fingerprint lock, hide balances, encrypted backup (file + Google Drive, automatic), Excel/PDF (done in Part 2) | Built in 0.8.0; waiting for test |
 | 6 Account and sync | Mobile OTP login (Shahab: also Google sign-in), server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs. **Last step (Shahab, 16 Dec): Google Cloud setup** (docs/GOOGLE-SETUP.md) so Google sign-in and Drive backup work; Claude reminds the team | Built in 0.9.0 (16 Dec); waiting for Liara + SMS setup (docs/SERVER-SETUP.md), then test |
-| 7 Fun layer and UI/UX | Mascot reactions, streaks, badges, goals; UI/UX polish incl. the **short guide for new users** (moved here from Part 5 by Shahab — whoever builds this part, Ali or Shahab, must include it) | |
+| 7 Fun layer and UI/UX | Mascot reactions, streaks, badges, goals; UI/UX polish incl. the **short guide for new users** (moved here from Part 5 by Shahab — whoever builds this part, Ali or Shahab, must include it) | UI/UX first pass built in 0.10.0 (Shahab, 19 Dec): new look "Lapis & Saffron" (60-30-10 colours), quick add, More as tiles, motion, the short guide for new users; **waiting for Shahab's approval, not on main**. Streaks, badges, goals not started |
 | 8 Ready for users | Security check, beta, store pages, release | |
 
 ## Ali's design rules (standing)
 - Every expense / withdrawal / debt increase is RED everywhere. Income and money owed to you green; transfers neutral/purple.
 - Design style: minimalism (flat surfaces, hairline borders, one accent). Other styles' components may be added in some cases.
+- Part 7 look (Shahab, 19 Dec, asked for a fun, modern redesign with the 60-30-10 colour rule): "Lapis & Saffron". 60% light mist surfaces, 30% lapis blue (Home total card, menu dock, titles, links, picked items), 10% saffron yellow (add button, main buttons, active-tab marker). Titles and big amounts in Lalezar; text in Vazirmatn. Money colours (red / green / violet) stay as they were.
 
 ## Decisions so far
 - Default wallet: only Cash. Bank accounts: 16-digit card number MANDATORY (Luhn-checked), bank auto-detected from the first 6 digits (BIN table in data/banks.ts); account number and Sheba optional. Card numbers stored only on device, shown masked with show/copy.

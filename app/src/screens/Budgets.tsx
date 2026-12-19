@@ -113,7 +113,7 @@ export function BudgetsScreen({ onBack }: { onBack: () => void }) {
                 if (!edit?.amount) return;
                 await setBudget(edit.id, toRials(edit.amount, unit));
                 setEdit(null);
-                toast(t('bud.saved'));
+                toast({ text: t('bud.saved'), tone: 'ok' });
               }}
             >
               {t('save')}
