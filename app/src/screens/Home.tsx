@@ -100,6 +100,9 @@ export function Home({
         <CoinTip mood={entries.length ? 'wink' : 'hopeful'} text={t('home.mascotLine')} />
       </header>
 
+      {/* Part 7: on wide screens the money (left) and what needs attention (right) sit side by side. */}
+      <div className="home-cols">
+      <div className="home-main">
       <section className="card balance-card vault" aria-label={t('home.totalBalance')}>
         <div className="balance-top">
           <p className="muted small">{t('home.totalBalance')}</p>
@@ -163,6 +166,8 @@ export function Home({
 
       <HomeAssets onOpen={onAsset} onAll={onAssets} />
 
+      </div>
+      <div className="home-side">
       <HomeDueCard onSeeAll={onDue} onOpenEntry={onOpen} />
 
       <SmsHomeCard onOpen={onSms} />
@@ -191,6 +196,8 @@ export function Home({
           <p className="muted">{t('home.emptyRecent')}</p>
         )}
       </section>
+      </div>
+      </div>
     </div>
   );
 }

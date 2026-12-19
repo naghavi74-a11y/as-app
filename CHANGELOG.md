@@ -21,8 +21,27 @@ Newest first. Each entry: date · who · version — what changed, and notes for
   More → "Getting started" opens it again (`as.guide.v1`).
 - Lock screen and welcome screen use the same lapis look; web app icon recoloured (the Android launcher icon is not
   changed yet).
-- For the other side: new texts in `lib/i18n-ui.ts`; new `components/Guide.tsx`; `useCountUp` and `reducedMotion` in
-  `components/ui.tsx`; toasts take `tone: 'ok'` for the tick. No data or schema changes.
+- **Full pass (Shahab's redesign brief, same day):**
+  - **Design system** in one place: `src/styles/tokens.css` (colours, type scale, 4px spacing, radius scale, elevation,
+    motion). `styles.css` now uses only these names. Written up in `docs/DESIGN.md`.
+  - **New logo, the "&" coin:** a saffron coin with a minted rim and a lapis "&" (the "and" of A&S). Mark, horizontal,
+    mono, light and dark versions in `public/brand/`, new favicon, PWA icons (incl. maskable) and iPhone icon. Shown
+    on the desktop side rail, the welcome screen and the lock screen.
+  - **Android:** new launcher icons for every density, an adaptive icon (lapis background, coin foreground) with a
+    themed-icon (monochrome) layer, new splash screens, and lapis status and navigation bars.
+    The assets come from `docs/brand/make_brand.py` and `docs/brand/render.cjs`.
+  - **Screens:** detail screens (an account, a person, assets, a digital wallet) open with a tinted "hero" summary.
+    Cards inside sheets are quieter. Empty states are an invitation, with the icon on a lapis disc. Disabled buttons
+    are grey, not faded yellow. Mouse hover states only on computers. A visible focus ring on every control.
+  - **Motion:** a new screen's parts settle in from top to bottom; chart columns rise one after another and lines draw
+    themselves (again when the numbers change); expandable sections open smoothly; a shimmer shows while a total is
+    being read. All off under reduced motion (checked: no animation runs).
+  - **Wide screens:** tablet spacing, a desktop side rail, and on screens 1180px and wider Home has two columns.
+  - Fixed: Reports → Analysis was wider than the phone screen (long amounts in the findings now wrap).
+- For the other side: new texts in `lib/i18n-ui.ts`; new `components/Guide.tsx` and `components/Logo.tsx`;
+  `useCountUp` and `reducedMotion` in `components/ui.tsx`; toasts take `tone: 'ok'` for the tick; a summary card at the
+  top of a screen takes `className="card hero"`. Use the tokens in `styles/tokens.css`, not new px or hex values.
+  No data or schema changes.
 
 ## 2026-12-18 · Ali · 0.9.8 — Assets: prices that load, working search, official names, fixed-income funds
 - **Why no price loaded (checked live from Ali's browser, 18 Dec):** the phone versions read prices through our Liara

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Delete, Fingerprint, Lock as LockIcon } from 'lucide-react';
+import { LogoHorizontal } from './Logo';
 import { db } from '../lib/db';
 import { localDigits } from '../lib/money';
 import { useSettings } from '../lib/settings';
@@ -132,7 +133,7 @@ export function LockGate({ children }: { children: ReactNode }) {
 
   return (
     <div className="lock-screen">
-      <div className="lock-top"><LockIcon size={28} /><b>A&amp;S</b></div>
+      <div className="lock-top"><LogoHorizontal height={44} tone="dark" /><LockIcon size={20} aria-hidden="true" /></div>
       {wait ? (
         <p className="pin-title">{t('sec.wait').replace('{s}', String(wait))}</p>
       ) : (

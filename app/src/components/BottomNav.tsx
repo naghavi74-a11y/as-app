@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { ChartPie, Ellipsis, House, List, Plus } from 'lucide-react';
 import { formatNumber } from '../lib/money';
+import { LogoMark } from './Logo';
 import { useSettings } from '../lib/settings';
 
 export type Tab = 'home' | 'transactions' | 'reports' | 'more';
@@ -28,9 +29,7 @@ export function BottomNav({ tab, onTab, onAdd, badge }: { tab: Tab; onTab: (t: T
     <nav className="nav" aria-label={t('appName')} style={{ '--i': COLUMN[tab] } as CSSProperties}>
       {/* Part 7: the saffron marker that slides under the active tab. */}
       <span className="nav-mark" aria-hidden="true" />
-      <div className="nav-brand" aria-hidden="true">
-        A<span>&amp;</span>S
-      </div>
+      <div className="nav-brand" aria-hidden="true"><LogoMark size={48} /></div>
       {item('home', t('nav.home'), <House size={22} strokeWidth={1.8} />)}
       {item('transactions', t('nav.transactions'), <List size={22} strokeWidth={1.8} />)}
       <button type="button" className="nav-add" onClick={onAdd} aria-label={t('nav.add')}>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useSettings } from '../lib/settings';
 
 /** Width of an element, kept up to date. */
@@ -103,13 +103,13 @@ export function Columns({
     const r = Math.min(4, barW / 2, h);
     const y0 = pad.top + plotH;
     const d = `M${x},${y0} V${y0 - h + r} Q${x},${y0 - h} ${x + r},${y0 - h} H${x + barW - r} Q${x + barW},${y0 - h} ${x + barW},${y0 - h + r} V${y0} Z`;
-    return <path key={k} d={d} fill={color} />;
+    return <path key={k} d={d} fill={color} className="chart-bar" />;
   };
 
   return (
     <div className="chart" ref={ref} onMouseLeave={() => { setTip(null); setHover(-1); }}>
       {W > 0 && (
-        <svg width={W} height={height} role="img" aria-label={ariaLabel}>
+        <svg key={JSON.stringify(values)} width={W} height={height} role="img" aria-label={ariaLabel}>
           {yt.map((v) => (
             <g key={v}>
               <line x1={rtl ? 0 : pad.side} x2={rtl ? W - pad.side : W} y1={y(v)} y2={y(v)} className="chart-grid" />
@@ -123,7 +123,8 @@ export function Columns({
             return (
               <g key={i}>
                 {hover === i && <rect x={x0} y={pad.top} width={band} height={plotH} className="chart-hover" />}
-                {series.map((s, si) => col(rtl ? start + (series.length - 1 - si) * (barW + 2) : start + si * (barW + 2), values[i][si], s.color, s.key))}
+                {/* Part 7: each column rises in turn (styles.css .chart-bar, --k) */}
+                <g style={{ '--k': i } as CSSProperties}>{series.map((s, si) => col(rtl ? start + (series.length - 1 - si) * (barW + 2) : start + si * (barW + 2), values[i][si], s.color, s.key))}</g>
                 {i % showEvery === 0 && <text x={x0 + band / 2} y={height - 8} textAnchor="middle" className="chart-tick">{lab}</text>}
                 <rect
                   x={x0}
@@ -226,15 +227,15 @@ export function Line({
       }}
     >
       {W > 0 && n > 0 && (
-        <svg width={W} height={height} role="img" aria-label={ariaLabel}>
+        <svg key={JSON.stringify(values)} width={W} height={height} role="img" aria-label={ariaLabel}>
           {yt.map((v) => (
             <g key={v}>
               <line x1={rtl ? pad.end : pad.side} x2={rtl ? W - pad.side : W - pad.end} y1={y(v)} y2={y(v)} className={v === 0 ? 'chart-axis' : 'chart-grid'} />
               <text x={rtl ? W - pad.side + 6 : pad.side - 6} y={y(v) + 4} textAnchor={rtl ? 'start' : 'end'} className="chart-tick">{compact(v)}</text>
             </g>
           ))}
-          <polygon points={area} fill={color} opacity={0.1} />
-          <polyline points={pts} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <polygon points={area} fill={color} opacity={0.1} className="chart-area" />
+          <polyline points={pts} pathLength={1} className="chart-line" fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {labels.map((l, i) => i % showEvery === 0 && <text key={i} x={x(i)} y={height - 8} textAnchor="middle" className="chart-tick">{l}</text>)}
           <circle cx={x(last)} cy={y(values[last])} r={5} fill={color} className="chart-dot" />
           {hover >= 0 && (

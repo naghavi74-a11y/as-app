@@ -254,7 +254,7 @@ export function WalletDetail({ id, onBack, onOpenEntry }: { id: string; onBack: 
         <DigitalWallet w={w} />
       ) : (
         <>
-          <section className="card">
+          <section className="card hero">
             <p className="muted small">{t('wallets.balance')}</p>
             <p className={'balance-value' + (bal < 0 && !hideBalances ? ' is-out' : '')}>
               {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{bal < 0 ? '−' : ''}{formatMoney(bal, unit, lang)}</span> <span className="unit">{unitLabel(unit, lang)}</span></>}

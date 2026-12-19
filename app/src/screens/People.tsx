@@ -176,7 +176,7 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
       onBack={onBack}
       action={<button type="button" className="icon-btn" onClick={() => setEditing(p)} aria-label={t('edit')} title={t('edit')}><Pencil size={18} /></button>}
     >
-      <section className="card">
+      <section className="card hero">
         <p className="muted small">{t('people.balance')}</p>
         <p className={'balance-value ' + (balance > 0 ? 'is-in' : balance < 0 ? 'is-out' : '')}>
           <span className="num">{money(Math.abs(balance))}</span> <span className="unit">{unitLabel(unit, lang)}</span>

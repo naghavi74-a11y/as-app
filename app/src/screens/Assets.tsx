@@ -113,14 +113,14 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset }: { onBack: ()
         </button>
       }
     >
-      <section className="card balance-card">
+      <section className="card balance-card hero">
         <div className="balance-top">
           <p className="muted small">{t('as.total')}</p>
           <button type="button" className="icon-btn is-quiet" onClick={() => refresh(true)} disabled={loading} aria-label={t('as.refresh')} title={t('as.refresh')}>
             <RefreshCw size={18} className={loading ? 'spin' : undefined} />
           </button>
         </div>
-        <p className="balance-value"><span className="num">{money(d.total)}</span> <span className="unit">{u}</span></p>
+        <p className="balance-value">{loading && !d.total ? <span className="skeleton" aria-label={t('as.refresh')} /> : <><span className="num">{money(d.total)}</span> <span className="unit">{u}</span></>}</p>
         <p className="muted small">{t('as.homeHint')}</p>
       </section>
 
@@ -454,7 +454,7 @@ export function AssetDetail({ id, onBack }: { id: string; onBack: () => void }) 
   return (
     <SubScreen title={walletName(w, lang)} onBack={onBack}>
       {info.fullName && <p className="muted small">{info.fullName}</p>}
-      <section className="card balance-card">
+      <section className="card balance-card hero">
         <div className="balance-top">
           <p className="muted small">{t('as.value')}</p>
           <button type="button" className="icon-btn is-quiet" onClick={() => toggleHome(w)} aria-pressed={onHome(w)} aria-label={onHome(w) ? t('as.hideHome') : t('as.showHome')} title={onHome(w) ? t('as.hideHome') : t('as.showHome')}>

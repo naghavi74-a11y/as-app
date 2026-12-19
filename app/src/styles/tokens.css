@@ -1,0 +1,84 @@
+/* A&S design tokens (Part 7, 0.10.0) — the one place for colour, type, spacing, radius, elevation and motion.
+   styles.css uses only these names; documented in docs/DESIGN.md. */
+:root {
+  /* type: Vazirmatn for reading, Lalezar (--display) for titles and big amounts only */
+  --font: 'Vazirmatn', system-ui, sans-serif;
+  --fs-2xs: 11.5px; --fs-xs: 12.5px; --fs-sm: 13.5px; --fs-md: 15px; --fs-lg: 16.5px; --fs-xl: 19px;
+  --fs-2xl: 24px; --fs-3xl: 30px; --fs-4xl: 40px;
+  /* spacing: a 4px grid (h = the half step between two steps) */
+  --s-0h: 2px; --s-1: 4px; --s-1h: 6px; --s-2: 8px; --s-2h: 10px; --s-3: 12px; --s-3h: 14px; --s-4: 16px;
+  --s-4h: 18px; --s-5: 20px; --s-5h: 22px; --s-6: 24px; --s-7: 28px; --s-8: 32px; --s-10: 40px;
+  /* radius: grows with the size of the thing — chips < controls < tiles < cards < hero, sheets, dock */
+  --r-xs: 6px; --r-sm: 10px; --r-md: 14px; --r-lg: 18px; --r-xl: 22px; --r-2xl: 28px; --r-pill: 999px;
+  /* elevation: flat by default; only floating things (dock, sheets, toasts, the vault) are lifted */
+  --e-1: 0 1px 2px rgb(22 29 99 / 0.08);
+  --e-2: 0 6px 18px -8px rgb(22 29 99 / 0.3);
+  /* motion */
+  --d-fast: 160ms; --d-base: 260ms; --d-slow: 420ms;
+}
+
+/* A&S — "Lapis & Saffron" (Part 7, 0.10.0). Named after lapis-lazuli tilework: deep blue stone with gold flecks.
+   60-30-10: 60% calm mist surfaces (--bg, --surface), 30% lapis (hero, dock, headings, links, selected states),
+   10% saffron (the add button, main buttons, the active-tab marker).
+   Money colours carry meaning and sit outside the 60-30-10: red = every expense / withdrawal / debt increase,
+   green = income and money owed to you, violet = transfers. */
+/* Chart colours (validated for colour-blind separation): light #0f9f74 / #e03131, dark #20b08a / #ee4b4b */
+:root {
+  --chart-in: #0f9f74;
+  --chart-out: #e03131;
+  color-scheme: light;
+  --bg: #eef1f9;
+  --surface: #ffffff;
+  --surface-2: #e8ecf7;
+  --ink: #141a4a;
+  --muted: #5d6590;
+  --line: #dce1f0;
+  --mint: #0f9f74;
+  --mint-soft: #e1f5ed;
+  --red: #e03131;
+  --red-soft: #fdeaea;
+  --lapis: #2b3bb8;
+  --lapis-soft: #e3e7fb;
+  --lapis-deep: #161d63;
+  --saffron: #ffb21e;
+  --saffron-ink: #2a1a00;
+  --saffron-soft: #fff1d1;
+  --transfer: #7357f0;
+  --transfer-soft: #eeeaff;
+  /* "purple" was the old single accent: every action that used it now takes the lapis brand colour. */
+  --purple: var(--lapis);
+  --purple-soft: var(--lapis-soft);
+  --focus: var(--lapis);
+  --warn: #a15c00;
+  --radius: 22px;
+  --nav-h: 76px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+  --display: 'Lalezar', 'Vazirmatn', system-ui, sans-serif;
+  --lift: 0 10px 30px -12px rgb(22 29 99 / 0.35);
+}
+:root[data-theme='dark'] {
+  --chart-in: #20b08a;
+  --chart-out: #ee4b4b;
+  color-scheme: dark;
+  --bg: #0b0e2a; --surface: #151a40; --surface-2: #1e2452; --ink: #eceeff; --muted: #a3a9d2; --line: #272e60;
+  --mint: #34d39e; --mint-soft: #11322e; --red: #ff6b6b; --red-soft: #3a1c2c;
+  --lapis: #8f9cff; --lapis-soft: #232a63; --lapis-deep: #1b2276;
+  --saffron: #ffc23d; --saffron-soft: #3a2f17; --transfer: #a993ff; --transfer-soft: #2a2462;
+  --focus: var(--saffron); --warn: #f0b34a;
+  --lift: 0 14px 34px -12px rgb(0 0 0 / 0.6);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --chart-in: #20b08a;
+    --chart-out: #ee4b4b;
+    color-scheme: dark;
+    --bg: #0b0e2a; --surface: #151a40; --surface-2: #1e2452; --ink: #eceeff; --muted: #a3a9d2; --line: #272e60;
+    --mint: #34d39e; --mint-soft: #11322e; --red: #ff6b6b; --red-soft: #3a1c2c;
+    --lapis: #8f9cff; --lapis-soft: #232a63; --lapis-deep: #1b2276;
+    --saffron: #ffc23d; --saffron-soft: #3a2f17; --transfer: #a993ff; --transfer-soft: #2a2462;
+    --focus: var(--saffron); --warn: #f0b34a;
+    --lift: 0 14px 34px -12px rgb(0 0 0 / 0.6);
+  }
+}
+

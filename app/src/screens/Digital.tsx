@@ -137,7 +137,7 @@ export function DigitalWallet({ w }: { w: Wallet }) {
 
   return (
     <>
-      <section className="card dw-total">
+      <section className="card dw-total hero">
         <div className="card-head">
           <p className="muted small">{t('dw.value')}</p>
           <span className="dw-live">
@@ -154,7 +154,7 @@ export function DigitalWallet({ w }: { w: Wallet }) {
             </button>
           </span>
         </div>
-        <p className="balance-value num-mixed">{hideBalances ? HIDDEN : show(p.total)}</p>
+        <p className="balance-value num-mixed">{hideBalances ? HIDDEN : reading && !p.total ? <span className="skeleton" aria-label={t('dw.reading')} /> : show(p.total)}</p>
         {Math.abs(changePct) >= 0.01 && (
           <p className={'dw-change ' + (p.change24Rials > 0 ? 'is-in' : 'is-out')}>
             {p.change24Rials > 0 ? '+' : '−'}{show(Math.abs(p.change24Rials))} ({pct(changePct, lang)}) {t('dw.change24')}

@@ -12,6 +12,7 @@ import { isAndroidApp, turnOn } from '../lib/sms-native';
 import { GoogleG } from './GoogleSignIn';
 import { PhoneIcon, useLogin } from './Login';
 import { useToast } from './ui';
+import { LogoMark } from './Logo';
 
 const DONE = 'as.onboard.v1';
 export const onboardingDone = () => !!localStorage.getItem(DONE);
@@ -34,7 +35,7 @@ export function Onboarding({ children }: { children: ReactNode }) {
   return (
     <div className="onboard" role="dialog" aria-labelledby="onb-title">
       <div className="onboard-body">
-        <img className="onboard-logo" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={72} height={72} />
+        <LogoMark size={88} className="onboard-logo" />
         <h1 id="onb-title">{t('onb.welcome')}</h1>
         <section className="card onboard-card">
           <h2><CloudUpload size={20} /> {t('onb.loginTitle')}</h2>

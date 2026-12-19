@@ -13,6 +13,9 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Part 7: system bars in the app's lapis colour -->
+        <item name="android:statusBarColor">#161D63</item>
+        <item name="android:navigationBarColor">#161D63</item>
     </style>
 
 
