@@ -4,6 +4,8 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
+- [Ali, 2026-12-20] Home total without assets (assets in their own box), Investment out of the expense categories,
+  the "+" kinds: Expense / Income / Transfer / Investment / Receivable & payable / Combined as six separate kinds.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
