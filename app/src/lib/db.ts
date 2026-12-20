@@ -796,7 +796,7 @@ export class ASDatabase extends Dexie {
             r.updatedAt = Date.now();
           });
         const cats = tx.table('categories');
-        if ((await cats.get('investing')) && !(await cats.get(ASSET_LOSS_CATEGORY.id))) await cats.add({ ...ASSET_LOSS_CATEGORY });
+        if ((await cats.get('investing')) && !(await cats.get(ASSET_LOSS_CATEGORY.id))) await cats.add({ ...ASSET_LOSS_CATEGORY, parentId: 'investing' });
       });
     // v13 (0.10.1, a tester + Ali): asset-buying categories under Investment; melted gold counted in grams.
     this.version(13)
@@ -836,6 +836,34 @@ export class ASDatabase extends Dexie {
           await tx.table('prices').delete('tgju:mesghal');
         }
       });
+    // v14 (0.10.3, Ali): Investment leaves the expense categories. Unused ones are deleted, used ones (old entries,
+    // budgets, repeats…) are hidden; "loss on selling assets" becomes a top-level expense of its own.
+    this.version(14)
+      .stores({
+        wallets: 'id, type, order',
+        categories: 'id, parentId, kind, order',
+        txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+        entries: 'id, date, kind, *accts, *tags, createdAt',
+        people: 'id, name',
+        budgets: 'id',
+        prices: 'asset',
+        tags: 'id, kind, order',
+        recurring: 'id, next',
+        plans: 'id',
+        cheques: 'id, due, status',
+        smsInbox: 'id, status, at',
+        smsSenders: 'id, status',
+      })
+      .upgrade(async (tx) => {
+        const used = new Set<string>();
+        await tx.table('entries').each((e: Entry) => { for (const a of e.accts ?? []) if (a.startsWith('c:')) used.add(a.slice(2)); });
+        await tx.table('budgets').each((b: Budget) => { if (b.id.startsWith('c:')) used.add(b.id.slice(2)); });
+        for (const name of ['recurring', 'plans', 'cheques']) await tx.table(name).each((x: { categoryId?: string }) => { if (x.categoryId) used.add(x.categoryId); });
+        const cats = tx.table('categories');
+        const { put, del } = v14Categories((await cats.toArray()) as Category[], used);
+        if (del.length) await cats.bulkDelete(del);
+        if (put.length) await cats.bulkPut(put);
+      });
     this.on('populate', (tx) => {
       tx.table('wallets').add(cashWallet());
       tx.table('categories').bulkAdd(seedCategories());
@@ -847,8 +875,32 @@ export class ASDatabase extends Dexie {
 export const cashWallet = (): Wallet => ({ id: 'cash', type: 'cash', builtin: 'cash', name: '', initialBalance: 0, archived: false, order: 0, createdAt: Date.now() });
 
 /** Expense category for a loss when an asset is sold for less than it cost (0.9.7). */
-export const ASSET_LOSS_CATEGORY: Category = { id: 'investing.loss', parentId: 'investing', kind: 'expense', fa: 'زیان فروش دارایی', en: 'Loss on selling assets', icon: 'TrendingDown', order: 0, archived: false, builtin: true };
-/** Expense categories that buy an asset (0.10.1): choosing one records an asset buy, not an expense. */
+export const ASSET_LOSS_CATEGORY: Category = { id: 'investing.loss', parentId: null, kind: 'expense', fa: 'زیان فروش دارایی', en: 'Loss on selling assets', icon: 'TrendingDown', order: 0, archived: false, builtin: true };
+/**
+ * v14 (0.10.3, Ali: "delete investment from expenses"): the Investment branch goes. Its categories that nothing uses are
+ * deleted; used ones stay hidden (old entries keep their name and can still be linked to an asset). "Loss on selling
+ * assets" (a real expense) becomes a top-level expense, just before "Other expenses".
+ */
+export function v14Categories(cats: Category[], used: Set<string>): { put: Category[]; del: string[] } {
+  const put: Category[] = [];
+  const del: string[] = [];
+  const branch = cats.filter((c) => (c.id === 'investing' || c.id.startsWith('investing.')) && c.id !== ASSET_LOSS_CATEGORY.id);
+  const keep = (c: Category) => used.has(c.id) || cats.some((x) => x.parentId === c.id && x.id !== ASSET_LOSS_CATEGORY.id && used.has(x.id));
+  for (const c of branch) {
+    if (!keep(c)) del.push(c.id);
+    else put.push({ ...c, archived: true, ...(c.parentId === 'investing' && !keep(cats.find((x) => x.id === 'investing') ?? c) ? { parentId: null } : {}) });
+  }
+  const loss = cats.find((c) => c.id === ASSET_LOSS_CATEGORY.id);
+  if (loss && loss.parentId !== null) {
+    const other = cats.find((c) => c.id === 'expense.other');
+    const order = other ? other.order : cats.filter((c) => c.kind === 'expense' && !c.parentId).length;
+    if (other && other.order <= order) put.push({ ...other, order: order + 1 });
+    put.push({ ...loss, parentId: null, order });
+  }
+  return { put, del };
+}
+
+/** Expense categories that bought an asset in 0.10.1 (v13); removed again by v14. */
 export const ASSET_BUY_CATEGORIES: Category[] = [
   { id: 'investing.gold', fa: 'طلا، سکه و فلزات', en: 'Gold, coins & metals', icon: 'Coins' },
   { id: 'investing.fx', fa: 'ارز', en: 'Foreign currency', icon: 'Banknote' },

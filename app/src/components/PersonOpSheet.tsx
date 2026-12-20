@@ -8,6 +8,7 @@ import { AmountInput, CategoryField, PersonField, WalletChips } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
 import { loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
+import { KindPicker, type AddKind } from './KindPicker';
 
 type Via = 'wallet' | 'category' | 'opening';
 
@@ -19,7 +20,7 @@ export interface PersonSheetState {
 }
 
 /** Records one debit or credit against a person's account, always balanced by a wallet or a category. */
-export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onClose: () => void }) {
+export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetState; onClose: () => void; onKind?: (k: AddKind) => void }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   const savedToast = useSavedToast();
@@ -125,6 +126,8 @@ export function PersonOpSheet({ state, onClose }: { state: PersonSheetState; onC
         </div>
       }
     >
+      {/* 0.10.3 (Ali): receivables & payables is its own kind of "+", no longer under Transfer. */}
+      {!state.edit && !state.personId && onKind && <KindPicker value="person" onPick={onKind} />}
       <div className="field">
         <span className="field-label">{t('people.pick')}</span>
         <PersonField people={people} value={personId} onChange={(id) => { setPersonId(id); setError(''); }} />

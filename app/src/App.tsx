@@ -9,6 +9,7 @@ import { CombinedSheet, type CombinedStart } from './components/CombinedSheet';
 import { InvestSheet, isUnlinkedInvestment, type InvestMode, type InvestState } from './components/InvestSheet';
 import { PersonOpSheet, type PersonSheetState } from './components/PersonOpSheet';
 import { TxSheet, type TxSheetState } from './components/TxSheet';
+import type { AddKind } from './components/KindPicker';
 import type { Entry } from './lib/db';
 import { refreshDigitalWallets } from './lib/crypto/portfolio';
 import { CategoriesScreen } from './screens/Categories';
@@ -139,7 +140,18 @@ export function App() {
 
   const openNew = () => setTxSheet({ open: true, kind: 'expense' });
   /** Part 7 quick add on Home. */
-  const quick = (k: TxSheetState['kind'] | 'combined' | 'invest') => (k === 'combined' ? setCombined({ open: true }) : k === 'invest' ? setInvest({ open: true }) : setTxSheet({ open: true, kind: k }));
+  /** The six kinds of "+" (0.10.3, Ali): opens the form of one kind and closes the others. */
+  const addKind = (k: AddKind) => {
+    setTxSheet((s) => ({ ...s, open: false, edit: undefined }));
+    setCombined({ open: false });
+    setInvest({ open: false });
+    setPersonSheet({ open: false });
+    if (k === 'combined') setCombined({ open: true });
+    else if (k === 'invest') setInvest({ open: true });
+    else if (k === 'person') setPersonSheet({ open: true });
+    else setTxSheet({ open: true, kind: k });
+  };
+  const quick = addKind;
   /** Investment (0.10.2): its own form, from "+", Home and Assets. */
   const openInvest = (mode?: InvestMode, assetId?: string) => setInvest({ open: true, mode, assetId });
   /** Opens the right form for any entry. */
@@ -188,13 +200,12 @@ export function App() {
       <TxSheet
         state={txSheet}
         onClose={closeTx}
-        onCombined={() => { closeTx(); setCombined({ open: true }); }}
-        onPerson={() => { closeTx(); setPersonSheet({ open: true }); }}
+        onKind={addKind}
         onInvest={(convert) => { closeTx(); setInvest({ open: true, edit: convert }); }}
       />
-      <CombinedSheet open={combined.open} edit={combined.edit} start={combined.start} onClose={() => setCombined({ open: false })} />
-      <InvestSheet state={invest} onClose={() => setInvest((s) => ({ ...s, open: false, edit: undefined }))} onCombined={(mode, assetId) => { setInvest({ open: false }); setCombined({ open: true, start: { mode, assetId } }); }} />
-      <PersonOpSheet state={personSheet} onClose={() => setPersonSheet({ open: false })} />
+      <CombinedSheet open={combined.open} edit={combined.edit} start={combined.start} onClose={() => setCombined({ open: false })} onKind={addKind} />
+      <InvestSheet state={invest} onClose={() => setInvest((s) => ({ ...s, open: false, edit: undefined }))} onKind={addKind} />
+      <PersonOpSheet state={personSheet} onClose={() => setPersonSheet({ open: false })} onKind={addKind} />
       {guide && <Guide onClose={() => setGuide(false)} />}
     </div>
   );

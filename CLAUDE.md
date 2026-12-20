@@ -103,6 +103,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `CombinedSheet` (`Leg.q`, `Leg.cost`; gain/loss lines in `ledger.ts` `combinedLines`), `ledger.ts` `assetMoves()` /
   `isUnlinkedInvestment()`, reports `lib/report/invest.ts` (portfolio, trades, summary; `RCtx.assetPrice`). Test:
   `npx tsx tests/invest.test.mts`.
+- 0.10.3 (Ali): Home total = money accounts only (assets + crypto in their own box); `components/KindPicker.tsx`: the
+  six kinds of "+" (expense, income, transfer, invest, person, combined), App `addKind()`; Investment categories
+  removed by db v14 (`v14Categories`, also in backup.ts); "loss on selling assets" is top-level. Test `tests/v14.test.mts`.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken

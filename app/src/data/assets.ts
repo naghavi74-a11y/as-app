@@ -75,17 +75,5 @@ export const GROUP_UNIT: Record<AssetInfo['group'], string> = {
 
 export const presetById = (id: string) => ASSET_PRESETS.find((p) => p.id === id);
 
-/**
- * Investment category of each asset group (0.10.1, Ali: investments and assets are linked). Buying with one of these
- * categories in the expense form records an asset buy; an asset buy is shown under its category.
- */
-export const GROUP_CATEGORY: Record<AssetInfo['group'], string> = {
-  metal: 'investing.gold', coin: 'investing.gold', currency: 'investing.fx', stock: 'investing.stock', fund: 'investing.stock', bond: 'investing.bond', other: 'investing.other',
-};
-/** The asset groups an investment category takes (the first one is the default for a new asset). */
-export const CATEGORY_GROUPS: Record<string, AssetInfo['group'][]> = {
-  'investing.gold': ['metal', 'coin'], 'investing.fx': ['currency'], 'investing.stock': ['stock', 'fund'], 'investing.bond': ['bond'], 'investing.other': ['other'],
-};
-
 /** Groups whose name is the official market name (no name box): coins, currencies and exchange instruments. */
 export const OFFICIAL_NAME_GROUPS: ReadonlySet<string> = new Set(['coin', 'currency', 'stock', 'fund', 'bond']);

@@ -60,9 +60,10 @@ ok(w.get('w3')?.bankCode === 'sepah' && w.get('w3')?.name === 'حقوق', "Kosar
 ok(w.get('w4')?.bankCode === 'blu' && w.get('w4')?.name === 'بلوبانک', 'Saman card 62198618 → Blu');
 ok(w.get('w1')?.initialBalance === 5 && w.size === 5, 'nothing else changed');
 ok((await db.cheques.get('c1'))?.bank === 'sepah', 'received cheque from Hekmat → Sepah');
-const inv = await db.categories.get('investing');
-ok(inv?.kind === 'expense' && !inv.parentId && inv.en === 'Investment', 'Investment expense category added');
-ok((await db.categories.get('expense.other'))!.order > inv!.order, '"Other expenses" stays last');
+// v8 added an "Investment" expense category; v14 (0.10.3, Ali) removes it again when nothing uses it.
+ok(!(await db.categories.get('investing')), 'unused Investment expense category: added by v8, removed by v14');
+const loss = await db.categories.get('investing.loss');
+ok(!loss || (await db.categories.get('expense.other'))!.order > loss.order, '"Other expenses" stays last');
 
 // ---------- per-source bank fees in combined entries ----------
 const { linesFor, isBalanced, entryFee } = await import('../src/lib/ledger.ts');

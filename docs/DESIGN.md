@@ -15,6 +15,7 @@ so it should feel warm and a little playful (the Coin mascot, the poster-style t
 | 30% | Brand lapis: the vault, the menu dock, titles, links, picked items, hero cards | `--lapis-deep`, `--lapis`, `--lapis-soft` | #161d63 / #2b3bb8 / #e3e7fb | #1b2276 / #8f9cff / #232a63 |
 | 10% | Saffron accent: **only** the add button, main buttons, the active-tab marker, the toast tick | `--saffron`, `--saffron-ink`, `--saffron-soft` | #ffb21e / #2a1a00 / #fff1d1 | #ffc23d |
 | meaning | Money (outside 60-30-10, never used for decoration) | `--red` expense, `--mint` income, `--transfer` violet | #e03131 / #0f9f74 / #7357f0 | #ff6b6b / #34d39e / #a993ff |
+| meaning | The two other kinds of "+" (0.10.3) | `--invest` ochre (investment), `--people` teal (receivables & payables) | #a25f00 / #0b7489 | #f0b453 / #4cc3dc |
 | state | Warning, focus | `--warn`, `--focus` | #a15c00 / lapis | #f0b34a / saffron |
 
 The rules: every expense, withdrawal or debt increase is red. Income and money owed to you are green. Transfers are violet, never the brand colours.

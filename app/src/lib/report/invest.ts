@@ -15,7 +15,6 @@ import { walletName } from '../store';
 import { descendants } from '../reports';
 import { ALL_FROM, catPath, describeEntry, monthsOf, spanLabel, type RCtx, type Span } from './build';
 import { jalaliText, type Col, type ReportDoc, type Row } from './doc';
-import { GROUP_CATEGORY } from '../../data/assets';
 
 const ASSET_GAIN = 'investment.sale';
 /** The income branch for dividends, interest and rent (profit on sales is counted on its own). */
@@ -26,7 +25,7 @@ const assetsOf = (ctx: RCtx) => ctx.wallets.filter((w) => w.type === 'asset' && 
 const sorted = (list: Entry[]) => [...list].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
 const unitWord = (ctx: RCtx, w: Wallet) => ctx.t(`as.unit.${w.asset!.unit}` as Key);
 const qtyText = (ctx: RCtx, w: Wallet, q: number) => `${formatNumber(q, ctx.lang, 4)} ${unitWord(ctx, w)}`;
-const kindName = (ctx: RCtx, w: Wallet) => catPath(ctx, GROUP_CATEGORY[w.asset!.group]).split(' › ').pop() ?? '';
+const kindName = (ctx: RCtx, w: Wallet) => ctx.t(`as.g.${w.asset!.group}` as Key);
 
 /** Every asset move up to a date, with its entry. */
 function movesUpTo(ctx: RCtx, from: string, to: string): { e: Entry; mv: AssetMove }[] {

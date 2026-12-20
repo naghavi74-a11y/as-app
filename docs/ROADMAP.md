@@ -185,3 +185,9 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Old "Investment" expenses are kept and can be linked to an asset (Ali's choice).
 - Investment reports: Portfolio, Buys and sales, Investment summary.
 - Standing rule (Ali): every new feature must also work in combined transactions.
+
+## Total, expenses and the "+" kinds (0.10.3, 2026-12-20, Ali)
+- The Home total is cash + bank accounts only; assets and crypto are shown apart as an approximate value.
+- Investment is not an expense category at all (removed by db v14; used ones hidden). Loss on selling stays an expense.
+- "+" has six separate kinds: Expense, Income, Transfer, Investment, Receivables & payables, Combined (replaces
+  Shahab's 0.8.4 rule that receivables/payables sit under Transfer). Combined can mix all of them.

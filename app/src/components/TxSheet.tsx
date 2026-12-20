@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Layers, MessageSquareText, TrendingUp, Trash2, Users } from 'lucide-react';
+import { MessageSquareText, TrendingUp, Trash2 } from 'lucide-react';
 import { db, newId, type Entry, type EntryKind, type Repeat, isMoney } from '../lib/db';
 import { addRepeat } from '../lib/due';
 import { isoToJalali } from '../lib/jalali';
@@ -11,6 +11,7 @@ import { AmountInput, CategoryField, WalletChips } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
 import { loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { TagFields } from './TagFields';
+import { KindPicker, type AddKind } from './KindPicker';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 type SimpleKind = 'expense' | 'income' | 'transfer';
@@ -40,14 +41,13 @@ export interface TxSheetState {
 export function TxSheet({
   state,
   onClose,
-  onCombined,
-  onPerson,
+  onKind,
   onInvest,
 }: {
   state: TxSheetState;
   onClose: () => void;
-  onCombined: () => void;
-  onPerson: () => void;
+  /** Another kind of "+" (investment, receivables & payables, combined): App opens its form. */
+  onKind: (k: AddKind) => void;
   /** Investment is its own section (0.10.2, Ali): reachable from "+"; an expense being edited (e.g. from a bank SMS) can become a buy. */
   onInvest: (convert?: Entry) => void;
 }) {
@@ -200,24 +200,21 @@ export function TxSheet({
         </div>
       }
     >
-      <Segmented<SimpleKind>
-        label={t('tx.title')}
-        value={kind}
-        onChange={switchKind}
-        tone
-        options={[
-          { value: 'expense', label: t('kind.expense'), tone: 'expense' },
-          { value: 'income', label: t('kind.income'), tone: 'income' },
-          { value: 'transfer', label: t('kind.transfer'), tone: 'transfer' },
-        ]}
-      />
-      {!state.edit && (
-        <div className="chips">
-          <button type="button" className="chip" onClick={onCombined}><Layers size={16} /> {t('tx.combinedLink')}</button>
-          <button type="button" className="chip" onClick={() => onInvest()}><TrendingUp size={16} /> {t('inv.title')}</button>
-          {/* Shahab (0.8.4): receivables and payables only as a sub-option of Transfers. */}
-          {kind === 'transfer' && <button type="button" className="chip" onClick={onPerson}><Users size={16} /> {t('tx.personLink')}</button>}
-        </div>
+      {state.edit ? (
+        <Segmented<SimpleKind>
+          label={t('tx.title')}
+          value={kind}
+          onChange={switchKind}
+          tone
+          options={[
+            { value: 'expense', label: t('kind.expense'), tone: 'expense' },
+            { value: 'income', label: t('kind.income'), tone: 'income' },
+            { value: 'transfer', label: t('kind.transfer'), tone: 'transfer' },
+          ]}
+        />
+      ) : (
+        // 0.10.3 (Ali): six separate kinds; expense / income / transfer switch here, the others open their own form.
+        <KindPicker value={kind} onPick={(k) => (k === 'expense' || k === 'income' || k === 'transfer' ? switchKind(k) : onKind(k))} />
       )}
 
       {state.edit && state.edit.meta.form === 'simple' && kind === 'expense' && (

@@ -187,17 +187,9 @@ export const EXPENSE_TREE: CatSeed[] = [
     { id: 'work.ads', fa: 'تبلیغات', en: 'Advertising' },
     { id: 'work.coworking', fa: 'فضای کار اشتراکی', en: 'Co-working space', icon: 'Building' },
   ]},
-  // 0.6.2: money put into an investment (added to existing data by the Dexie v8 upgrade).
-  { id: 'investing', fa: 'سرمایه‌گذاری', en: 'Investment', icon: 'TrendingUp', children: [
-    // 0.10.1: buying an asset (goes to the Assets screen as a buy, not an expense; added by the Dexie v13 upgrade).
-    { id: 'investing.gold', fa: 'طلا، سکه و فلزات', en: 'Gold, coins & metals', icon: 'Coins' },
-    { id: 'investing.fx', fa: 'ارز', en: 'Foreign currency', icon: 'Banknote' },
-    { id: 'investing.stock', fa: 'سهام و صندوق', en: 'Stocks & funds', icon: 'ChartLine' },
-    { id: 'investing.bond', fa: 'اوراق', en: 'Bonds', icon: 'FileText' },
-    { id: 'investing.other', fa: 'سایر دارایی‌ها', en: 'Other assets', icon: 'Gem' },
-    // 0.9.7: an asset sold for less than it cost (added to existing data by the Dexie v12 upgrade).
-    { id: 'investing.loss', fa: 'زیان فروش دارایی', en: 'Loss on selling assets', icon: 'TrendingDown' },
-  ]},
+  // 0.10.3 (Ali): Investment is its own section, not an expense (the Dexie v14 upgrade removes the old branch).
+  // A loss on selling an asset is a real expense: a top-level category the app fills in by itself.
+  { id: 'investing.loss', fa: 'زیان فروش دارایی', en: 'Loss on selling assets', icon: 'TrendingDown' },
   { id: 'expense.other', fa: 'سایر هزینه‌ها', en: 'Other expenses', icon: 'CircleEllipsis' },
 ];
 

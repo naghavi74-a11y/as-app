@@ -46,10 +46,12 @@ old.close();
 
 const { db, ASSET_BUY_CATEGORIES } = await import('../src/lib/db.ts');
 await db.open();
-ok(db.verno === 13, 'database opens at v13', db.verno);
+ok(db.verno >= 13, 'database opens at v13 or later', db.verno);
 const cats = await db.categories.toArray();
-for (const c of ASSET_BUY_CATEGORIES) ok(cats.some((x) => x.id === c.id && x.parentId === 'investing' && x.kind === 'expense'), `category added: ${c.id}`);
-ok(cats.find((c) => c.id === 'investing.loss')!.order === ASSET_BUY_CATEGORIES.length, 'loss on selling comes after them');
+// v13 added the asset-buying categories; v14 (0.10.3) removes the whole unused Investment branch again.
+for (const c of ASSET_BUY_CATEGORIES) ok(!cats.some((x) => x.id === c.id), `v13 → v14: unused ${c.id} removed`);
+ok(!cats.some((x) => x.id === 'investing'), 'v14: unused Investment parent removed');
+ok(cats.find((c) => c.id === 'investing.loss')?.parentId === null, 'v14: loss on selling is a top-level expense');
 const mg = (await db.wallets.get('mg'))!;
 ok(mg.asset!.unit === 'gram' && near(mg.asset!.qty0, 2 * 4.6083), 'melted gold: owned before × 4.6083 grams', mg.asset);
 ok(mg.asset!.price === Math.round(460830 / 4.6083), 'melted gold: typed price per gram', mg.asset!.price);
@@ -76,7 +78,8 @@ const up = upgradeTables({
   entries: [{ id: 'x', aq: { w: 'mg', q: -1, price: 4608300 } }] as never,
   prices: [{ asset: 'tgju:mesghal' }, { asset: 'usd' }] as never,
 }, 12);
-ok((up.categories as { id: string }[]).some((c) => c.id === 'investing.gold'), 'backup: categories added');
+ok(!(up.categories as { id: string }[]).some((c) => c.id === 'investing.gold' || c.id === 'investing'), 'backup v12 → v14: unused Investment branch removed');
+ok((up.categories as { id: string; parentId: string | null }[]).find((c) => c.id === 'investing.loss')?.parentId === null, 'backup: loss on selling is top-level');
 ok(near((up.wallets as { asset: { qty0: number } }[])[0].asset.qty0, 4.6083), 'backup: melted gold in grams');
 ok(near((up.entries as { aq: { q: number; price: number } }[])[0].aq.q, -4.6083) && (up.entries as { aq: { price: number } }[])[0].aq.price === 1000000, 'backup: sale in grams');
 ok((up.prices as unknown[]).length === 1, 'backup: old mesghal price dropped');

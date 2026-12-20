@@ -9,7 +9,6 @@ import type { Key, Lang } from '../i18n';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
 import { assetMoves, entryAmount, entryFee, feeFrom, personParts, sortKey, walletNet, type AssetMove } from '../ledger';
 import { formatNumber, localDigits } from '../money';
-import { GROUP_CATEGORY } from '../../data/assets';
 import { descendants } from '../reports';
 import type { Unit } from '../settings';
 import { catName, walletName } from '../store';
@@ -109,8 +108,9 @@ export function describeEntry(ctx: RCtx, e: Entry): { title: string; detail: str
   const asset = e.aq ? ctx.wallets.find((w) => w.id === e.aq!.w) : undefined;
   if (e.aq && asset?.asset) {
     // A buy or sale of an asset (0.10.1): the investment category, then the asset and quantity.
-    title = catPath(ctx, GROUP_CATEGORY[asset.asset.group]);
-    detail = [moveLabel(ctx, assetMoves(e)[0]), e.note ?? ''].filter(Boolean).join(' · ');
+    const mv = assetMoves(e)[0];
+    title = `${t(mv.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(asset, lang)}`;
+    detail = [`${t('inv.title')} · ${formatNumber(Math.abs(mv.q), lang, 4)} ${t(`as.unit.${asset.asset.unit}` as Key)}`, e.note ?? ''].filter(Boolean).join(' · ');
     tone = 'move';
     const money = m.form === 'simple' ? m.walletId : m.form === 'combined' ? m.legs.find((l) => l.type === 'wallet' && l.ref !== asset.id)?.ref : undefined;
     account = walletName(ctx.wallets.find((w) => w.id === money), lang);
@@ -129,9 +129,9 @@ export function describeEntry(ctx: RCtx, e: Entry): { title: string; detail: str
   } else if (m.form === 'combined') {
     // Asset rows (0.10.2) are named by their investment kind.
     const moves = assetMoves(e);
-    const kindOf = (w: string) => { const a = ctx.wallets.find((x) => x.id === w); return a?.asset ? GROUP_CATEGORY[a.asset.group] : undefined; };
-    const cats = [...new Set([...moves.map((mv) => kindOf(mv.w)), ...m.legs.map((l) => (l.type === 'category' ? l.ref : l.forCategory))].filter(Boolean) as string[])];
-    title = cats.length ? cats.map((c) => catPath(ctx, c)).join(SEP[lang]) : t('cmb.title');
+    const cats = [...new Set(m.legs.map((l) => (l.type === 'category' ? l.ref : l.forCategory)).filter(Boolean) as string[])];
+    const heads = [...new Set(moves.map((mv) => walletName(ctx.wallets.find((x) => x.id === mv.w), lang)))].concat(cats.map((c) => catPath(ctx, c)));
+    title = heads.length ? heads.join(SEP[lang]) : t('cmb.title');
     const names = (side: 'from' | 'to') =>
       m.legs.filter((l) => l.side === side).map((l) => acctName(ctx, (l.type === 'wallet' ? 'w:' : l.type === 'person' ? 'p:' : 'c:') + l.ref)).join(SEP[lang]);
     if (moves.length && m.legs.every((l) => l.type === 'wallet')) tone = 'move';

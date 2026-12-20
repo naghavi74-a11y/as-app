@@ -16,7 +16,7 @@ import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { dataOwner } from './account';
-import { db, LOAN_IN_CATEGORY, ASSET_LOSS_CATEGORY, planEntryV9, v13Categories, v13Entry, v13Wallet, type Category, type Entry, type Plan, type Wallet } from './db';
+import { db, LOAN_IN_CATEGORY, ASSET_LOSS_CATEGORY, planEntryV9, v13Categories, v14Categories, v13Entry, v13Wallet, type Category, type Entry, type Plan, type Wallet } from './db';
 
 export const BACKUP_FORMAT = 1;
 const ITER = 120_000;
@@ -123,7 +123,7 @@ export function upgradeTables(tables: Record<string, unknown[]>, schema: number)
   if (schema < 12) {
     // v12 (0.9.7): the "loss on selling assets" expense category, under Investment.
     const cats = (tables.categories ?? []) as Category[];
-    if (cats.some((c) => c.id === 'investing') && !cats.some((c) => c.id === ASSET_LOSS_CATEGORY.id)) tables = { ...tables, categories: [...cats, { ...ASSET_LOSS_CATEGORY }] };
+    if (cats.some((c) => c.id === 'investing') && !cats.some((c) => c.id === ASSET_LOSS_CATEGORY.id)) tables = { ...tables, categories: [...cats, { ...ASSET_LOSS_CATEGORY, parentId: 'investing' }] };
   }
   if (schema < 13) {
     // v13 (0.10.1): asset-buying categories; melted gold in grams.
@@ -136,6 +136,19 @@ export function upgradeTables(tables: Record<string, unknown[]>, schema: number)
       entries: moved.size ? ((tables.entries ?? []) as Entry[]).map((e) => v13Entry(e, moved)) : tables.entries ?? [],
       prices: moved.size ? ((tables.prices ?? []) as { asset: string }[]).filter((p) => p.asset !== 'tgju:mesghal') : tables.prices ?? [],
     };
+  }
+  if (schema < 14) {
+    // v14 (0.10.3): the Investment expense branch goes (used ones hidden), loss on selling becomes top-level.
+    const used = new Set<string>();
+    for (const e of (tables.entries ?? []) as Entry[]) for (const a of e.accts ?? []) if (a.startsWith('c:')) used.add(a.slice(2));
+    for (const b of (tables.budgets ?? []) as { id: string }[]) if (b.id.startsWith('c:')) used.add(b.id.slice(2));
+    for (const name of ['recurring', 'plans', 'cheques']) for (const x of (tables[name] ?? []) as { categoryId?: string }[]) if (x.categoryId) used.add(x.categoryId);
+    const cats = (tables.categories ?? []) as Category[];
+    const { put, del } = v14Categories(cats, used);
+    if (put.length || del.length) {
+      const byId = new Map(put.map((c) => [c.id, c]));
+      tables = { ...tables, categories: cats.filter((c) => !del.includes(c.id)).map((c) => byId.get(c.id) ?? c) };
+    }
   }
   return tables;
 }

@@ -5,7 +5,8 @@
  * "Combined", where a row can be an asset.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Layers, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
+import { KindPicker, type AddKind } from './KindPicker';
 import type { Entry, EntrySource } from '../lib/db';
 import { isMoney } from '../lib/db';
 import { assetCost, assetQty, costOf, roundQty, sellLegs, unitPrice } from '../lib/assets';
@@ -33,7 +34,7 @@ export interface InvestState {
 
 export { isUnlinkedInvestment };
 
-export function InvestSheet({ state, onClose, onCombined }: { state: InvestState; onClose: () => void; onCombined: (mode: InvestMode, assetId?: string) => void }) {
+export function InvestSheet({ state, onClose, onKind }: { state: InvestState; onClose: () => void; onKind: (k: AddKind) => void }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   const savedToast = useSavedToast();
@@ -187,14 +188,10 @@ export function InvestSheet({ state, onClose, onCombined }: { state: InvestState
         </div>
       }
     >
+      {!edit && <KindPicker value="invest" onPick={onKind} />}
       {linking && <p className="hint">{t(isUnlinkedInvestment(edit!) ? 'inv.linkHint' : 'inv.convertHint')}</p>}
       {!linking && (
         <Segmented<InvestMode> label={t('inv.title')} value={mode} onChange={switchMode} options={[{ value: 'buy', label: t('as.buy') }, { value: 'sell', label: t('as.sell') }]} />
-      )}
-      {!edit && (
-        <div className="chips">
-          <button type="button" className="chip" onClick={() => onCombined(mode, assetId || undefined)}><Layers size={16} /> {t('inv.combined')}</button>
-        </div>
       )}
 
       <div className="field">

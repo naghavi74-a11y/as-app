@@ -45,6 +45,11 @@
   --saffron-soft: #fff1d1;
   --transfer: #7357f0;
   --transfer-soft: #eeeaff;
+  /* The six kinds of "+" (0.10.3): investment = ochre (gold), receivables & payables = teal. Not brand colours. */
+  --invest: #a25f00;
+  --invest-soft: #fbeed8;
+  --people: #0b7489;
+  --people-soft: #dcf1f5;
   /* "purple" was the old single accent: every action that used it now takes the lapis brand colour. */
   --purple: var(--lapis);
   --purple-soft: var(--lapis-soft);
@@ -65,6 +70,7 @@
   --mint: #34d39e; --mint-soft: #11322e; --red: #ff6b6b; --red-soft: #3a1c2c;
   --lapis: #8f9cff; --lapis-soft: #232a63; --lapis-deep: #1b2276;
   --saffron: #ffc23d; --saffron-soft: #3a2f17; --transfer: #a993ff; --transfer-soft: #2a2462;
+  --invest: #f0b453; --invest-soft: #3a2c14; --people: #4cc3dc; --people-soft: #133740;
   --focus: var(--saffron); --warn: #f0b34a;
   --lift: 0 14px 34px -12px rgb(0 0 0 / 0.6);
 }
@@ -77,6 +83,7 @@
     --mint: #34d39e; --mint-soft: #11322e; --red: #ff6b6b; --red-soft: #3a1c2c;
     --lapis: #8f9cff; --lapis-soft: #232a63; --lapis-deep: #1b2276;
     --saffron: #ffc23d; --saffron-soft: #3a2f17; --transfer: #a993ff; --transfer-soft: #2a2462;
+    --invest: #f0b453; --invest-soft: #3a2c14; --people: #4cc3dc; --people-soft: #133740;
     --focus: var(--saffron); --warn: #f0b34a;
     --lift: 0 14px 34px -12px rgb(0 0 0 / 0.6);
   }

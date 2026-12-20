@@ -954,7 +954,7 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 @keyframes grow { from { transform: scaleX(0); } }
 
 /* Quick add: the three most common entries without opening the type switch. */
-.quick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-1h); }
+.quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
 .quick-btn {
   display: grid; justify-items: center; gap: var(--s-1h); padding: var(--s-3) var(--s-1) var(--s-2h); border: 1px solid var(--line); border-radius: var(--r-lg);
   background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 700;
@@ -964,8 +964,6 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 .quick-btn.is-income .quick-ico { background: var(--mint-soft); color: var(--mint); }
 .quick-btn.is-transfer .quick-ico { background: var(--transfer-soft); color: var(--transfer); }
 .quick-btn.is-combined .quick-ico { background: var(--lapis-soft); color: var(--lapis); }
-.quick-btn.is-invest .quick-ico { background: var(--transfer-soft); color: var(--transfer); }
-.quick-btn { min-width: 0; font-size: var(--fs-xs); }
 .trade-open { display: grid; gap: var(--s-0h); text-align: start; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 
 .wallet-tile { border-radius: var(--r-lg); padding: var(--s-3h); gap: var(--s-1); }
@@ -1304,3 +1302,33 @@ button.ms-row { cursor: pointer; }
 .input.is-bad { border-color: var(--red); }
 .trade-gain { white-space: nowrap; }
 .ms-amt-one { display: grid; justify-items: end; }
+/* Home: assets in their own box, not in the total (0.10.3, Ali) */
+.holdings-box { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); width: 100%; text-align: start; color: inherit; font: inherit; cursor: pointer; }
+.holdings-main { display: grid; gap: var(--s-0h); }
+.holdings-main b { font-family: var(--display); font-size: var(--fs-xl); font-weight: 400; }
+/* The six kinds of "+" (0.10.3, Ali): a 3 × 2 grid on top of every new-entry form, and on Home. */
+.kind-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-1h); }
+.kind-opt {
+  display: flex; align-items: center; justify-content: center; gap: var(--s-1); min-width: 0; padding: var(--s-2) var(--s-1); border: 1px solid var(--line);
+  border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-sm); font-weight: 600;
+  cursor: pointer; transition: background var(--d-fast) var(--ease), border-color var(--d-fast) var(--ease);
+}
+.kind-opt > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* In the form the icon is just a coloured glyph (no box), so "سرمایه‌گذاری" fits a phone's third of the width. */
+.kind-ico { display: grid; place-items: center; flex: none; }
+.kind-opt.is-expense .kind-ico { color: var(--red); }
+.kind-opt.is-income .kind-ico { color: var(--mint); }
+.kind-opt.is-transfer .kind-ico { color: var(--transfer); }
+.kind-opt.is-invest .kind-ico { color: var(--invest); }
+.kind-opt.is-person .kind-ico { color: var(--people); }
+.kind-opt.is-combined .kind-ico { color: var(--lapis); }
+.quick-btn.is-invest .quick-ico, .tx-icon.kind-invest { background: var(--invest-soft); color: var(--invest); }
+.quick-btn.is-person .quick-ico { background: var(--people-soft); color: var(--people); }
+.kind-opt.is-on { font-weight: 800; }
+.kind-opt.is-expense.is-on { border-color: var(--red); background: var(--red-soft); }
+.kind-opt.is-income.is-on { border-color: var(--mint); background: var(--mint-soft); }
+.kind-opt.is-transfer.is-on { border-color: var(--transfer); background: var(--transfer-soft); }
+.kind-opt.is-invest.is-on { border-color: var(--invest); background: var(--invest-soft); }
+.kind-opt.is-person.is-on { border-color: var(--people); background: var(--people-soft); }
+.kind-opt.is-combined.is-on { border-color: var(--lapis); background: var(--lapis-soft); }
+@media (prefers-reduced-motion: reduce) { .kind-opt { transition: none; } }

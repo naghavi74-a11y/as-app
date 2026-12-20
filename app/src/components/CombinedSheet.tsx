@@ -14,6 +14,7 @@ import { AmountInput, CategoryField, PersonField, WalletSelect } from './Inputs'
 import { FeeField, useWhen, WhenField } from './When';
 import { loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { TagFields } from './TagFields';
+import { KindPicker, type AddKind } from './KindPicker';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 /** A leg as edited on screen: amount (and a source account's bank fee) in the display unit (Toman or Rial). */
@@ -34,7 +35,7 @@ const canFee = (l: { type: RowType; side: Leg['side'] }) => l.type === 'wallet' 
 /** Opened from the Investment form: start with money → asset (buy) or asset → money (sell). */
 export interface CombinedStart { mode: 'buy' | 'sell'; assetId?: string }
 
-export function CombinedSheet({ open, edit, start, onClose }: { open: boolean; edit?: Entry; start?: CombinedStart; onClose: () => void }) {
+export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: boolean; edit?: Entry; start?: CombinedStart; onClose: () => void; onKind: (k: AddKind) => void }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   const savedToast = useSavedToast();
@@ -292,6 +293,7 @@ export function CombinedSheet({ open, edit, start, onClose }: { open: boolean; e
         </div>
       }
     >
+      {!edit && <KindPicker value="combined" onPick={onKind} />}
       <WhenField when={when} />
       {section('from')}
       {section('to')}

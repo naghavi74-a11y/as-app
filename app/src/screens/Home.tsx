@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Minus, Plus, TrendingUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react';
+import { ADD_KINDS, type AddKind } from '../components/KindPicker';
 import { useCountUp } from '../components/ui';
 import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
@@ -40,7 +41,7 @@ export function Home({
   onAsset: (id: string) => void;
   onAssets: () => void;
   /** Part 7 quick add: opens the add form on this kind, or the combined form. */
-  onQuick: (k: 'expense' | 'income' | 'transfer' | 'combined' | 'invest') => void;
+  onQuick: (k: AddKind) => void;
 }) {
   const { t, lang, unit, hideBalances, set } = useSettings();
   const wallets = useWallets();
@@ -75,7 +76,11 @@ export function Home({
   const cashBank = wallets.filter(isMoney).reduce((s, w) => s + (balances.get(w.id) ?? 0), 0);
   // Assets (0.9.7) count at today's price, like digital wallets.
   const assets = wallets.filter((w) => w.type === 'asset').reduce((s, w) => s + assetValue(w, entries, totals, prices), 0);
-  const total = cashBank + digital.reduce((a, d) => a + d.v.rials, 0) + assets;
+  // Ali (0.10.3): the total is money only (cash and bank accounts). Assets and digital wallets are worth only an
+  // estimate at today's price, so they get their own box under it.
+  const total = cashBank;
+  const holdings = assets + digital.reduce((a, d) => a + d.v.rials, 0);
+  const hasHoldings = digital.length > 0 || wallets.some((w) => w.type === 'asset');
   // The accounts row: money accounts and digital wallets the user keeps on Home (eye on the Assets screen).
   const shownWallets = wallets.filter((w) => w.type !== 'asset' && w.home !== false);
 
@@ -113,7 +118,7 @@ export function Home({
         <p className={'balance-value' + (total < 0 && !hideBalances ? ' is-out' : '')}>
           {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{rolled < 0 ? '−' : ''}{money(rolled)}</span> <span className="unit">{u}</span></>}
         </p>
-        {assets ? <p className="muted small">{t('home.assetsIncluded')}</p> : digital.length > 0 && <p className="muted small">{t('home.digitalIncluded')}</p>}
+        <p className="muted small">{t('home.moneyOnly')}</p>
         <div className="balance-split">
           <div className="stat is-in">
             <span className="stat-icon"><ArrowDown size={16} /></span>
@@ -129,13 +134,22 @@ export function Home({
           {income > 0 && <span className="vault-track"><span style={{ width: `${Math.min(100, spentPct)}%` }} /></span>}
         </div>
       </section>
+      {hasHoldings && (
+        <button type="button" className="card holdings-box" onClick={onAssets}>
+          <span className="holdings-main">
+            <small className="muted">{t('home.holdings')}</small>
+            <b className="num">{hideBalances ? HIDDEN : <>≈ {money(holdings)} <span className="unit">{u}</span></>}</b>
+            <small className="muted">{t('home.holdingsHint')}</small>
+          </span>
+          {dir === 'rtl' ? <ChevronLeft size={18} className="muted" /> : <ChevronRight size={18} className="muted" />}
+        </button>
+      )}
 
+      {/* The six kinds of "+" (0.10.3, Ali), in two rows of three. */}
       <nav className="quick" aria-label={t('ui.quick')}>
-        <button type="button" className="quick-btn is-expense" onClick={() => onQuick('expense')}><span className="quick-ico"><Minus size={20} strokeWidth={2.4} /></span>{t('kind.expense')}</button>
-        <button type="button" className="quick-btn is-income" onClick={() => onQuick('income')}><span className="quick-ico"><Plus size={20} strokeWidth={2.4} /></span>{t('kind.income')}</button>
-        <button type="button" className="quick-btn is-transfer" onClick={() => onQuick('transfer')}><span className="quick-ico"><ArrowLeftRight size={19} /></span>{t('kind.transfer')}</button>
-        <button type="button" className="quick-btn is-combined" onClick={() => onQuick('combined')}><span className="quick-ico"><Layers size={19} /></span>{t('kind.combined')}</button>
-        <button type="button" className="quick-btn is-invest" onClick={() => onQuick('invest')}><span className="quick-ico"><TrendingUp size={19} /></span>{/* a long word: break it only where it is two words (سرمایه‌گذاری) */}{t('inv.title').split('\u200c').map((p, i) => (i ? <span key={i}>{'\u200c'}<wbr />{p}</span> : p))}</button>
+        {ADD_KINDS.map(({ k, label, icon }) => (
+          <button key={k} type="button" className={'quick-btn is-' + k} onClick={() => onQuick(k)}><span className="quick-ico">{icon}</span>{t(label)}</button>
+        ))}
       </nav>
 
       <section className="home-wallets">

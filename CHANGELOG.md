@@ -2,6 +2,22 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-20 · Ali · 0.10.3 — Total without assets, Investment out of expenses, six kinds in "+"
+- **Home total = money only** (cash and bank accounts). Assets and digital wallets (crypto) are worth only an estimate
+  at today's price, so they are in their own box under it, "Assets, approximate value", which opens Assets.
+- **Investment is gone from the expense categories** (Dexie **v14**): unused Investment categories are deleted; any an
+  old entry, budget or repeat still uses stays hidden (so old entries keep their name and can still be linked to an
+  asset). "Loss on selling assets" is now a top-level expense (filled in by the app; still counts as a real loss).
+  Buys and sales are titled by the asset ("Bought Gold 18k", "Investment · 10 g") instead of a category.
+- **"+" has six separate kinds:** Expense, Income, Transfer, Investment, Receivables & payables, Combined. Home shows
+  them in two rows of three; every new-entry form has the same 3 × 2 picker on top, so any kind is one tap away (when
+  editing, the picker is hidden). None is a sub-option of another; a combined transaction can still mix them all in
+  its rows (account, person, income/expense category, asset).
+- **For Shahab:** receivables & payables are no longer a sub-option of Transfer (your 0.8.4 rule), Ali decided they are
+  their own kind. New colour tokens `--invest` (ochre) and `--people` (teal) for the two new kinds (tokens.css,
+  DESIGN.md). `components/KindPicker.tsx` (`ADD_KINDS`, `AddKind`); App's `addKind()` opens the right form.
+  `v14Categories()` in db.ts and backup.ts. `GROUP_CATEGORY` / `CATEGORY_GROUPS` removed. Test: `npx tsx tests/v14.test.mts`.
+
 ## 2026-12-20 · Ali · 0.10.2 — Investment as its own section (Ali)
 - **Investment is not an expense any more:** a new Investment form (buy or sell; which asset or "+ New asset"; quantity;
   amount; account; bank fee on a buy; date, labels, note). Opened from the new Home quick-add tile "سرمایه‌گذاری", the

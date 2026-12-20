@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Layers, UserRound } from 'lucide-react';
+import { ArrowLeftRight, Layers, TrendingUp, UserRound } from 'lucide-react';
 import type { Key } from '../lib/i18n';
 import type { Category, Entry, Person, Tag, Wallet } from '../lib/db';
 import { formatMoney } from '../lib/format';
@@ -6,7 +6,6 @@ import { assetMoves, entryAmount, entryFee, walletNet, type AssetMove } from '..
 import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { catName, walletName } from '../lib/store';
-import { GROUP_CATEGORY } from '../data/assets';
 import { CatIcon } from './CatIcon';
 import { formatJalali } from './Inputs';
 
@@ -39,18 +38,14 @@ export function entryText(entry: Entry, look: Lookups, t: (k: Key) => string, la
     const a = look.wallets.get(mv.w);
     return a?.asset ? `${t(mv.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(a, lang)} · ${formatNumber(Math.abs(mv.q), lang, 4)} ${t(`as.unit.${a.asset.unit}` as Key)}` : '';
   };
-  const groupCat = (mv: AssetMove) => {
-    const a = look.wallets.get(mv.w);
-    return a?.asset ? GROUP_CATEGORY[a.asset.group] : undefined;
-  };
+  const assetName = (mv: AssetMove) => walletName(look.wallets.get(mv.w), lang);
   if (entry.aq && asset?.asset) {
-    // A buy or sale of an asset (0.10.1): the investment category as the title, the asset and quantity under it.
-    const cat = look.cats.get(GROUP_CATEGORY[asset.asset.group]);
-    title = catName(cat, lang) || t('as.title');
-    sub = [moveText(moves[0]), entry.note ?? ''];
+    // A buy or sale of an asset (Investment, 0.10.3: not an expense category): "Bought Gold 18k", quantity under it.
+    title = `${t(moves[0].q > 0 ? 'as.bought' : 'as.sold')} ${walletName(asset, lang)}`;
+    sub = [`${t('inv.title')} · ${formatNumber(Math.abs(moves[0].q), lang, 4)} ${t(`as.unit.${asset.asset.unit}` as Key)}`, entry.note ?? ''];
     tone = 'move';
-    icon = <CatIcon name={cat?.icon ?? 'Coins'} />;
-    iconCls = 'kind-transfer';
+    icon = <TrendingUp size={20} />;
+    iconCls = 'kind-invest';
   } else if (m.form === 'simple') {
     const cat = m.categoryId ? look.cats.get(m.categoryId) : undefined;
     const parent = cat?.parentId ? look.cats.get(cat.parentId) : undefined;
@@ -71,9 +66,9 @@ export function entryText(entry: Entry, look: Lookups, t: (k: Key) => string, la
   } else if (m.form === 'combined') {
     const nf = m.legs.filter((l) => l.side === 'from').length;
     const nt = m.legs.filter((l) => l.side === 'to').length;
-    // Asset rows (0.10.2) are named by their investment kind, like category rows.
-    const ids = [...moves.map(groupCat), ...m.legs.map((l) => (l.type === 'category' ? l.ref : l.forCategory))];
-    const cats = [...new Set(ids.filter(Boolean) as string[])].map((id) => catName(look.cats.get(id), lang)).filter(Boolean);
+    // Asset rows (0.10.2) are named by their asset, category rows by their category.
+    const ids = m.legs.map((l) => (l.type === 'category' ? l.ref : l.forCategory)).filter(Boolean) as string[];
+    const cats = [...new Set([...moves.map(assetName), ...[...new Set(ids)].map((id) => catName(look.cats.get(id), lang))])].filter(Boolean);
     title = cats.length === 1 ? cats[0] : cats.length > 1 ? `${cats[0]} ${t('cmb.andMore').replace('{n}', formatNumber(cats.length - 1, lang))}` : t('cmb.title');
     sub = [entry.note ?? '', ...moves.map(moveText), ...m.legs.map((l) => l.note ?? ''), `${formatNumber(nf, lang)} ${t('cmb.sources')} ${lang === 'fa' ? '←' : '→'} ${formatNumber(nt, lang)} ${t('cmb.dests')}`];
     // Only accounts and assets (a pure buy / sale / swap): money changed form, so it is a neutral move.

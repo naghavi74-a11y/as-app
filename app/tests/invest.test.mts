@@ -21,7 +21,8 @@ const ok = (cond: boolean, msg: string, got?: unknown) => {
   } else console.log('ok  ', msg);
 };
 
-const cats: Category[] = fixtureCats;
+// The v14 upgrade keeps "Investment" (hidden) when old entries use it, as here.
+const cats: Category[] = [...fixtureCats, { id: 'investing', parentId: null, kind: 'expense', fa: 'سرمایه‌گذاری', en: 'Investment', order: 99, archived: true, builtin: true }];
 const wallets: Wallet[] = [
   { id: 'bank', name: 'Bank', type: 'bank', initialBalance: 1_000_000_000, order: 0, archived: false, createdAt: 1 } as Wallet,
   { id: 'card', name: 'Card', type: 'bank', initialBalance: 500_000_000, order: 1, archived: false, createdAt: 1 } as Wallet,
