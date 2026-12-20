@@ -96,6 +96,7 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
       const fee = canFee(r) && rf.on && rf.value ? toRials(rf.value, unit) : undefined;
       const leg: Leg = { ...r, amount: toRials(value, unit), forCategory, fee, feeType: fee ? rf.type : undefined };
       leg.tags = canTag(leg) && r.tags?.length ? r.tags : undefined;
+      leg.note = r.note?.trim() || undefined;
       return leg;
     });
     const tags = [...new Set(legs.flatMap((l) => l.tags ?? []))];
@@ -176,6 +177,18 @@ export function CombinedSheet({ open, edit, onClose }: { open: boolean; edit?: E
               </div>
             )}
             {canTag(r) && <TagFields value={r.tags ?? []} onChange={(v) => update(r.id, { tags: v })} date={when.date} label={t('tag.rowLabel')} />}
+            {/* This row's own note (a tester, 20 Dec): hidden until asked for. */}
+            {r.note === undefined ? (
+              <button type="button" className="link-btn is-tiny" onClick={() => update(r.id, { note: '' })}><Plus size={14} /> {t('cmb.addNote')}</button>
+            ) : (
+              <label className="field">
+                <span className="field-label">{t('cmb.rowNote')}</span>
+                <span className="select-row">
+                  <input className="input" value={r.note} autoFocus={!r.note} onChange={(e) => update(r.id, { note: e.target.value })} />
+                  <button type="button" className="icon-btn is-quiet" onClick={() => update(r.id, { note: undefined })} aria-label={t('delete')} title={t('delete')}><X size={16} /></button>
+                </span>
+              </label>
+            )}
           </div>
         ))}
         <button type="button" className="chip" onClick={() => setRows((rs) => [...rs, blank(side)])}><Plus size={16} /> {t('cmb.add')}</button>

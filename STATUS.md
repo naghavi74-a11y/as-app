@@ -4,11 +4,6 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-20] A tester's comments (Ali agreed): bank-style short statements (no sideways scroll), the fee as a
-  small line under the amount everywhere, category as the row title with the note small under it, melted gold in
-  grams, investment category ↔ Assets linked, profit/loss per sale + sell-form fixes, a note per combined row,
-  goods/services vs money balance for people in the reports. Touches TxRow, ReportCenter DocView, report builders,
-  TxSheet, CombinedSheet, Assets, People, db.ts (v13).
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
@@ -17,6 +12,12 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Ali, 2026-12-20] 0.10.1 a tester's comments (Ali agreed): short bank-style statements on phones (tap a line for the
+  rest), the bank fee as a small red line under the amount everywhere, category as the line title with the note under
+  it, melted gold in grams, investment categories (Investment → gold / currency / stocks / bonds / other) record an
+  asset buy, profit/loss on every sale + total on sales, sell form shows what you have + "All" + a red line when too
+  much, every form brings its error into view, a note per combined row ("+ Add a note"), people: goods & services +
+  money + from before = balance (person screen and reports). **db v13** (see CHANGELOG).
 - [Shahab, 2026-12-19] 0.10.0 Part 7 new look "Lapis & Saffron" (colours 60-30-10, quick add, More tiles, motion, short
   guide for new users, design system, new "&" coin logo + Android icons, every screen). Approved by Shahab on 20 Dec and pushed to main; test on the phones (web link and new APK).
 - [Ali, 2026-12-18] 0.9.8 Assets fixes: prices with a back-up, search as you type, official names, fund kinds

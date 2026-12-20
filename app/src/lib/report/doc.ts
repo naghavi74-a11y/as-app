@@ -25,6 +25,11 @@ export interface Col {
   tone?: Tone | 'sign' | 'signOut' | 'neg';
   /** The column that takes the remaining width (descriptions). */
   wide?: boolean;
+  /**
+   * On screen, show this column as a small line under another column's value (0.10.1: the bank fee under the amount)
+   * instead of a column of its own. Exports keep it as a normal column.
+   */
+  under?: string;
 }
 export interface Row {
   cells: Record<string, Cell>;
@@ -45,6 +50,11 @@ export interface Table {
   total?: Row;
   /** Text when there are no rows. */
   empty?: string;
+  /**
+   * Phone view (0.10.1, a tester: short, bank-style statements with no sideways scrolling): which columns make a row
+   * of the short list. Tapping a row opens the transaction for the rest. Exports always use the full table.
+   */
+  mobile?: { date: string; time?: string; title: string; sub?: string[]; amounts: string[]; side?: string };
 }
 export interface SummaryItem {
   label: string;

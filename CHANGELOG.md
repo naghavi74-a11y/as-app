@@ -2,6 +2,35 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-20 · Ali · 0.10.1 — A tester's comments (Ali agreed), in the new look
+- **Short statements on phones:** account statement, all transactions and category reports show one short line per
+  transaction (date and time, title, amount, balance) instead of a wide table; tap a line to open the transaction. On a
+  computer the table stays. The account screen's list works the same way.
+- **Bank fee under the amount, everywhere:** the main amount is the amount itself; the fee is a small red line under
+  it (Home, account screen, statements, transactions report). Totals still count the fee (statement summary shows
+  "Fees" on its own). In the reports a column can sit under another (`Col.under`).
+- **Category is the title** of every line (Home, lists, reports), the note small under it. Combined: "first category
+  + n more". A deleted category falls back to the note.
+- **Melted gold in grams** (it was mesghal): the market price is per mesghal ÷ 4.6083.
+- **Investments ↔ Assets linked (Ali):** Investment now has Gold, coins & metals / Foreign currency / Stocks & funds /
+  Bonds / Other assets. Picking one in an expense asks "Which asset?" (or "+ New asset") and the quantity, and records a
+  **buy on the Assets screen, not an expense** (money became an asset). Buys and sales made on the Assets screen show in
+  lists and reports under the same investment category with the asset and quantity. One entry, so editing or deleting
+  it from either place changes both.
+- **Profit / loss:** each sale shows its own profit or loss (at average cost); "Profit / loss on sales" adds them up;
+  "Profit / loss on holdings" is today's value − the cost of what you still hold.
+- **Selling:** the form shows what you have and an "All" button; typing more turns the box red with a message at once.
+  Every form (all sheets) now scrolls its error message into view, so a missing field is never silent.
+- **Note per combined row:** "+ Add a note" under each row; shown in lists and in the category report.
+- **People: goods & services vs money (Ali: standard method):** the person screen and the person statement show
+  goods & services (on credit) + money + from before = the balance; the debts report has goods and money columns.
+- **For Shahab / data:** **db v13** — adds categories `investing.gold`, `investing.fx`, `investing.stock`,
+  `investing.bond`, `investing.other` (loss on selling moves after them); melted-gold assets in mesghal become grams
+  (quantity × 4.6083, prices ÷ 4.6083, old cached price dropped). Old backups get the same (`backup.ts` schema < 13).
+  New: `Leg.note`, `feeFrom()` and `personParts()` in `ledger.ts`, `entryText()` in `TxRow.tsx` (shared titles),
+  `Table.mobile` / `Col.under` in `report/doc.ts`, `GROUP_CATEGORY` / `CATEGORY_GROUPS` in `data/assets.ts`. Price key
+  of a tgju price with a scale now ends in `@<scale>`. Test: `npx tsx tests/v13.test.mts`.
+
 ## 2026-12-19 · Shahab · 0.10.0 — New look "Lapis & Saffron" (Part 7, first pass) — approved by Shahab 20 Dec, on main
 - **Colours (60-30-10):** 60% calm light surfaces, 30% lapis blue (the total card on Home, the menu, titles, links,
   picked items), 10% saffron yellow (the add button, main buttons, the marker under the active tab). Money colours

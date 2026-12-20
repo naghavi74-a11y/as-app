@@ -37,7 +37,7 @@ export function assetCost(w: Wallet, totals: Map<string, number>): number {
 }
 
 export const priceKey = (s: AssetSource): string | null =>
-  s.kind === 'tgju' ? `tgju:${s.key}` : s.kind === 'tgjuUsd' ? `tgjuUsd:${s.key}` : s.kind === 'tse' ? `tse:${s.insCode}` : null;
+  s.kind === 'tgju' ? `tgju:${s.key}${s.mul ? '@' + +s.mul.toFixed(6) : ''}` : s.kind === 'tgjuUsd' ? `tgjuUsd:${s.key}` : s.kind === 'tse' ? `tse:${s.insCode}` : null;
 
 export interface UnitPrice {
   /** Rials per unit (0 = unknown). */

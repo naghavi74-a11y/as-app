@@ -101,6 +101,27 @@ export function Sheet({
     };
   }, [open]);
 
+  // A form's error message is often below the fold (the Save button sits in the footer): bring it into view
+  // whenever one appears or changes, so the user always sees why nothing was saved (Ali, 20 Dec).
+  useEffect(() => {
+    if (!open || !ref.current) return;
+    const body = ref.current.querySelector('.sheet-body');
+    if (!body) return;
+    let last = '';
+    const check = () => {
+      const el = body.querySelector<HTMLElement>('.form-error');
+      const text = el?.textContent ?? '';
+      if (el && text && text !== last) {
+        const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        el.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+      }
+      last = text;
+    };
+    const mo = new MutationObserver(check);
+    mo.observe(body, { childList: true, subtree: true, characterData: true });
+    return () => mo.disconnect();
+  }, [open]);
+
   if (!open) return null;
   // Rendered at the top of the page so a sheet opened from inside another sheet always sits on top of it.
   return createPortal(

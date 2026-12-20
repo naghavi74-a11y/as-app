@@ -8,12 +8,13 @@ import { AmountInput } from '../components/Inputs';
 import { Sheet, SubScreen, useToast } from '../components/ui';
 import { BANKS, bankByCard, bankByCode, bankFamily, defaultBankName } from '../data/banks';
 import { cleanCard, cleanSheba, groupCard, luhnOk, maskCard, shebaOk } from '../lib/card';
-import { accountTotals, statement, walletBalances } from '../lib/ledger';
+import { accountTotals, feeFrom, statement, walletBalances } from '../lib/ledger';
+import { entryText, type Lookups } from '../components/TxRow';
 import { db, type Entry, type Wallet, type WalletType } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { fromRials, toRials, digitsOnly, localDigits } from '../lib/money';
 import { HIDDEN, useSettings } from '../lib/settings';
-import { archiveWallet, digitalValue, saveWallet, useEntries, usePrices, useWallets, walletName } from '../lib/store';
+import { archiveWallet, digitalValue, saveWallet, useCategories, useEntries, usePeople, usePrices, useWallets, walletName } from '../lib/store';
 import { DigitalWallet } from './Digital';
 
 // ---------------- list ----------------
@@ -230,9 +231,14 @@ export function WalletDetail({ id, onBack, onOpenEntry }: { id: string; onBack: 
   const [editing, setEditing] = useState(false);
   const [report, setReport] = useState(false);
   const rows = useMemo(() => statement(entries, 'w:' + id, w?.initialBalance ?? 0), [entries, id, w?.initialBalance]);
+  const cats = useCategories();
+  const people = usePeople(true);
+  const look: Lookups = useMemo(
+    () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((x) => [x.id, x])), people: new Map(people.map((p) => [p.id, p])) }),
+    [cats, wallets, people],
+  );
   if (!w) return null;
   const bal = rows.length ? rows[rows.length - 1].balance : w.initialBalance;
-  const entryLabel = (e: Entry) => t(`kind.${e.kind === 'person' ? 'person' : e.kind}`);
 
   const archive = async () => {
     await archiveWallet(w.id);
@@ -270,20 +276,28 @@ export function WalletDetail({ id, onBack, onOpenEntry }: { id: string; onBack: 
               <p className="muted">{t('people.noRows')}</p>
             ) : (
               <ul className="stmt-list">
-                {[...rows].reverse().slice(0, 100).map((r) => (
-                  <li key={r.entry.id}>
-                    <button type="button" className="stmt-row" onClick={() => onOpenEntry(r.entry)}>
-                      <span className="list-main">
-                        <b>{r.entry.note || entryLabel(r.entry)}</b>
-                        <small>{formatJalali(r.entry.date, lang, false, false)}{r.entry.time ? ' · ' + localDigits(r.entry.time, lang) : ''}</small>
-                      </span>
-                      <span className="stmt-amt">
-                        <b className={'num ' + (r.dr - r.cr < 0 ? 'is-out' : 'is-in')}>{r.dr - r.cr < 0 ? '−' : '+'}{formatMoney(Math.abs(r.dr - r.cr), unit, lang)}</b>
-                        <small className="num muted">{formatMoney(r.balance, unit, lang)}</small>
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                {[...rows].reverse().slice(0, 100).map((r) => {
+                  // Bank-style line: category as the title, note small under it; the fee small under the amount (0.10.1).
+                  const fee = Math.min(r.cr, feeFrom(r.entry, w.id));
+                  const amt = r.dr - r.cr + fee;
+                  const x = entryText(r.entry, look, t, lang);
+                  const small = [...x.sub.slice(0, 2), formatJalali(r.entry.date, lang, false, false) + (r.entry.time ? ' · ' + localDigits(r.entry.time, lang) : '')].filter(Boolean).join(' · ');
+                  return (
+                    <li key={r.entry.id}>
+                      <button type="button" className="stmt-row" onClick={() => onOpenEntry(r.entry)}>
+                        <span className="list-main">
+                          <b>{x.title}</b>
+                          <small>{small}</small>
+                        </span>
+                        <span className="stmt-amt">
+                          <b className={'num ' + (amt < 0 ? 'is-out' : amt > 0 ? 'is-in' : 'is-move')}>{amt < 0 ? '−' : amt > 0 ? '+' : ''}{formatMoney(Math.abs(amt), unit, lang)}</b>
+                          {fee > 0 && <small className="num is-out">{t('tx.fee')} −{formatMoney(fee, unit, lang)}</small>}
+                          <small className="num muted">{formatMoney(r.balance, unit, lang)}</small>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>

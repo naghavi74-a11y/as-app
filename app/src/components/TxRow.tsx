@@ -1,10 +1,12 @@
 import { ArrowLeftRight, Layers, UserRound } from 'lucide-react';
+import type { Key } from '../lib/i18n';
 import type { Category, Entry, Person, Tag, Wallet } from '../lib/db';
 import { formatMoney } from '../lib/format';
 import { entryAmount, entryFee, walletNet } from '../lib/ledger';
 import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { catName, walletName } from '../lib/store';
+import { GROUP_CATEGORY } from '../data/assets';
 import { CatIcon } from './CatIcon';
 import { formatJalali } from './Inputs';
 
@@ -20,19 +22,28 @@ export interface Lookups {
  * One line in a list. Colour rule: anything that takes money out of the user's accounts,
  * or adds to what the user owes, is red; money in or money owed to the user is green.
  */
-export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry; look: Lookups; onOpen: (e: Entry) => void; showDate?: boolean }) {
-  const { t, lang, unit } = useSettings();
+/** Title, small line and colour of an entry: the category first, the note small under it (a tester, 20 Dec). */
+export function entryText(entry: Entry, look: Lookups, t: (k: Key) => string, lang: 'fa' | 'en') {
   const m = entry.meta;
   const fee = entryFee(entry);
-  // Money in/out of the user's accounts, leaving out the bank fee (shown on its own line).
+  // Money in/out of the user's accounts, leaving out the bank fee (shown small under the amount).
   const net = walletNet(entry) + fee;
   let title = '';
   let sub: string[] = [];
   let tone: 'in' | 'out' | 'move' = net < 0 ? 'out' : net > 0 ? 'in' : 'move';
   let icon = <Layers size={20} />;
   let iconCls = 'kind-transfer';
-
-  if (m.form === 'simple') {
+  const asset = entry.aq ? look.wallets.get(entry.aq.w) : undefined;
+  if (entry.aq && asset?.asset) {
+    // A buy or sale of an asset (0.10.1): the investment category as the title, the asset and quantity under it.
+    const cat = look.cats.get(GROUP_CATEGORY[asset.asset.group]);
+    const q = Math.abs(entry.aq.q);
+    title = catName(cat, lang) || t('as.title');
+    sub = [`${t(entry.aq.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(asset, lang)} · ${formatNumber(q, lang, 4)} ${t(`as.unit.${asset.asset.unit}` as Key)}`, entry.note ?? ''];
+    tone = 'move';
+    icon = <CatIcon name={cat?.icon ?? 'Coins'} />;
+    iconCls = 'kind-transfer';
+  } else if (m.form === 'simple') {
     const cat = m.categoryId ? look.cats.get(m.categoryId) : undefined;
     const parent = cat?.parentId ? look.cats.get(cat.parentId) : undefined;
     const from = walletName(look.wallets.get(m.walletId), lang);
@@ -43,16 +54,18 @@ export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry;
       tone = 'move';
       icon = <ArrowLeftRight size={20} />;
     } else {
-      title = entry.note || catName(cat, lang);
-      sub = [entry.note ? (parent ? `${catName(parent, lang)} › ${catName(cat, lang)}` : catName(cat, lang)) : parent ? catName(parent, lang) : '', from];
+      // Category first, the note small under it (a tester, 20 Dec).
+      title = catName(cat, lang) || entry.note || t(`kind.${entry.kind}` as Key); // a deleted category: the note or the kind
+      sub = [entry.note ?? '', parent ? catName(parent, lang) : '', from];
       icon = <CatIcon name={cat?.icon} />;
       iconCls = 'kind-' + entry.kind;
     }
   } else if (m.form === 'combined') {
     const nf = m.legs.filter((l) => l.side === 'from').length;
     const nt = m.legs.filter((l) => l.side === 'to').length;
-    title = entry.note || t('cmb.title');
-    sub = [`${formatNumber(nf, lang)} ${t('cmb.sources')} ${lang === 'fa' ? '←' : '→'} ${formatNumber(nt, lang)} ${t('cmb.dests')}`];
+    const cats = [...new Set(m.legs.map((l) => (l.type === 'category' ? l.ref : l.forCategory)).filter(Boolean) as string[])].map((id) => catName(look.cats.get(id), lang)).filter(Boolean);
+    title = cats.length === 1 ? cats[0] : cats.length > 1 ? `${cats[0]} ${t('cmb.andMore').replace('{n}', formatNumber(cats.length - 1, lang))}` : t('cmb.title');
+    sub = [entry.note ?? '', ...m.legs.map((l) => l.note ?? ''), `${formatNumber(nf, lang)} ${t('cmb.sources')} ${lang === 'fa' ? '←' : '→'} ${formatNumber(nt, lang)} ${t('cmb.dests')}`];
     iconCls = tone === 'out' ? 'kind-expense' : tone === 'in' ? 'kind-income' : 'kind-transfer';
   } else {
     const p = look.people.get(m.personId);
@@ -62,6 +75,12 @@ export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry;
     icon = <UserRound size={20} />;
     iconCls = tone === 'out' ? 'kind-expense' : 'kind-income';
   }
+  return { title, sub, tone, icon, iconCls, fee, net };
+}
+
+export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry; look: Lookups; onOpen: (e: Entry) => void; showDate?: boolean }) {
+  const { t, lang, unit } = useSettings();
+  const { title, sub, tone, icon, iconCls, fee, net } = entryText(entry, look, t, lang);
   const tagNames = (entry.tags ?? []).map((id) => look.tags?.get(id)?.name).filter(Boolean) as string[];
   if (showDate) sub.push(formatJalali(entry.date, lang, false, false));
   if (entry.time) sub.push(lang === 'fa' ? entry.time.replace(/\d/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[+c]) : entry.time);

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AlertTriangle, BookOpen, Brain, CalendarClock, CalendarRange, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Filter, Gauge, Grid3x3,
   Image as ImageIcon, Landmark, ListTree, ReceiptText, Scale, Share2, Sheet as SheetIcon, ThumbsUp, TrendingUp, Info, Users, Wallet, Briefcase, PartyPopper, UserRound,
@@ -28,7 +28,7 @@ import {
   ALL_FROM, ALL_TO, accountStatement, balanceSheet, budgetReport, cashFlow, categoryLedger, categoryMatrix, debtsReport, incomeStatement, journal,
   overviewReport, personStatement, spanLabel, tagReport, tagsReport, transactionsReport, trialBalance, type RCtx, type Span, type TxFilter,
 } from '../lib/report/build';
-import { cellText, cellTone, fileName, jalaliText, type Insight, type ReportDoc, type Row } from '../lib/report/doc';
+import { cellText, cellTone, fileName, jalaliText, type Col, type Insight, type ReportDoc, type Row } from '../lib/report/doc';
 import { useSettings } from '../lib/settings';
 import { catName, categoryPath, useBudgets, useCategories, useEntries, usePeople, usePrices, useTags, useWallets, walletName, digitalValue, useRecurring, usePlans, useCheques } from '../lib/store';
 
@@ -160,9 +160,24 @@ const INSIGHT_ICON: Record<Insight['tone'], ReactNode> = {
   info: <Info size={18} />,
 };
 
+/** Phone-sized screen (0.10.1: statements become a short list there). */
+function useNarrow(px = 640) {
+  const q = `(max-width: ${px}px)`;
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(q);
+    if (!m) return;
+    const on = () => setNarrow(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, [q]);
+  return narrow;
+}
+
 export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onOpenEntry?: (id: string) => void; limit?: number }) {
   const { t, lang, unit } = useSettings();
   const [showAll, setShowAll] = useState<Record<number, boolean>>({});
+  const narrow = useNarrow();
   const toneCls = (x?: string) => (x === 'in' ? ' is-in' : x === 'out' ? ' is-out' : '');
   const summaryText = (s: ReportDoc['summary'][number]) =>
     s.type === 'money' ? `${cellText('money', s.value, unit, lang)}` : s.type === 'date' ? jalaliText(String(s.value), lang) : cellText(s.type, s.value, unit, lang);
@@ -203,9 +218,69 @@ export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onO
       ) : (
         doc.tables.map((tb, ti) => {
           const rows = showAll[ti] ? tb.rows : tb.rows.slice(0, limit);
+          // Columns shown under another column (the fee under the amount), not as columns of their own.
+          const cols = tb.cols.filter((c) => !c.under);
+          const underOf = (key: string) => tb.cols.filter((c) => c.under === key);
+          const cell = (c: Col, r: Row) => cellText(c.type, r.cells[c.key], unit, lang);
+          const subLine = (c: Col, r: Row) =>
+            underOf(c.key).filter((u) => r.cells[u.key] !== undefined && r.cells[u.key] !== '' && r.cells[u.key] !== 0).map((u) => (
+              <small key={u.key} className={'rt-under' + toneCls(cellTone(u, r))}>{u.label} {cell(u, r)}</small>
+            ));
+          // Phone: a short, bank-style list (date and time, title, amount; tap for the rest).
+          if (narrow && tb.mobile && tb.rows.length) {
+            const mb = tb.mobile;
+            const item = (r: Row, k: number, total = false) => {
+              if (r.heading) return <li key={k} className="ms-heading">{r.heading}</li>;
+              const amts = mb.amounts.map((key) => tb.cols.find((c) => c.key === key)!).filter((c) => c && r.cells[c.key] !== undefined && r.cells[c.key] !== '' && (r.cells[c.key] !== 0 || !total));
+              // A row shows its one amount, signed (+ in, − out); the total row shows them all.
+              const shown = total ? amts : amts.slice(0, 1);
+              const sign = (c: Col) => (total || !((r.cells[c.key] as number) > 0) ? '' : cellTone(c, r) === 'out' ? '−' : cellTone(c, r) === 'in' ? '+' : '');
+              const side = mb.side ? tb.cols.find((c) => c.key === mb.side) : undefined;
+              const when = [r.cells[mb.date] ? jalaliText(String(r.cells[mb.date]), lang) : '', mb.time && r.cells[mb.time] ? String(r.cells[mb.time]) : ''].filter(Boolean).join(' · ');
+              const subs = (mb.sub ?? []).map((key) => r.cells[key]).filter((v) => v !== undefined && v !== '').map(String);
+              const link = !!(r.entryId && onOpenEntry);
+              const body = (
+                <>
+                  <span className="ms-main">
+                    {when && <small className="muted">{when}</small>}
+                    <b>{String(r.cells[mb.title] ?? '')}</b>
+                    {subs.length > 0 && <small className="muted ms-sub">{subs.join(' · ')}</small>}
+                  </span>
+                  <span className="ms-amt">
+                    {shown.map((c) => (
+                      <span key={c.key} className="ms-amt-one">
+                        <b className={'num' + toneCls(cellTone(c, r))}>{total && shown.length > 1 ? <small className="muted">{c.label} </small> : null}{sign(c)}{cell(c, r)}</b>
+                        {subLine(c, r)}
+                      </span>
+                    ))}
+                    {side && r.cells[side.key] !== undefined && <small className={'num muted' + toneCls(r.tones?.[side.key])}>{side.label} {cell(side, r)}</small>}
+                  </span>
+                </>
+              );
+              return (
+                <li key={k} className={(r.bold || total ? 'is-bold' : '') + (total ? ' ms-total' : '')}>
+                  {link ? <button type="button" className="ms-row" onClick={() => onOpenEntry!(r.entryId!)}>{body}</button> : <div className="ms-row">{body}</div>}
+                </li>
+              );
+            };
+            return (
+              <section key={ti} className="card rtable-card">
+                {tb.title && <h2>{tb.title}</h2>}
+                <ul className="ms-list">
+                  {rows.map((r, k) => item(r, k))}
+                  {tb.total && item(tb.total, -1, true)}
+                </ul>
+                {tb.rows.length > limit && !showAll[ti] && (
+                  <button type="button" className="link-btn" onClick={() => setShowAll({ ...showAll, [ti]: true })}>
+                    {t('rp.showAllRows').replace('{n}', localDigits(String(tb.rows.length), lang))}
+                  </button>
+                )}
+              </section>
+            );
+          }
           const line = (r: Row, k: number, total = false) =>
             r.heading ? (
-              <tr key={k} className="rt-heading"><td colSpan={tb.cols.length}>{r.heading}</td></tr>
+              <tr key={k} className="rt-heading"><td colSpan={cols.length}>{r.heading}</td></tr>
             ) : (
               <tr
                 key={k}
@@ -214,15 +289,17 @@ export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onO
                 tabIndex={r.entryId && onOpenEntry ? 0 : undefined}
                 onKeyDown={r.entryId && onOpenEntry ? (e) => e.key === 'Enter' && onOpenEntry(r.entryId!) : undefined}
               >
-                {tb.cols.map((c, ci) => {
+                {cols.map((c, ci) => {
                   const numeric = c.type === 'money' || c.type === 'num' || c.type === 'pct';
+                  const unders = subLine(c, r);
                   return (
                     <td
                       key={c.key}
                       className={(numeric ? 'num' : c.type === 'date' ? 'rt-date' : '') + (c.wide ? ' rt-wide' : '') + toneCls(cellTone(c, r))}
                       style={(ci === 0 || c.wide) && r.level ? { paddingInlineStart: 8 + r.level * 14 } : undefined}
                     >
-                      {cellText(c.type, r.cells[c.key], unit, lang)}
+                      {cell(c, r)}
+                      {unders.length > 0 && <span className="rt-unders">{unders}</span>}
                     </td>
                   );
                 })}
@@ -237,7 +314,7 @@ export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onO
                 <div className="rtable-wrap">
                   <table className="rtable">
                     <thead>
-                      <tr>{tb.cols.map((c) => <th key={c.key} className={c.type === 'money' || c.type === 'num' || c.type === 'pct' ? 'num' : ''}>{c.label}</th>)}</tr>
+                      <tr>{cols.map((c) => <th key={c.key} className={c.type === 'money' || c.type === 'num' || c.type === 'pct' ? 'num' : ''}>{c.label}</th>)}</tr>
                     </thead>
                     <tbody>{rows.map((r, k) => line(r, k))}</tbody>
                     {tb.total && <tfoot>{line(tb.total, -1, true)}</tfoot>}

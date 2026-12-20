@@ -42,7 +42,7 @@ v11.close();
 
 const { db } = await import('../src/lib/db.ts');
 await db.open();
-ok(db.verno === 12, 'database opens at v12', db.verno);
+ok(db.verno >= 12, 'database opens at v12 or later', db.verno);
 const snd = new Map((await db.smsSenders.toArray()).map((s) => [s.id, s]));
 ok(!snd.has('30001111') && snd.get('30002222')?.by === 'user' && snd.get('09121234567')?.status === 'other', 'v12: AI verdicts dropped; the user\'s and the rules\' kept', [...snd.keys()]);
 const up = new Map((await db.smsInbox.toArray()).map((r) => [r.id, r]));

@@ -7,12 +7,13 @@ import type { Budget, Category, Cheque, Entry, Line, Person, Plan, Recurring, Ta
 import { isMoney } from '../db';
 import type { Key, Lang } from '../i18n';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
-import { entryAmount, entryFee, sortKey, walletNet } from '../ledger';
-import { localDigits } from '../money';
+import { entryAmount, entryFee, feeFrom, personParts, sortKey, walletNet } from '../ledger';
+import { formatNumber, localDigits } from '../money';
+import { GROUP_CATEGORY } from '../../data/assets';
 import { descendants } from '../reports';
 import type { Unit } from '../settings';
 import { catName, walletName } from '../store';
-import { jalaliText, moneyText, pctText, type Col, type ReportDoc, type Row, type SummaryItem, type Table, type Tone } from './doc';
+import { jalaliText, pctText, type Col, type ReportDoc, type Row, type SummaryItem, type Table, type Tone } from './doc';
 
 export interface RCtx {
   entries: Entry[];
@@ -96,7 +97,15 @@ export function describeEntry(ctx: RCtx, e: Entry): { title: string; detail: str
   let title = '';
   let detail = '';
   let account = '';
-  if (m.form === 'simple') {
+  const asset = e.aq ? ctx.wallets.find((w) => w.id === e.aq!.w) : undefined;
+  if (e.aq && asset?.asset) {
+    // A buy or sale of an asset (0.10.1): the investment category, then the asset and quantity.
+    title = catPath(ctx, GROUP_CATEGORY[asset.asset.group]);
+    detail = [`${t(e.aq.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(asset, lang)} · ${formatNumber(Math.abs(e.aq.q), lang, 4)} ${t(`as.unit.${asset.asset.unit}` as Key)}`, e.note ?? ''].filter(Boolean).join(' · ');
+    tone = 'move';
+    const money = m.form === 'simple' ? m.walletId : m.form === 'combined' ? m.legs.find((l) => l.type === 'wallet' && l.ref !== asset.id)?.ref : undefined;
+    account = walletName(ctx.wallets.find((w) => w.id === money), lang);
+  } else if (m.form === 'simple') {
     account = walletName(ctx.wallets.find((w) => w.id === m.walletId), lang);
     if (e.kind === 'transfer') {
       const to = walletName(ctx.wallets.find((w) => w.id === m.toWalletId), lang);
@@ -104,14 +113,16 @@ export function describeEntry(ctx: RCtx, e: Entry): { title: string; detail: str
       detail = e.note ?? '';
       tone = 'move';
     } else {
-      title = e.note || catPath(ctx, m.categoryId);
-      detail = e.note ? catPath(ctx, m.categoryId) : '';
+      // Category first, the note after it (a tester, 20 Dec).
+      title = catPath(ctx, m.categoryId);
+      detail = e.note ?? '';
     }
   } else if (m.form === 'combined') {
-    title = e.note || t('cmb.title');
+    const cats = [...new Set(m.legs.map((l) => (l.type === 'category' ? l.ref : l.forCategory)).filter(Boolean) as string[])];
+    title = cats.length ? cats.map((c) => catPath(ctx, c)).join(SEP[lang]) : t('cmb.title');
     const names = (side: 'from' | 'to') =>
       m.legs.filter((l) => l.side === side).map((l) => acctName(ctx, (l.type === 'wallet' ? 'w:' : l.type === 'person' ? 'p:' : 'c:') + l.ref)).join(SEP[lang]);
-    detail = `${names('from')} ${lang === 'fa' ? '←' : '→'} ${names('to')}`;
+    detail = [e.note ?? '', ...m.legs.map((l) => l.note ?? ''), `${names('from')} ${lang === 'fa' ? '←' : '→'} ${names('to')}`].filter(Boolean).join(' · ');
   } else {
     const p = ctx.people.find((x) => x.id === m.personId);
     title = `${p?.name ?? ''} · ${t(`op.${m.op}` as Key)}`;
@@ -126,7 +137,6 @@ export function describeEntry(ctx: RCtx, e: Entry): { title: string; detail: str
 
 const inRange = (e: Entry, from: string, to: string) => e.date >= from && e.date <= to;
 const sorted = (list: Entry[]) => [...list].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
-const money = (ctx: RCtx, v: number) => moneyText(v, ctx.unit, ctx.lang, true);
 
 /**
  * The parts of an entry that carry their own project/event/member labels. A combined transaction whose rows
@@ -363,19 +373,24 @@ export function accountStatement(ctx: RCtx, span: Span, walletId: string): Repor
   let bal = opening;
   let tin = 0;
   let tout = 0;
+  let tfee = 0;
   const rows: Row[] = [];
   for (const e of sorted(ctx.entries.filter((x) => inRange(x, span.from, span.to) && x.accts.includes(key)))) {
     let dr = 0;
     let cr = 0;
     for (const l of e.lines) if (l.a === key) { dr += l.dr; cr += l.cr; }
     bal += dr - cr;
+    // The bank fee is shown on its own (under the amount), not added to it (0.10.1).
+    const fee = Math.min(cr, feeFrom(e, walletId));
+    cr -= fee;
     tin += dr;
     tout += cr;
+    tfee += fee;
     const d = describeEntry(ctx, e);
-    const fee = entryFee(e);
     rows.push({
       entryId: e.id,
-      cells: { date: e.date, time: e.time ? localDigits(e.time, ctx.lang) : undefined, desc: d.title, detail: [d.detail, fee ? `${t('tx.fee')} ${money(ctx, fee)}` : ''].filter(Boolean).join(' · '), in: dr || undefined, out: cr || undefined, balance: bal },
+      cells: { date: e.date, time: e.time ? localDigits(e.time, ctx.lang) : undefined, desc: d.title, detail: d.detail, in: dr || undefined, out: cr || undefined, fee: fee || undefined, balance: bal },
+      tones: { fee: 'out' },
     });
   }
   const name = walletName(w, ctx.lang);
@@ -387,6 +402,7 @@ export function accountStatement(ctx: RCtx, span: Span, walletId: string): Repor
       { label: t('rp.opening'), value: opening, type: 'money' },
       { label: t('rep.in'), value: tin, type: 'money', tone: 'in' },
       { label: t('rep.out'), value: tout, type: 'money', tone: 'out' },
+      ...(tfee ? [{ label: t('rp.fees'), value: tfee, type: 'money' as const, tone: 'out' as const }] : []),
       { label: t('rp.closing'), value: bal, type: 'money', tone: bal < 0 ? 'out' : undefined },
     ],
     tables: [
@@ -398,10 +414,12 @@ export function accountStatement(ctx: RCtx, span: Span, walletId: string): Repor
           { key: 'detail', label: t('rp.detail'), type: 'text' },
           { key: 'in', label: t('rep.in'), type: 'money', tone: 'in' },
           { key: 'out', label: t('rep.out'), type: 'money', tone: 'out' },
+          { key: 'fee', label: t('tx.fee'), type: 'money', tone: 'out', under: 'out' },
           { key: 'balance', label: t('rp.balance'), type: 'money', tone: 'neg' },
         ],
         rows: [{ bold: true, cells: { desc: t('rp.opening'), balance: opening } }, ...rows],
-        total: { bold: true, cells: { desc: t('rp.closing'), in: tin, out: tout, balance: bal } },
+        total: { bold: true, cells: { desc: t('rp.closing'), in: tin, out: tout, fee: tfee || undefined, balance: bal }, tones: { fee: 'out' } },
+        mobile: { date: 'date', time: 'time', title: 'desc', sub: ['detail'], amounts: ['in', 'out'], side: 'balance' },
       },
     ],
     notes: [],
@@ -421,6 +439,10 @@ export function personStatement(ctx: RCtx, span: Span, personId: string): Report
   let tcr = 0;
   const status = (b: number) => (b > 0 ? t('rp.theyOwe') : b < 0 ? t('rp.youOwe') : t('rp.settled'));
   const rows: Row[] = [];
+  // Goods & services vs money vs balances from before (0.10.1): the three parts always add up to the balance.
+  const part = { goods: 0, money: 0, opening: 0 };
+  for (const e of ctx.entries) if (e.date < span.from && e.accts.includes(key)) for (const x of personParts(e, personId)) part[x.kind] += x.dr - x.cr;
+  const partOpening = { ...part };
   for (const e of sorted(ctx.entries.filter((x) => inRange(x, span.from, span.to) && x.accts.includes(key)))) {
     let dr = 0;
     let cr = 0;
@@ -428,13 +450,22 @@ export function personStatement(ctx: RCtx, span: Span, personId: string): Report
     bal += dr - cr;
     tdr += dr;
     tcr += cr;
+    const parts = personParts(e, personId);
+    for (const x of parts) part[x.kind] += x.dr - x.cr;
     const d = describeEntry(ctx, e);
+    const kinds = [...new Set(parts.map((x) => t(`rp.part.${x.kind}` as Key)))].join(SEP[ctx.lang]);
     rows.push({
       entryId: e.id,
-      cells: { date: e.date, time: e.time ? localDigits(e.time, ctx.lang) : undefined, desc: e.note || (e.meta.form === 'person' ? t(`op.${e.meta.op}` as Key) : d.title), detail: d.detail, dr: dr || undefined, cr: cr || undefined, balance: Math.abs(bal), status: status(bal) },
+      cells: { date: e.date, time: e.time ? localDigits(e.time, ctx.lang) : undefined, desc: d.title, kind: kinds, detail: d.detail, dr: dr || undefined, cr: cr || undefined, balance: Math.abs(bal), status: status(bal) },
       tones: { balance: bal > 0 ? 'in' : bal < 0 ? 'out' : undefined, status: bal > 0 ? 'in' : bal < 0 ? 'out' : undefined },
     });
   }
+  const partTone = (v: number) => (v > 0 ? 'in' : v < 0 ? 'out' : undefined) as Tone | undefined;
+  const partRow = (k: 'goods' | 'money' | 'opening'): Row => ({
+    level: 1,
+    cells: { desc: t(`rp.part.${k}Long` as Key), dr: part[k] - partOpening[k] > 0 ? part[k] - partOpening[k] : undefined, cr: part[k] - partOpening[k] < 0 ? partOpening[k] - part[k] : undefined, balance: Math.abs(part[k]), status: status(part[k]) },
+    tones: { balance: partTone(part[k]), status: partTone(part[k]) },
+  });
   return {
     slug: 'person-statement',
     title: `${t('rp.person.title')}: ${p?.name ?? ''}`,
@@ -443,6 +474,9 @@ export function personStatement(ctx: RCtx, span: Span, personId: string): Report
       { label: t('rp.opening'), value: Math.abs(opening), type: 'money', tone: opening > 0 ? 'in' : opening < 0 ? 'out' : undefined, note: status(opening) },
       { label: t('rp.youGave'), value: tdr, type: 'money', tone: 'in' },
       { label: t('rp.youGot'), value: tcr, type: 'money', tone: 'out' },
+      { label: t('rp.part.goodsLong'), value: Math.abs(part.goods), type: 'money', tone: partTone(part.goods), note: status(part.goods) },
+      { label: t('rp.part.moneyLong'), value: Math.abs(part.money), type: 'money', tone: partTone(part.money), note: status(part.money) },
+      ...(part.opening ? [{ label: t('rp.part.openingLong'), value: Math.abs(part.opening), type: 'money' as const, tone: partTone(part.opening), note: status(part.opening) }] : []),
       { label: t('rp.closing'), value: Math.abs(bal), type: 'money', tone: bal > 0 ? 'in' : bal < 0 ? 'out' : undefined, note: status(bal) },
     ],
     tables: [
@@ -451,20 +485,34 @@ export function personStatement(ctx: RCtx, span: Span, personId: string): Report
           { key: 'date', label: t('rp.date'), type: 'date' },
           { key: 'time', label: t('rp.time'), type: 'text' },
           { key: 'desc', label: t('rp.desc'), type: 'text', wide: true },
+          { key: 'kind', label: t('rp.part.for'), type: 'text' },
           { key: 'detail', label: t('rp.detail'), type: 'text' },
           { key: 'dr', label: t('rp.youGave'), type: 'money', tone: 'in' },
           { key: 'cr', label: t('rp.youGot'), type: 'money', tone: 'out' },
           { key: 'balance', label: t('rp.balance'), type: 'money' },
           { key: 'status', label: t('rp.status'), type: 'text' },
         ],
+        mobile: { date: 'date', time: 'time', title: 'desc', sub: ['kind', 'detail'], amounts: ['dr', 'cr'], side: 'balance' },
         rows: [
           { bold: true, cells: { desc: t('rp.opening'), balance: Math.abs(opening), status: status(opening) }, tones: { balance: opening > 0 ? 'in' : opening < 0 ? 'out' : undefined } },
           ...rows,
         ],
         total: { bold: true, cells: { desc: t('rp.closing'), dr: tdr, cr: tcr, balance: Math.abs(bal), status: status(bal) }, tones: { balance: bal > 0 ? 'in' : bal < 0 ? 'out' : undefined, status: bal > 0 ? 'in' : bal < 0 ? 'out' : undefined } },
       },
+      {
+        title: t('rp.part.title'),
+        cols: [
+          { key: 'desc', label: t('rp.part.for'), type: 'text', wide: true },
+          { key: 'dr', label: t('rp.youGave'), type: 'money', tone: 'in' },
+          { key: 'cr', label: t('rp.youGot'), type: 'money', tone: 'out' },
+          { key: 'balance', label: t('rp.balance'), type: 'money' },
+          { key: 'status', label: t('rp.status'), type: 'text' },
+        ],
+        rows: [partRow('goods'), partRow('money'), ...(part.opening || partOpening.opening ? [partRow('opening')] : [])],
+        total: { bold: true, cells: { desc: t('rp.closing'), balance: Math.abs(bal), status: status(bal) }, tones: { balance: bal > 0 ? 'in' : bal < 0 ? 'out' : undefined, status: bal > 0 ? 'in' : bal < 0 ? 'out' : undefined } },
+      },
     ],
-    notes: [t('rp.person.note')],
+    notes: [t('rp.person.note'), t('rp.part.note')],
   };
 }
 
@@ -485,7 +533,9 @@ export function categoryLedger(ctx: RCtx, span: Span, categoryId: string): Repor
     total += amt;
     const d = describeEntry(ctx, e);
     const sub = e.lines.find((l) => l.a.startsWith('c:') && ids.has(l.a.slice(2)));
-    rows.push({ entryId: e.id, cells: { date: e.date, desc: e.note || d.title, cat: sub ? catPath(ctx, sub.a.slice(2)) : '', account: d.account, tags: tagNames(ctx, e), amount: amt }, tones: { amount: amt > 0 ? tone : tone === 'out' ? 'in' : 'out' } });
+    // A combined row's own note first (0.10.1), then the entry's note.
+    const rowNotes = e.meta.form === 'combined' ? e.meta.legs.filter((l) => ids.has(l.type === 'category' ? l.ref : l.forCategory ?? '') && l.note).map((l) => l.note!) : [];
+    rows.push({ entryId: e.id, cells: { date: e.date, desc: [...rowNotes, e.note ?? ''].filter(Boolean).join(' · ') || d.title, cat: sub ? catPath(ctx, sub.a.slice(2)) : '', account: d.account, tags: tagNames(ctx, e), amount: amt }, tones: { amount: amt > 0 ? tone : tone === 'out' ? 'in' : 'out' } });
   }
   const all = [...catTotals(ctx, span.from, span.to)].reduce((s, [id, v]) => (ctx.catMap.get(id)?.kind === kind ? s + v : s), 0);
   const months = span.kind === 'all' ? Math.max(1, monthsOf(span, ctx).length) : Math.max(1, Math.round((Date.parse(span.to > ctx.today ? ctx.today : span.to) - Date.parse(span.from)) / (30.44 * 864e5)) || 1);
@@ -509,6 +559,7 @@ export function categoryLedger(ctx: RCtx, span: Span, categoryId: string): Repor
           { key: 'tags', label: t('tag.labels'), type: 'text' },
           { key: 'amount', label: t('rp.amount'), type: 'money' },
         ],
+        mobile: { date: 'date', title: 'cat', sub: ['desc', 'account'], amounts: ['amount'] },
         rows,
         total: { bold: true, cells: { desc: t('rp.total'), amount: total }, tones: { amount: tone } },
         empty: t('rp.none'),
@@ -526,6 +577,7 @@ export function debtsReport(ctx: RCtx, span: Span): ReportDoc {
   const to = span.to > ctx.today ? ctx.today : span.to;
   const bal = new Map<string, number>();
   const last = new Map<string, string>();
+  const goods = new Map<string, number>();
   for (const e of ctx.entries) {
     if (e.date > to) continue;
     for (const l of e.lines) {
@@ -534,6 +586,8 @@ export function debtsReport(ctx: RCtx, span: Span): ReportDoc {
       bal.set(id, (bal.get(id) ?? 0) + l.dr - l.cr);
       if ((last.get(id) ?? '') < e.date) last.set(id, e.date);
     }
+    for (const id of new Set(e.lines.filter((l) => l.a.startsWith('p:')).map((l) => l.a.slice(2))))
+      for (const x of personParts(e, id)) if (x.kind === 'goods') goods.set(id, (goods.get(id) ?? 0) + x.dr - x.cr);
   }
   const days = (iso: string) => Math.max(0, Math.round((Date.parse(to) - Date.parse(iso)) / 864e5));
   const role = (p: Person) => t(`people.${p.role}` as Key);
@@ -544,11 +598,15 @@ export function debtsReport(ctx: RCtx, span: Span): ReportDoc {
     { key: 'name', label: t('rp.person'), type: 'text', wide: true },
     { key: 'role', label: t('rp.role'), type: 'text' },
     { key: 'phone', label: t('rp.phone'), type: 'text' },
+    { key: 'goods', label: t('rp.part.goodsLong'), type: 'money', tone: 'sign' },
+    { key: 'money', label: t('rp.part.moneyLong'), type: 'money', tone: 'sign' },
     { key: 'amount', label: which === 'in' ? t('rp.theyOwe') : t('rp.youOwe'), type: 'money', tone: which },
     { key: 'last', label: t('rp.lastActivity'), type: 'date' },
     { key: 'days', label: t('rp.daysAgo'), type: 'num' },
   ];
-  const rowsOf = (xs: typeof list): Row[] => xs.map(({ p, b }) => ({ cells: { name: p.name, role: role(p), phone: p.phone, amount: Math.abs(b), last: last.get(p.id), days: last.get(p.id) ? days(last.get(p.id)!) : undefined } }));
+  // Goods & services on credit and money (incl. balances from before) for each person; the two add up to the balance.
+  const rowsOf = (xs: typeof list): Row[] =>
+    xs.map(({ p, b }) => ({ cells: { name: p.name, role: role(p), phone: p.phone, goods: goods.get(p.id) || undefined, money: b - (goods.get(p.id) ?? 0) || undefined, amount: Math.abs(b), last: last.get(p.id), days: last.get(p.id) ? days(last.get(p.id)!) : undefined } }));
   const R = rec.reduce((s, x) => s + x.b, 0);
   const P = -pay.reduce((s, x) => s + x.b, 0);
   return {
@@ -820,8 +878,9 @@ export function transactionsReport(ctx: RCtx, span: Span, f: TxFilter, filterTex
           { key: 'account', label: t('rp.account'), type: 'text' },
           { key: 'tags', label: t('tag.labels'), type: 'text' },
           { key: 'amount', label: t('rp.amount'), type: 'money' },
-          { key: 'fee', label: t('tx.fee'), type: 'money', tone: 'out' },
+          { key: 'fee', label: t('tx.fee'), type: 'money', tone: 'out', under: 'amount' },
         ],
+        mobile: { date: 'date', time: 'time', title: 'desc', sub: ['detail', 'account'], amounts: ['amount'] },
         rows,
         empty: t('rp.none'),
       },

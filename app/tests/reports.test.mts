@@ -62,6 +62,10 @@ for (const p of people) {
   const st = B.personStatement(ctx, { kind: 'all', from: B.ALL_FROM, to: B.ALL_TO }, p.id);
   const want = totals.get('p:' + p.id) ?? 0;
   ok(st.tables[0].total!.cells.balance === Math.abs(want), `person statement ${p.id} ends at ${want}`);
+  // 0.10.1: goods & services + money + from before − balance = 0 (signed by in/out status)
+  const pt2 = st.tables[1];
+  const partsSum = pt2.rows.reduce((s, r) => s + ((r.tones?.balance === 'out' ? -1 : 1) * ((r.cells.balance as number) ?? 0)), 0);
+  ok(partsSum === want, `person ${p.id}: goods + money + from before = balance (${partsSum} / ${want})`);
 }
 const map = new Map(cats.map((c) => [c.id, c]));
 const pt = periodTotals(entries, map, year.from, year.to);

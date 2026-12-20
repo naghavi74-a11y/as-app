@@ -162,3 +162,17 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - 0.9.8: asset prices try our server, then the site directly, then a back-up from the world price (Nobitex PAXG /
   USDT, CoinGecko rates), marked "approximate". Coins, currencies, stocks, funds and bonds use their official names.
   Funds have a kind: fixed-income, commodity, equity & mixed. Liara must run the latest server for tgju / tsetmc.
+
+## A tester's comments (0.10.1, 2026-12-20, Ali agreed)
+- Phone statements are short, bank-style lines (date & time, title, amount, balance); tap for the transaction. Tables
+  stay on wide screens.
+- Bank fee: the main amount is shown on its own, the fee small under it, everywhere; totals still include it.
+- Category is the title of every line; the note goes small under it.
+- Melted gold is counted in grams.
+- Investments and Assets are one thing: the Investment sub-categories (gold / currency / stocks & funds / bonds /
+  other) record an asset buy (a transfer into the asset with a quantity), never an expense; asset trades show under
+  those categories everywhere.
+- Asset profit: per sale (realized, at average cost) + their total, and on holdings (unrealized). Decision (Ali asked
+  to be told bluntly): a single "total profit" was not wrong, it was profit on what is still held; both views are shown.
+- People: standard accrual method kept (a credit sale is income that day; later money only settles the debt); reports
+  show goods & services + money + from before = balance.

@@ -25,13 +25,16 @@ export interface AssetPreset {
 
 /** Troy ounce in grams; pound in kilograms. */
 const OUNCE_G = 31.1034768;
+/** Grams in one mesghal (مثقال). */
+export const MESGHAL_G = 4.6083;
 const LB_KG = 0.45359237;
 
 export const ASSET_PRESETS: AssetPreset[] = [
   // Gold and metals
   { id: 'gold18', group: 'metal', fa: 'طلای ۱۸ عیار', en: 'Gold 18k', unit: 'gram', src: { kind: 'tgju', key: 'geram18' }, approx: { metal: 'xau', fine: 0.75 } },
   { id: 'gold24', group: 'metal', fa: 'طلای ۲۴ عیار', en: 'Gold 24k', unit: 'gram', src: { kind: 'tgju', key: 'geram24' }, approx: { metal: 'xau', fine: 0.999 } },
-  { id: 'mesghal', group: 'metal', fa: 'طلای آبشده (مثقال)', en: 'Melted gold (mesghal)', unit: 'mesghal', src: { kind: 'tgju', key: 'mesghal' }, approx: { metal: 'xau', fine: 4.6083 * 0.705 } },
+  // Melted gold in grams (a tester, 20 Dec): the market quotes it per mesghal (4.6083 g), so ÷ 4.6083.
+  { id: 'mesghal', group: 'metal', fa: 'طلای آبشده', en: 'Melted gold', unit: 'gram', src: { kind: 'tgju', key: 'mesghal', mul: 1 / MESGHAL_G }, approx: { metal: 'xau', fine: 0.705 } },
   { id: 'silver999', group: 'metal', fa: 'نقره ۹۹۹', en: 'Silver 999', unit: 'gram', src: { kind: 'tgju', key: 'silver_999' }, approx: { metal: 'xag', fine: 0.999 } },
   { id: 'silver925', group: 'metal', fa: 'نقره ۹۲۵', en: 'Silver 925', unit: 'gram', src: { kind: 'tgju', key: 'silver_925' }, approx: { metal: 'xag', fine: 0.925 } },
   { id: 'platinum', group: 'metal', fa: 'پلاتین', en: 'Platinum', unit: 'gram', src: { kind: 'tgjuUsd', key: 'platinum', mul: 1 / OUNCE_G } },
@@ -71,6 +74,18 @@ export const GROUP_UNIT: Record<AssetInfo['group'], string> = {
 };
 
 export const presetById = (id: string) => ASSET_PRESETS.find((p) => p.id === id);
+
+/**
+ * Investment category of each asset group (0.10.1, Ali: investments and assets are linked). Buying with one of these
+ * categories in the expense form records an asset buy; an asset buy is shown under its category.
+ */
+export const GROUP_CATEGORY: Record<AssetInfo['group'], string> = {
+  metal: 'investing.gold', coin: 'investing.gold', currency: 'investing.fx', stock: 'investing.stock', fund: 'investing.stock', bond: 'investing.bond', other: 'investing.other',
+};
+/** The asset groups an investment category takes (the first one is the default for a new asset). */
+export const CATEGORY_GROUPS: Record<string, AssetInfo['group'][]> = {
+  'investing.gold': ['metal', 'coin'], 'investing.fx': ['currency'], 'investing.stock': ['stock', 'fund'], 'investing.bond': ['bond'], 'investing.other': ['other'],
+};
 
 /** Groups whose name is the official market name (no name box): coins, currencies and exchange instruments. */
 export const OFFICIAL_NAME_GROUPS: ReadonlySet<string> = new Set(['coin', 'currency', 'stock', 'fund', 'bond']);

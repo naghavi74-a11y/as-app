@@ -16,7 +16,7 @@ import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { dataOwner } from './account';
-import { db, LOAN_IN_CATEGORY, ASSET_LOSS_CATEGORY, planEntryV9, type Category, type Entry, type Plan } from './db';
+import { db, LOAN_IN_CATEGORY, ASSET_LOSS_CATEGORY, planEntryV9, v13Categories, v13Entry, v13Wallet, type Category, type Entry, type Plan, type Wallet } from './db';
 
 export const BACKUP_FORMAT = 1;
 const ITER = 120_000;
@@ -124,6 +124,18 @@ export function upgradeTables(tables: Record<string, unknown[]>, schema: number)
     // v12 (0.9.7): the "loss on selling assets" expense category, under Investment.
     const cats = (tables.categories ?? []) as Category[];
     if (cats.some((c) => c.id === 'investing') && !cats.some((c) => c.id === ASSET_LOSS_CATEGORY.id)) tables = { ...tables, categories: [...cats, { ...ASSET_LOSS_CATEGORY }] };
+  }
+  if (schema < 13) {
+    // v13 (0.10.1): asset-buying categories; melted gold in grams.
+    const wallets = ((tables.wallets ?? []) as Wallet[]).map(v13Wallet);
+    const moved = new Set(wallets.filter((w, i) => w !== (tables.wallets as Wallet[])[i]).map((w) => w.id));
+    tables = {
+      ...tables,
+      categories: v13Categories((tables.categories ?? []) as Category[]),
+      wallets,
+      entries: moved.size ? ((tables.entries ?? []) as Entry[]).map((e) => v13Entry(e, moved)) : tables.entries ?? [],
+      prices: moved.size ? ((tables.prices ?? []) as { asset: string }[]).filter((p) => p.asset !== 'tgju:mesghal') : tables.prices ?? [],
+    };
   }
   return tables;
 }

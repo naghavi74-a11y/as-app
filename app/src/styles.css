@@ -830,7 +830,7 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .picked > span { display: grid; gap: var(--s-0h); }
 .search-row .btn-ghost { display: inline-flex; align-items: center; gap: var(--s-1h); white-space: nowrap; }
 .hit-list { list-style: none; margin: var(--s-1h) 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); max-height: 260px; overflow: auto; }
-.trade-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-2h); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
+.trade-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: var(--s-2h); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
 .trade-row:last-child { border-bottom: 0; }
 .trade-q { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--purple); }
 .asset-price { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
@@ -1274,3 +1274,30 @@ details[open] > summary::after { transform: rotate(-135deg); }
 .insight-items li { flex-wrap: wrap; row-gap: 0; }
 .insight-items li b { white-space: normal; margin-inline-start: auto; text-align: end; }
 .insight-items li b .num, .insight-items li b .num-mixed { white-space: nowrap; }
+
+/* ---------- Short statements on phones, fee under the amount (0.10.1) ---------- */
+.ms-list { list-style: none; margin: 0; padding: 0; }
+.ms-list > li + li { border-top: 1px solid var(--line); }
+.ms-row { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); width: 100%; padding: var(--s-2h) 0; text-align: start; background: none; border: 0; color: inherit; font: inherit; }
+button.ms-row { cursor: pointer; }
+.ms-main { display: grid; gap: var(--s-0h); min-width: 0; }
+.ms-main b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-amt { display: grid; justify-items: end; gap: var(--s-0h); flex: none; }
+.ms-amt small { font-size: var(--fs-2xs); }
+.ms-total .ms-row, .is-bold .ms-row { font-weight: 700; }
+.ms-heading { padding: var(--s-2) 0 var(--s-1); color: var(--muted); font-size: var(--fs-xs); font-weight: 700; }
+.rt-unders { display: block; }
+.rt-under { display: block; font-size: var(--fs-2xs); font-weight: 400; }
+/* Person: goods & services + money + from before = balance (0.10.1) */
+.part-sum { display: grid; gap: var(--s-1); margin: var(--s-3) 0 0; padding-top: var(--s-2h); border-top: 1px solid var(--line); font-size: var(--fs-sm); text-align: start; }
+.part-sum > div { display: flex; justify-content: space-between; gap: var(--s-3); }
+.part-sum dt { color: var(--muted); }
+.part-sum dd { margin: 0; }
+.part-sum .is-total { padding-top: var(--s-1); border-top: 1px solid var(--line); font-weight: 700; }
+.part-sum .is-total dt { color: inherit; }
+/* Selling: what you have + "All", and the red line when more is typed (0.10.1) */
+.qty-have { display: flex; align-items: center; gap: var(--s-2); }
+.input.is-bad { border-color: var(--red); }
+.trade-gain { white-space: nowrap; }
+.ms-amt-one { display: grid; justify-items: end; }

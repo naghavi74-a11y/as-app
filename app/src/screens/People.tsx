@@ -7,7 +7,7 @@ import type { PersonSheetState } from '../components/PersonOpSheet';
 import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import type { Entry, Person, PersonOp } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
-import { accountTotals, statement } from '../lib/ledger';
+import { accountTotals, personParts, statement, type PersonPartKind } from '../lib/ledger';
 import { digitsOnly, localDigits } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { catName, savePerson, useCategories, useEntries, usePeople, useWallets, walletName } from '../lib/store';
@@ -149,6 +149,12 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
   const [report, setReport] = useState(false);
   const p = people.find((x) => x.id === id);
   const rows = useMemo(() => statement(entries, 'p:' + id), [entries, id]);
+  // Goods & services, money and from-before: their sum is the balance (a tester, 20 Dec; Ali: in every report).
+  const parts = useMemo(() => {
+    const sum: Record<PersonPartKind, number> = { goods: 0, money: 0, opening: 0 };
+    for (const r of rows) for (const x of personParts(r.entry, id)) sum[x.kind] += x.dr - x.cr;
+    return sum;
+  }, [rows, id]);
   if (!p) return null;
   const balance = rows.length ? rows[rows.length - 1].balance : 0;
   const money = (r: number) => formatMoney(r, unit, lang);
@@ -159,8 +165,13 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
     const m = e.meta;
     if (m.form === 'person') {
       const c = m.counter;
-      const other = c.startsWith('w:') ? walletName(walletMap.get(c.slice(2)), lang) : catName(catMap.get(c.slice(2)), lang);
-      return `${t(`op.${m.op}`)} · ${other}`;
+      if (c.startsWith('c:')) return `${catName(catMap.get(c.slice(2)), lang)} · ${t(`op.${m.op}`)}`; // category first
+      if (c.startsWith('e:')) return `${t('rp.part.openingLong')} · ${t(`op.${m.op}`)}`;
+      return `${t(`op.${m.op}`)} · ${walletName(walletMap.get(c.slice(2)), lang)}`;
+    }
+    if (m.form === 'combined') {
+      const ids = [...new Set(m.legs.map((l) => (l.type === 'category' ? l.ref : l.forCategory)).filter(Boolean) as string[])];
+      if (ids.length) return ids.map((x) => catName(catMap.get(x), lang)).join('، ');
     }
     return e.note || t('cmb.title');
   };
@@ -182,6 +193,20 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
           <span className="num">{money(Math.abs(balance))}</span> <span className="unit">{unitLabel(unit, lang)}</span>
         </p>
         <BalanceTag value={balance} />
+        {(parts.goods !== 0 || parts.opening !== 0) && (
+          <dl className="part-sum">
+            {(['goods', 'money', 'opening'] as const).filter((k) => k !== 'opening' || parts.opening !== 0).map((k) => (
+              <div key={k}>
+                <dt>{t(`rp.part.${k}Long`)}</dt>
+                <dd className={'num ' + (parts[k] > 0 ? 'is-in' : parts[k] < 0 ? 'is-out' : '')}>{parts[k] < 0 ? '−' : parts[k] > 0 ? '+' : ''}{money(Math.abs(parts[k]))}</dd>
+              </div>
+            ))}
+            <div className="is-total">
+              <dt>{t('people.balance')}</dt>
+              <dd className={'num ' + (balance > 0 ? 'is-in' : balance < 0 ? 'is-out' : '')}>{balance < 0 ? '−' : balance > 0 ? '+' : ''}{money(Math.abs(balance))}</dd>
+            </div>
+          </dl>
+        )}
       </section>
 
       <div className="op-grid is-compact">
@@ -208,7 +233,7 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
                 <button type="button" className="stmt-row" onClick={() => onOpenEntry(r.entry)}>
                   <span className="list-main">
                     <b>{describe(r.entry)}</b>
-                    <small>{formatJalali(r.entry.date, lang, false, false)}{r.entry.time ? ' · ' + localDigits(r.entry.time, lang) : ''}{r.entry.note && r.entry.meta.form === 'person' ? ' · ' + r.entry.note : ''}</small>
+                    <small>{formatJalali(r.entry.date, lang, false, false)}{r.entry.time ? ' · ' + localDigits(r.entry.time, lang) : ''}{r.entry.note && describe(r.entry) !== r.entry.note ? ' · ' + r.entry.note : ''}</small>
                   </span>
                   <span className="stmt-amt">
                     {r.dr > 0 && <span className="tag is-in">{t('people.dr')} <b className="num">{money(r.dr)}</b></span>}
@@ -234,7 +259,7 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
                 {[...rows].reverse().map((r) => (
                   <tr key={r.entry.id} onClick={() => onOpenEntry(r.entry)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpenEntry(r.entry)}>
                     <td className="nowrap">{formatJalali(r.entry.date, lang, false, false)}</td>
-                    <td>{describe(r.entry)}{r.entry.note && r.entry.meta.form === 'person' ? <small className="muted"> · {r.entry.note}</small> : null}</td>
+                    <td>{describe(r.entry)}{r.entry.note && describe(r.entry) !== r.entry.note ? <small className="muted"> · {r.entry.note}</small> : null}</td>
                     <td className="n num">{r.dr ? money(r.dr) : ''}</td>
                     <td className="n num">{r.cr ? money(r.cr) : ''}</td>
                     <td className={'n num ' + (r.balance > 0 ? 'is-in' : r.balance < 0 ? 'is-out' : '')}>{money(Math.abs(r.balance))}</td>

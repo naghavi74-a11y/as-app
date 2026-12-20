@@ -204,6 +204,8 @@ export interface Leg {
   amount: number;
   /** For a "to person" leg: the expense category of what was bought (records the bill and its payment together). */
   forCategory?: string;
+  /** This row's own note (0.10.1, opened with "+ add note"). */
+  note?: string;
   /**
    * Project / event / member ids of this row only (category rows, and person rows with `forCategory`).
    * Since 0.5.1; the entry's own `tags` then holds all rows' labels together, for searching.
@@ -789,6 +791,44 @@ export class ASDatabase extends Dexie {
         const cats = tx.table('categories');
         if ((await cats.get('investing')) && !(await cats.get(ASSET_LOSS_CATEGORY.id))) await cats.add({ ...ASSET_LOSS_CATEGORY });
       });
+    // v13 (0.10.1, a tester + Ali): asset-buying categories under Investment; melted gold counted in grams.
+    this.version(13)
+      .stores({
+        wallets: 'id, type, order',
+        categories: 'id, parentId, kind, order',
+        txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+        entries: 'id, date, kind, *accts, *tags, createdAt',
+        people: 'id, name',
+        budgets: 'id',
+        prices: 'asset',
+        tags: 'id, kind, order',
+        recurring: 'id, next',
+        plans: 'id',
+        cheques: 'id, due, status',
+        smsInbox: 'id, status, at',
+        smsSenders: 'id, status',
+      })
+      .upgrade(async (tx) => {
+        const cats = tx.table('categories');
+        const have = (await cats.toArray()) as Category[];
+        const next = v13Categories(have);
+        if (next !== have) await cats.bulkPut(next.filter((c) => c.parentId === 'investing'));
+        const moved = new Set<string>();
+        await tx
+          .table('wallets')
+          .filter((w: Wallet) => v13Wallet(w) !== w)
+          .modify((w: Wallet) => {
+            Object.assign(w, v13Wallet(w));
+            moved.add(w.id);
+          });
+        if (moved.size) {
+          await tx
+            .table('entries')
+            .filter((e: Entry) => !!e.aq && moved.has(e.aq.w))
+            .modify((e: Entry) => void Object.assign(e, v13Entry(e, moved)));
+          await tx.table('prices').delete('tgju:mesghal');
+        }
+      });
     this.on('populate', (tx) => {
       tx.table('wallets').add(cashWallet());
       tx.table('categories').bulkAdd(seedCategories());
@@ -801,6 +841,46 @@ export const cashWallet = (): Wallet => ({ id: 'cash', type: 'cash', builtin: 'c
 
 /** Expense category for a loss when an asset is sold for less than it cost (0.9.7). */
 export const ASSET_LOSS_CATEGORY: Category = { id: 'investing.loss', parentId: 'investing', kind: 'expense', fa: 'زیان فروش دارایی', en: 'Loss on selling assets', icon: 'TrendingDown', order: 0, archived: false, builtin: true };
+/** Expense categories that buy an asset (0.10.1): choosing one records an asset buy, not an expense. */
+export const ASSET_BUY_CATEGORIES: Category[] = [
+  { id: 'investing.gold', fa: 'طلا، سکه و فلزات', en: 'Gold, coins & metals', icon: 'Coins' },
+  { id: 'investing.fx', fa: 'ارز', en: 'Foreign currency', icon: 'Banknote' },
+  { id: 'investing.stock', fa: 'سهام و صندوق', en: 'Stocks & funds', icon: 'ChartLine' },
+  { id: 'investing.bond', fa: 'اوراق', en: 'Bonds', icon: 'FileText' },
+  { id: 'investing.other', fa: 'سایر دارایی‌ها', en: 'Other assets', icon: 'Gem' },
+].map((c, order) => ({ ...c, parentId: 'investing', kind: 'expense' as const, order, archived: false, builtin: true }));
+
+/** v13: adds the asset-buying categories under Investment (loss on selling moves after them). Same array when nothing changes. */
+export function v13Categories(cats: Category[]): Category[] {
+  if (!cats.some((c) => c.id === 'investing')) return cats;
+  const missing = ASSET_BUY_CATEGORIES.filter((c) => !cats.some((x) => x.id === c.id));
+  if (!missing.length) return cats;
+  const out = cats.map((c) => (c.id === ASSET_LOSS_CATEGORY.id ? { ...c, order: ASSET_BUY_CATEGORIES.length } : c));
+  return [...out, ...missing.map((c) => ({ ...c }))];
+}
+
+const MESGHAL_GRAMS = 4.6083;
+/** v13: melted gold held in mesghal becomes grams (quantity × 4.6083, price per unit ÷ 4.6083). Same object when nothing changes. */
+export function v13Wallet(w: Wallet): Wallet {
+  const a = w.asset;
+  if (w.type !== 'asset' || !a || a.preset !== 'mesghal' || a.unit !== 'mesghal') return w;
+  return {
+    ...w,
+    asset: {
+      ...a,
+      unit: 'gram',
+      qty0: a.qty0 * MESGHAL_GRAMS,
+      src: { kind: 'tgju', key: 'mesghal', mul: 1 / MESGHAL_GRAMS },
+      ...(a.price ? { price: Math.round(a.price / MESGHAL_GRAMS) } : {}),
+    },
+  };
+}
+/** v13: a buy/sell of melted gold counted in mesghal, in grams. */
+export function v13Entry(e: Entry, moved: Set<string>): Entry {
+  if (!e.aq || !moved.has(e.aq.w)) return e;
+  return { ...e, aq: { ...e.aq, q: e.aq.q * MESGHAL_GRAMS, price: Math.round(e.aq.price / MESGHAL_GRAMS) } };
+}
+
 /** Income category for a gain when an asset is sold for more than it cost. */
 export const ASSET_GAIN_CATEGORY = 'investment.sale';
 

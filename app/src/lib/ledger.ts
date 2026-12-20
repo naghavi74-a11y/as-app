@@ -98,6 +98,46 @@ export function entryFee(e: Entry): number {
   return m.fee ?? 0;
 }
 
+/** The bank fee taken from this wallet by this entry (0.10.1: shown under the amount, not added to it). */
+export function feeFrom(e: Entry, walletId: string): number {
+  const m = e.meta;
+  if (m.form === 'combined')
+    return m.legs.reduce((s, l) => s + (l.fee && l.amount && l.side === 'from' && l.type === 'wallet' && l.ref === walletId ? l.fee : 0), 0) + (m.feeWalletId === walletId ? m.fee ?? 0 : 0);
+  if (m.form === 'person') return m.counter === 'w:' + walletId ? m.fee ?? 0 : 0;
+  return m.walletId === walletId ? m.fee ?? 0 : 0;
+}
+
+/**
+ * What a person's balance moved for (0.10.1, a tester: goods/services on credit vs money):
+ * 'goods' = goods or services bought or sold on credit (the other side is a category), 'money' = money given or got
+ * (the other side is an account), 'opening' = a balance from before A&S. dr = they owe you more / you owe them less.
+ * The parts of one person always add up to that person's balance.
+ */
+export type PersonPartKind = 'goods' | 'money' | 'opening';
+export function personParts(e: Entry, personId: string): { kind: PersonPartKind; dr: number; cr: number }[] {
+  const m = e.meta;
+  const out: { kind: PersonPartKind; dr: number; cr: number }[] = [];
+  if (m.form === 'person') {
+    if (m.personId !== personId) return out;
+    const kind: PersonPartKind = m.counter.startsWith('c:') ? 'goods' : m.counter.startsWith('e:') ? 'opening' : 'money';
+    out.push(m.op === 'receive' ? { kind, dr: 0, cr: m.amount } : { kind, dr: m.amount, cr: 0 });
+    return out;
+  }
+  if (m.form !== 'combined') return out;
+  for (const l of m.legs) {
+    if (l.type !== 'person' || l.ref !== personId || !l.amount) continue;
+    if (l.side === 'to' && l.forCategory) {
+      // Paying a seller for a purchase: the bill (goods) and its payment (money) in one row.
+      out.push({ kind: 'goods', dr: 0, cr: l.amount }, { kind: 'money', dr: l.amount, cr: 0 });
+      continue;
+    }
+    const other = m.legs.filter((x) => x.side !== l.side && x.amount);
+    const kind: PersonPartKind = other.some((x) => x.type === 'wallet') || !other.some((x) => x.type === 'category') ? 'money' : 'goods';
+    out.push(l.side === 'to' ? { kind, dr: l.amount, cr: 0 } : { kind, dr: 0, cr: l.amount });
+  }
+  return out;
+}
+
 export const sortKey = (e: Entry) => `${e.date} ${e.time ?? '99:99'} ${String(e.createdAt).padStart(15, '0')}`;
 
 // ---------------- statements ----------------

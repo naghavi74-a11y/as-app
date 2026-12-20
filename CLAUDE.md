@@ -93,6 +93,12 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   Liara server's `/x/`), `data/assets.ts` (presets and price keys), `screens/Assets.tsx`, `lib/i18n-assets.ts`. An asset
   is a wallet of type `'asset'`: use `isMoney(w)` (db.ts) for any account picker so assets are never paid from.
   `wallet.home === false` hides an item from Home. Test: `npx tsx tests/assets.test.mts`.
+- 0.10.1 (a tester, Ali): titles of lines come from `entryText()` in `components/TxRow.tsx` (category first, note under);
+  report tables can set `mobile` (short phone list) and a column can be `under` another (fee under amount, `report/doc.ts`);
+  `ledger.ts` `feeFrom(e, walletId)` and `personParts(e, personId)` (goods / money / from before, always = the balance);
+  `Leg.note` (a note per combined row). Investment categories `investing.gold|fx|stock|bond|other` = asset buys
+  (`CATEGORY_GROUPS` / `GROUP_CATEGORY` in `data/assets.ts`; TxSheet records a transfer with `aq`). db v13; test
+  `npx tsx tests/v13.test.mts`. Sheets scroll a `.form-error` into view by themselves.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
