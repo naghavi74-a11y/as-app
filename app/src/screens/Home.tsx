@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Minus, Plus } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Minus, Plus, TrendingUp } from 'lucide-react';
 import { useCountUp } from '../components/ui';
 import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
@@ -40,7 +40,7 @@ export function Home({
   onAsset: (id: string) => void;
   onAssets: () => void;
   /** Part 7 quick add: opens the add form on this kind, or the combined form. */
-  onQuick: (k: 'expense' | 'income' | 'transfer' | 'combined') => void;
+  onQuick: (k: 'expense' | 'income' | 'transfer' | 'combined' | 'invest') => void;
 }) {
   const { t, lang, unit, hideBalances, set } = useSettings();
   const wallets = useWallets();
@@ -135,6 +135,7 @@ export function Home({
         <button type="button" className="quick-btn is-income" onClick={() => onQuick('income')}><span className="quick-ico"><Plus size={20} strokeWidth={2.4} /></span>{t('kind.income')}</button>
         <button type="button" className="quick-btn is-transfer" onClick={() => onQuick('transfer')}><span className="quick-ico"><ArrowLeftRight size={19} /></span>{t('kind.transfer')}</button>
         <button type="button" className="quick-btn is-combined" onClick={() => onQuick('combined')}><span className="quick-ico"><Layers size={19} /></span>{t('kind.combined')}</button>
+        <button type="button" className="quick-btn is-invest" onClick={() => onQuick('invest')}><span className="quick-ico"><TrendingUp size={19} /></span>{/* a long word: break it only where it is two words (سرمایه‌گذاری) */}{t('inv.title').split('\u200c').map((p, i) => (i ? <span key={i}>{'\u200c'}<wbr />{p}</span> : p))}</button>
       </nav>
 
       <section className="home-wallets">

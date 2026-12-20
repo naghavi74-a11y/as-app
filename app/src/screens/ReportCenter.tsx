@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AlertTriangle, BookOpen, Brain, CalendarClock, CalendarRange, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Filter, Gauge, Grid3x3,
-  Image as ImageIcon, Landmark, ListTree, ReceiptText, Scale, Share2, Sheet as SheetIcon, ThumbsUp, TrendingUp, Info, Users, Wallet, Briefcase, PartyPopper, UserRound,
+  Image as ImageIcon, Landmark, ListTree, ReceiptText, Scale, Share2, Sheet as SheetIcon, ThumbsUp, TrendingUp, Info, Users, Wallet, Briefcase, PartyPopper, UserRound, Coins, ArrowLeftRight,
 } from 'lucide-react';
 import { DateField, CategoryField } from '../components/Inputs';
 import { Segmented, Sheet, useToast } from '../components/ui';
@@ -14,7 +14,8 @@ import type { Key } from '../lib/i18n';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO } from '../lib/jalali';
 import { localDigits, toRials } from '../lib/money';
 import { analyze } from '../lib/report/analysis';
-import { assetValue } from '../lib/assets';
+import { assetValue, unitPrice } from '../lib/assets';
+import { investSummary, portfolioReport, tradesReport } from '../lib/report/invest';
 import { accountTotals } from '../lib/ledger';
 
 let lastTotals: { e: unknown; m: Map<string, number> } | null = null;
@@ -144,6 +145,7 @@ export function useReportCtx(): RCtx {
       today: todayISO(),
       digitalValue: (w) => digitalValue(w, prices).rials,
       assetValue: (w) => assetValue(w, entries, totalsOf(entries), prices),
+      assetPrice: (w) => unitPrice(w, prices).rials,
       due: { recurring, plans, cheques },
     }),
     [entries, cats, wallets, people, tags, budgets, lang, unit, t, prices, recurring, plans, cheques],
@@ -421,6 +423,7 @@ export type ReportId =
   | 'account' | 'person' | 'debts' | 'category'
   | 'matrixExpense' | 'matrixIncome' | 'budget' | 'txs'
   | 'projects' | 'events' | 'members' | 'analysis' | 'overview' | 'tag'
+  | 'portfolio' | 'invTrades' | 'invSummary'
   | 'cheques' | 'instalments' | 'dueList';
 
 export const CATALOG: { group: Key; items: { id: ReportId; icon: ReactNode; name: Key; desc: Key }[] }[] = [
@@ -451,6 +454,14 @@ export const CATALOG: { group: Key; items: { id: ReportId; icon: ReactNode; name
       { id: 'matrixIncome', icon: <Grid3x3 size={20} />, name: 'rp.matrixIncome', desc: 'rp.matrix.desc' },
       { id: 'budget', icon: <Gauge size={20} />, name: 'rp.budget.title', desc: 'rp.budget.desc' },
       { id: 'txs', icon: <Filter size={20} />, name: 'rp.txs.title', desc: 'rp.txs.desc' },
+    ],
+  },
+  {
+    group: 'rp.groupInvest',
+    items: [
+      { id: 'portfolio', icon: <Coins size={20} />, name: 'rp.inv.portfolio', desc: 'rp.inv.portfolioDesc' },
+      { id: 'invTrades', icon: <ArrowLeftRight size={20} />, name: 'rp.inv.trades', desc: 'rp.inv.tradesDesc' },
+      { id: 'invSummary', icon: <TrendingUp size={20} />, name: 'rp.inv.summary', desc: 'rp.inv.summaryDesc' },
     ],
   },
   {
@@ -530,11 +541,14 @@ export function buildReport(ctx: RCtx, id: ReportId, p: PeriodSel, params: Repor
     case 'cheques': return chequesReport(ctx, span, ctx.due ?? NO_DUE);
     case 'instalments': return plansReport(ctx, span, ctx.due ?? NO_DUE);
     case 'dueList': return upcomingReport(ctx, span, ctx.due ?? NO_DUE);
+    case 'portfolio': return portfolioReport(ctx, span);
+    case 'invTrades': return tradesReport(ctx, span);
+    case 'invSummary': return investSummary(ctx, span);
   }
 }
 
 /** Reports that read best over all time by default. */
-const ALL_TIME: ReportId[] = ['projects', 'events', 'tag', 'debts', 'balance', 'person', 'cheques', 'instalments', 'dueList'];
+const ALL_TIME: ReportId[] = ['portfolio', 'invTrades', 'invSummary', 'projects', 'events', 'tag', 'debts', 'balance', 'person', 'cheques', 'instalments', 'dueList'];
 const NO_DUE = { recurring: [], plans: [], cheques: [] };
 
 export function ReportScreen({

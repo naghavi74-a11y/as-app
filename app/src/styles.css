@@ -830,7 +830,7 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .picked > span { display: grid; gap: var(--s-0h); }
 .search-row .btn-ghost { display: inline-flex; align-items: center; gap: var(--s-1h); white-space: nowrap; }
 .hit-list { list-style: none; margin: var(--s-1h) 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); max-height: 260px; overflow: auto; }
-.trade-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: var(--s-2h); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
+.trade-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--s-2h); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
 .trade-row:last-child { border-bottom: 0; }
 .trade-q { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--purple); }
 .asset-price { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
@@ -954,7 +954,7 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 @keyframes grow { from { transform: scaleX(0); } }
 
 /* Quick add: the three most common entries without opening the type switch. */
-.quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
+.quick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-1h); }
 .quick-btn {
   display: grid; justify-items: center; gap: var(--s-1h); padding: var(--s-3) var(--s-1) var(--s-2h); border: 1px solid var(--line); border-radius: var(--r-lg);
   background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 700;
@@ -964,6 +964,9 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 .quick-btn.is-income .quick-ico { background: var(--mint-soft); color: var(--mint); }
 .quick-btn.is-transfer .quick-ico { background: var(--transfer-soft); color: var(--transfer); }
 .quick-btn.is-combined .quick-ico { background: var(--lapis-soft); color: var(--lapis); }
+.quick-btn.is-invest .quick-ico { background: var(--transfer-soft); color: var(--transfer); }
+.quick-btn { min-width: 0; font-size: var(--fs-xs); }
+.trade-open { display: grid; gap: var(--s-0h); text-align: start; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 
 .wallet-tile { border-radius: var(--r-lg); padding: var(--s-3h); gap: var(--s-1); }
 .wallet-tile b { font-size: var(--fs-md); }

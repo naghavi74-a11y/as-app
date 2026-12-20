@@ -99,9 +99,17 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `Leg.note` (a note per combined row). Investment categories `investing.gold|fx|stock|bond|other` = asset buys
   (`CATEGORY_GROUPS` / `GROUP_CATEGORY` in `data/assets.ts`; TxSheet records a transfer with `aq`). db v13; test
   `npx tsx tests/v13.test.mts`. Sheets scroll a `.form-error` into view by themselves.
+- 0.10.2 Investment (Ali): `components/InvestSheet.tsx` (buy / sell / edit / link an old expense), asset rows in
+  `CombinedSheet` (`Leg.q`, `Leg.cost`; gain/loss lines in `ledger.ts` `combinedLines`), `ledger.ts` `assetMoves()` /
+  `isUnlinkedInvestment()`, reports `lib/report/invest.ts` (portfolio, trades, summary; `RCtx.assetPrice`). Test:
+  `npx tsx tests/invest.test.mts`.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
+- **Every new feature must also work in combined transactions** (Ali, 20 Dec): a new kind of row, field or check that
+  exists in a simple form must exist for the rows of `CombinedSheet` too.
+- **Investment is its own section, never an expense** (Ali, 0.10.2): buys / sales go through `InvestSheet` or asset rows
+  of a combined transaction; read quantities with `assetMoves(e)`; the Investment categories are `notPickable()`.
 - **Every expense / withdrawal / debt increase is RED everywhere.** Income and money owed to you green,
   transfers neutral/purple.
 - **Minimalist design** (flat surfaces, hairline borders, one accent). Other styles only where asked.

@@ -5,19 +5,20 @@
  * Buying moves money from an account into the asset; selling moves it back with the profit or loss (lib/assets.ts).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Eye, EyeOff, Minus, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, FileDown, Minus, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { ReportScreen, type ReportId } from './ReportCenter';
 import { WalletMark } from '../components/Bank';
 import { AmountInput, formatJalali, WalletChips } from '../components/Inputs';
 import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { useWhen, WhenField } from '../components/When';
 import { ASSET_GROUPS, ASSET_PRESETS, EXCHANGE_GROUPS, FUND_KINDS, GROUP_UNIT, OFFICIAL_NAME_GROUPS, presetById, type FundKind } from '../data/assets';
 import {
-  addAsset, assetRow, buyAsset, costOf, lastPriceReport, priceKey, quote, refreshAssetPrices, roundQty, searchTse, sellAsset, setTypedPrice,
+  addAsset, assetRow, buyAsset, lastPriceReport, priceKey, quote, refreshAssetPrices, roundQty, searchTse, setTypedPrice,
   type AssetRow, type Quote, type TseHit, type TseSearch,
 } from '../lib/assets';
-import { ASSET_GAIN_CATEGORY, ASSET_LOSS_CATEGORY, db, isMoney, type AssetInfo, type AssetSource, type Entry, type Wallet } from '../lib/db';
+import { db, isMoney, type AssetInfo, type AssetSource, type Entry, type Wallet } from '../lib/db';
 import type { Key } from '../lib/i18n';
-import { accountTotals, walletBalances } from '../lib/ledger';
+import { accountTotals, assetMoves, isUnlinkedInvestment, walletBalances } from '../lib/ledger';
 import { formatMoney, unitLabel } from '../lib/format';
 import { formatNumber, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
 import { HIDDEN, useSettings } from '../lib/settings';
@@ -50,14 +51,17 @@ export function useAssetData() {
 export const onHome = (w: Wallet) => w.home !== false;
 const toggleHome = (w: Wallet) => db.wallets.update(w.id, { home: !onHome(w) });
 
-export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset }: { onBack: () => void; onOpenWallet: (id: string) => void; onOpenAsset: (id: string) => void }) {
+export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOpenEntry }: { onBack: () => void; onOpenWallet: (id: string) => void; onOpenAsset: (id: string) => void; onInvest: (mode?: 'buy' | 'sell', assetId?: string) => void; onOpenEntry: (e: Entry) => void }) {
   const { t, lang, unit, hideBalances } = useSettings();
   const toast = useToast();
   const d = useAssetData();
   const [adding, setAdding] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [reportId, setReport] = useState<ReportId | null>(null);
   const money = (r: number) => (hideBalances ? HIDDEN : `${r < 0 ? '−' : ''}${formatMoney(Math.abs(r), unit, lang)}`);
   const u = unitLabel(unit, lang);
+  // Expenses recorded under "Investment" before 0.10.2: listed here so each can be linked to its asset.
+  const unlinked = d.entries.filter(isUnlinkedInvestment);
 
   const refresh = async (force: boolean) => {
     setLoading(true);
@@ -124,6 +128,32 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset }: { onBack: ()
         <p className="muted small">{t('as.homeHint')}</p>
       </section>
 
+      {/* Investment (0.10.2, Ali): buy / sell from here too, and its own reports. */}
+      <div className="range-row">
+        <button type="button" className="btn-primary tone-transfer" onClick={() => onInvest('buy')}><Plus size={18} /> {t('inv.newBuy')}</button>
+        <button type="button" className="btn-ghost" onClick={() => onInvest('sell')} disabled={!d.assets.some((a) => a.qty > 0)}><Minus size={18} /> {t('inv.newSell')}</button>
+      </div>
+      <section className="card list">
+        <h2 className="list-title">{t('inv.reports')}</h2>
+        <div className="chips">
+          <button type="button" className="chip" onClick={() => setReport('portfolio')}><FileDown size={16} /> {t('rp.inv.portfolio')}</button>
+          <button type="button" className="chip" onClick={() => setReport('invTrades')}><FileDown size={16} /> {t('rp.inv.trades')}</button>
+          <button type="button" className="chip" onClick={() => setReport('invSummary')}><FileDown size={16} /> {t('rp.inv.summary')}</button>
+        </div>
+      </section>
+      {unlinked.length > 0 && (
+        <section className="card list">
+          <h2 className="list-title">{t('inv.notLinked')}</h2>
+          <p className="hint">{t('inv.linkHint')}</p>
+          {unlinked.map((e) => (
+            <button key={e.id} type="button" className="list-row" onClick={() => onOpenEntry(e)}>
+              <span className="list-main"><b>{e.note || t('inv.title')}</b><small>{formatJalali(e.date, lang)}</small></span>
+              <b className="num is-out">{money(e.meta.form === 'simple' ? e.meta.amount : 0)}</b>
+            </button>
+          ))}
+        </section>
+      )}
+
       {simple(t('as.money'), d.money)}
       {simple(t('as.crypto'), d.crypto)}
       {priceNote && d.assets.length > 0 && <p className="hint is-warn">{priceNote}</p>}
@@ -155,6 +185,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset }: { onBack: ()
         </div>
       )}
       <AddAssetSheet open={adding} onClose={() => setAdding(false)} onAdded={(id) => onOpenAsset(id)} />
+      {reportId && <ReportScreen id={reportId} initialPeriod={{ kind: 'all' }} onClose={() => setReport(null)} onOpenEntry={onOpenEntry} />}
     </SubScreen>
   );
 }
@@ -435,20 +466,11 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
 // =====================================================================================
 // One asset
 // =====================================================================================
-/** One sale's profit (+) or loss (−): its gain row, or minus its loss row (0.10.1). */
-function saleGain(e: Entry): number {
-  if (!e.aq || e.aq.q >= 0 || e.meta.form !== 'combined') return 0;
-  const legs = e.meta.legs;
-  const sum = (ref: string) => legs.filter((l) => l.type === 'category' && l.ref === ref).reduce((s, l) => s + l.amount, 0);
-  return sum(ASSET_GAIN_CATEGORY) - sum(ASSET_LOSS_CATEGORY.id);
-}
-
-export function AssetDetail({ id, onBack }: { id: string; onBack: () => void }) {
+export function AssetDetail({ id, onBack, onInvest, onOpenEntry }: { id: string; onBack: () => void; onInvest: (mode?: 'buy' | 'sell', assetId?: string) => void; onOpenEntry: (e: Entry) => void }) {
   const { t, lang, unit, hideBalances } = useSettings();
   const toast = useToast();
   const d = useAssetData();
   const a = d.assets.find((x) => x.w.id === id);
-  const [trade, setTrade] = useState<'buy' | 'sell' | null>(null);
   const [priceOpen, setPriceOpen] = useState(false);
   const [rename, setRename] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -460,10 +482,13 @@ export function AssetDetail({ id, onBack }: { id: string; onBack: () => void }) 
   const info = w.asset!;
   const money = (r: number) => (hideBalances ? HIDDEN : `${r < 0 ? '−' : ''}${formatMoney(Math.abs(r), unit, lang)}`);
   const u = unitLabel(unit, lang);
-  const trades = d.entries.filter((e) => e.aq?.w === id).sort((x, y) => (y.date + (y.time ?? '')).localeCompare(x.date + (x.time ?? '')));
-  // Realized profit/loss: each sale's own (its gain or loss row); their sum is the total on sales.
-  const realized = trades.reduce((s, e) => s + saleGain(e), 0);
-  const sold = trades.some((e) => e.aq!.q < 0);
+  // Every buy and sale of this asset, from the Investment form and from combined transactions (0.10.2).
+  const trades = d.entries
+    .flatMap((e) => assetMoves(e).filter((m) => m.w === id).map((mv, i) => ({ e, mv, k: `${e.id}:${i}` })))
+    .sort((x, y) => (y.e.date + (y.e.time ?? '')).localeCompare(x.e.date + (x.e.time ?? '')));
+  // Realized profit/loss: each sale's own; their sum is the total on sales.
+  const realized = trades.reduce((s, x) => s + (x.mv.q < 0 ? x.mv.gain ?? 0 : 0), 0);
+  const sold = trades.some((x) => x.mv.q < 0);
   const avg = a.qty > 0 ? a.cost / a.qty : 0;
   const pct = a.cost > 0 && a.price.rials ? (a.gain / a.cost) * 100 : 0;
   const srcText = info.src.kind === 'tse' ? `tsetmc · ${info.src.symbol}` : info.src.kind === 'none' ? '' : a.price.approx ? t('as.approxSrc') : 'tgju';
@@ -474,7 +499,7 @@ export function AssetDetail({ id, onBack }: { id: string; onBack: () => void }) 
     toast({ text: t('as.tradeDeleted'), action: { label: t('undo'), run: () => restoreEntry(e) } });
   };
   const removeAsset = async () => {
-    const gone = trades;
+    const gone = [...new Map(trades.map((x) => [x.e.id, x.e])).values()];
     for (const e of gone) await deleteEntry(e.id);
     await db.wallets.delete(w.id);
     toast({ text: t('as.deleted'), action: { label: t('undo'), run: async () => { await db.wallets.put(w); for (const e of gone) await restoreEntry(e); } } });
@@ -516,8 +541,8 @@ export function AssetDetail({ id, onBack }: { id: string; onBack: () => void }) 
       </section>
 
       <div className="range-row">
-        <button type="button" className="btn-primary tone-transfer" onClick={() => setTrade('buy')}><Plus size={18} /> {t('as.buy')}</button>
-        <button type="button" className="btn-ghost" onClick={() => setTrade('sell')} disabled={a.qty <= 0}><Minus size={18} /> {t('as.sell')}</button>
+        <button type="button" className="btn-primary tone-transfer" onClick={() => onInvest('buy', id)}><Plus size={18} /> {t('as.buy')}</button>
+        <button type="button" className="btn-ghost" onClick={() => onInvest('sell', id)} disabled={a.qty <= 0}><Minus size={18} /> {t('as.sell')}</button>
       </div>
 
       <section className="card">
@@ -525,14 +550,15 @@ export function AssetDetail({ id, onBack }: { id: string; onBack: () => void }) 
         {info.qty0 > 0 && <p className="muted small">{t('as.ownedBefore').replace('{q}', qtyText(info.qty0, info.unit, t, lang))}</p>}
         {trades.length ? (
           <ul className="tx-list">
-            {trades.map((e) => (
-              <li key={e.id} className="trade-row">
-                <span className="trade-q">{e.aq!.q > 0 ? '+' : '−'}{qtyText(Math.abs(e.aq!.q), info.unit, t, lang)}</span>
-                <span className="muted small">{formatJalali(e.date, lang)} · {t(e.aq!.q > 0 ? 'as.bought' : 'as.sold')} · {formatMoney(e.aq!.price, unit, lang)}/{t(`as.unit.${info.unit}` as Key)}</span>
-                {e.aq!.q < 0 && (() => {
-                  const g = saleGain(e);
-                  return <small className={'num trade-gain ' + (g > 0 ? 'is-in' : g < 0 ? 'is-out' : 'muted')}>{g >= 0 ? t('as.profit') : t('as.loss')} {g > 0 ? '+' : g < 0 ? '−' : ''}{hideBalances ? HIDDEN : formatMoney(Math.abs(g), unit, lang)}</small>;
-                })()}
+            {trades.map(({ e, mv, k }) => (
+              <li key={k} className="trade-row">
+                <button type="button" className="trade-open" onClick={() => onOpenEntry(e)}>
+                  <span className="trade-q">{mv.q > 0 ? '+' : '−'}{qtyText(Math.abs(mv.q), info.unit, t, lang)}</span>
+                  <span className="muted small">{formatJalali(e.date, lang)} · {t(mv.q > 0 ? 'as.bought' : 'as.sold')} · {formatMoney(mv.price, unit, lang)}/{t(`as.unit.${info.unit}` as Key)}{e.meta.form === 'combined' && !e.aq ? ` · ${t('kind.combined')}` : ''}</span>
+                </button>
+                {mv.q < 0 && mv.gain !== undefined ? (
+                  <small className={'num trade-gain ' + (mv.gain > 0 ? 'is-in' : mv.gain < 0 ? 'is-out' : 'muted')}>{mv.gain >= 0 ? t('as.profit') : t('as.loss')} {mv.gain > 0 ? '+' : mv.gain < 0 ? '−' : ''}{hideBalances ? HIDDEN : formatMoney(Math.abs(mv.gain), unit, lang)}</small>
+                ) : <span />}
                 <button type="button" className="icon-btn is-quiet" onClick={() => removeTrade(e)} aria-label={t('delete')} title={t('delete')}><Trash2 size={16} /></button>
               </li>
             ))}
@@ -557,7 +583,6 @@ export function AssetDetail({ id, onBack }: { id: string; onBack: () => void }) 
         )}
       </div>
 
-      <TradeSheet mode={trade} a={a} onClose={() => setTrade(null)} />
       <Sheet open={priceOpen} onClose={() => setPriceOpen(false)} title={t('as.setPrice')}>
         <PriceForm a={a} onDone={() => setPriceOpen(false)} />
       </Sheet>
@@ -580,62 +605,6 @@ function PriceForm({ a, onDone }: { a: AssetRow; onDone: () => void }) {
         <button type="button" className="btn-primary is-block" onClick={async () => { await setTypedPrice(a.w, toRials(v, unit)); onDone(); }}>{t('save')}</button>
       </div>
     </>
-  );
-}
-
-function TradeSheet({ mode, a, onClose }: { mode: 'buy' | 'sell' | null; a: AssetRow; onClose: () => void }) {
-  const { t, lang, unit } = useSettings();
-  const toast = useToast();
-  const wallets = useWallets();
-  const when = useWhen();
-  const [qty, setQty] = useState('');
-  const [amount, setAmount] = useState(0);
-  const [walletId, setWalletId] = useState('');
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!mode) return;
-    setQty(''); setAmount(0); setError('');
-    setWalletId(wallets.find((w) => w.type === 'bank')?.id ?? wallets.find(isMoney)?.id ?? 'cash');
-    when.reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
-  if (!mode) return null;
-  const info = a.w.asset!;
-  const q = parseDecimal(qty);
-  const rials = toRials(amount, unit);
-  const cost = mode === 'sell' ? costOf(q, a.qty, a.cost) : 0;
-  const gain = mode === 'sell' && q > 0 && rials ? rials - cost : 0;
-
-  const submit = async () => {
-    if (!(q > 0)) return setError(t('as.needQty'));
-    if (mode === 'sell' && q > a.qty + 1e-9) return setError(t('as.tooMuch').replace('{q}', qtyText(a.qty, info.unit, t, lang)));
-    if (!rials) return setError(mode === 'buy' ? t('as.needPaid') : t('as.needReceived'));
-    if (!walletId) return setError(t('as.needAccount'));
-    const { date, time } = when.commit();
-    const note = `${t(mode === 'buy' ? 'as.bought' : 'as.sold')} ${walletName(a.w, lang)}`;
-    if (mode === 'buy') await buyAsset(a.w, { qty: q, amount: rials, walletId, date, time, note });
-    else await sellAsset(a.w, { qty: roundQty(Math.min(q, a.qty)), amount: rials, walletId, date, time, note }, a.qty, a.cost);
-    toast({ text: t('tx.saved'), tone: 'ok' });
-    onClose();
-  };
-
-  return (
-    <Sheet open onClose={onClose} title={`${t(mode === 'buy' ? 'as.buy' : 'as.sell')} — ${walletName(a.w, lang)}`} footer={<button type="button" className={'btn-primary is-block ' + (mode === 'buy' ? 'tone-transfer' : 'tone-income')} onClick={submit}>{t('save')}</button>}>
-      <QtyInput value={qty} onChange={(v) => { setQty(v); setError(''); }} label={t('as.qty')} unit={info.unit} max={mode === 'sell' ? a.qty : undefined} />
-      <AmountInput value={amount} onChange={setAmount} tone={mode === 'buy' ? 'transfer' : 'income'} label={t(mode === 'buy' ? 'as.paid' : 'as.received')} big={false} />
-      {a.price.rials > 0 && q > 0 && <button type="button" className="link-btn" onClick={() => setAmount(Math.round(fromRials(a.price.rials * q, unit)))}>{t('as.useLive').replace('{v}', formatMoney(Math.round(a.price.rials * q), unit, lang))}</button>}
-      <div className="field">
-        <span className="field-label">{t(mode === 'buy' ? 'as.payFrom' : 'as.payInto')}</span>
-        <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('as.payFrom')} />
-      </div>
-      <WhenField when={when} />
-      {mode === 'sell' && q > 0 && rials > 0 && (
-        <p className={'hint ' + (gain > 0 ? 'is-in' : gain < 0 ? 'is-out' : '')}>
-          {t('as.costOfSold').replace('{v}', formatMoney(cost, unit, lang))} · {gain >= 0 ? t('as.profit') : t('as.loss')}: {formatMoney(Math.abs(gain), unit, lang)} {unitLabel(unit, lang)}
-        </p>
-      )}
-      {error && <p className="form-error" role="alert">{error}</p>}
-    </Sheet>
   );
 }
 

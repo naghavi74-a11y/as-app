@@ -2,6 +2,30 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-20 · Ali · 0.10.2 — Investment as its own section (Ali)
+- **Investment is not an expense any more:** a new Investment form (buy or sell; which asset or "+ New asset"; quantity;
+  amount; account; bank fee on a buy; date, labels, note). Opened from the new Home quick-add tile "سرمایه‌گذاری", the
+  "Investment" chip in the add form, and "Buy an asset" / "Sell an asset" on Assets (and Buy / Sell on each asset).
+  Tapping a buy or sale anywhere opens it there to edit or delete.
+- **Combined transactions** have a new row type **Asset** with a quantity: buy with money from several accounts, sell
+  into several accounts, or swap (sell gold, buy dollars) in one entry. A sold asset row leaves at its average cost and
+  the app adds the profit or loss line by itself, so the entry still balances. Selling more than you hold is refused.
+- **Expense categories:** the Investment branch (and "profit on selling", an income) is no longer offered in pickers;
+  the app fills them in itself. Profit and loss on sales still count in the income statement (they are real income
+  and loss). Dividends, interest and rent stay normal income categories.
+- **Old "Investment" expenses** (from before) are kept as they were and listed on Assets under "Not linked to an asset";
+  tap one, pick the asset and quantity, and it becomes a buy. Any expense being edited (e.g. from a bank SMS) has a
+  "This was an asset buy" button that does the same.
+- **Investment reports** (Reports → Investment, and on Assets): **Portfolio** (holdings, cost, today's value, profit on
+  holdings, profit on sales), **Buys and sales** (every trade, each sale's profit/loss, the unlinked expenses), and
+  **Investment summary** (bought, sold, net money put in, profit on sales, investment income — by month and by asset).
+- **Rule from Ali (in CLAUDE.md):** every new feature must work in combined transactions too.
+- **For Shahab / data:** no Dexie version change. New optional fields on a combined row: `Leg.q` (quantity of an asset
+  row, ref = asset wallet) and `Leg.cost` (a sold row's cost; `combinedLines` adds `investment.sale` / `investing.loss`).
+  Quantities must be read with `assetMoves(e)` (ledger.ts), never `entry.aq` alone. `isUnlinkedInvestment()`,
+  `notPickable()` (data/categories.ts), `components/InvestSheet.tsx`, `lib/report/invest.ts`, `RCtx.assetPrice`.
+  The 0.10.1 "investment category in the expense form" path is removed. Test: `npx tsx tests/invest.test.mts`.
+
 ## 2026-12-20 · Ali · 0.10.1 — A tester's comments (Ali agreed), in the new look
 - **Short statements on phones:** account statement, all transactions and category reports show one short line per
   transaction (date and time, title, amount, balance) instead of a wide table; tap a line to open the transaction. On a

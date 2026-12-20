@@ -6,6 +6,8 @@
  * - Buy: a transfer from a money account to the asset (purple, not an expense), with `aq` (+quantity, price).
  * - Sell: a combined entry: from the asset (its average cost for that quantity) [+ from "profit from gold, FX or
  *   crypto" for a gain] → to the money account [+ to "loss on selling assets" for a loss], with `aq` (−quantity).
+ * - 0.10.2 (Ali): Investment is its own section; a combined transaction can hold asset rows (`Leg.q`, `Leg.cost`), so
+ *   quantities are read with `assetMoves()` (ledger.ts), never from `entry.aq` alone.
  * - Prices, automatic where possible (Ali's answer): tgju.org for gold, coins, metals and currencies; tsetmc.com for
  *   stocks, exchange-traded funds and bonds. Called through our server's /x/ (the test server, or Liara in the phone
  *   versions), kept in the `prices` table. A price typed by the user is used when there is no live price.
@@ -14,6 +16,7 @@ import { ASSET_GAIN_CATEGORY, ASSET_LOSS_CATEGORY, db, newId, type AssetInfo, ty
 import { NO_PROXY, px } from './crypto/net';
 import { serverUrl } from './server';
 import { saveEntry } from './store';
+import { assetMoves } from './ledger';
 import { presetById, type AssetPreset } from '../data/assets';
 
 export type PriceMap = Map<string, Price>;
@@ -27,7 +30,7 @@ export const roundQty = (q: number) => Math.round(q * 1e8) / 1e8;
 
 export function assetQty(w: Wallet, entries: Entry[]): number {
   let q = w.asset?.qty0 ?? 0;
-  for (const e of entries) if (e.aq?.w === w.id) q += e.aq.q;
+  for (const e of entries) for (const m of assetMoves(e)) if (m.w === w.id) q += m.q;
   return roundQty(q);
 }
 

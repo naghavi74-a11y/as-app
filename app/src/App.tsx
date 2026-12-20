@@ -5,7 +5,8 @@ import { flushSync } from 'react-dom';
 import { Guide, guideDone } from './components/Guide';
 import { reducedMotion } from './components/ui';
 import { BottomNav, type Tab } from './components/BottomNav';
-import { CombinedSheet } from './components/CombinedSheet';
+import { CombinedSheet, type CombinedStart } from './components/CombinedSheet';
+import { InvestSheet, isUnlinkedInvestment, type InvestMode, type InvestState } from './components/InvestSheet';
 import { PersonOpSheet, type PersonSheetState } from './components/PersonOpSheet';
 import { TxSheet, type TxSheetState } from './components/TxSheet';
 import type { Entry } from './lib/db';
@@ -97,7 +98,8 @@ const readRoute = (): Route => {
 export function App() {
   const [route, setRoute] = useState<Route>(readRoute);
   const [txSheet, setTxSheet] = useState<TxSheetState>({ open: false, kind: 'expense' });
-  const [combined, setCombined] = useState<{ open: boolean; edit?: Entry }>({ open: false });
+  const [combined, setCombined] = useState<{ open: boolean; edit?: Entry; start?: CombinedStart }>({ open: false });
+  const [invest, setInvest] = useState<InvestState>({ open: false });
   const [personSheet, setPersonSheet] = useState<PersonSheetState>({ open: false });
   const [dueCount, setDueCount] = useState(0);
   // Part 7: the short guide, once, the first time the app opens after the welcome screen.
@@ -137,11 +139,13 @@ export function App() {
 
   const openNew = () => setTxSheet({ open: true, kind: 'expense' });
   /** Part 7 quick add on Home. */
-  const quick = (k: TxSheetState['kind'] | 'combined') => (k === 'combined' ? setCombined({ open: true }) : setTxSheet({ open: true, kind: k }));
+  const quick = (k: TxSheetState['kind'] | 'combined' | 'invest') => (k === 'combined' ? setCombined({ open: true }) : k === 'invest' ? setInvest({ open: true }) : setTxSheet({ open: true, kind: k }));
+  /** Investment (0.10.2): its own form, from "+", Home and Assets. */
+  const openInvest = (mode?: InvestMode, assetId?: string) => setInvest({ open: true, mode, assetId });
   /** Opens the right form for any entry. */
   const openEntry = (e: Entry) => {
-    // An asset buy or sale (0.9.7) opens its asset: its quantity and cost belong together.
-    if (e.aq) return go(`asset:${e.aq.w}`);
+    // A buy or sale (0.9.7) opens the Investment form; an old "Investment" expense opens it to be linked (0.10.2).
+    if (e.aq || isUnlinkedInvestment(e)) return setInvest({ open: true, edit: e });
     if (e.meta.form === 'combined') setCombined({ open: true, edit: e });
     else if (e.meta.form === 'person') setPersonSheet({ open: true, edit: e });
     else setTxSheet({ open: true, kind: e.kind as TxSheetState['kind'], edit: e });
@@ -166,8 +170,8 @@ export function App() {
         {route === 'transactions' && <Transactions onAdd={openNew} onOpen={openEntry} />}
         {route === 'reports' && <Reports onOpen={openEntry} onPeople={() => go('people')} />}
         {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} onDue={() => go('due')} onSms={() => go('sms')} onSecurity={() => go('security')} onAssets={() => go('assets')} onGuide={() => setGuide(true)} />}
-        {route === 'assets' && <AssetsScreen onBack={back} onOpenWallet={(id) => go(`wallet:${id}`)} onOpenAsset={(id) => go(`asset:${id}`)} />}
-        {route.startsWith('asset:') && <AssetDetail id={route.slice(6)} onBack={back} />}
+        {route === 'assets' && <AssetsScreen onBack={back} onOpenWallet={(id) => go(`wallet:${id}`)} onOpenAsset={(id) => go(`asset:${id}`)} onInvest={openInvest} onOpenEntry={openEntry} />}
+        {route.startsWith('asset:') && <AssetDetail id={route.slice(6)} onBack={back} onInvest={openInvest} onOpenEntry={openEntry} />}
         {route === 'tags' && <TagsScreen onBack={back} onOpen={(id) => go(`tag:${id}`)} />}
         {route.startsWith('tag:') && <TagDetail id={route.slice(4)} onBack={back} onOpenEntry={openEntry} />}
         {route === 'budgets' && <BudgetsScreen onBack={back} />}
@@ -186,8 +190,10 @@ export function App() {
         onClose={closeTx}
         onCombined={() => { closeTx(); setCombined({ open: true }); }}
         onPerson={() => { closeTx(); setPersonSheet({ open: true }); }}
+        onInvest={(convert) => { closeTx(); setInvest({ open: true, edit: convert }); }}
       />
-      <CombinedSheet open={combined.open} edit={combined.edit} onClose={() => setCombined({ open: false })} />
+      <CombinedSheet open={combined.open} edit={combined.edit} start={combined.start} onClose={() => setCombined({ open: false })} />
+      <InvestSheet state={invest} onClose={() => setInvest((s) => ({ ...s, open: false, edit: undefined }))} onCombined={(mode, assetId) => { setInvest({ open: false }); setCombined({ open: true, start: { mode, assetId } }); }} />
       <PersonOpSheet state={personSheet} onClose={() => setPersonSheet({ open: false })} />
       {guide && <Guide onClose={() => setGuide(false)} />}
     </div>

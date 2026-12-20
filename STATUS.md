@@ -4,8 +4,6 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-20] Investment as its own section (out of expenses): from "+" and Assets, buy/sell forms, an
-  "Asset" row in combined transactions, investment reports, old "Investment" expenses kept and linkable. db v14.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
@@ -14,6 +12,11 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Ali, 2026-12-20] 0.10.2 Investment as its own section: Home quick add "سرمایه‌گذاری", the chip in the add form, and
+  Buy / Sell on Assets open one Investment form (buy or sell, asset, quantity, amount, account); "Combined" has an
+  "Asset" row (pay from two accounts, swap one asset for another); Investment is gone from the expense categories; old
+  "Investment" expenses are listed on Assets to link; three investment reports (Portfolio, Buys and sales, Investment
+  summary). No database change.
 - [Ali, 2026-12-20] 0.10.1 a tester's comments (Ali agreed): short bank-style statements on phones (tap a line for the
   rest), the bank fee as a small red line under the amount everywhere, category as the line title with the note under
   it, melted gold in grams, investment categories (Investment → gold / currency / stocks / bonds / other) record an

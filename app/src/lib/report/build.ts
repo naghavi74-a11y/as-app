@@ -7,7 +7,7 @@ import type { Budget, Category, Cheque, Entry, Line, Person, Plan, Recurring, Ta
 import { isMoney } from '../db';
 import type { Key, Lang } from '../i18n';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
-import { entryAmount, entryFee, feeFrom, personParts, sortKey, walletNet } from '../ledger';
+import { assetMoves, entryAmount, entryFee, feeFrom, personParts, sortKey, walletNet, type AssetMove } from '../ledger';
 import { formatNumber, localDigits } from '../money';
 import { GROUP_CATEGORY } from '../../data/assets';
 import { descendants } from '../reports';
@@ -31,6 +31,8 @@ export interface RCtx {
   digitalValue?: (w: Wallet) => number;
   /** Today's value of an asset wallet (0.9.7); without it, assets count at cost. */
   assetValue?: (w: Wallet) => number;
+  /** Today's price of one unit of an asset in rials, 0 = unknown (0.10.2, investment reports). */
+  assetPrice?: (w: Wallet) => number;
   /** Repeating items, instalment plans and cheques (0.6.0). */
   due?: { recurring: Recurring[]; plans: Plan[]; cheques: Cheque[] };
 }
@@ -88,6 +90,13 @@ const tagNames = (ctx: RCtx, e: Entry) =>
   (e.tags ?? []).map((id) => ctx.tags.find((t) => t.id === id)?.name).filter(Boolean).join(SEP[ctx.lang]);
 
 /** What an entry was, in words, and whether it took money out (red) or brought it in (green). */
+/** "Bought Gold 18k · 5 g" for one asset move. */
+export function moveLabel(ctx: RCtx, mv: AssetMove): string {
+  const a = ctx.wallets.find((w) => w.id === mv.w);
+  if (!a?.asset) return '';
+  return `${ctx.t(mv.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(a, ctx.lang)} · ${formatNumber(Math.abs(mv.q), ctx.lang, 4)} ${ctx.t(`as.unit.${a.asset.unit}` as Key)}`;
+}
+
 export function describeEntry(ctx: RCtx, e: Entry): { title: string; detail: string; kind: string; tone: Tone; amount: number; account: string } {
   const { t, lang } = ctx;
   const m = e.meta;
@@ -101,7 +110,7 @@ export function describeEntry(ctx: RCtx, e: Entry): { title: string; detail: str
   if (e.aq && asset?.asset) {
     // A buy or sale of an asset (0.10.1): the investment category, then the asset and quantity.
     title = catPath(ctx, GROUP_CATEGORY[asset.asset.group]);
-    detail = [`${t(e.aq.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(asset, lang)} · ${formatNumber(Math.abs(e.aq.q), lang, 4)} ${t(`as.unit.${asset.asset.unit}` as Key)}`, e.note ?? ''].filter(Boolean).join(' · ');
+    detail = [moveLabel(ctx, assetMoves(e)[0]), e.note ?? ''].filter(Boolean).join(' · ');
     tone = 'move';
     const money = m.form === 'simple' ? m.walletId : m.form === 'combined' ? m.legs.find((l) => l.type === 'wallet' && l.ref !== asset.id)?.ref : undefined;
     account = walletName(ctx.wallets.find((w) => w.id === money), lang);
@@ -118,11 +127,15 @@ export function describeEntry(ctx: RCtx, e: Entry): { title: string; detail: str
       detail = e.note ?? '';
     }
   } else if (m.form === 'combined') {
-    const cats = [...new Set(m.legs.map((l) => (l.type === 'category' ? l.ref : l.forCategory)).filter(Boolean) as string[])];
+    // Asset rows (0.10.2) are named by their investment kind.
+    const moves = assetMoves(e);
+    const kindOf = (w: string) => { const a = ctx.wallets.find((x) => x.id === w); return a?.asset ? GROUP_CATEGORY[a.asset.group] : undefined; };
+    const cats = [...new Set([...moves.map((mv) => kindOf(mv.w)), ...m.legs.map((l) => (l.type === 'category' ? l.ref : l.forCategory))].filter(Boolean) as string[])];
     title = cats.length ? cats.map((c) => catPath(ctx, c)).join(SEP[lang]) : t('cmb.title');
     const names = (side: 'from' | 'to') =>
       m.legs.filter((l) => l.side === side).map((l) => acctName(ctx, (l.type === 'wallet' ? 'w:' : l.type === 'person' ? 'p:' : 'c:') + l.ref)).join(SEP[lang]);
-    detail = [e.note ?? '', ...m.legs.map((l) => l.note ?? ''), `${names('from')} ${lang === 'fa' ? '←' : '→'} ${names('to')}`].filter(Boolean).join(' · ');
+    if (moves.length && m.legs.every((l) => l.type === 'wallet')) tone = 'move';
+    detail = [e.note ?? '', ...moves.map((mv) => moveLabel(ctx, mv)), ...m.legs.map((l) => l.note ?? ''), `${names('from')} ${lang === 'fa' ? '←' : '→'} ${names('to')}`].filter(Boolean).join(' · ');
   } else {
     const p = ctx.people.find((x) => x.id === m.personId);
     title = `${p?.name ?? ''} · ${t(`op.${m.op}` as Key)}`;
@@ -130,7 +143,7 @@ export function describeEntry(ctx: RCtx, e: Entry): { title: string; detail: str
     if (net === 0) tone = m.op === 'receive' ? 'out' : 'in';
     account = m.counter.startsWith('w:') ? acctName(ctx, m.counter) : '';
   }
-  const amount = e.kind === 'combined' || e.kind === 'person' ? (net !== 0 ? Math.abs(net) : entryAmount(e)) : entryAmount(e);
+  const amount = assetMoves(e).length ? entryAmount(e) : e.kind === 'combined' || e.kind === 'person' ? (net !== 0 ? Math.abs(net) : entryAmount(e)) : entryAmount(e);
   const kind = e.kind === 'person' ? t('rp.kindPerson') : e.kind === 'combined' ? t('cmb.title') : t(`kind.${e.kind}` as Key);
   return { title, detail, kind, tone, amount, account };
 }

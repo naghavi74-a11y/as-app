@@ -1,12 +1,21 @@
 import { acctsOf, feeLines, simpleLines, type Category, type Entry, type EntryMeta, type Leg, type Line, type PersonOp, type Wallet } from './db';
 
 /** Lines for one combined transaction. Sources are credited, destinations debited. */
+const ASSET_GAIN = 'investment.sale';
+const ASSET_LOSS = 'investing.loss';
+
 export function combinedLines(legs: Leg[]): Line[] {
   const key = (l: Leg) => (l.type === 'wallet' ? 'w:' : l.type === 'person' ? 'p:' : 'c:') + l.ref;
   const lines: Line[] = [];
   for (const l of legs) {
     if (!l.amount) continue;
-    if (l.side === 'from') lines.push({ a: key(l), dr: 0, cr: l.amount });
+    if (l.side === 'from' && l.type === 'wallet' && l.q && l.cost !== undefined) {
+      // A sold asset (0.10.2): the asset leaves at its cost; the rest is profit (income) or loss (expense).
+      const gain = l.amount - l.cost;
+      if (l.cost) lines.push({ a: key(l), dr: 0, cr: l.cost });
+      if (gain > 0) lines.push({ a: 'c:' + ASSET_GAIN, dr: 0, cr: gain });
+      if (gain < 0) lines.push({ a: 'c:' + ASSET_LOSS, dr: -gain, cr: 0 });
+    } else if (l.side === 'from') lines.push({ a: key(l), dr: 0, cr: l.amount });
     else {
       lines.push({ a: key(l), dr: l.amount, cr: 0 });
       // Paying a seller for a purchase: record the bill too (expense ↑, you owe the seller), so their balance nets out.
@@ -137,6 +146,36 @@ export function personParts(e: Entry, personId: string): { kind: PersonPartKind;
   }
   return out;
 }
+
+/**
+ * Asset quantities an entry moves (0.10.2): a simple buy / the old sale form (`entry.aq`) and every asset row of a
+ * combined transaction. `q` > 0 bought, < 0 sold; `gain` = a sale's own profit (+) or loss (−).
+ */
+export interface AssetMove { w: string; q: number; price: number; amount: number; gain?: number }
+export function assetMoves(e: Entry): AssetMove[] {
+  const out: AssetMove[] = [];
+  const m = e.meta;
+  if (e.aq) {
+    let gain: number | undefined;
+    if (e.aq.q < 0 && m.form === 'combined') {
+      const sum = (ref: string) => m.legs.filter((l) => l.type === 'category' && l.ref === ref).reduce((s, l) => s + l.amount, 0);
+      gain = sum(ASSET_GAIN) - sum(ASSET_LOSS);
+    }
+    const amount = m.form === 'simple' ? m.amount : m.form === 'combined' ? m.legs.filter((l) => l.side === 'to' && l.type === 'wallet').reduce((s, l) => s + l.amount, 0) : 0;
+    out.push({ w: e.aq.w, q: e.aq.q, price: e.aq.price, amount, gain });
+  }
+  if (m.form === 'combined')
+    for (const l of m.legs)
+      if (l.type === 'wallet' && l.q && l.q > 0)
+        out.push({ w: l.ref, q: l.side === 'to' ? l.q : -l.q, price: Math.round(l.amount / l.q), amount: l.amount, gain: l.side === 'from' && l.cost !== undefined ? l.amount - l.cost : undefined });
+  return out;
+}
+/** An expense recorded under the Investment category before 0.10.2 (no asset, no quantity): can be linked to an asset. */
+export const isUnlinkedInvestment = (e: Entry) =>
+  !e.aq && e.meta.form === 'simple' && e.kind === 'expense' && !!e.meta.categoryId && (e.meta.categoryId === 'investing' || (e.meta.categoryId.startsWith('investing.') && e.meta.categoryId !== 'investing.loss'));
+
+/** Does this entry buy or sell an asset? */
+export const isInvestment = (e: Entry) => assetMoves(e).length > 0;
 
 export const sortKey = (e: Entry) => `${e.date} ${e.time ?? '99:99'} ${String(e.createdAt).padStart(15, '0')}`;
 

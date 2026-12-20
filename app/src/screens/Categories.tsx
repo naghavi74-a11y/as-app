@@ -3,7 +3,7 @@ import { ChevronDown, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon';
 import { IconChooser } from '../components/Inputs';
 import { PromptSheet, Segmented, SubScreen, useToast } from '../components/ui';
-import { TRANSFER_FEE_CATEGORY } from '../data/categories';
+import { notPickable, TRANSFER_FEE_CATEGORY } from '../data/categories';
 import type { Category } from '../lib/db';
 import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
@@ -24,7 +24,7 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
   /** Why a category can't be deleted (it, or a sub-category, has entries; or the app needs it), or null. */
   const blockReason = (c: Category) => {
     const ids = subtreeIds(cats, c.id);
-    if (ids.includes(TRANSFER_FEE_CATEGORY)) return t('cats.cantDeleteSystem');
+    if (ids.some((id) => id === TRANSFER_FEE_CATEGORY || notPickable(id))) return t('cats.cantDeleteSystem');
     if (ids.some((id) => used.has(id))) return t('cats.cantDeleteUsed');
     return null;
   };

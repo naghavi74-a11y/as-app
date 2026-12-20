@@ -1,16 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Layers, MessageSquareText, Plus, Trash2, Users } from 'lucide-react';
+import { Layers, MessageSquareText, TrendingUp, Trash2, Users } from 'lucide-react';
 import { db, newId, type Entry, type EntryKind, type Repeat, isMoney } from '../lib/db';
 import { addRepeat } from '../lib/due';
 import { isoToJalali } from '../lib/jalali';
 import { AutoField, RepeatField } from './DueForms';
-import { fromRials, parseDecimal, toRials } from '../lib/money';
-import { CATEGORY_GROUPS } from '../data/assets';
-import { roundQty } from '../lib/assets';
-import { AddAssetSheet, QtyInput } from '../screens/Assets';
-import { WalletMark } from './Bank';
+import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
-import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useWallets, walletName } from '../lib/store';
+import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, WalletChips } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
 import { loadFee, newFee, type FeeState } from '../lib/bank-fees';
@@ -46,11 +42,14 @@ export function TxSheet({
   onClose,
   onCombined,
   onPerson,
+  onInvest,
 }: {
   state: TxSheetState;
   onClose: () => void;
   onCombined: () => void;
   onPerson: () => void;
+  /** Investment is its own section (0.10.2, Ali): reachable from "+"; an expense being edited (e.g. from a bank SMS) can become a buy. */
+  onInvest: (convert?: Entry) => void;
 }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
@@ -73,10 +72,6 @@ export function TxSheet({
   const [repeatOn, setRepeatOn] = useState(false);
   const [repeat, setRepeat] = useState<Repeat>({ unit: 'month', n: 1 });
   const [auto, setAuto] = useState(false);
-  // An investment category buys an asset (0.10.1, Ali: investments and assets linked): which asset, how much.
-  const [assetId, setAssetId] = useState('');
-  const [qty, setQty] = useState('');
-  const [addingAsset, setAddingAsset] = useState(false);
 
   useEffect(() => {
     if (!state.open) return;
@@ -84,8 +79,6 @@ export function TxSheet({
     setRepeatOn(false);
     setRepeat({ unit: 'month', n: 1 });
     setAuto(false);
-    setAssetId('');
-    setQty('');
     const e = state.edit;
     if (e && e.meta.form === 'simple') {
       const m = e.meta;
@@ -131,39 +124,9 @@ export function TxSheet({
   const feeShown = kind !== 'income' || (state.edit?.meta.form === 'simple' && !!state.edit.meta.fee);
   const feeUsed = feeShown && fee.on;
 
-  const assetGroups = kind === 'expense' && categoryId ? CATEGORY_GROUPS[categoryId] : undefined;
-  const assetChoices = assetGroups ? wallets.filter((w) => w.type === 'asset' && w.asset && assetGroups.includes(w.asset.group)) : [];
-  const pickedAsset = assetChoices.find((w) => w.id === assetId);
-
   const submit = async () => {
     if (!amount) return setError(t('tx.needAmount'));
     if (kind !== 'transfer' && !categoryId) return setError(t('tx.needCategory'));
-    if (assetGroups) {
-      // A buy: money → the asset (a transfer with a quantity), shown on Assets; not an expense.
-      if (!pickedAsset) return setError(t('as.needAsset'));
-      const q = parseDecimal(qty);
-      if (!(q > 0)) return setError(t('as.needQty'));
-      if (feeUsed && !fee.value) return setError(t('fee.need'));
-      const { date, time } = when.commit();
-      const rials = toRials(amount, unit);
-      const res = await saveEntry({
-        id: state.edit?.id,
-        src: state.edit?.src?.kind === 'sms' ? (({ act: _d, ...rest }) => rest)(state.edit.src) : state.edit?.src,
-        kind: 'transfer',
-        date,
-        time,
-        note: note.trim(),
-        tags,
-        meta: { form: 'simple', amount: rials, walletId, toWalletId: pickedAsset.id, fee: feeUsed && fee.value ? toRials(fee.value, unit) : undefined, feeType: feeUsed && fee.value ? fee.type : undefined },
-        aq: { w: pickedAsset.id, q: roundQty(q), price: Math.round(rials / q) },
-      });
-      const last = loadLast();
-      last.expense = { walletId, categoryId, toWalletId };
-      saveLast(last);
-      savedToast(res, state.edit ? t('tx.updated') : t('tx.saved'));
-      onClose();
-      return;
-    }
     if (kind === 'transfer') {
       if (money.length < 2) return setError(t('tx.needTwoWallets'));
       if (!toWalletId || toWalletId === walletId) return setError(t('tx.sameWallet'));
@@ -251,11 +214,17 @@ export function TxSheet({
       {!state.edit && (
         <div className="chips">
           <button type="button" className="chip" onClick={onCombined}><Layers size={16} /> {t('tx.combinedLink')}</button>
+          <button type="button" className="chip" onClick={() => onInvest()}><TrendingUp size={16} /> {t('inv.title')}</button>
           {/* Shahab (0.8.4): receivables and payables only as a sub-option of Transfers. */}
           {kind === 'transfer' && <button type="button" className="chip" onClick={onPerson}><Users size={16} /> {t('tx.personLink')}</button>}
         </div>
       )}
 
+      {state.edit && state.edit.meta.form === 'simple' && kind === 'expense' && (
+        <div className="chips">
+          <button type="button" className="chip" onClick={() => onInvest(state.edit)}><TrendingUp size={16} /> {t('inv.convert')}</button>
+        </div>
+      )}
       {state.edit?.src?.kind === 'sms' && (
         <details className="sms-source">
           <summary><MessageSquareText size={16} /> {t('sms.fromSms')}{state.edit.src.act === 'todo' ? ` · ${t('sms.needDetails')}` : ''}</summary>
@@ -273,25 +242,6 @@ export function TxSheet({
             <span className="field-label">{t('tx.category')}</span>
             <CategoryField cats={cats} kind={kind} value={categoryId} onChange={(id) => { setCategoryId(id); setError(''); }} path={categoryPath(cats, categoryId, lang)} />
           </div>
-          {assetGroups && (
-            <>
-              <div className="field">
-                <span className="field-label">{t('as.whichAsset')}</span>
-                <div className="chips" role="radiogroup" aria-label={t('as.whichAsset')}>
-                  {assetChoices.map((w) => (
-                    <button key={w.id} type="button" role="radio" aria-checked={assetId === w.id} className={'chip is-select has-mark' + (assetId === w.id ? ' is-on' : '')} onClick={() => { setAssetId(w.id); setError(''); }}>
-                      <WalletMark w={w} size={26} />
-                      {walletName(w, lang)}
-                    </button>
-                  ))}
-                  <button type="button" className="chip" onClick={() => setAddingAsset(true)}><Plus size={16} /> {t('as.newAsset')}</button>
-                </div>
-                {!assetChoices.length && <p className="hint">{t('as.noneInGroup')}</p>}
-              </div>
-              {pickedAsset && <QtyInput value={qty} onChange={(v) => { setQty(v); setError(''); }} label={t('as.qty')} unit={pickedAsset.asset!.unit} />}
-              <p className="hint">{t('as.linkHint')}</p>
-            </>
-          )}
           <div className="field">
             <span className="field-label">{kind === 'expense' ? t('tx.walletExpense') : t('tx.walletIncome')}</span>
             <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
@@ -312,7 +262,7 @@ export function TxSheet({
 
       {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} />}
 
-      {!state.edit && !assetGroups && (
+      {!state.edit && (
         <div className="repeat-box">
           <label className="check-row"><input type="checkbox" checked={repeatOn} onChange={(e) => setRepeatOn(e.target.checked)} /> <span>{t('due.repeatThis')}</span></label>
           {repeatOn && (
@@ -332,7 +282,6 @@ export function TxSheet({
       </label>
 
       {error && <p className="form-error" role="alert">{error}</p>}
-      {assetGroups && <AddAssetSheet open={addingAsset} onClose={() => setAddingAsset(false)} onAdded={(id) => { setAssetId(id); setError(''); }} only={assetGroups} pickOnly />}
     </Sheet>
   );
 }

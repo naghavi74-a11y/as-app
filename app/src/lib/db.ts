@@ -215,6 +215,13 @@ export interface Leg {
   fee?: number;
   /** How the money was sent, which set the default fee (0.9.2): card-to-card, Paya, Satna or Pol. */
   feeType?: TransferType;
+  /**
+   * An asset row (0.10.2, Ali): `ref` is an asset wallet and `q` the quantity (always > 0): side 'to' = bought,
+   * side 'from' = sold. `amount` is the money paid / received for it.
+   */
+  q?: number;
+  /** A sold asset row: its cost at the average cost when sold. The difference to `amount` is the profit or loss. */
+  cost?: number;
 }
 
 /** The form that produced an entry, kept so it can be edited the same way. Lines are the accounting truth. */

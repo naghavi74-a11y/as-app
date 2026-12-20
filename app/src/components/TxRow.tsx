@@ -2,7 +2,7 @@ import { ArrowLeftRight, Layers, UserRound } from 'lucide-react';
 import type { Key } from '../lib/i18n';
 import type { Category, Entry, Person, Tag, Wallet } from '../lib/db';
 import { formatMoney } from '../lib/format';
-import { entryAmount, entryFee, walletNet } from '../lib/ledger';
+import { assetMoves, entryAmount, entryFee, walletNet, type AssetMove } from '../lib/ledger';
 import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { catName, walletName } from '../lib/store';
@@ -33,13 +33,21 @@ export function entryText(entry: Entry, look: Lookups, t: (k: Key) => string, la
   let tone: 'in' | 'out' | 'move' = net < 0 ? 'out' : net > 0 ? 'in' : 'move';
   let icon = <Layers size={20} />;
   let iconCls = 'kind-transfer';
+  const moves = assetMoves(entry);
   const asset = entry.aq ? look.wallets.get(entry.aq.w) : undefined;
+  const moveText = (mv: AssetMove) => {
+    const a = look.wallets.get(mv.w);
+    return a?.asset ? `${t(mv.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(a, lang)} · ${formatNumber(Math.abs(mv.q), lang, 4)} ${t(`as.unit.${a.asset.unit}` as Key)}` : '';
+  };
+  const groupCat = (mv: AssetMove) => {
+    const a = look.wallets.get(mv.w);
+    return a?.asset ? GROUP_CATEGORY[a.asset.group] : undefined;
+  };
   if (entry.aq && asset?.asset) {
     // A buy or sale of an asset (0.10.1): the investment category as the title, the asset and quantity under it.
     const cat = look.cats.get(GROUP_CATEGORY[asset.asset.group]);
-    const q = Math.abs(entry.aq.q);
     title = catName(cat, lang) || t('as.title');
-    sub = [`${t(entry.aq.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(asset, lang)} · ${formatNumber(q, lang, 4)} ${t(`as.unit.${asset.asset.unit}` as Key)}`, entry.note ?? ''];
+    sub = [moveText(moves[0]), entry.note ?? ''];
     tone = 'move';
     icon = <CatIcon name={cat?.icon ?? 'Coins'} />;
     iconCls = 'kind-transfer';
@@ -63,9 +71,13 @@ export function entryText(entry: Entry, look: Lookups, t: (k: Key) => string, la
   } else if (m.form === 'combined') {
     const nf = m.legs.filter((l) => l.side === 'from').length;
     const nt = m.legs.filter((l) => l.side === 'to').length;
-    const cats = [...new Set(m.legs.map((l) => (l.type === 'category' ? l.ref : l.forCategory)).filter(Boolean) as string[])].map((id) => catName(look.cats.get(id), lang)).filter(Boolean);
+    // Asset rows (0.10.2) are named by their investment kind, like category rows.
+    const ids = [...moves.map(groupCat), ...m.legs.map((l) => (l.type === 'category' ? l.ref : l.forCategory))];
+    const cats = [...new Set(ids.filter(Boolean) as string[])].map((id) => catName(look.cats.get(id), lang)).filter(Boolean);
     title = cats.length === 1 ? cats[0] : cats.length > 1 ? `${cats[0]} ${t('cmb.andMore').replace('{n}', formatNumber(cats.length - 1, lang))}` : t('cmb.title');
-    sub = [entry.note ?? '', ...m.legs.map((l) => l.note ?? ''), `${formatNumber(nf, lang)} ${t('cmb.sources')} ${lang === 'fa' ? '←' : '→'} ${formatNumber(nt, lang)} ${t('cmb.dests')}`];
+    sub = [entry.note ?? '', ...moves.map(moveText), ...m.legs.map((l) => l.note ?? ''), `${formatNumber(nf, lang)} ${t('cmb.sources')} ${lang === 'fa' ? '←' : '→'} ${formatNumber(nt, lang)} ${t('cmb.dests')}`];
+    // Only accounts and assets (a pure buy / sale / swap): money changed form, so it is a neutral move.
+    if (moves.length && m.legs.every((l) => l.type === 'wallet')) tone = 'move';
     iconCls = tone === 'out' ? 'kind-expense' : tone === 'in' ? 'kind-income' : 'kind-transfer';
   } else {
     const p = look.people.get(m.personId);
@@ -75,17 +87,18 @@ export function entryText(entry: Entry, look: Lookups, t: (k: Key) => string, la
     icon = <UserRound size={20} />;
     iconCls = tone === 'out' ? 'kind-expense' : 'kind-income';
   }
-  return { title, sub, tone, icon, iconCls, fee, net };
+  // An asset's ledger line is money too, so `net` of an investment is not the amount moved: use the rows (0.10.2).
+  const amount = moves.length ? entryAmount(entry) : entry.kind === 'combined' || entry.kind === 'person' ? (net !== 0 ? Math.abs(net) : entryAmount(entry)) : entryAmount(entry);
+  return { title, sub, tone, icon, iconCls, fee, net, amount };
 }
 
 export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry; look: Lookups; onOpen: (e: Entry) => void; showDate?: boolean }) {
   const { t, lang, unit } = useSettings();
-  const { title, sub, tone, icon, iconCls, fee, net } = entryText(entry, look, t, lang);
+  const { title, sub, tone, icon, iconCls, fee, amount } = entryText(entry, look, t, lang);
   const tagNames = (entry.tags ?? []).map((id) => look.tags?.get(id)?.name).filter(Boolean) as string[];
   if (showDate) sub.push(formatJalali(entry.date, lang, false, false));
   if (entry.time) sub.push(lang === 'fa' ? entry.time.replace(/\d/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[+c]) : entry.time);
 
-  const amount = entry.kind === 'combined' || entry.kind === 'person' ? (net !== 0 ? Math.abs(net) : entryAmount(entry)) : entryAmount(entry);
   const sign = tone === 'in' ? '+' : tone === 'out' ? '−' : '';
 
   return (

@@ -176,3 +176,12 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   to be told bluntly): a single "total profit" was not wrong, it was profit on what is still held; both views are shown.
 - People: standard accrual method kept (a credit sale is income that day; later money only settles the debt); reports
   show goods & services + money + from before = balance.
+
+## Investment as its own section (0.10.2, 2026-12-20, Ali)
+- Investment is its own section, not an expense: buy / sell an asset from "+" (Home tile, add form) and from Assets.
+- Decision: profit and loss on sales stay in the income statement (they are real income / loss); the buy itself never
+  is. Broker commission is part of the cost (the amount paid includes it). Bank fees stay bank-fee expenses.
+- Combined transactions take asset rows (quantity; sales at average cost with automatic profit/loss).
+- Old "Investment" expenses are kept and can be linked to an asset (Ali's choice).
+- Investment reports: Portfolio, Buys and sales, Investment summary.
+- Standing rule (Ali): every new feature must also work in combined transactions.

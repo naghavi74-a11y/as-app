@@ -241,3 +241,10 @@ export const INCOME_TREE: CatSeed[] = [
 
 /** Category used automatically for the fee of a transfer. */
 export const TRANSFER_FEE_CATEGORY = 'bankfees.transfer';
+
+/**
+ * Categories the app fills in by itself and the picker never offers (0.10.2, Ali: Investment is its own section):
+ * the Investment expense branch (its kinds name asset buys; "loss on selling assets") and "profit on selling".
+ * They stay in the data, the reports and the income statement; old entries keep them.
+ */
+export const notPickable = (id: string) => id === 'investing' || id.startsWith('investing.') || id === 'investment.sale';
