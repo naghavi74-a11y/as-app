@@ -2,7 +2,7 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
-## 2026-12-19 · Shahab · 0.10.0 — New look "Lapis & Saffron" (Part 7, first pass) — NOT on main until Shahab approves
+## 2026-12-19 · Shahab · 0.10.0 — New look "Lapis & Saffron" (Part 7, first pass) — approved by Shahab 20 Dec, on main
 - **Colours (60-30-10):** 60% calm light surfaces, 30% lapis blue (the total card on Home, the menu, titles, links,
   picked items), 10% saffron yellow (the add button, main buttons, the marker under the active tab). Money colours
   unchanged: every expense red, income green, transfers violet (`--transfer`; no longer the same colour as buttons).

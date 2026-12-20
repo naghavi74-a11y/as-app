@@ -13,7 +13,7 @@ Format: `- [Name, date] task — short note`
 
 ## Waiting for test
 - [Shahab, 2026-12-19] 0.10.0 Part 7 new look "Lapis & Saffron" (colours 60-30-10, quick add, More tiles, motion, short
-  guide for new users, design system, new "&" coin logo + Android icons, every screen). **Only on the branch, not on main:** Shahab checks the preview and says go before it is pushed.
+  guide for new users, design system, new "&" coin logo + Android icons, every screen). Approved by Shahab on 20 Dec and pushed to main; test on the phones (web link and new APK).
 - [Ali, 2026-12-18] 0.9.8 Assets fixes: prices with a back-up, search as you type, official names, fund kinds
   (fixed-income / commodity / equity). **Needs the Liara server redeployed** to read tgju and tsetmc on the phones.
 - [Ali, 2026-12-18] 0.9.7 Ali's corrections: phone login code works 10 minutes with no timer on screen; bank senders
