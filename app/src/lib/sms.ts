@@ -20,7 +20,8 @@
  */
 import { BANKS, bankByCard } from '../data/banks';
 import { isoToJalali, jalaliMonthLength, jalaliToISO, todayISO } from './jalali';
-import type { TransferType } from './bank-fees';
+/** Same as TransferType in bank-fees.ts; kept here so the server (which reuses this file) needs no app settings. */
+export type TransferType = 'card' | 'paya' | 'satna' | 'pol';
 
 export type SmsTxKind =
   | 'purchase' | 'card' | 'paya' | 'satna' | 'pol' | 'atm' | 'transfer' | 'salary' | 'interest' | 'fee' | 'refund'
