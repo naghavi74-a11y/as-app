@@ -2,6 +2,30 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-21 · Ali · 0.11.0 — New bank SMS reading engine
+- **Reads much more of a bank SMS** (`lib/sms.ts` rewritten; same `parseSms()` / `ParsedSms`, more fields):
+  - **Date and time** in every usual form: 1405/09/12, 1405.9.12, 1405-09-12, 05/09/12 (Mellat), 12/09/1405, "۱۲ آذر
+    ۱۴۰۵", "۱۲ آذر", 14050912, 09/12 next to a time (this year; last year if it would be in the future), Gregorian
+    2026-12-03; times 17:28 / 17:28:05 / "ساعت 1728", joined to the date by space, "-" or "_".
+  - **Amount, balance, fee** by the words before them (مبلغ, برداشت, واریز, خرید, بدهکار / بستانکار, مانده, موجودی,
+    "م:", کارمزد…), with signs before or after (+ / − / –), ریال / ر / تومان / IRR, "۲.۵ میلیون تومان", dot thousands
+    (1.000.000). Dates, times, cards, accounts and tracking numbers are taken out first, so they are never read as money.
+  - **Money in or out** by points (the sign, the label, phrases like "از حساب شما", "به حساب شما نشست", "پایا ارسالی").
+  - **Kind:** purchase, card-to-card, Paya, Satna, Pol, ATM, salary, interest, fee, refund, instalment, bill, top-up,
+    cheque. **Shop** (پذیرنده / فروشگاه) or **person** (به نام / گیرنده / واریز کننده) → the entry's note.
+  - **Own account vs the other side:** account numbers with dots / dashes / hidden digits, cards (full, masked, last 4),
+    Sheba; "از / به / مقصد / شما" decide whose it is. The bank from the text, the card's first digits or the Sheba.
+- **Choosing the account** (`matchWallet`, by points): account number (full or masked), Sheba, card (full, masked, last
+  4), what earlier SMS taught the account, and the bank; asks only when two accounts score the same.
+- **Recording:** the bank fee is kept under the amount (fee type from the kind), the note filled in; money between the
+  user's own accounts is one transfer whichever SMS comes first (now also when the "money in" SMS comes first).
+- **SMS screen:** under each SMS, what was read (kind · date and time · fee · note). One pasted SMS opens its form at once:
+  only the category is left to pick.
+- **For Shahab:** `ParsedSms` has new optional fields (`fee`, `accountMask`, `cardMask`, `sheba`, `destAccount`,
+  `destSheba`, `destCardMask`, `party`, `merchant`, `kind`, `transferType`, `note`); `parseSms(text, { today })`;
+  `fitsMask()`; `otherOwnWallet()`. The filter, senders, inbox, AI step and review list are unchanged. Single `*` are
+  bold marks and removed, `**`+ hide digits and are kept. Test: `npx tsx tests/sms-engine.test.mts` (30+ layouts).
+
 ## 2026-12-21 · Ali · 0.10.4 — Nothing pre-selected in a new entry
 - A new entry starts with **no account, no category** chosen (Expense, Income, Transfer: both accounts; Investment;
   Receivables & payables: also pay / receive; repeating items, instalment plans and their down payment, outgoing

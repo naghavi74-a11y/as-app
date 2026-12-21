@@ -16,7 +16,8 @@ import { addDaysISO, todayISO } from './jalali';
 import { sortKey } from './ledger';
 import { openPlan, payInstalment, planStatus, rowAmount } from './due';
 import { saveEntry } from './store';
-import { smsKey, type ParsedSms } from './sms';
+import { fitsMask, smsKey, type ParsedSms } from './sms';
+import { bankByCode } from '../data/banks';
 
 export const UNSORTED = { expense: 'unsorted.expense', income: 'unsorted.income' } as const;
 
@@ -32,25 +33,69 @@ export async function ensureUnsorted() {
 
 const digits = (s?: string) => (s ?? '').replace(/\D/g, '');
 
-/** The user's account an SMS belongs to, or undefined when it can't be told (the user picks). */
+/**
+ * The user's account an SMS belongs to, or undefined when it can't be told (the user picks). 0.11.0: by points —
+ * the account number (full, or with hidden digits), the Sheba, the card (full, masked or its last 4 digits), what
+ * earlier SMS taught the account (`smsKeys`), and the bank; the best account wins only when it is clearly the best.
+ */
 export function matchWallet(p: ParsedSms, wallets: Wallet[]): Wallet | undefined {
   const banks = wallets.filter((w) => w.type === 'bank' && !w.archived);
-  if (p.account) {
-    const w = banks.find((x) => (digits(x.accountNumber) && digits(x.accountNumber) === p.account) || x.smsKeys?.includes('a:' + p.account));
-    if (w) return w;
-  }
-  const sameBank = p.bank ? banks.filter((w) => w.bankCode === p.bank) : banks;
-  if (p.cardTail) {
-    const byCard = sameBank.filter((w) => w.cardNumber?.endsWith(p.cardTail!) || w.cardLast4 === p.cardTail || w.smsKeys?.includes('c:' + p.cardTail));
-    if (byCard.length === 1) return byCard[0];
-  }
-  if (p.bank && sameBank.length === 1) {
-    const w = sameBank[0];
-    // An account number in the SMS that differs from the one saved on the account: not this account.
-    if (p.account && digits(w.accountNumber) && digits(w.accountNumber) !== p.account) return undefined;
-    return w;
-  }
-  return undefined;
+  const fam = (code?: string) => (code ? bankByCode(code)?.parent ?? bankByCode(code)?.code ?? code : undefined);
+  const scored = banks.map((w) => {
+    let pts = 0;
+    const acc = digits(w.accountNumber);
+    const keys = w.smsKeys ?? [];
+    if (p.account) {
+      if (acc === p.account || keys.includes('a:' + p.account)) pts += 100;
+      else if (acc && acc !== p.account) pts -= 100; // a different account number: not this one
+    }
+    if (p.accountMask) {
+      if (keys.includes('m:' + p.accountMask)) pts += 90;
+      else if (acc && fitsMask(p.accountMask, acc)) pts += 70;
+      else if (acc) pts -= 60;
+    }
+    if (p.sheba) {
+      const sh = (w.sheba ?? '').replace(/\s/g, '').toUpperCase();
+      if (sh === p.sheba || keys.includes('s:' + p.sheba)) pts += 100;
+      else if (sh) pts -= 60;
+    }
+    const card = digits(w.cardNumber);
+    if (p.cardMask && card && fitsMask(p.cardMask, card)) pts += /^\d{16}$/.test(p.cardMask) ? 100 : 60;
+    else if (p.cardTail && (card.endsWith(p.cardTail) || w.cardLast4 === p.cardTail || keys.includes('c:' + p.cardTail))) pts += 50;
+    else if (p.cardTail && (card || w.cardLast4)) pts -= 40;
+    if (p.bank && w.bankCode) {
+      if (w.bankCode === p.bank) pts += 30;
+      else if (fam(w.bankCode) === fam(p.bank)) pts += 15;
+      else pts -= 80;
+    }
+    return { w, pts };
+  });
+  scored.sort((a, b) => b.pts - a.pts);
+  const [best, next] = scored;
+  if (!best || best.pts < 30) return undefined;
+  if (next && next.pts === best.pts) return undefined;
+  if (best.pts >= 45) return best.w;
+  // Bank name alone (no number in the SMS): only the user's only account of that bank (or of its family).
+  const exact = scored.filter((x) => x.pts >= 30 && x.w.bankCode === p.bank);
+  if (exact.length === 1) return exact[0].w;
+  const family = scored.filter((x) => x.pts >= 15);
+  return !exact.length && family.length === 1 ? family[0].w : undefined;
+}
+
+/** Another of the user's own accounts on the other side of the SMS (money between their own accounts). */
+export function otherOwnWallet(p: ParsedSms, wallets: Wallet[], self: Wallet): Wallet | undefined {
+  const others = wallets.filter((w) => w.id !== self.id && !w.archived && w.type === 'bank');
+  return others.find((w) => {
+    const card = digits(w.cardNumber);
+    const acc = digits(w.accountNumber);
+    const sh = (w.sheba ?? '').replace(/\s/g, '').toUpperCase();
+    return (
+      (p.destCard && card === p.destCard) ||
+      (p.destCardMask && card && fitsMask(p.destCardMask, card)) ||
+      (p.destAccount && acc && fitsMask(p.destAccount, acc)) ||
+      (p.destSheba && sh && sh === p.destSheba)
+    );
+  });
 }
 
 export type SmsResult =
@@ -79,6 +124,8 @@ export async function recordSms(p: ParsedSms, walletId?: string): Promise<SmsRes
     // Remember what pointed to this account, so the next SMS goes there by itself.
     const keys = new Set(wallet.smsKeys ?? []);
     if (p.account) keys.add('a:' + p.account);
+    else if (p.accountMask) keys.add('m:' + p.accountMask);
+    else if (p.sheba) keys.add('s:' + p.sheba);
     else if (p.cardTail) keys.add('c:' + p.cardTail);
     if (keys.size !== (wallet.smsKeys ?? []).length) {
       await db.wallets.update(wallet.id, { smsKeys: [...keys] });
@@ -89,18 +136,31 @@ export async function recordSms(p: ParsedSms, walletId?: string): Promise<SmsRes
   const date = p.date ?? todayISO();
   const time = p.time ?? nowHM();
   const src = { kind: 'sms' as const, id: key, text: p.raw };
-  const other = p.dir === 'out' && p.destCard ? wallets.find((w) => w.id !== wallet!.id && !w.archived && w.cardNumber === p.destCard) : undefined;
+  const other = otherOwnWallet(p, wallets, wallet);
+  // What the SMS says: the shop / person / label as the note, and the bank fee (0.11.0).
+  const note = p.note?.slice(0, 80);
+  const fee = p.dir === 'out' && p.fee ? { fee: p.fee, feeType: p.transferType ?? 'card' } : {};
 
   let res: { id: string };
   let kind: 'expense' | 'income' | 'transfer';
-  if (other) {
+  if (other && p.dir === 'in') {
+    // Money from another of the user's own accounts (this SMS is the "money in" one). Its "money out" SMS may
+    // already be here as an expense waiting for details: fold it in; or as the transfer itself: skip.
+    const sameTransfer = entries.find((e) => e.kind === 'transfer' && e.meta.form === 'simple' && e.meta.walletId === other.id && e.meta.toWalletId === wallet!.id && e.meta.amount === p.amount && e.src?.kind === 'sms' && near(e.date, date));
+    if (sameTransfer) return { status: 'duplicate', id: sameTransfer.id };
+    const outgoing = entries.find((e) => e.kind === 'expense' && e.src?.kind === 'sms' && e.src.act === 'todo' && e.meta.form === 'simple' && e.meta.walletId === other.id && e.meta.amount === p.amount && near(e.date, date));
+    if (outgoing) await db.entries.delete(outgoing.id);
+    kind = 'transfer';
+    const of = outgoing?.meta.form === 'simple' && outgoing.meta.fee ? { fee: outgoing.meta.fee, feeType: outgoing.meta.feeType } : {};
+    res = await saveEntry({ kind, date, time, note, meta: { form: 'simple', amount: p.amount, walletId: other.id, toWalletId: wallet.id, ...of }, src });
+  } else if (other) {
     // Money to another of the user's own accounts. Its "money in" SMS may already be here as an income: fold it in.
     const sameTransfer = entries.find((e) => e.kind === 'transfer' && e.meta.form === 'simple' && e.meta.walletId === wallet!.id && e.meta.toWalletId === other.id && e.meta.amount === p.amount && e.src?.kind === 'sms' && near(e.date, date));
     if (sameTransfer) return { status: 'duplicate', id: sameTransfer.id };
     const incoming = entries.find((e) => e.kind === 'income' && e.src?.kind === 'sms' && e.src.act === 'todo' && e.meta.form === 'simple' && e.meta.walletId === other.id && e.meta.amount === p.amount && near(e.date, date));
     if (incoming) await db.entries.delete(incoming.id);
     kind = 'transfer';
-    res = await saveEntry({ kind, date, time, meta: { form: 'simple', amount: p.amount, walletId: wallet.id, toWalletId: other.id }, src });
+    res = await saveEntry({ kind, date, time, note, meta: { form: 'simple', amount: p.amount, walletId: wallet.id, toWalletId: other.id, ...fee }, src });
   } else {
     if (p.dir === 'in') {
       // Already recorded as a transfer from another of the user's accounts (that account's SMS came first).
@@ -111,7 +171,7 @@ export async function recordSms(p: ParsedSms, walletId?: string): Promise<SmsRes
     const linked = await linkToPlan(p, wallet, date, time, key, entries);
     if (linked) return linked;
     kind = p.dir === 'out' ? 'expense' : 'income';
-    res = await saveEntry({ kind, date, time, meta: { form: 'simple', amount: p.amount, walletId: wallet.id, categoryId: UNSORTED[kind] }, src: { ...src, act: 'todo' } });
+    res = await saveEntry({ kind, date, time, note, meta: { form: 'simple', amount: p.amount, walletId: wallet.id, categoryId: UNSORTED[kind], ...(kind === 'expense' ? fee : {}) }, src: { ...src, act: 'todo' } });
   }
 
   let balanceDiff: number | undefined;

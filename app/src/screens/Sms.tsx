@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Ban, CheckCircle2, ClipboardPaste, Copy, MessageSquareText, Radio, Smartphone, Sparkles, TriangleAlert } from 'lucide-react';
-import { WalletChips } from '../components/Inputs';
+import { formatJalali, WalletChips } from '../components/Inputs';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { SubScreen, useToast } from '../components/ui';
 import { db, type Entry } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
-import { formatNumber, fromRials, toRials } from '../lib/money';
+import { formatNumber, fromRials, localDigits, toRials } from '../lib/money';
+import type { Key } from '../lib/i18n';
 import { useSettings } from '../lib/settings';
 import { splitSms, type ParsedSms } from '../lib/sms';
 import { smsTodo } from '../lib/sms-record';
@@ -111,6 +112,13 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
     setItems(out);
     if (out.length && out.every((i) => i.rec?.status === 'recorded' || i.rec?.status === 'ignored')) setText('');
     setBusy(false);
+    // 0.11.0 (Ali: "the user must just select the category"): one SMS recorded → its form opens at once, everything
+    // filled in from the SMS; only the category is left to pick.
+    const one = out.length === 1 ? out[0].rec : undefined;
+    if (one?.status === 'recorded' && one.entryId && one.why !== 'already recorded') {
+      const e = await db.entries.get(one.entryId);
+      if (e?.src?.kind === 'sms' && e.src.act === 'todo') onOpenEntry(e);
+    }
   };
 
   // An SMS handed to the app by an automation (e.g. an iPhone Shortcut): record it at once (only once).
@@ -160,6 +168,15 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
       /* not allowed: the user pastes by hand */
     }
   };
+
+  /** What the engine read: kind · date and time · fee · shop / person. */
+  const readLine = (p: ParsedSms) =>
+    [
+      p.kind ? t(`sms.kind.${p.kind}` as Key) : '',
+      p.date ? formatJalali(p.date, lang) + (p.time ? ` · ${localDigits(p.time, lang)}` : '') : '',
+      p.fee ? `${t('tx.fee')} ${formatMoney(p.fee, unit, lang)}` : '',
+      p.note ?? '',
+    ].filter(Boolean).join(' · ');
 
   const openSaved = async (id: string) => {
     const e = await db.entries.get(id);
@@ -239,6 +256,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
                       {r.status === 'review' && <span className="muted small">{t('sms.toReview')}</span>}
                       {r.status === 'wait' && <span className="muted small">{t('sms.wait')}</span>}
                     </div>
+                    {p && <p className="small muted sms-read">{readLine(p)}</p>}
                     {r.status === 'recorded' && r.balanceDiff !== undefined && p?.balance !== undefined && (
                       <p className="small sms-diff">
                         <TriangleAlert size={14} /> <span>{fill(t('sms.balanceDiff'), { bank: money(p.balance), app: money(p.balance + r.balanceDiff) })}</span>

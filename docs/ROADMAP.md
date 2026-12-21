@@ -194,3 +194,9 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 
 ## No pre-selected values (0.10.4, 2026-12-21, Ali)
 - New entries start with no account, category, person, pay/receive or asset chosen; the user picks each one.
+
+## Bank SMS reading engine (0.11.0, 2026-12-21, Ali)
+- New reader for bank SMS: every date/time form, amounts/balance/fee by their labels, direction by points, kind, own vs
+  other side (account, card, Sheba, masked numbers), shop/person as the note. The user only picks the category.
+- Decision: the iPhone Shortcut route is dropped (Ali: not worth it); iPhone users paste SMS.
+- Next: tune with Ali's real SMS samples.
