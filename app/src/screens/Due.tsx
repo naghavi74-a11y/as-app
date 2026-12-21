@@ -321,7 +321,7 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
     if (!c) return;
     const today = todayISO();
     setDate(c.due < today ? c.due : today);
-    setWalletId(c.walletId ?? wallets.find((w) => w.type === 'bank')?.id ?? wallets[0]?.id ?? '');
+    setWalletId(c.walletId ?? ''); // the cheque's own account, else none chosen (Ali, 0.10.4)
     setToPerson('');
     setToCat(undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-21 · Ali · 0.10.4 — Nothing pre-selected in a new entry
+- A new entry starts with **no account, no category** chosen (Expense, Income, Transfer: both accounts; Investment;
+  Receivables & payables: also pay / receive; repeating items, instalment plans and their down payment, outgoing
+  cheques, cashing a cheque without its own account, buying while adding an asset). The user picks each one; saving
+  without it shows which one is missing. This stops quick entries going to a wrong default.
+- The app no longer remembers the last account / category used (the `as.lastPicks.v1` setting is ignored).
+- Still pre-set: the kind of entry, Buy (in Investment), "with money" (in Receivables & payables), today's date.
+  Editing keeps the entry's own values.
+- **For Shahab:** new texts `tx.needWallet`, `tx.needToWalletIn`, `tx.needFromWallet`, `tx.needToWallet`, `op.needOp`,
+  `due.needDownWallet`. No data change.
+
 ## 2026-12-20 · Ali · 0.10.3 — Total without assets, Investment out of expenses, six kinds in "+"
 - **Home total = money only** (cash and bank accounts). Assets and digital wallets (crypto) are worth only an estimate
   at today's price, so they are in their own box under it, "Assets, approximate value", which opens Assets.

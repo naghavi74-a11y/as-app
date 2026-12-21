@@ -109,6 +109,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
+- **A new entry starts with nothing chosen** (Ali, 0.10.4): no default account, category, person, pay/receive or asset in
+  any add form (also combined rows); the user picks each, and saving without one says which is missing.
 - **Every new feature must also work in combined transactions** (Ali, 20 Dec): a new kind of row, field or check that
   exists in a simple form must exist for the rows of `CombinedSheet` too.
 - **Investment is its own section, never an expense** (Ali, 0.10.2): buys / sales go through `InvestSheet` or asset rows

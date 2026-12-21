@@ -4,7 +4,6 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-21] New entries start with nothing chosen (category, account, person…): the user picks each one.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
@@ -13,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Ali, 2026-12-21] 0.10.4 New entries start with nothing chosen (account, category, pay/receive, asset); a clear
+  message names what is missing.
 - [Ali, 2026-12-20] 0.10.3 Home total = cash + bank accounts only, assets (and crypto) in their own "approximate value"
   box; Investment removed from the expense categories (db v14); "+" has six separate kinds (Expense, Income, Transfer,
   Investment, Receivables & payables, Combined) on Home and at the top of every new-entry form. **Shahab:** receivables

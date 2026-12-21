@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from 'lucide-react';
-import { OPENING_ACCOUNT, type Entry, type PersonOp, isMoney } from '../lib/db';
+import { OPENING_ACCOUNT, type Entry, type PersonOp } from '../lib/db';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
@@ -27,13 +27,12 @@ export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetSt
   const people = usePeople();
   const wallets = useWallets();
   const cats = useCategories();
-  const money = wallets.filter((w) => isMoney(w));
 
-  const [op, setOp] = useState<PersonOp>('pay');
+  const [op, setOp] = useState<PersonOp | ''>('');
   const [personId, setPersonId] = useState('');
   const [amount, setAmount] = useState(0);
   const [via, setVia] = useState<Via>('wallet');
-  const [walletId, setWalletId] = useState('cash');
+  const [walletId, setWalletId] = useState('');
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [fee, setFeeState] = useState<FeeState>(newFee);
   const setFee = (patch: Partial<FeeState>) => setFeeState((f) => ({ ...f, ...patch }));
@@ -60,11 +59,12 @@ export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetSt
       setNote(e.note ?? '');
       setTags(e.tags ?? []);
     } else {
-      setOp(state.op ?? 'pay');
+      // Ali (0.10.4): nothing chosen by default (pay or receive, account); from a person's screen the tile they tapped counts.
+      setOp(state.op ?? '');
       setPersonId(state.personId ?? '');
       setAmount(0);
       setVia('wallet');
-      setWalletId(money[0]?.id ?? 'cash');
+      setWalletId('');
       setCategoryId(undefined);
       setFeeState(newFee());
       when.reset();
@@ -78,6 +78,7 @@ export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetSt
 
   const submit = async () => {
     if (!personId) return setError(t('op.needPerson'));
+    if (!op) return setError(t('op.needOp'));
     if (!amount) return setError(t('tx.needAmount'));
     const counter = useVia === 'opening' ? OPENING_ACCOUNT : useVia === 'wallet' ? (walletId ? 'w:' + walletId : '') : categoryId ? 'c:' + categoryId : '';
     if (!counter) return setError(t('op.needCounter'));

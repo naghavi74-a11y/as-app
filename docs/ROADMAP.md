@@ -191,3 +191,6 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Investment is not an expense category at all (removed by db v14; used ones hidden). Loss on selling stays an expense.
 - "+" has six separate kinds: Expense, Income, Transfer, Investment, Receivables & payables, Combined (replaces
   Shahab's 0.8.4 rule that receivables/payables sit under Transfer). Combined can mix all of them.
+
+## No pre-selected values (0.10.4, 2026-12-21, Ali)
+- New entries start with no account, category, person, pay/receive or asset chosen; the user picks each one.

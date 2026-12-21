@@ -249,7 +249,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     const g0 = only?.[0] ?? 'metal';
     setGroup(g0); setPreset(ASSET_PRESETS.find((x) => x.group === g0)?.id ?? ''); setSub('fixed'); setName(''); setHit(null); setQuery(''); setFound(null); setQty(''); setHow('buy');
     setPaid(0); setTyped(0); setError(''); setUnitKey('unit'); setQuoteNow(null);
-    setWalletId(wallets.find((w) => w.type === 'bank')?.id ?? wallets.find(isMoney)?.id ?? 'cash');
+    setWalletId(''); // Ali (0.10.4): no account chosen by default
     when.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

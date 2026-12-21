@@ -8,7 +8,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { KindPicker, type AddKind } from './KindPicker';
 import type { Entry, EntrySource } from '../lib/db';
-import { isMoney } from '../lib/db';
 import { assetCost, assetQty, costOf, roundQty, sellLegs, unitPrice } from '../lib/assets';
 import { loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { formatMoney, unitLabel } from '../lib/format';
@@ -61,7 +60,6 @@ export function InvestSheet({ state, onClose, onKind }: { state: InvestState; on
   useEffect(() => {
     if (!state.open) return;
     setError('');
-    const firstMoney = wallets.find((w) => w.type === 'bank')?.id ?? wallets.find(isMoney)?.id ?? 'cash';
     if (edit) {
       const m = edit.meta;
       when.reset(edit);
@@ -79,7 +77,7 @@ export function InvestSheet({ state, onClose, onKind }: { state: InvestState; on
         } else if (m.form === 'combined') {
           const to = m.legs.find((l) => l.side === 'to' && l.type === 'wallet');
           setAmount(fromRials(to?.amount ?? 0, unit));
-          setWalletId(to?.ref ?? firstMoney);
+          setWalletId(to?.ref ?? '');
           setFeeState(newFee());
         }
       } else if (m.form === 'simple') {
@@ -96,7 +94,7 @@ export function InvestSheet({ state, onClose, onKind }: { state: InvestState; on
       setAssetId(state.assetId ?? '');
       setQty('');
       setAmount(0);
-      setWalletId(firstMoney);
+      setWalletId(''); // Ali (0.10.4): nothing chosen by default
       setFeeState(newFee());
       setNote('');
       setTags([]);

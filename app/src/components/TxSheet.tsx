@@ -15,22 +15,7 @@ import { KindPicker, type AddKind } from './KindPicker';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 type SimpleKind = 'expense' | 'income' | 'transfer';
-const LAST_KEY = 'as.lastPicks.v1';
-type LastPicks = Partial<Record<SimpleKind, { walletId?: string; categoryId?: string; toWalletId?: string }>>;
-const loadLast = (): LastPicks => {
-  try {
-    return JSON.parse(localStorage.getItem(LAST_KEY) || '{}');
-  } catch {
-    return {};
-  }
-};
-const saveLast = (p: LastPicks) => {
-  try {
-    localStorage.setItem(LAST_KEY, JSON.stringify(p));
-  } catch {
-    /* ignore */
-  }
-};
+// 0.10.4 (Ali): no "last picks" any more: a new entry starts with nothing chosen.
 
 export interface TxSheetState {
   open: boolean;
@@ -62,7 +47,7 @@ export function TxSheet({
   const [amount, setAmount] = useState(0);
   const [fee, setFeeState] = useState<FeeState>(newFee);
   const setFee = (patch: Partial<FeeState>) => setFeeState((f) => ({ ...f, ...patch }));
-  const [walletId, setWalletId] = useState('cash');
+  const [walletId, setWalletId] = useState('');
   const [toWalletId, setToWalletId] = useState('');
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const when = useWhen();
@@ -104,13 +89,12 @@ export function TxSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.open, state.edit, state.kind]);
 
-  function applyDefaults(k: SimpleKind) {
-    const last = loadLast()[k] ?? {};
-    const exists = (id?: string) => !!id && money.some((w) => w.id === id);
-    const from = exists(last.walletId) ? last.walletId! : money[0]?.id ?? 'cash';
-    setWalletId(from);
-    setToWalletId(exists(last.toWalletId) && last.toWalletId !== from ? last.toWalletId! : money.find((w) => w.id !== from)?.id ?? '');
-    setCategoryId(k === 'transfer' ? undefined : last.categoryId && cats.some((c) => c.id === last.categoryId && !c.archived) ? last.categoryId : undefined);
+  // Ali (0.10.4): a new entry starts with nothing chosen (no account, no category): the user picks each one, so a
+  // quick entry never goes to a wrong default.
+  function applyDefaults(_k: SimpleKind) {
+    setWalletId('');
+    setToWalletId('');
+    setCategoryId(undefined);
   }
 
   const switchKind = (k: SimpleKind) => {
@@ -127,9 +111,11 @@ export function TxSheet({
   const submit = async () => {
     if (!amount) return setError(t('tx.needAmount'));
     if (kind !== 'transfer' && !categoryId) return setError(t('tx.needCategory'));
+    if (!walletId) return setError(t(kind === 'transfer' ? 'tx.needFromWallet' : kind === 'income' ? 'tx.needToWalletIn' : 'tx.needWallet'));
     if (kind === 'transfer') {
       if (money.length < 2) return setError(t('tx.needTwoWallets'));
-      if (!toWalletId || toWalletId === walletId) return setError(t('tx.sameWallet'));
+      if (!toWalletId) return setError(t('tx.needToWallet'));
+      if (toWalletId === walletId) return setError(t('tx.sameWallet'));
     }
     if (feeUsed && !fee.value) return setError(t('fee.need'));
     const { date, time } = when.commit();
@@ -167,9 +153,6 @@ export function TxSheet({
         feeType: feeUsed && fee.value ? fee.type : undefined,
       },
     });
-    const last = loadLast();
-    last[kind] = { walletId, categoryId, toWalletId };
-    saveLast(last);
     savedToast(res, state.edit ? t('tx.updated') : t('tx.saved'));
     onClose();
   };

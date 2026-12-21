@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Landmark, ShoppingBag, Trash2, X } from 'lucide-react';
 import { BANKS, defaultBankName } from '../data/banks';
-import { db, newId, type Cheque, type Plan, type PlanRow, type Recurring, type Repeat, isMoney } from '../lib/db';
+import { db, newId, type Cheque, type Plan, type PlanRow, type Recurring, type Repeat } from '../lib/db';
 import { addRepeat, buildSchedule, firstFromNext, rowAmount, runAuto, openPlan, validSayad } from '../lib/due';
 import { instalmentLabel } from '../lib/due-text';
 import { isoToJalali, todayISO } from '../lib/jalali';
@@ -115,7 +115,6 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
   const toast = useToast();
   const wallets = useWallets();
   const cats = useCategories();
-  const money = wallets.filter((w) => isMoney(w));
   const [kind, setKind] = useState<Recurring['kind']>('expense');
   const [amount, setAmount] = useState(0);
   const [walletId, setWalletId] = useState('');
@@ -136,8 +135,9 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
     setError('');
     setKind(r?.kind ?? 'expense');
     setAmount(r ? fromRials(r.amount, unit) : 0);
-    setWalletId(r?.walletId ?? money[0]?.id ?? 'cash');
-    setToWalletId(r?.toWalletId ?? money[1]?.id ?? '');
+    // Ali (0.10.4): a new item starts with no account chosen.
+    setWalletId(r?.walletId ?? '');
+    setToWalletId(r?.toWalletId ?? '');
     setCategoryId(r?.categoryId);
     setRepeat(r?.repeat ?? { unit: 'month', n: 1 });
     setNext(r?.next ?? todayISO());
@@ -152,7 +152,9 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
   const submit = async () => {
     if (!amount) return setError(t('tx.needAmount'));
     if (kind !== 'transfer' && !categoryId) return setError(t('tx.needCategory'));
-    if (kind === 'transfer' && (!toWalletId || toWalletId === walletId)) return setError(t('tx.sameWallet'));
+    if (!walletId) return setError(t(kind === 'transfer' ? 'tx.needFromWallet' : kind === 'income' ? 'tx.needToWalletIn' : 'tx.needWallet'));
+    if (kind === 'transfer' && !toWalletId) return setError(t('tx.needToWallet'));
+    if (kind === 'transfer' && toWalletId === walletId) return setError(t('tx.sameWallet'));
     if (until && until < next) return setError(t('due.untilBefore'));
     const rec: Recurring = {
       id: state.edit?.id ?? newId(),
@@ -272,7 +274,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const wallets = useWallets();
   const cats = useCategories();
   const people = usePeople();
-  const money = wallets.filter((w) => isMoney(w));
   const u = unitLabel(unit, lang);
   const fmt = (r: number) => formatMoney(r, unit, lang);
   const edit = state.edit;
@@ -321,8 +322,8 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
     setCategoryId(undefined);
     setStart('new');
     setPaidBefore(0);
-    setWalletId(money.find((w) => w.type === 'bank')?.id ?? money[0]?.id ?? 'cash');
-    setDownWalletId(money[0]?.id ?? 'cash');
+    setWalletId(''); // Ali (0.10.4): no account chosen by default
+    setDownWalletId('');
     setCount(12);
     setFirst(addRepeat(today, { unit: 'month', n: 1 }));
     setHow('rate');
@@ -366,6 +367,8 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
     if (!personId) return setError(kind === 'loan' ? t('due.needLender') : t('due.needSeller'));
     if (!principal) return setError(t('tx.needAmount'));
     if (kind === 'purchase' && !categoryId) return setError(t('tx.needCategory'));
+    if (start === 'new' && kind === 'purchase' && down > 0 && !downWalletId) return setError(t('due.needDownWallet'));
+    if (!walletId) return setError(t(start === 'new' && kind === 'loan' ? 'tx.needToWalletIn' : 'tx.needWallet'));
     if (kind === 'purchase' && down >= principal) return setError(t('due.downTooBig'));
     if (!count || count > 600) return setError(t('due.needCount'));
     if (how === 'amount' && inst && toRials(inst, unit) * count < toRials(financed, unit)) return setError(t('due.instTooSmall'));
@@ -623,7 +626,7 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
     setDue(c?.due ?? todayISO());
     setPersonId(c?.personId ?? '');
     setCategoryId(c?.categoryId);
-    setWalletId(c?.walletId ?? banks[0]?.id ?? '');
+    setWalletId(c?.walletId ?? '');
     setBank(c?.bank ?? '');
     setSayad(c?.sayad ?? '');
     setSerial(c?.serial ?? '');
