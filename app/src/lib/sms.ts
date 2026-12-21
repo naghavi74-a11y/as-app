@@ -297,7 +297,7 @@ function findIds(s: string): IdHit[] {
   }
   // Labelled numbers: حساب / ح / سپرده / کارت / ک / مقصد / مبدا / پیگیری / مرجع / سند / ترمینال / شعبه …
   const LABEL =
-    '(شماره\\s*حساب|شماره\\s*سپرده|حساب\\s*شماره|حساب|سپرده|ح\\s*[:.]|ش\\.?\\s*ح|شماره\\s*کارت|کارت|ک\\s*:|مقصد(?:\\s*تراکنش)?|مبدا|مبدأ|شماره\\s*پیگیری|کد\\s*پیگیری|پیگیری|ش\\.?\\s*پ|کد\\s*رهگیری|رهگیری|شماره\\s*مرجع|مرجع|شماره\\s*سند|سند|شماره\\s*تراکنش|ترمینال|پایانه|شعبه|کد\\s*شعبه|acc(?:ount)?|card|ref)';
+    '(شماره\\s*حساب|شماره\\s*سپرده|حساب\\s*شماره|حساب|سپرده|ح\\s*[:.]|ش\\.?\\s*ح|شماره\\s*کارت|کارت|ک\\s*:|مقصد(?:\\s*تراکنش)?|مبدا|مبدأ|شماره\\s*پیگیری|کد\\s*پیگیری|پیگیری|ش\\.?\\s*پ|ش\\.?\\s*م(?![\\u0600-\\u06FF])|کد\\s*رهگیری|رهگیری|شماره\\s*مرجع|مرجع|شماره\\s*سند|سند|شماره\\s*تراکنش|ترمینال|پایانه|شعبه|کد\\s*شعبه|acc(?:ount)?|card|ref)';
   const lab = new RegExp(`${LABEL}(\\s*(?:شما|مقصد|مبدا|مبدأ|شماره))?\\s*[:：#]?\\s*(?:شماره\\s*)?(${ID})`, 'gi');
   while ((m = lab.exec(s))) {
     const raw = m[3];
@@ -308,7 +308,7 @@ function findIds(s: string): IdHit[] {
     const l = m[1].replace(/\s/g, '');
     const before = s.slice(Math.max(0, m.index - 14), m.index);
     const after = s.slice(m.index + m[0].length, m.index + m[0].length + 8);
-    let kind: IdKind = /کارت|^ک:|card/i.test(l) ? 'card' : /حساب|سپرده|^ح|^ش\.?ح|acc/i.test(l) ? 'account' : /پیگیری|^ش\.?پ|رهگیری|مرجع|سند|تراکنش|ref/i.test(l) ? 'ref' : /ترمینال|پایانه|شعبه/.test(l) ? 'other' : 'account';
+    let kind: IdKind = /کارت|^ک:|card/i.test(l) ? 'card' : /حساب|سپرده|^ح|^ش\.?ح|acc/i.test(l) ? 'account' : /پیگیری|^ش\.?[پم]|رهگیری|مرجع|سند|تراکنش|ref/i.test(l) ? 'ref' : /ترمینال|پایانه|شعبه/.test(l) ? 'other' : 'account';
     if (/مقصد|مبدا|مبدأ/.test(l)) kind = maskOf(raw).replace(/\D/g, '').length === 16 || maskOf(raw).length === 16 ? 'card' : 'account';
     if (kind === 'account' && maskOf(raw).length === 16 && /^[56]\d{3}/.test(maskOf(raw))) kind = 'card';
     let side: Side = /مقصد|^به/.test(l) ? 'to' : /مبدا|مبدأ/.test(l) ? 'from' : SIDE_BEFORE(before);
@@ -325,6 +325,16 @@ function findIds(s: string): IdHit[] {
     const start = m.index + m[0].length - raw.length;
     if (v.replace(/\*/g, '').length < 6 || taken(start, start + raw.length)) continue;
     out.push({ start, end: start + raw.length, kind: v.length === 16 && /^[56]/.test(v) ? 'card' : 'account', value: v, side: m[1] === 'از' ? 'from' : 'to' });
+  }
+  // An account number written in parts on its own (777.888.14001433.1, 849-800-1234567-1): not money, not a date.
+  const parts = /(?<![\d,.\-/])(\d{2,4}(?:[.\-]\d{1,10}){2,4})(?![\d,.\-/])/g;
+  while ((m = parts.exec(s))) {
+    const v = m[1];
+    const groups = v.split(/[.\-]/);
+    const digitsN = v.replace(/\D/g, '').length;
+    // Not dot-thousands money (1.000.000: groups of 3 after the first) and long enough to be an account.
+    if (digitsN < 9 || groups.slice(1).every((g) => g.length === 3) || taken(m.index, m.index + v.length)) continue;
+    out.push({ start: m.index, end: m.index + v.length, kind: 'account', value: v.replace(/\D/g, ''), side: SIDE_BEFORE(s.slice(Math.max(0, m.index - 14), m.index)) });
   }
   // Unlabelled long numbers: 16-digit / masked cards, and 11+ digit numbers (accounts) — never money.
   const loose = /(?<![\d,])(\d{4}[\s\-]?[\d*xX×]{2}[*xX×\d]{2}[\s\-]?[*xX×\d]{4}[\s\-]?\d{4}|\d{4,6}[*xX×.]{3,8}\d{4}|\d{11,26})(?![\d,])/g;
@@ -492,7 +502,11 @@ export function parseSms(raw: string, opts: { today?: string } = {}): ParsedSms 
   const unitAll: 'rial' | 'toman' = /تومان|تومن|IRT|toman/i.test(s) && !/ریال|ريال|IRR|rial/i.test(s) ? 'toman' : 'rial';
   const rials = (x: Money) => ((x.unit ?? unitAll) === 'toman' ? x.value * 10 : x.value);
   const amountM =
-    money.find((x) => x.role === 'amount' && !x.dirWord) ?? money.find((x) => x.role === 'amount') ?? money.find((x) => x.role === 'plain' && x.strong) ?? money.find((x) => x.role === 'plain');
+    money.find((x) => x.role === 'amount' && !x.dirWord) ??
+    money.find((x) => x.role === 'amount') ??
+    money.find((x) => x.role === 'plain' && !!x.sign) ??
+    money.find((x) => x.role === 'plain' && x.strong) ??
+    money.find((x) => x.role === 'plain');
   const feeOnly = !amountM && money.find((x) => x.role === 'fee');
   const main = amountM ?? feeOnly;
   if (!main) return null;
@@ -571,7 +585,9 @@ export function parseSms(raw: string, opts: { today?: string } = {}): ParsedSms 
     label,
     raw: text,
   };
-  out.note = merchant ?? (party ? `${dir === 'out' ? (out.kind === 'purchase' ? '' : 'به ') : 'از '}${party}`.trim() : undefined) ?? label;
+  // A label made only of everyday words ("برداشت پول", "خرید با کارت") says nothing the kind doesn't: no note.
+  const generic = !label || /^(?:\s*(?:برداشت|واریز|پول|وجه|خرید|با|کارت|بن|انتقال|از|به|حساب|شما|پرداخت|دریافت|شتاب|-))+\s*$/.test(label);
+  out.note = merchant ?? (party ? `${dir === 'out' ? (out.kind === 'purchase' ? '' : 'به ') : 'از '}${party}`.trim() : undefined) ?? (generic ? undefined : label);
   // An account number that is really the other side's card: drop.
   if (out.account && out.destCard && out.destCard.includes(out.account)) out.account = undefined;
   return out;

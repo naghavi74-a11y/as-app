@@ -162,6 +162,45 @@ check('card BIN gives the bank', `خرید\nکارت 6104330000003333\nمبلغ 
 check('the date is not taken for money; time not either', `بانک ملت\nبرداشت\n1405/09/06 09:00\nمبلغ 250,000\nمانده 750,000`, { amount: 250_000, balance: 750_000, jdate: [1405, 9, 6] });
 check('tracking number is not money', `بانک ملی\nشماره پیگیری: 123456\nواریز\nمبلغ: 3,000,000 ریال\n1405/09/06 09:00`, { dir: 'in', amount: 3_000_000, ref: '123456' });
 
+// ---- Ali's real SMS (22 Dec), names and digits changed, layout kept ----
+check('real: account in parts on its own line, sign line, "09/30_20:31"', `777.888.14002233.1
+-2,570,000
+09/30_20:31
+مانده: 204,709,588`, { dir: 'out', amount: 2_570_000, balance: 204_709_588, account: '777888140022331', jdate: [1405, 9, 30], time: '20:31' });
+check('real: Shahr purchase, "برداشت از:" account, seconds', `*بانک شهر*
+خريد با کارت
+برداشت از:7002162349999
+مبلغ:6,000,000ريال
+موجودي:333,330 ريال
+1405/04/24 21:42:21`, { dir: 'out', amount: 6_000_000, balance: 333_330, account: '7002162349999', bank: 'shahr', kind: 'purchase', jdate: [1405, 4, 24], time: '21:42', note: undefined });
+check('real: Blu out "پرید", time before date', `بلو
+برداشت پول
+علی عزیز، 500,000ریال از حساب شما پرید.
+موجودی: 6,539,395 ریال
+۱۶:۵۷
+۱۴۰۵.۰۹.۲۹`, { dir: 'out', amount: 500_000, balance: 6_539_395, bank: 'blu', jdate: [1405, 9, 29], time: '16:57', note: undefined });
+check('real: Blu in "نشست", one-digit hour "۰:۴۵"', `بلو
+واریز پول
+علی عزیز،7,300,000 ریال به حساب شما نشست.
+موجودی: 10,233,395 ریال
+۰:۴۵
+۱۴۰۵.۰۹.۲۰`, { dir: 'in', amount: 7_300_000, balance: 10_233_395, bank: 'blu', jdate: [1405, 9, 20], time: '00:45' });
+check('real: Khavarmianeh deposit to a bon card, date and time on two lines', `بانک خاورمیانه
+واریز وجه به بن کارت 1569
+مبلغ: 100,000,000
+مانده: 100,151,130
+03/13
+12:10`, { dir: 'in', amount: 100_000_000, balance: 100_151_130, bank: 'khavarmianeh', cardTail: '1569', jdate: [1405, 3, 13], time: '12:10' });
+check('real: Khavarmianeh purchase, "ش م" reference, year-less date from last year', `بانک خاورمیانه
+خرید با بن کارت 1569
+مبلغ 16,759,680
+مانده 48,151,130
+ش م 338901439999
+12/22
+18:46:33`, { dir: 'out', amount: 16_759_680, balance: 48_151_130, cardTail: '1569', ref: '338901439999', account: undefined, kind: 'purchase', jdate: [1404, 12, 22], time: '18:46' });
+check('real: Mellat withdrawal', `حساب5756459999\nبرداشت570,000\nمانده1,240,068\n05/05/12-18:15`, { dir: 'out', amount: 570_000, balance: 1_240_068, account: '5756459999', jdate: [1405, 5, 12], time: '18:15' });
+check('real: Mellat deposit', `حساب5756459999\nواریز5,700,000\nمانده7,213,963\n05/03/30-14:47`, { dir: 'in', amount: 5_700_000, balance: 7_213_963, account: '5756459999', jdate: [1405, 3, 30], time: '14:47' });
+
 ok(parseSms('سلام، فردا میام', { today: TODAY }) === null, 'plain text is not a transaction');
 ok(parseSms('بانک ملت\nمانده حساب شما: 1,000,000 ریال', { today: TODAY }) === null, 'a balance alone is not a transaction');
 
@@ -185,6 +224,8 @@ await db.wallets.bulkAdd([
   W('melliS', 'melli', { sheba: 'IR120170000000123456789001' }),
   W('saman', 'saman', { accountNumber: '849-800-1234567-1' }),
   W('blu', 'blu', { cardNumber: '6219861800001111' }),
+  W('pasargad', 'pasargad', { accountNumber: '777.888.14002233.1' }),
+  W('khm', 'khavarmianeh', { cardNumber: '5859470000001569' }),
 ]);
 const ws = await db.wallets.toArray();
 const P = (t: string) => parseSms(t, { today: TODAY })!;
@@ -195,6 +236,9 @@ ok(matchWallet(P('برداشت\nاز شبا شما IR120170000000123456789001\n�
 ok(matchWallet(P('بانک سامان\nحساب 849-800-1234567-1\nبرداشت 10,000 ریال\nمانده 5,000'), ws)?.id === 'saman', 'an account saved with dashes matches');
 ok(matchWallet(P('بانک سامان\nحساب 849-***-****567-1\nبرداشت 10,000 ریال\nمانده 5,000'), ws)?.id === 'saman', 'a masked account matches');
 ok(matchWallet(P('بانک ملت\nکارت ***9999\nخرید 10,000 ریال\nمانده 1,000'), ws) === undefined, 'an unknown card of a known bank: the user picks');
+
+ok(matchWallet(P('777.888.14002233.1\n-2,570,000\n09/30_20:31\nمانده: 204,709,588'), ws)?.id === 'pasargad', 'real: an account written in parts finds the account saved the same way');
+ok(matchWallet(P('بانک خاورمیانه\nخرید با بن کارت 1569\nمبلغ 16,759,680\nمانده 48,151,130\n12/22\n18:46:33'), ws)?.id === 'khm', 'real: the last 4 card digits find the card');
 
 // A purchase: note from the shop, fee kept under the amount.
 let r = await recordSms(P(`بانک ملت\nخرید\nکارت 6104-33**-****-3333\nمبلغ 450,000 ریال\nپذیرنده: فروشگاه افق\nمانده 2,000,000\n1405/09/12 18:40`));

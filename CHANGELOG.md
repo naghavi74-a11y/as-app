@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-22 · Ali · 0.11.1 — SMS engine tuned on Ali's real SMS
+- 8 real SMS (Pasargad-style, Shahr, Blu ×2, Khavarmianeh ×2, Mellat ×2) checked; all read right now. Fixed:
+  - an account number written in parts on its own line (777.888.14001433.1) was read as money → now an account, and the
+    signed line under it (-2,570,000) is the amount;
+  - "ش م 338901434768" is a reference number, not an account;
+  - everyday labels ("برداشت پول", "خرید با کارت") are no longer copied into the note.
+- The samples are tests now (names and digits changed): `tests/sms-engine.test.mts`.
+
 ## 2026-12-21 · Ali · 0.11.0 — New bank SMS reading engine
 - **Reads much more of a bank SMS** (`lib/sms.ts` rewritten; same `parseSms()` / `ParsedSms`, more fields):
   - **Date and time** in every usual form: 1405/09/12, 1405.9.12, 1405-09-12, 05/09/12 (Mellat), 12/09/1405, "۱۲ آذر
