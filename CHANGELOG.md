@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-22 · Ali · 0.11.2 — The SMS account by its account number and Sheba
+- A Sheba holds the account number (IR + 2 + bank 3 + account padded to 19). So now an SMS that gives the **account
+  number** finds an account saved with only its **Sheba**, and an SMS that gives the **Sheba** finds an account saved with
+  only its account number (`shebaHasAccount()` in sms.ts). Hidden digits work in both.
+- "شماره شبا: 1205…" without IR, or with hidden digits, is read as a Sheba; a bare 24-digit number too.
+- New-bank-account form: a note that filling the card number, account number and Sheba makes the account's bank SMS
+  recognised by themselves (banks write the account number / Sheba far more often than the card).
+
 ## 2026-12-22 · Ali · 0.11.1 — SMS engine tuned on Ali's real SMS
 - 8 real SMS (Pasargad-style, Shahr, Blu ×2, Khavarmianeh ×2, Mellat ×2) checked; all read right now. Fixed:
   - an account number written in parts on its own line (777.888.14001433.1) was read as money → now an account, and the

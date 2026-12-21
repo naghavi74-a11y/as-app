@@ -186,7 +186,21 @@ const SHEBA_BANK: Record<string, string> = {
   '055': 'eghtesad_novin', '056': 'saman', '057': 'pasargad', '058': 'sarmayeh', '059': 'sina', '060': 'mehr_iran', '061': 'shahr', '062': 'melli',
   '064': 'gardeshgari', '066': 'dey', '069': 'iranzamin', '070': 'resalat', '073': 'sepah', '075': 'melal', '078': 'khavarmianeh', '080': 'noor',
 };
-const bankOfSheba = (sh?: string) => (sh && /^IR\d{24}$/.test(sh) ? SHEBA_BANK[sh.slice(4, 7)] : undefined);
+const bankOfSheba = (sh?: string) => (sh && /^IR\d{5}/.test(sh) ? SHEBA_BANK[sh.slice(4, 7)] : undefined);
+
+/**
+ * The account number inside a Sheba: IR + 2 check digits + 3 bank digits + 19 digits that hold the account number
+ * (padded with zeros). So an account number saved on an account can be matched with a Sheba in an SMS, and the other
+ * way round. Compared without leading zeros; at least 8 digits must match.
+ */
+export function shebaHasAccount(sheba: string | undefined, account: string | undefined): boolean {
+  const sh = (sheba ?? '').toUpperCase().replace(/[^\dIR*]/g, '');
+  const acc = (account ?? '').replace(/[^\d*]/g, '').replace(/^0+/, '');
+  if (!/^IR[\d*]{24}$/.test(sh) || acc.replace(/\*/g, '').length < 8) return false;
+  const part = sh.slice(7).replace(/^0+/, '');
+  if (!acc.includes('*') && !part.includes('*')) return part === acc || (part.endsWith(acc) && /^0*$/.test(sh.slice(7, 7 + 19 - acc.length)));
+  return fitsMask(acc, part) || fitsMask(part, acc);
+}
 
 // =====================================================================================================
 // Dates and times
@@ -295,6 +309,17 @@ function findIds(s: string): IdHit[] {
     const before = s.slice(Math.max(0, m.index - 16), m.index);
     out.push({ start: m.index, end: m.index + m[0].length, kind: 'sheba', value: 'IR' + m[1].replace(/\D/g, ''), side: /شما/.test(s.slice(m.index + m[0].length, m.index + m[0].length + 6)) ? 'mine' : SIDE_BEFORE(before.replace(/(شماره\s*)?شبا\s*[:：]?\s*$/, '')) });
   }
+  // "شماره شبا: 120570000000000123456789" / "شبا IR12****6789001": a Sheba with its IR left out, or with hidden digits.
+  const shLab = new RegExp(`(شماره\\s*شبا|شبا|iban|sheba)(\\s*(?:شما|مقصد|مبدا|مبدأ))?\\s*[:：#]?\\s*(?:IR\\s*)?(${ID})`, 'gi');
+  while ((m = shLab.exec(s))) {
+    const raw = m[3];
+    const v = maskOf(raw);
+    const start = m.index + m[0].length - raw.length;
+    if (v.length < 20 || v.length > 24 || taken(start, start + raw.length)) continue;
+    const before = s.slice(Math.max(0, m.index - 14), m.index);
+    const side: Side = /شما/.test(m[2] ?? '') || /^\s*شما/.test(s.slice(m.index + m[0].length, m.index + m[0].length + 6)) ? 'mine' : /مقصد/.test(m[2] ?? '') ? 'to' : /مبدا|مبدأ/.test(m[2] ?? '') ? 'from' : SIDE_BEFORE(before);
+    out.push({ start: m.index, end: start + raw.length, kind: 'sheba', value: 'IR' + v.padStart(24, '*'), side });
+  }
   // Labelled numbers: حساب / ح / سپرده / کارت / ک / مقصد / مبدا / پیگیری / مرجع / سند / ترمینال / شعبه …
   const LABEL =
     '(شماره\\s*حساب|شماره\\s*سپرده|حساب\\s*شماره|حساب|سپرده|ح\\s*[:.]|ش\\.?\\s*ح|شماره\\s*کارت|کارت|ک\\s*:|مقصد(?:\\s*تراکنش)?|مبدا|مبدأ|شماره\\s*پیگیری|کد\\s*پیگیری|پیگیری|ش\\.?\\s*پ|ش\\.?\\s*م(?![\\u0600-\\u06FF])|کد\\s*رهگیری|رهگیری|شماره\\s*مرجع|مرجع|شماره\\s*سند|سند|شماره\\s*تراکنش|ترمینال|پایانه|شعبه|کد\\s*شعبه|acc(?:ount)?|card|ref)';
@@ -342,7 +367,8 @@ function findIds(s: string): IdHit[] {
     if (taken(m.index, m.index + m[0].length)) continue;
     const v = maskOf(m[1]);
     const before = s.slice(Math.max(0, m.index - 14), m.index);
-    out.push({ start: m.index, end: m.index + m[0].length, kind: v.length === 16 ? 'card' : 'account', value: v, side: SIDE_BEFORE(before) });
+    const kind: IdKind = v.length === 16 ? 'card' : v.length === 24 ? 'sheba' : 'account';
+    out.push({ start: m.index, end: m.index + m[0].length, kind, value: kind === 'sheba' ? 'IR' + v : v, side: SIDE_BEFORE(before) });
   }
   return out.sort((a, b) => a.start - b.start);
 }

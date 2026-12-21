@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Archive, Banknote, Copy, Eye, EyeOff, Landmark, Pencil, Plus, Wallet as WalletIcon } from 'lucide-react';
+import { Archive, Banknote, Copy, Eye, EyeOff, Landmark, Pencil, Plus, Wallet as WalletIcon, MessageSquareText } from 'lucide-react';
 import { FileDown } from 'lucide-react';
 import { ReportScreen } from './ReportCenter';
 import { BankBadge, lastDigits, WalletMark } from '../components/Bank';
@@ -139,6 +139,8 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
     <Sheet open={open} onClose={onClose} title={title} full footer={<button type="button" className="btn-primary is-block" onClick={save}>{t('save')}</button>}>
       {type === 'bank' && (
         <>
+          {/* 0.11.2 (Ali): bank SMS name the account by its account number or Sheba far more often than by the card. */}
+          <p className="hint sms-fill-hint"><MessageSquareText size={16} /> {t('wallets.fillAllHint')}</p>
           <div className="field">
             <span className="field-label">{t('wallets.cardNumber')}</span>
             <div className="card-input">

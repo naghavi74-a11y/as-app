@@ -15,7 +15,7 @@ Format: `- [Name, date] task — short note`
 - [Ali, 2026-12-21] 0.11.0 New bank SMS reading engine (lib/sms.ts rewritten, account matching in sms-record.ts): all
   date/time forms, signs, units, masked cards/accounts, Sheba, fee, shop / person, kind; one pasted SMS opens its form
   with only the category left. **Shahab:** Ali agreed this replaces the SMS reader part of your Part 4 task; senders,
-  inbox, filter and review list are unchanged. 0.11.1: tuned on 8 real SMS from Ali; more samples welcome.
+  inbox, filter and review list are unchanged. 0.11.1: tuned on 8 real SMS from Ali; 0.11.2: Sheba ↔ account number matching; more samples welcome.
 - [Ali, 2026-12-21] 0.10.4 New entries start with nothing chosen (account, category, pay/receive, asset); a clear
   message names what is missing.
 - [Ali, 2026-12-20] 0.10.3 Home total = cash + bank accounts only, assets (and crypto) in their own "approximate value"

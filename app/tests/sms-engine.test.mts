@@ -240,6 +240,21 @@ ok(matchWallet(P('بانک ملت\nکارت ***9999\nخرید 10,000 ریال\n�
 ok(matchWallet(P('777.888.14002233.1\n-2,570,000\n09/30_20:31\nمانده: 204,709,588'), ws)?.id === 'pasargad', 'real: an account written in parts finds the account saved the same way');
 ok(matchWallet(P('بانک خاورمیانه\nخرید با بن کارت 1569\nمبلغ 16,759,680\nمانده 48,151,130\n12/22\n18:46:33'), ws)?.id === 'khm', 'real: the last 4 card digits find the card');
 
+// 0.11.2 (Ali): Sheba and account number, each found through the other.
+const { shebaHasAccount } = await import('../src/lib/sms.ts');
+ok(shebaHasAccount('IR120570002078000123456781', '2078000123456781'), 'the account number sits inside its Sheba');
+ok(!shebaHasAccount('IR120570002078000123456781', '2078000123456782'), 'a different account number does not');
+ok(!shebaHasAccount('IR120570002078000123456781', '1234567'), 'too few digits never match');
+await db.wallets.bulkAdd([
+  W('shebaOnly', 'pasargad', { sheba: 'IR120570002078000999999991' }),
+  W('accOnly', 'saman', { accountNumber: '8498001111111' }),
+]);
+const ws2 = await db.wallets.toArray();
+ok(matchWallet(P('بانک پاسارگاد\nبرداشت از حساب 207.8000.99999999.1\nمبلغ: 1,000,000 ریال\nمانده: 2,000,000 ریال'), ws2)?.id === 'shebaOnly', 'SMS account number → the account saved with only its Sheba');
+ok(matchWallet(P('برداشت\nشماره شبا: 120560000008498001111111\nمبلغ 500,000 ریال\nمانده 1,000,000 ریال'), ws2)?.id === 'accOnly', 'SMS Sheba without IR → the account saved with only its account number');
+ok(P('شماره شبا: 120560000008498001111111\nبرداشت 500,000 ریال').sheba === 'IR120560000008498001111111', '"شماره شبا" without IR is read as a Sheba');
+ok(matchWallet(P('برداشت\nشبا: IR12********0000002078000999999991\nمبلغ 500,000 ریال'.replace('IR12********0000002078000999999991', 'IR1205700020780009999***91')), ws2)?.id === 'shebaOnly', 'a Sheba with hidden digits matches');
+
 // A purchase: note from the shop, fee kept under the amount.
 let r = await recordSms(P(`بانک ملت\nخرید\nکارت 6104-33**-****-3333\nمبلغ 450,000 ریال\nپذیرنده: فروشگاه افق\nمانده 2,000,000\n1405/09/12 18:40`));
 let e = r.status === 'saved' ? await db.entries.get(r.id) : undefined;

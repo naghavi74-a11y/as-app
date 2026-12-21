@@ -1332,3 +1332,6 @@ button.ms-row { cursor: pointer; }
 .kind-opt.is-person.is-on { border-color: var(--people); background: var(--people-soft); }
 .kind-opt.is-combined.is-on { border-color: var(--lapis); background: var(--lapis-soft); }
 @media (prefers-reduced-motion: reduce) { .kind-opt { transition: none; } }
+/* Account form: why to fill every number (0.11.2) */
+.sms-fill-hint { display: flex; gap: var(--s-1h); align-items: flex-start; padding: var(--s-2) var(--s-2h); border-radius: var(--r-sm); background: var(--lapis-soft); color: var(--ink); }
+.sms-fill-hint svg { flex: none; color: var(--lapis); margin-top: var(--s-0h); }

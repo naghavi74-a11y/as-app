@@ -16,7 +16,7 @@ import { addDaysISO, todayISO } from './jalali';
 import { sortKey } from './ledger';
 import { openPlan, payInstalment, planStatus, rowAmount } from './due';
 import { saveEntry } from './store';
-import { fitsMask, smsKey, type ParsedSms } from './sms';
+import { fitsMask, shebaHasAccount, smsKey, type ParsedSms } from './sms';
 import { bankByCode } from '../data/banks';
 
 export const UNSORTED = { expense: 'unsorted.expense', income: 'unsorted.income' } as const;
@@ -45,19 +45,23 @@ export function matchWallet(p: ParsedSms, wallets: Wallet[]): Wallet | undefined
     let pts = 0;
     const acc = digits(w.accountNumber);
     const keys = w.smsKeys ?? [];
+    const sh = (w.sheba ?? '').replace(/\s/g, '').toUpperCase();
     if (p.account) {
-      if (acc === p.account || keys.includes('a:' + p.account)) pts += 100;
+      // The account number in the SMS: the saved account number, or the one inside the saved Sheba (0.11.2).
+      if (acc === p.account || keys.includes('a:' + p.account) || (!acc && shebaHasAccount(sh, p.account))) pts += 100;
       else if (acc && acc !== p.account) pts -= 100; // a different account number: not this one
+      else if (sh) pts -= 60;
     }
     if (p.accountMask) {
       if (keys.includes('m:' + p.accountMask)) pts += 90;
-      else if (acc && fitsMask(p.accountMask, acc)) pts += 70;
-      else if (acc) pts -= 60;
+      else if ((acc && fitsMask(p.accountMask, acc)) || (!acc && shebaHasAccount(sh, p.accountMask))) pts += 70;
+      else if (acc || sh) pts -= 60;
     }
     if (p.sheba) {
-      const sh = (w.sheba ?? '').replace(/\s/g, '').toUpperCase();
-      if (sh === p.sheba || keys.includes('s:' + p.sheba)) pts += 100;
-      else if (sh) pts -= 60;
+      // The Sheba in the SMS (full or with hidden digits): the saved Sheba, or the account number inside it.
+      if (sh === p.sheba || keys.includes('s:' + p.sheba) || (sh && fitsMask(p.sheba.slice(2), sh.slice(2)))) pts += 100;
+      else if (!sh && acc && shebaHasAccount(p.sheba, acc)) pts += 90;
+      else if (sh || acc) pts -= 60;
     }
     const card = digits(w.cardNumber);
     if (p.cardMask && card && fitsMask(p.cardMask, card)) pts += /^\d{16}$/.test(p.cardMask) ? 100 : 60;
@@ -93,7 +97,9 @@ export function otherOwnWallet(p: ParsedSms, wallets: Wallet[], self: Wallet): W
       (p.destCard && card === p.destCard) ||
       (p.destCardMask && card && fitsMask(p.destCardMask, card)) ||
       (p.destAccount && acc && fitsMask(p.destAccount, acc)) ||
-      (p.destSheba && sh && sh === p.destSheba)
+      (p.destAccount && sh && shebaHasAccount(sh, p.destAccount)) ||
+      (p.destSheba && sh && fitsMask(p.destSheba.slice(2), sh.slice(2))) ||
+      (p.destSheba && acc && shebaHasAccount(p.destSheba, acc))
     );
   });
 }
