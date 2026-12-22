@@ -22,7 +22,7 @@ export type AssetSource =
   /** A world price in US dollars (tgju key) × the dollar in rials × `mul` (platinum, copper). */
   | { kind: 'tgjuUsd'; key: string; mul: number }
   /** Tehran stock exchange / Farabourse (tsetmc.com) instrument: stocks, ETFs and traded funds, bonds. */
-  | { kind: 'tse'; insCode: string; symbol: string }
+  | { kind: 'tse'; /** tsetmc's code; '' until its site could be asked for it (0.14.0). */ insCode: string; symbol: string }
   /** A crypto coin (0.13.0): its key in crypto/coins.ts, priced like digital wallets (Nobitex, Bitpin, world price). */
   | { kind: 'coin'; key: string }
   | { kind: 'none' };
@@ -297,6 +297,8 @@ export interface EntrySource {
   act?: string;
   /** SMS: the message as pasted. */
   text?: string;
+  /** 0.14.0: recorded by itself on its due date (nobody confirmed it yet): its bank SMS may still correct account and date. */
+  auto?: boolean;
   /** 0.8.3: fingerprint of the bank SMS that confirmed this entry (e.g. an instalment), so the SMS isn't recorded again. */
   sms?: string;
 }

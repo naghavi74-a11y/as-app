@@ -14,7 +14,7 @@ import { Segmented, Sheet, SubScreen, useToast, SwipeRow } from '../components/u
 import { useWhen, WhenField } from '../components/When';
 import { ASSET_GROUPS, ASSET_PRESETS, EXCHANGE_GROUPS, FUND_KINDS, GROUP_UNIT, OFFICIAL_NAME_GROUPS, presetById, type FundKind } from '../data/assets';
 import {
-  addAsset, assetRow, buyAsset, isOwnAsset, lastPriceReport, priceKey, qtyText, quote, refreshAssetPrices, roundQty, searchTse, setTypedPrice, unitWord,
+  addAsset, assetRow, buyAsset, isOwnAsset, lastPriceReport, priceKey, qtyText, quote, refreshAssetPrices, roundQty, faLetters, searchTse, setTypedPrice, unitWord,
   type AssetRow, type Quote, type TseHit, type TseSearch,
 } from '../lib/assets';
 import { CoinPicker } from '../components/CoinPicker';
@@ -275,6 +275,8 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
   const [paid, setPaid] = useState(0);
   const [walletId, setWalletId] = useState('');
   const [typed, setTyped] = useState(0);
+  /** The exchange gave no price for the picked symbol: the user may type one. */
+  const [noQuote, setNoQuote] = useState(false);
   const [quoteNow, setQuoteNow] = useState<Quote | null>(null);
   const [error, setError] = useState('');
   /** Crypto (0.13.0): which coin, and the wallet or exchange it is kept in. */
@@ -308,6 +310,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     if (!open) return;
     let stop = false;
     setQuoteNow(null);
+    setNoQuote(false);
     if (crypto) {
       if (!coin) return;
       // A coin's price: Nobitex, Bitpin or the world price, like in the digital wallet.
@@ -321,12 +324,16 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
       };
     }
     if (src.kind === 'none') return;
-    quote(src, p?.id).then((r) => !stop && setQuoteNow(r));
+    quote(src, p?.id).then((r) => {
+      if (stop) return;
+      setQuoteNow(r);
+      setNoQuote(!r);
+    });
     return () => {
       stop = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, preset, group, hit?.insCode, coin]);
+  }, [open, preset, group, hit?.symbol, coin]);
 
   // Search as the user types (stocks, funds, bonds).
   useEffect(() => {
@@ -467,14 +474,14 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
                 <input className="input" value={query} placeholder={t(group === 'stock' ? 'as.symbolPhStock' : group === 'bond' ? 'as.symbolPhBond' : (`as.fund.${sub}Ph` as Key))} onChange={(e) => setQuery(e.target.value)} />
                 {searching && <RefreshCw size={16} className="spin muted" />}
               </div>
-              {searchNote && <p className={'hint' + (found?.why ? ' is-warn' : '')}>{searchNote}</p>}
-              {found && found.hits.length > 0 && (
+              {found && (
                 <ul className="hit-list">
-                  {found.hits.map((h) => (
-                    <li key={h.insCode}><button type="button" className="list-row" onClick={() => { setHit(h); setError(''); }}><span className="list-main"><b>{h.symbol}</b><small>{h.name}</small></span></button></li>
+                  {[...found.hits, ...(found.hits.some((h) => h.symbol === query.trim()) ? [] : [{ insCode: '', symbol: faLetters(query), name: t('as.addTyped') }])].map((h) => (
+                    <li key={h.insCode || h.symbol}><button type="button" className="list-row" onClick={() => { setHit(h.name === t('as.addTyped') ? { ...h, name: '' } : h); setError(''); }}><span className="list-main"><b>{h.symbol}</b><small>{h.name}</small></span></button></li>
                   ))}
                 </ul>
               )}
+              {searchNote && <p className={'hint' + (found?.why ? ' is-warn' : '')}>{searchNote}</p>}
             </>
           )}
         </div>
@@ -535,7 +542,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
         </>
       )}
       </>}
-      {src.kind === 'none' && group === 'other' && (
+      {((src.kind === 'none' && group === 'other') || (exchange && hit && noQuote)) && (
           <div className="field">
             <span className="field-label">{t('as.typedPrice')}</span>
             <AmountInput value={typed} onChange={setTyped} label={t('as.typedPrice')} big={false} />

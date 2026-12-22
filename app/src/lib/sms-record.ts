@@ -11,10 +11,10 @@
  * - Account: by account number, card digits, or the only account of that bank; otherwise the user picks one,
  *   and the account number / card digits are remembered on that account (`Wallet.smsKeys`).
  */
-import { db, type Category, type Entry, type Wallet } from './db';
+import { db, type Category, type Entry, type Plan, type Wallet } from './db';
 import { addDaysISO, todayISO } from './jalali';
 import { sortKey } from './ledger';
-import { openPlan, payInstalment, planStatus, rowAmount } from './due';
+import { daysBetween, instalmentFee, openPlan, payInstalment, planStatus, rowAmount, SMS_WEEK } from './due';
 import { saveEntry } from './store';
 import { fitsMask, shebaHasAccount, smsKey, type ParsedSms } from './sms';
 import { bankByCode } from '../data/banks';
@@ -196,30 +196,54 @@ const within = (a: string, b: string, days: number) => a >= addDaysISO(b, -days)
 
 /**
  * 0.8.3 (Shahab: "the same transaction must not be counted twice"): a bank SMS for a loan plan's money.
- * - Money out = an instalment due within 5 days with the same amount → recorded as that instalment's payment (once);
+ * - Money out = an instalment due within a week with the same amount → recorded as that instalment's payment (once);
  *   if the instalment (or a fee / down payment) is already recorded, the SMS is only linked to it.
+ *   0.14.0 (Shahab): a plan that is "recorded by itself" takes the SMS of any of the user's accounts, also with the bank's
+ *   fee inside the amount; when it was already recorded on its due date, the SMS corrects its account, date and time.
  * - Money in = the loan's amount near its receipt date → the loan's receipt (recorded now if it was waiting).
  * Returns null when the SMS is not about a plan.
  */
 async function linkToPlan(p: ParsedSms, wallet: Wallet, date: string, time: string, key: string, entries: Entry[]): Promise<SmsResult | null> {
-  const plans = (await db.plans.toArray()).filter((x) => x.walletId === wallet.id || x.pendingStart?.downWalletId === wallet.id);
+  const plans = (await db.plans.toArray()).filter((x) => x.auto || x.walletId === wallet.id || x.pendingStart?.downWalletId === wallet.id);
   if (!plans.length) return null;
   const link = async (e: Entry): Promise<SmsResult> => {
     await db.entries.update(e.id, { src: { ...e.src!, sms: key } });
     return { status: 'duplicate', id: e.id };
   };
-  const planEntries = entries.filter((e) => e.src?.kind === 'plan' && !e.src.sms && e.meta.form === 'simple' && e.meta.walletId === wallet.id && e.meta.amount === p.amount && within(e.date, date, 5));
+  const planEntries = entries.filter((e) => e.src?.kind === 'plan' && !e.src.sms && e.meta.form === 'simple' && e.meta.walletId === wallet.id && e.meta.amount === p.amount && within(e.date, date, SMS_WEEK));
   if (p.dir === 'out') {
-    const done = planEntries.find((e) => e.kind === 'expense');
-    if (done) return link(done);
+    // Every instalment this could be: the exact amount, the plan's own account and the nearest due date first.
+    const found: { far: number; plan: Plan; n: number; due: string; fee: number; done?: Entry }[] = [];
     for (const plan of plans) {
-      const row = planStatus(plan, entries).left.find((r) => rowAmount(r) === p.amount && within(r.due, date, 5));
-      if (row) {
-        const id = await payInstalment(plan, row, { date, time, walletId: wallet.id, noteLabel: `${row.n}/${plan.rows.length}`, sms: key });
-        if (id) return { status: 'saved', id, kind: 'expense', walletId: wallet.id };
+      const st = planStatus(plan, entries);
+      for (const r of plan.rows) {
+        const done = st.paid.get(r.n);
+        if (r.pre || done?.src?.sms || !(within(r.due, date, SMS_WEEK) || (done && within(done.date, date, SMS_WEEK)))) continue;
+        const own = (done?.meta.form === 'simple' ? done.meta.walletId : plan.walletId) === wallet.id;
+        const amount = done?.meta.form === 'simple' ? done.meta.amount : rowAmount(r);
+        const fee = plan.auto ? instalmentFee(p.amount, amount) : p.amount === amount ? 0 : undefined;
+        // Paid by hand from another account: another payment. Recorded by itself: only a guess, the SMS knows better.
+        if (fee === undefined || (!own && !(plan.auto && (!done || done.src?.auto)))) continue;
+        found.push({ far: Math.abs(daysBetween(r.due, date)) + (own ? 0 : 10) + (fee ? 100 : 0), plan, n: r.n, due: r.due, fee, done });
       }
     }
-    return null;
+    const hit = found.sort((a, b) => a.far - b.far)[0];
+    if (hit?.done) {
+      const e = hit.done;
+      if (!e.src?.auto || e.meta.form !== 'simple') return link(e);
+      const { auto: _auto, ...src } = e.src;
+      const fee = hit.fee || p.fee || e.meta.fee;
+      await saveEntry({ id: e.id, kind: e.kind, date, time, note: e.note, tags: e.tags, meta: { ...e.meta, walletId: wallet.id, ...(fee ? { fee, feeType: p.transferType ?? e.meta.feeType ?? 'card' } : {}) }, src: { ...src, sms: key } });
+      return { status: 'saved', id: e.id, kind: 'expense', walletId: wallet.id };
+    }
+    if (hit) {
+      const row = hit.plan.rows.find((r) => r.n === hit.n)!;
+      const id = await payInstalment(hit.plan, row, { date, time, walletId: wallet.id, fee: hit.fee || p.fee, noteLabel: `${row.n}/${hit.plan.rows.length}`, sms: key });
+      if (id) return { status: 'saved', id, kind: 'expense', walletId: wallet.id };
+    }
+    // A loan's fee or a down payment already recorded.
+    const down = planEntries.find((e) => e.kind === 'expense' && !e.src?.n);
+    return down ? link(down) : null;
   }
   const got = planEntries.find((e) => e.kind === 'income');
   if (got) return link(got);

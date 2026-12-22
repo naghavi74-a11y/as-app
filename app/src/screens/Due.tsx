@@ -250,7 +250,7 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
     onPay({ key: `plan:${p.id}:${r.n}`, type: 'plan', id: p.id, n: r.n, date: r.due, amount: rowAmount(r), tone: 'out', remind: p.remind, auto: p.auto, days: Math.round((Date.parse(r.due) - Date.parse(today)) / 864e5) });
   };
   const remove = async (withPayments: boolean) => {
-    const keep = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && (withPayments || e.src.act === 'start')).toArray();
+    const keep = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && (withPayments || e.src.act === 'start' || e.src.act === 'down')).toArray();
     await deletePlan(p, withPayments);
     onClose();
     toast({ text: t('due.planDeleted'), action: { label: t('undo'), run: async () => { await db.plans.put(p); for (const e of keep) await restoreEntry(e); } } });

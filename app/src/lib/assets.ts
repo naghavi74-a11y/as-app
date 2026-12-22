@@ -21,6 +21,7 @@ import { serverUrl } from './server';
 import { saveEntry } from './store';
 import { assetMoves, pricePer } from './ledger';
 import { presetById, type AssetPreset } from '../data/assets';
+import { TSE_NAMES } from '../data/tse-names';
 
 export type PriceMap = Map<string, Price>;
 
@@ -53,7 +54,7 @@ export function assetCost(w: Wallet, totals: Map<string, number>): number {
 }
 
 export const priceKey = (s: AssetSource): string | null =>
-  s.kind === 'tgju' ? `tgju:${s.key}${s.mul ? '@' + +s.mul.toFixed(6) : ''}` : s.kind === 'tgjuUsd' ? `tgjuUsd:${s.key}` : s.kind === 'tse' ? `tse:${s.insCode}` : null;
+  s.kind === 'tgju' ? `tgju:${s.key}${s.mul ? '@' + +s.mul.toFixed(6) : ''}` : s.kind === 'tgjuUsd' ? `tgjuUsd:${s.key}` : s.kind === 'tse' && s.insCode ? `tse:${s.insCode}` : null;
 
 export interface UnitPrice {
   /** Rials per unit (0 = unknown). */
@@ -188,9 +189,13 @@ export async function addAsset(o: { name: string; info: Omit<AssetInfo, 'qty0'>;
 export type FetchFail = 'server-old' | 'unreachable' | 'bad';
 export type Fetched<T> = { ok: true; data: T } | { ok: false; why: FetchFail };
 
+/** Sites that answer a web page of another address too, so a phone asks them itself, without our server (0.14.0). */
+const OPEN = /^https:\/\/(api|call3|call5)\.tgju\.org\//;
+
 /** The routes to try for an outside site, in order. */
 export function routes(url: string): string[] {
   const out: string[] = [];
+  if (NO_PROXY && OPEN.test(url)) return serverUrl() ? [url, `${serverUrl()}/x/${url.replace(/^https:\/\//, '')}`] : [url];
   if (NO_PROXY && serverUrl()) out.push(`${serverUrl()}/x/${url.replace(/^https:\/\//, '')}`);
   else out.push(px(url));
   // Phone versions: also straight to the site (the Android app isn't limited by browsers' site rules).
@@ -331,7 +336,26 @@ export function tseHits(j: unknown): TseHit[] {
 
 export type TseSearch = { hits: TseHit[]; why?: FetchFail };
 
+/** Known names that fit what was typed (symbol or part of the name), without the exchange's site. */
+export function knownTse(q: string): TseHit[] {
+  const t = faLetters(q);
+  const bare = (s: string) => faLetters(s).replace(/ /g, '');
+  return TSE_NAMES.filter(([symbol, name]) => symbol.startsWith(t) || bare(name).includes(bare(t)))
+    .map(([symbol, name]) => ({ insCode: '', symbol, name }))
+    .sort((a, b) => Number(b.symbol === t) - Number(a.symbol === t) || Number(b.symbol.startsWith(t)) - Number(a.symbol.startsWith(t)))
+    .slice(0, 30);
+}
+
+/** The exchange's code of a symbol, or '' when its site can't be reached or doesn't know it. */
+const codeOf = async (symbol: string) => (await askTse(symbol)).hits.find((h) => h.symbol === faLetters(symbol))?.insCode ?? '';
+
+/** The exchange's own search; when its site doesn't answer, the names the app knows (`why` tells what happened). */
 export async function searchTse(q: string): Promise<TseSearch> {
+  const r = await askTse(q);
+  return r.why ? { hits: knownTse(q), why: r.why } : r;
+}
+
+async function askTse(q: string): Promise<TseSearch> {
   const term = arLetters(q);
   if (term.length < 2) return { hits: [] };
   const r = await fetchJson<unknown>(`https://cdn.tsetmc.com/api/Instrument/GetInstrumentSearch/${encodeURIComponent(term)}`);
@@ -371,6 +395,17 @@ export function lastPriceReport(): PriceReport | null {
   }
 }
 
+/** tgju's price file: the same file is on three of its servers, the ones that answer everybody first. */
+export async function tgjuFile(): Promise<Fetched<TgjuFile>> {
+  let last: Fetched<TgjuFile> = { ok: false, why: 'unreachable' };
+  for (const host of ['call3', 'call5', 'call1']) {
+    const f = await fetchJson<TgjuFile>(`https://${host}.tgju.org/ajax.json`);
+    if (f.ok && f.data?.current) return f;
+    last = f.ok ? { ok: false, why: 'bad' } : f;
+  }
+  return last;
+}
+
 const STALE_MS = 5 * 60 * 1000;
 let busy: Promise<number> | null = null;
 
@@ -380,6 +415,15 @@ export function refreshAssetPrices(force = false): Promise<number> {
   busy = (async () => {
     const assets = (await db.wallets.where('type').equals('asset').toArray()).filter((w) => !w.archived && w.asset);
     const now = Date.now();
+    // Symbols added while the exchange's site couldn't be reached: ask for their code now.
+    for (const w of assets) {
+      const s = w.asset!.src;
+      if (s.kind !== 'tse' || s.insCode) continue;
+      const insCode = await codeOf(s.symbol);
+      if (!insCode) continue;
+      w.asset = { ...w.asset!, src: { ...s, insCode } };
+      await db.wallets.update(w.id, { asset: w.asset });
+    }
     const old = new Map((await db.prices.toArray()).map((p) => [p.asset, p]));
     // A back-up price is replaced as soon as a real one can be had.
     const fresh = (k: string) => !force && old.get(k)?.src !== 'approx' && (old.get(k)?.at ?? 0) > now - STALE_MS;
@@ -392,7 +436,7 @@ export function refreshAssetPrices(force = false): Promise<number> {
     const put: Price[] = [];
     const market = want.filter((w) => w.asset!.src.kind === 'tgju' || w.asset!.src.kind === 'tgjuUsd');
     if (market.length) {
-      const f = await fetchJson<TgjuFile>('https://call1.tgju.org/ajax.json');
+      const f = await tgjuFile();
       const missing: Wallet[] = [];
       for (const w of market) {
         const s = w.asset!.src as Extract<AssetSource, { kind: 'tgju' | 'tgjuUsd' }>;
@@ -456,12 +500,14 @@ export interface Quote {
 /** Today's price of something not held yet (for the add form). null = none found. */
 export async function quote(s: AssetSource, presetId?: string): Promise<Quote | null> {
   if (s.kind === 'tse') {
-    const r = await fetchJson<unknown>(`https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceInfo/${s.insCode}`);
+    const code = s.insCode || (await codeOf(s.symbol));
+    if (!code) return null;
+    const r = await fetchJson<unknown>(`https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceInfo/${code}`);
     const p = r.ok ? tsePrice(r.data) : null;
     return p ? { ...p, src: 'tse' } : null;
   }
   if (s.kind !== 'tgju' && s.kind !== 'tgjuUsd') return null;
-  const f = await fetchJson<TgjuFile>('https://call1.tgju.org/ajax.json');
+  const f = await tgjuFile();
   const p = f.ok ? tgjuPrice(f.data, s) : null;
   if (p) return { ...p, src: 'tgju' };
   const [nb, cg] = await Promise.all([
