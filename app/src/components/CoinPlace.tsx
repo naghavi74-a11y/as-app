@@ -13,6 +13,7 @@ import { assetMoves } from '../lib/ledger';
 import { useSettings } from '../lib/settings';
 import { saveWallet, useWallets, walletName } from '../lib/store';
 import { WalletMark } from './Bank';
+import { PickField } from './PickField';
 import { Sheet } from './ui';
 
 export function CoinPlaceField({ coinKey, row, side, value, onChange, entries, exclude }: { coinKey: string; row?: CoinRow; side: 'buy' | 'sell'; value: string; onChange: (id: string) => void; entries: Entry[]; exclude?: string }) {
@@ -34,16 +35,14 @@ export function CoinPlaceField({ coinKey, row, side, value, onChange, entries, e
   return (
     <div className="field">
       <span className="field-label">{label}</span>
-      <div className="chips" role="radiogroup" aria-label={label}>
-        {list.map((w) => (
-          <button key={w.id} type="button" role="radio" aria-checked={value === w.id} className={'chip is-select has-mark' + (value === w.id ? ' is-on' : '')} onClick={() => onChange(w.id)}>
-            <WalletMark w={w} size={22} />
-            {walletName(w, lang)}
-            {qtyAt(w.id) > 0 && <small className="num muted">{qtyText(qtyAt(w.id), `sym:${coinSym(coinKey)}`, t, lang)}</small>}
-          </button>
-        ))}
-        {side === 'buy' && <button type="button" className="chip" onClick={() => setAdding(true)}><Plus size={16} /> {t('coin.newPlace')}</button>}
-      </div>
+      <PickField
+        label={label}
+        placeholder={t('cmb.pick')}
+        value={value}
+        onChange={onChange}
+        options={list.map((w) => ({ id: w.id, name: walletName(w, lang), mark: <WalletMark w={w} size={28} />, end: qtyAt(w.id) > 0 ? <small className="num muted">{qtyText(qtyAt(w.id), `sym:${coinSym(coinKey)}`, t, lang)}</small> : undefined }))}
+        action={side === 'buy' ? { label: t('coin.newPlace'), icon: <Plus size={18} />, run: () => setAdding(true) } : undefined}
+      />
       {/* About money: this buy won't add to the quantity. */}
       {side === 'buy' && picked && placeMode(picked, coinKey, entries) === 'read' && <p className="hint">{t('coin.readBuy')}</p>}
       <NewPlaceSheet open={adding} taken={wallets} onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); onChange(id); }} />

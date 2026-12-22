@@ -9,7 +9,8 @@ import {
 } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon';
 import { ChequeSheet, PlanSheet, RecurringSheet, ScheduleTable, type ChequeSheetState, type PlanSheetState, type RecurringSheetState } from '../components/DueForms';
-import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField, WalletChips } from '../components/Inputs';
+import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from '../components/Inputs';
+import { WalletField } from '../components/PickField';
 import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { bankByCode, defaultBankName } from '../data/banks';
 import { db, type Cheque, type Entry, type Plan, type PlanRow, type Recurring } from '../lib/db';
@@ -166,7 +167,7 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
       {rec?.kind !== 'transfer' && (
         <div className="field">
           <span className="field-label">{i.tone === 'in' ? t('tx.walletIncome') : t('tx.walletExpense')}</span>
-          <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
+          <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
         </div>
       )}
       {rec?.kind === 'transfer' && <p className="muted">{recurringName({ ...rec, note: undefined }, look)}</p>}
@@ -404,7 +405,7 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
           {dateBtn}
           <div className="field">
             <span className="field-label">{c.dir === 'out' ? t('due.chqAccount') : t('due.depositTo')}</span>
-            <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('due.depositTo')} />
+            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('due.depositTo')} />
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="foot-row">

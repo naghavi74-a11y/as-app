@@ -2,23 +2,23 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { formatJalali } from '../components/Inputs';
 import { Mascot } from '../components/Mascot';
+import { MonthName } from '../components/MonthName';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { Segmented } from '../components/ui';
 import type { Entry, EntryKind } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
-import { isoToJalali, jalaliMonthRange, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO } from '../lib/jalali';
-import { formatNumber } from '../lib/money';
+import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
 import { periodTotals, sortKey, walletNet } from '../lib/ledger';
 import { useSettings } from '../lib/settings';
 import { categoryPath, useCategories, useEntriesBetween, usePeople, useWallets, walletName, useTags } from '../lib/store';
 
 export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e: Entry) => void }) {
   const { t, lang, unit, dir } = useSettings();
-  const [ty, tm] = isoToJalali(todayISO());
+  const [ty, tm] = finMonthOf(todayISO());
   const [ym, setYm] = useState<[number, number]>([ty, tm]);
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<'all' | 'expense' | 'income' | 'transfer' | 'other'>('all');
-  const [from, to] = jalaliMonthRange(ym[0], ym[1]);
+  const [from, to] = finMonthRange(ym[0], ym[1]);
   const txs = useEntriesBetween(from, to);
   const cats = useCategories();
   const wallets = useWallets(true);
@@ -62,7 +62,6 @@ export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e:
   const isCurrent = ym[0] === ty && ym[1] === tm;
   const Prev = dir === 'rtl' ? ChevronRight : ChevronLeft;
   const Next = dir === 'rtl' ? ChevronLeft : ChevronRight;
-  const monthName = `${(lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN)[ym[1] - 1]} ${formatNumber(ym[0], lang).replace(/٬|,/g, '')}`;
   const money = (r: number) => formatMoney(r, unit, lang);
 
   const dayNet = (list: Entry[]) => list.reduce((s, x) => s + walletNet(x), 0);
@@ -73,7 +72,7 @@ export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e:
 
       <div className="month-bar">
         <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label="previous month"><Prev size={20} /></button>
-        <b>{monthName}</b>
+        <MonthName y={ym[0]} m={ym[1]} />
         <button type="button" className="icon-btn" onClick={() => step(1)} disabled={isCurrent} aria-label="next month"><Next size={20} /></button>
       </div>
 

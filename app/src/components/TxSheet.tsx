@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { TrendingUp, Trash2 } from 'lucide-react';
-import { db, newId, type Entry, type EntryKind, type Repeat, isMoney } from '../lib/db';
+import { db, newId, type Entry, type EntryKind, type Repeat, isCash, isMoney } from '../lib/db';
 import { addRepeat } from '../lib/due';
 import { isoToJalali } from '../lib/jalali';
 import { AutoField, RepeatField } from './DueForms';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useWallets } from '../lib/store';
-import { AmountInput, CategoryField, WalletChips } from './Inputs';
+import { AmountInput, CategoryField } from './Inputs';
+import { WalletField } from './PickField';
 import { FeeField, useWhen, WhenField } from './When';
 import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { TagFields } from './TagFields';
@@ -109,8 +110,10 @@ export function TxSheet({
     else setCategoryId(undefined);
   };
 
-  // Bank fees belong to money going out; income has none (an old income that had one still shows it, to remove).
-  const feeShown = kind !== 'income' || (state.edit?.meta.form === 'simple' && !!state.edit.meta.fee);
+  // Bank fees belong to money going out of a bank account: income has none, and cash has none (Shahab, 22 Dec). An old
+  // entry that already has one still shows it, to remove.
+  const hadFee = state.edit?.meta.form === 'simple' && !!state.edit.meta.fee && state.edit.meta.walletId === walletId;
+  const feeShown = (kind !== 'income' && !isCash(wallets, walletId)) || hadFee;
   const feeUsed = feeShown && fee.on;
   // The money sent and its fee (0.11.4): the amount typed may already hold the fee.
   const plan = feePlan(feeUsed ? fee : newFee(), amount, unit, when.date, kind !== 'income');
@@ -228,18 +231,18 @@ export function TxSheet({
           </div>
           <div className="field">
             <span className="field-label">{kind === 'expense' ? t('tx.walletExpense') : t('tx.walletIncome')}</span>
-            <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
+            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
           </div>
         </>
       ) : (
         <>
           <div className="field">
             <span className="field-label">{t('tx.from')}</span>
-            <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.from')} />
+            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.from')} />
           </div>
           <div className="field">
             <span className="field-label">{t('tx.to')}</span>
-            <WalletChips wallets={wallets} value={toWalletId} onChange={setToWalletId} label={t('tx.to')} exclude={walletId} />
+            <WalletField wallets={wallets} value={toWalletId} onChange={setToWalletId} label={t('tx.to')} exclude={walletId} />
           </div>
         </>
       )}

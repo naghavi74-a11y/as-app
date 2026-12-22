@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Ban, CheckCircle2, ClipboardPaste, Copy, MessageSquareText, Radio, Smartphone, Sparkles, TriangleAlert } from 'lucide-react';
-import { formatJalali, WalletChips } from '../components/Inputs';
+import { formatJalali } from '../components/Inputs';
+import { WalletField } from '../components/PickField';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { Segmented, SubScreen, useToast } from '../components/ui';
 import { db, type Entry } from '../lib/db';
@@ -329,7 +330,7 @@ function ReviewItem({ r, banks, onRecorded }: { r: SmsRecord; banks: import('../
         />
       </div>
       <span className="field-label">{t('sms.pickWallet')}</span>
-      <WalletChips wallets={banks} value="" onChange={(id) => !busy && save(id)} label={t('sms.pickWallet')} />
+      <WalletField wallets={banks} value="" onChange={(id) => !busy && save(id)} label={t('sms.pickWallet')} />
       <button type="button" className="link-btn" onClick={() => setReview(r.id, false)}><Ban size={14} /> {t('sms.reject')}</button>
     </div>
   );

@@ -1,7 +1,6 @@
-import { Children, createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { formatNumber } from '../lib/money';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useSettings } from '../lib/settings';
 
 // ---------------- Toast with optional action (e.g. Undo) ----------------
@@ -245,24 +244,12 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
 }
 
 /**
- * Home's account and asset cards (0.12.0, Shahab: nothing scrolls sideways): a grid of two (more on wider screens). When
- * there are more than five, the first four show and a button opens the rest in place.
+ * Home's account and asset cards (Shahab, 22 Dec): one row that is swiped sideways, so Home never gets longer with more
+ * accounts. The only two places in the app where something scrolls sideways; the next card always peeks in, which says
+ * there is more.
  */
-export function TileGrid({ children }: { children: ReactNode }) {
-  const { t, lang } = useSettings();
-  const [open, setOpen] = useState(false);
-  const all = Children.toArray(children);
-  const cut = all.length > 6 && !open;
-  return (
-    <>
-      <div className="wallet-strip">{cut ? all.slice(0, 4) : all}</div>
-      {all.length > 6 && (
-        <button type="button" className="tiles-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? t('ui.showLess') : t('ui.showMore').replace('{n}', formatNumber(all.length - 4, lang))} <ChevronDown size={16} aria-hidden="true" />
-        </button>
-      )}
-    </>
-  );
+export function SwipeRow({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="swipe-row" role="group" aria-label={label}>{children}</div>;
 }
 
 /** A screen that slides over the tabs, with a back button. */

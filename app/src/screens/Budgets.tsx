@@ -4,8 +4,9 @@ import { CatIcon } from '../components/CatIcon';
 import { AmountInput, CategoryPicker } from '../components/Inputs';
 import { Sheet, SubScreen, useToast } from '../components/ui';
 import { formatMoney, unitLabel } from '../lib/format';
-import { isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO } from '../lib/jalali';
-import { formatNumber, fromRials, toRials } from '../lib/money';
+import { MonthName } from '../components/MonthName';
+import { finMonthOf, todayISO } from '../lib/jalali';
+import { fromRials, toRials } from '../lib/money';
 import { budgetStatus, type BudgetStatus } from '../lib/reports';
 import { useSettings } from '../lib/settings';
 import { catName, categoryPath, removeBudget, setBudget, useBudgets, useCategories, useEntries } from '../lib/store';
@@ -39,19 +40,18 @@ export function BudgetsScreen({ onBack }: { onBack: () => void }) {
   const budgets = useBudgets();
   const cats = useCategories();
   const entries = useEntries();
-  const [y, m] = isoToJalali(todayISO());
+  const [y, m] = finMonthOf(todayISO());
   const status = useMemo(() => budgetStatus(budgets, entries, cats, y, m), [budgets, entries, cats, y, m]);
   const total = status.find((s) => s.budget.id === 'total');
   const perCat = status.filter((s) => s.budget.id !== 'total').sort((a, b) => b.spent / b.budget.amount - a.spent / a.budget.amount);
   const [edit, setEdit] = useState<{ id: string; amount: number } | null>(null);
   const [picking, setPicking] = useState(false);
-  const month = `${(lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN)[m - 1]} ${formatNumber(y, lang).replace(/٬|,/g, '')}`;
 
   const nameOf = (id: string) => (id === 'total' ? t('bud.total') : categoryPath(cats, id.slice(2), lang));
 
   return (
     <SubScreen title={t('bud.title')} onBack={onBack}>
-      <p className="muted">{t('bud.thisMonth')}: {month}</p>
+      <div className="month-bar is-only"><MonthName y={y} m={m} /></div>
 
       <section className="card">
         <div className="card-head">

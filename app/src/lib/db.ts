@@ -12,6 +12,8 @@ export type WalletType = 'cash' | 'bank' | 'digital' | 'asset';
 
 /** Money accounts: cash and bank (what is paid from / into). Digital wallets and assets are valued at market. */
 export const isMoney = (w: { type: WalletType }) => w.type === 'cash' || w.type === 'bank';
+/** Is this account cash? No bank takes a fee from cash, so no fee is asked for it (Shahab, 22 Dec). */
+export const isCash = (wallets: { id: string; type: WalletType }[], id: string) => wallets.find((w) => w.id === id)?.type === 'cash';
 
 /** Where an asset's live price comes from (0.9.7). */
 export type AssetSource =

@@ -13,7 +13,8 @@ import { digitsOnly, formatNumber, fromRials, localDigits, parseDecimal, toRials
 import { formatMoney, unitLabel } from '../lib/format';
 import { useSettings } from '../lib/settings';
 import { categoryPath, savePerson, useCategories, usePeople, useWallets } from '../lib/store';
-import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField, WalletChips } from './Inputs';
+import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from './Inputs';
+import { WalletField } from './PickField';
 import { Segmented, Sheet, useToast } from './ui';
 
 // =====================================================================================
@@ -219,18 +220,18 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
           </div>
           <div className="field">
             <span className="field-label">{kind === 'expense' ? t('tx.walletExpense') : t('tx.walletIncome')}</span>
-            <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
+            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
           </div>
         </>
       ) : (
         <>
           <div className="field">
             <span className="field-label">{t('tx.from')}</span>
-            <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.from')} />
+            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.from')} />
           </div>
           <div className="field">
             <span className="field-label">{t('tx.to')}</span>
-            <WalletChips wallets={wallets} value={toWalletId} onChange={setToWalletId} label={t('tx.to')} exclude={walletId} />
+            <WalletField wallets={wallets} value={toWalletId} onChange={setToWalletId} label={t('tx.to')} exclude={walletId} />
           </div>
         </>
       )}
@@ -473,7 +474,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
           {start === 'new' && kind === 'purchase' && down > 0 && (
             <div className="field">
               <span className="field-label">{t('due.downFrom')}</span>
-              <WalletChips wallets={wallets} value={downWalletId} onChange={setDownWalletId} label={t('due.downFrom')} />
+              <WalletField wallets={wallets} value={downWalletId} onChange={setDownWalletId} label={t('due.downFrom')} />
             </div>
           )}
         </>
@@ -481,7 +482,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
 
       <div className="field">
         <span className="field-label">{!edit && start === 'new' && kind === 'loan' ? t('due.walletLoan') : t('due.walletPay')}</span>
-        <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('due.walletPay')} />
+        <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('due.walletPay')} />
       </div>
 
       {!edit && (
@@ -692,7 +693,7 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
       {dir === 'out' ? (
         <div className="field">
           <span className="field-label">{t('due.chqAccount')}</span>
-          {banks.length ? <WalletChips wallets={banks} value={walletId} onChange={setWalletId} label={t('due.chqAccount')} /> : <p className="hint">{t('due.noBankAccount')}</p>}
+          {banks.length ? <WalletField wallets={banks} value={walletId} onChange={setWalletId} label={t('due.chqAccount')} /> : <p className="hint">{t('due.noBankAccount')}</p>}
         </div>
       ) : (
         <label className="field">

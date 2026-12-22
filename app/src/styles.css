@@ -109,6 +109,25 @@ button:disabled { opacity: 0.45; cursor: default; }
   border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); padding: var(--s-2) var(--s-3); font-weight: 600;
 }
 .picker-btn.is-empty { color: var(--muted); border-style: dashed; }
+/* The dropdown for accounts, assets and places of coins (components/PickField.tsx): the list opens in place. */
+.pick { display: grid; gap: var(--s-1h); min-width: 0; }
+.pick-btn { font-size: var(--fs-md); }
+.pick.is-open .pick-btn { border-color: var(--brand); border-style: solid; }
+.pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-arrow { flex: none; color: var(--muted); transition: transform var(--d-base) var(--ease); }
+.pick.is-open .pick-arrow { transform: rotate(180deg); }
+.pick-list {
+  list-style: none; margin: 0; padding: var(--s-1); max-height: min(46dvh, 320px); overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--e-2);
+  animation: pick-in var(--d-base) var(--ease);
+}
+.pick-opt { display: flex; align-items: center; gap: var(--s-3); min-height: 48px; padding: var(--s-1h) var(--s-2h); border-radius: var(--r-sm); font-weight: 500; cursor: pointer; }
+.pick-opt.is-at, .pick-opt:active { background: var(--surface-2); }
+.pick-opt.is-on { background: var(--brand-soft); font-weight: 700; }
+.pick-opt.is-action { color: var(--brand); font-weight: 700; }
+.pick-tick { flex: none; color: var(--brand); }
+@media (hover: hover) { .pick-opt:not(.is-on):hover { background: var(--surface-2); } }
+@keyframes pick-in { from { opacity: 0; transform: translateY(-6px); } }
 .cat-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-md); background: var(--surface-2); color: var(--ink); flex: none; }
 .cat-icon.is-small { width: 32px; height: 32px; border-radius: var(--r-sm); }
 
@@ -145,12 +164,21 @@ button:disabled { opacity: 0.45; cursor: default; }
 .month-totals .stat { display: grid; gap: 0; }
 .stat-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--surface); flex: none; }
 
-.wallet-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(144 * var(--u))), 1fr)); gap: var(--s-2h); }
+/* Accounts and assets on Home: one row to swipe, however many there are (Shahab, 22 Dec: the only sideways scroll). */
+.swipe-row {
+  display: flex; gap: var(--s-2h); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+  margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); padding-block: 2px; scrollbar-width: none;
+}
+.swipe-row::-webkit-scrollbar { display: none; }
+.swipe-row > * { flex: 0 0 clamp(calc(132 * var(--u)), 42%, 210px); scroll-snap-align: start; }
+/* Not a stop of its own: on loading, the browser would stay with this last box while the accounts appear before it. */
+.swipe-row > .is-add { scroll-snap-align: none; }
+@media (hover: hover) and (pointer: fine) {
+  .swipe-row { scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-bottom: var(--s-2); }
+  .swipe-row::-webkit-scrollbar { display: block; height: 6px; }
+}
 .wallet-tile { container-type: inline-size; }
 .wallet-tile b.num { font-size: min(var(--fs-lg), 11.5cqi); white-space: nowrap; }
-.tiles-more { display: flex; align-items: center; justify-content: center; gap: var(--s-1h); width: 100%; min-height: 44px; margin-top: var(--s-1h); border: 0; background: none; color: var(--brand); font-weight: 700; font-size: var(--fs-sm); }
-.tiles-more svg { transition: transform var(--d-base) var(--spring); }
-.tiles-more[aria-expanded='true'] svg { transform: rotate(180deg); }
 .wallet-tile {
   display: grid; gap: var(--s-0h); text-align: start;
   border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-md); padding: var(--s-3);
@@ -185,6 +213,9 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 .month-bar { display: flex; align-items: center; justify-content: space-between; }
 .month-bar b { font-size: var(--fs-lg); }
+.month-bar.is-only { justify-content: center; }
+.month-name { display: grid; justify-items: center; text-align: center; }
+.month-name small { font-size: var(--fs-xs); }
 .search { position: relative; display: block; }
 .search svg { position: absolute; inset-inline-start: 14px; top: 50%; translate: 0 -50%; color: var(--muted); }
 .search .input { padding-inline-start: var(--s-10); }
@@ -449,6 +480,43 @@ select.input { appearance: auto; }
 .chart-legend span { display: inline-flex; align-items: center; gap: var(--s-1h); }
 .chart-table { margin-top: var(--s-2); font-size: var(--fs-sm); }
 .chart-table summary { cursor: pointer; color: var(--brand); font-weight: 600; padding: var(--s-1h) 0; }
+
+/* Pie (ring) of the parts of a whole, its list, a small share ring and tiny columns (0.13.1, Shahab: go graphical). */
+.donut { position: relative; width: min(100%, calc(216 * var(--u))); margin: var(--s-2) auto var(--s-1); }
+.donut svg { display: block; width: 100%; height: auto; overflow: visible; }
+.donut-arc { stroke-width: 26; cursor: pointer; transition: stroke-width var(--d-fast) var(--ease), opacity var(--d-fast) var(--ease); animation: donut-in 560ms calc(var(--k, 0) * 60ms) var(--ease) both; }
+.donut-arc.is-on { stroke-width: 32; }
+.donut-arc.is-off { opacity: 0.45; }
+@keyframes donut-in { from { opacity: 0; stroke-width: 8; } }
+.donut-mid { position: absolute; inset: 21%; display: grid; place-content: center; justify-items: center; text-align: center; pointer-events: none; }
+.donut-mid b { font-size: var(--fs-xl); line-height: 1.4; }
+.donut-mid small { color: var(--muted); font-size: var(--fs-xs); max-width: 100%; overflow-wrap: anywhere; }
+.donut-legend { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: grid; gap: var(--s-2); font-size: var(--fs-sm); }
+.donut-legend li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 3.2em; align-items: center; gap: var(--s-2); }
+.donut-legend i { width: 12px; height: 12px; border-radius: 4px; }
+.donut-legend small { color: var(--muted); font-size: var(--fs-xs); text-align: end; }
+.ring { position: relative; display: inline-grid; place-items: center; flex: none; }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ring circle { fill: none; stroke-width: 8; }
+.ring-back { stroke: var(--surface-2); }
+.ring-part { transition: stroke-dasharray var(--d-slow) var(--ease); }
+.ring b { font-size: var(--fs-xs); font-weight: 700; }
+.spark { display: block; width: 100%; height: 24px; margin-top: var(--s-1h); }
+.tile-ring { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-1); }
+.worth-debt { display: flex; justify-content: space-between; gap: var(--s-2); margin-top: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.flow-bars { display: grid; gap: 3px; margin-top: var(--s-1); }
+.flow-bars i { display: block; height: 5px; border-radius: 3px; min-width: 2px; }
+.split-bar { display: flex; gap: 2px; height: 10px; margin-top: var(--s-3); }
+.split-bar i { border-radius: 5px; min-width: 4px; }
+
+.insight-chart { grid-column: 1 / -1; min-width: 0; }
+.insight-chart .ring { display: grid; margin-inline: auto; }
+.insight-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2h); font-size: var(--fs-sm); }
+.insight-bars li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-0h) var(--s-2); align-items: end; }
+.insight-bars li > span { overflow-wrap: anywhere; }
+.insight-bars li > b { font-weight: 600; font-size: var(--fs-sm); text-align: end; }
+.insight-bars li > b { margin-inline-start: auto; }
+.insight-bars .barlist-track { flex: 0 0 100%; display: block; margin-top: var(--s-0h); }
 
 .barlist { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-0h); }
 .barlist-row { display: flex; align-items: center; gap: var(--s-2h); width: 100%; text-align: start; border: 0; background: none; padding: var(--s-2) 0; border-radius: var(--r-sm); }
@@ -935,8 +1003,7 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 [dir='rtl'] .vault-track span { --from: right; }
 @keyframes grow { from { transform: scaleX(0); } }
 
-/* Quick add: the three most common entries without opening the type switch. */
-.quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+/* The kinds of entry, drawn in the guide. */
 .quick-btn {
   display: grid; justify-items: center; gap: var(--s-1h); padding: var(--s-3) var(--s-1) var(--s-2h); border: 1px solid var(--line); border-radius: var(--r-lg);
   background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 700;

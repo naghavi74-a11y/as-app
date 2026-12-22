@@ -158,7 +158,6 @@ export function App() {
     else if (k === 'person') setPersonSheet({ open: true });
     else setTxSheet({ open: true, kind: k });
   };
-  const quick = addKind;
   /** Investment (0.10.2): its own form, from "+", Home and Assets. */
   const openInvest = (mode?: InvestMode, assetId?: string, at?: string) => setInvest({ open: true, mode, assetId, at });
   /** Opens the right form for any entry; a bank SMS still waiting is asked what it was first (0.13.0, Ali). */
@@ -193,7 +192,7 @@ export function App() {
     <div className="shell">
       <main className="content">
         {route === 'home' && (
-          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} onAsset={(id) => go(`asset:${id}`)} onAssets={() => go('assets')} onQuick={quick} />
+          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} onAsset={(id) => go(`asset:${id}`)} onAssets={() => go('assets')} />
         )}
         {route === 'due' && <DueScreen onBack={back} onOpenEntry={openEntry} />}
         {route === 'security' && <SecurityScreen onBack={back} />}

@@ -45,6 +45,10 @@ export interface Row {
 }
 export interface Table {
   title?: string;
+  /** On screen, a pie of this money column above the table, one slice per main row (0.13.1, Shahab: go graphical). */
+  pie?: string;
+  /** On screen, columns above the table: the text column under them and up to two money columns (in, out). */
+  columns?: { label: string; in: string; out: string };
   cols: Col[];
   rows: Row[];
   total?: Row;
@@ -82,6 +86,17 @@ export interface Insight {
   title: string;
   text: string;
   items?: { label: string; value?: string; tone?: Tone }[];
+  /**
+   * The finding as a picture (0.13.1, screen only). Money in rials.
+   * - pie: the parts of a whole; takes the place of `items`.
+   * - bars: a bar for each of `items`; with `of`, the bar is filled up to that item's own limit (a budget).
+   * - ring: one share. - columns: amounts by day of the week; takes the place of `items`.
+   */
+  chart?:
+    | { kind: 'pie'; parts: { id: string; name: string; amount: number }[] }
+    | { kind: 'bars'; values: number[]; of?: number[] }
+    | { kind: 'ring'; value: number; tone: Tone }
+    | { kind: 'columns'; labels: string[]; values: number[] };
 }
 
 // ---------------- formatting ----------------

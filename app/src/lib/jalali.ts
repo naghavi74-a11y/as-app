@@ -84,6 +84,45 @@ export function jalaliMonthRange(jy: number, jm: number): [string, string] {
   return [jalaliToISO(jy, jm, 1), jalaliToISO(jy, jm, jalaliMonthLength(jy, jm))];
 }
 
+/**
+ * The financial month (Shahab, 22 Dec): the user picks the day their month begins (e.g. the 25th, when the salary comes).
+ * Every monthly number in the app (Home, budgets, transactions, reports) uses these two functions, never the calendar
+ * month. A month that starts in the second half of a Jalali month is named after the next one, where most of its days
+ * are: with the 25th, "Dey" runs from 25 Azar to 24 Dey. 1 = the calendar month. In a month too short for that day, it
+ * starts on that month's last day.
+ */
+let monthStart = 1;
+export const setMonthStart = (day: number) => {
+  monthStart = Math.min(31, Math.max(1, Math.round(day) || 1));
+};
+export const getMonthStart = () => monthStart;
+
+const shiftMonth = (y: number, m: number, n: number): [number, number] => {
+  const k = y * 12 + (m - 1) + n;
+  return [Math.floor(k / 12), (((k % 12) + 12) % 12) + 1];
+};
+const finStart = (jy: number, jm: number): string => {
+  const [y, m] = monthStart > 15 ? shiftMonth(jy, jm, -1) : [jy, jm];
+  return jalaliToISO(y, m, Math.min(monthStart, jalaliMonthLength(y, m)));
+};
+/** First and last ISO day of a financial month. */
+export function finMonthRange(jy: number, jm: number): [string, string] {
+  const [ny, nm] = shiftMonth(jy, jm, 1);
+  return [finStart(jy, jm), addDaysISO(finStart(ny, nm), -1)];
+}
+/** First and last ISO day of a financial year (its twelve financial months). */
+export const finYearRange = (jy: number): [string, string] => [finMonthRange(jy, 1)[0], finMonthRange(jy, 12)[1]];
+/** The financial month a day belongs to: [year, month]. */
+export function finMonthOf(iso: string): [number, number] {
+  const [y, m] = isoToJalali(iso);
+  for (const n of [0, 1, -1]) {
+    const [yy, mm] = shiftMonth(y, m, n);
+    const [from, to] = finMonthRange(yy, mm);
+    if (iso >= from && iso <= to) return [yy, mm];
+  }
+  return [y, m];
+}
+
 export const JALALI_MONTHS_FA = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
 export const JALALI_MONTHS_EN = ['Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar', 'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand'];
 const WEEKDAYS_FA = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];

@@ -3,17 +3,21 @@ import { ChevronLeft, ChevronRight, Download, TrendingDown, TrendingUp } from 'l
 import { DocView, ExportSheet, ReportList, ReportScreen, buildReport, spanOf, useReportCtx, type ReportId, type ReportParams } from './ReportCenter';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CatIcon } from '../components/CatIcon';
-import { BarList, Columns, DataTable, Line } from '../components/Charts';
+import { BarList, Columns, DataTable, Donut, DonutLegend, Line, Ring, sliceColor, Spark } from '../components/Charts';
 import { DateField, formatJalali } from '../components/Inputs';
 import { Mascot } from '../components/Mascot';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { Segmented, Sheet } from '../components/ui';
 import type { Entry } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
-import { addDaysISO, isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO } from '../lib/jalali';
+import type { Key } from '../lib/i18n';
+import { useWorthInput } from '../lib/use-worth';
+import { worthSeries, type WorthKind } from '../lib/worth';
+import { MonthName } from '../components/MonthName';
+import { addDaysISO, finMonthOf, isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO } from '../lib/jalali';
 import { fromRials, formatNumber } from '../lib/money';
 import {
-  categoryTotals, dailyExpense, daysBetween, debtSummary, descendants, income_expense, monthlySeries, netWorthSeries,
+  categoryTotals, dailyExpense, daysBetween, debtSummary, descendants, income_expense, monthlySeries,
   prevPeriod, rangeOf, rollup, stepPeriod, topExpenses, walletFlows, type Period,
 } from '../lib/reports';
 import { useSettings } from '../lib/settings';
@@ -30,7 +34,7 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
   const wallets = useWallets();
   const people = usePeople();
   const tags = useTags();
-  const [ty, tm] = isoToJalali(todayISO());
+  const [ty, tm] = finMonthOf(todayISO());
   const [period, setPeriod] = useState<Period>({ kind: 'month', y: ty, m: tm });
   const [rangeFrom, setRangeFrom] = useState(todayISO());
   const [rangeTo, setRangeTo] = useState(todayISO());
@@ -69,11 +73,16 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
   const months = lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN;
   const pct = (v: number) => new Intl.NumberFormat(lang === 'fa' ? 'fa-IR' : 'en-US', { style: 'percent', maximumFractionDigits: 0 }).format(v);
 
-  const endY = period.kind === 'month' ? period.y : period.kind === 'year' ? period.y : isoToJalali(to)[0];
-  const endM = period.kind === 'month' ? period.m : period.kind === 'year' ? 12 : isoToJalali(to)[1];
+  const endY = period.kind === 'month' ? period.y : period.kind === 'year' ? period.y : finMonthOf(to)[0];
+  const endM = period.kind === 'month' ? period.m : period.kind === 'year' ? 12 : finMonthOf(to)[1];
   const series = useMemo(() => monthlySeries(entries, catMap, endY, endM), [entries, catMap, endY, endM]);
-  const worth = useMemo(() => netWorthSeries(entries, wallets, endY, endM), [entries, wallets, endY, endM]);
+  const wi = useWorthInput();
+  const worth = useMemo(() => worthSeries(endY, endM, wi), [endY, endM, wi]);
+  // What it is made of, at the end of the period (now, when it is still running).
+  const worthNow = worth[worth.length - 1];
+  const made = useMemo(() => (Object.entries(worthNow.parts) as [WorthKind, number][]).filter(([k, v]) => k !== 'payable' && v > 0).map(([k, v]) => ({ id: k, name: t(`worth.${k}` as Key), amount: v })), [worthNow, t]);
   const flows = useMemo(() => walletFlows(entries, wallets, from, to), [entries, wallets, from, to]);
+  const flowMax = Math.max(1, ...flows.flatMap((f) => [f.inn, f.out]));
   const debts = useMemo(() => debtSummary(entries, people, to), [entries, people, to]);
   const daily = useMemo(() => (period.kind === 'month' ? dailyExpense(entries, catMap, from, to) : []), [entries, catMap, from, to, period.kind]);
   const top = useMemo(() => topExpenses(entries, catMap, from, to, 8), [entries, catMap, from, to]);
@@ -127,7 +136,7 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
       {period.kind !== 'range' ? (
         <div className="month-bar">
           <button type="button" className="icon-btn" onClick={() => setPeriod(stepPeriod(period, -1))} aria-label="previous"><Prev size={20} /></button>
-          <b>{periodName}</b>
+          <MonthName y={period.y} m={period.kind === 'month' ? period.m : undefined} />
           <button type="button" className="icon-btn" onClick={() => setPeriod(stepPeriod(period, 1))} disabled={isCurrent} aria-label="next"><Next size={20} /></button>
         </div>
       ) : (
@@ -142,11 +151,11 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
       {tab === 'analysis' && docFor && <DocView doc={docFor} />}
       {tab === 'overview' && (<>
       <div className="tiles">
-        <div className="tile"><small>{t('rep.income')}</small><b className="num is-in">{money(cur.income)}</b>{delta(cur.income, old.income, true)}</div>
-        <div className="tile"><small>{t('rep.expense')}</small><b className="num is-out">{money(cur.expense)}</b>{delta(cur.expense, old.expense, false)}</div>
+        <div className="tile"><small>{t('rep.income')}</small><b className="num is-in">{money(cur.income)}</b>{delta(cur.income, old.income, true)}<Spark values={series.slice(-6).map((s) => s.income)} color={IN} /></div>
+        <div className="tile"><small>{t('rep.expense')}</small><b className="num is-out">{money(cur.expense)}</b>{delta(cur.expense, old.expense, false)}<Spark values={series.slice(-6).map((s) => s.expense)} color={OUT} /></div>
         <div className="tile"><small>{t('rep.saved')}</small><b className={'num ' + (saved < 0 ? 'is-out' : '')}>{saved < 0 ? '−' : ''}{money(Math.abs(saved))}</b>
-          {cur.income > 0 && <small className="muted">{t('rep.savingsRate')} {pct(saved / cur.income)}</small>}</div>
-        <div className="tile"><small>{t('rep.avgDaily')}</small><b className="num">{money(cur.expense / elapsed)}</b>{delta(cur.expense / elapsed, old.expense / Math.max(1, daysBetween(pFrom, pTo)), false)}</div>
+          {cur.income > 0 && <span className="tile-ring"><Ring value={saved / cur.income} color={saved < 0 ? OUT : IN} size={46} /><small className="muted">{t('rep.savingsRate')}</small></span>}</div>
+        <div className="tile"><small>{t('rep.avgDaily')}</small><b className="num">{money(cur.expense / elapsed)}</b>{delta(cur.expense / elapsed, old.expense / Math.max(1, daysBetween(pFrom, pTo)), false)}{daily.length > 0 && <Spark values={daily.slice(0, elapsed).map((d) => d.amount)} color="var(--brand)" />}</div>
       </div>
       <p className="muted small center">{unitLabel(unit, lang)}</p>
 
@@ -157,13 +166,15 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
           {expenseRows.length > 0 && (
             <section className="card">
               <h2>{t('rep.whereWent')}</h2>
-              <BarList rows={expenseRows} color={OUT} format={money} upIsGood={false} onPick={(id) => setDetail({ id, kind: 'expense' })} />
+              <Donut slices={expenseRows} format={shown} label={t('rep.expense')} />
+              <BarList rows={expenseRows} color={sliceColor} format={money} upIsGood={false} onPick={(id) => setDetail({ id, kind: 'expense' })} />
             </section>
           )}
           {incomeRows.length > 0 && (
             <section className="card">
               <h2>{t('rep.whereFrom')}</h2>
-              <BarList rows={incomeRows} color={IN} format={money} upIsGood onPick={(id) => setDetail({ id, kind: 'income' })} />
+              <Donut slices={incomeRows} format={shown} label={t('rep.income')} />
+              <BarList rows={incomeRows} color={sliceColor} format={money} upIsGood onPick={(id) => setDetail({ id, kind: 'income' })} />
             </section>
           )}
         </>
@@ -216,6 +227,7 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
               <WalletMark w={f.wallet} size={32} />
               <span className="list-main"><b>{walletName(f.wallet, lang)} <CardTail w={f.wallet} /></b>
                 <small><span className="is-in">{t('rep.in')} <span className="num">{money(f.inn)}</span></span> · <span className="is-out">{t('rep.out')} <span className="num">{money(f.out)}</span></span></small>
+                {(f.inn > 0 || f.out > 0) && <span className="flow-bars" aria-hidden="true"><i style={{ width: `${(f.inn / flowMax) * 100}%`, background: IN }} /><i style={{ width: `${(f.out / flowMax) * 100}%`, background: OUT }} /></span>}
               </span>
               <span className="flow-end"><small className="muted">{t('rep.end')}</small><b className={'num ' + (f.end < 0 ? 'is-out' : '')}>{f.end < 0 ? '−' : ''}{money(Math.abs(f.end))}</b></span>
             </li>
@@ -225,8 +237,13 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
 
       <section className="card">
         <h2>{t('rep.netWorth')}</h2>
-        <Line ariaLabel={t('rep.netWorth')} labels={worth.map((w) => months[w.m - 1])} values={worth.map((w) => disp(w.value))} color="var(--brand)" format={fmtDisp} />
-        <DataTable head={[t('rep.monthCol'), t('rep.netWorth')]} rows={worth.map((w) => [`${months[w.m - 1]} ${formatNumber(w.y, lang).replace(/٬|,/g, '')}`, shown(w.value)])} />
+        <Line ariaLabel={t('rep.netWorth')} labels={worth.map((w) => months[w.m - 1])} values={worth.map((w) => disp(w.total))} color="var(--brand)" format={fmtDisp} />
+        <DataTable head={[t('rep.monthCol'), t('rep.netWorth')]} rows={worth.map((w) => [`${months[w.m - 1]} ${formatNumber(w.y, lang).replace(/٬|,/g, '')}`, shown(w.total)])} />
+        {made.length > 1 && (<>
+          <Donut slices={made} format={shown} label={t('worth.owned')} />
+          <DonutLegend slices={made} format={money} />
+        </>)}
+        {worthNow.parts.payable > 0 && <p className="worth-debt"><span>{t('worth.payable')}</span><b className="num is-out">−{money(worthNow.parts.payable)}</b></p>}
       </section>
 
       {people.length > 0 && (
@@ -236,6 +253,7 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
             <div className="stat is-in"><span><small>{t('people.totalReceivable')}</small><b className="num">{money(debts.receivable)}</b></span></div>
             <div className="stat is-out"><span><small>{t('people.totalPayable')}</small><b className="num">{money(debts.payable)}</b></span></div>
           </div>
+          {debts.receivable + debts.payable > 0 && <span className="split-bar" aria-hidden="true">{debts.receivable > 0 && <i style={{ flexGrow: debts.receivable, background: IN }} />}{debts.payable > 0 && <i style={{ flexGrow: debts.payable, background: OUT }} />}</span>}
           <ul className="debt-mini">
             {debts.rows.slice(0, 5).map((r) => (
               <li key={r.person.id}><span>{r.person.name}</span><b className={'num ' + (r.balance > 0 ? 'is-in' : 'is-out')}>{money(Math.abs(r.balance))}</b></li>
@@ -280,8 +298,8 @@ function CategoryDetail({
   const now = categoryTotals(entries, catMap, from, to);
   const before = categoryTotals(entries, catMap, pFrom, pTo);
   const subs = rollup(cats, kind, id, now, before).filter((s) => !(s.self && s.id === id && s.amount === 0));
-  const endY = period.kind === 'range' ? isoToJalali(to)[0] : period.y;
-  const endM = period.kind === 'month' ? period.m : period.kind === 'year' ? 12 : isoToJalali(to)[1];
+  const endY = period.kind === 'range' ? finMonthOf(to)[0] : period.y;
+  const endM = period.kind === 'month' ? period.m : period.kind === 'year' ? 12 : finMonthOf(to)[1];
   const trend = monthlySeries(entries, catMap, endY, endM, 12, ids);
   const months = lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN;
   const list = entries
@@ -294,15 +312,16 @@ function CategoryDetail({
   return (
     <Sheet open onClose={onClose} title={catName(c, lang)} full footer={<button type="button" className="btn-primary is-block" onClick={onExport}><Download size={18} /> {t('rp.categoryLedgerBtn')}</button>}>
       <p className={'balance-value ' + (kind === 'expense' ? 'is-out' : 'is-in')}><span className="num">{money(total)}</span> <span className="unit">{unitLabel(unit, lang)}</span></p>
-      {subs.length > 1 && (
+      {subs.length > 1 && (<>
+        <Donut slices={subs.map((s) => ({ id: s.self ? '__self' : s.id, name: s.self ? t('rep.direct') : catName(catMap.get(s.id), lang), amount: s.amount }))} format={(r) => `${money(r)} ${unitLabel(unit, lang)}`} label={catName(c, lang)} />
         <BarList
           rows={subs.map((s) => ({ id: s.self ? '__self' : s.id, name: s.self ? t('rep.direct') : catName(catMap.get(s.id), lang), icon: <CatIcon name={catMap.get(s.id)?.icon} size={18} />, amount: s.amount, prev: s.prev }))}
-          color={color}
+          color={sliceColor}
           format={money}
           upIsGood={kind === 'income'}
           onPick={(sid) => sid !== '__self' && cats.some((x) => x.parentId === sid) && onDrill(sid)}
         />
-      )}
+      </>)}
       <div className="field">
         <span className="field-label">{t('rep.trend')}</span>
         <Columns

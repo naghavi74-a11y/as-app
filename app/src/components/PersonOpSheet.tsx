@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from 'lucide-react';
-import { OPENING_ACCOUNT, type Entry, type PersonOp } from '../lib/db';
+import { isCash, OPENING_ACCOUNT, type Entry, type PersonOp } from '../lib/db';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
-import { AmountInput, CategoryField, PersonField, WalletChips } from './Inputs';
+import { AmountInput, CategoryField, PersonField } from './Inputs';
+import { WalletField } from './PickField';
 import { FeeField, useWhen, WhenField } from './When';
 import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
@@ -77,7 +78,9 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
 
   const useVia = via;
   // The money and its fee (0.11.4): an amount paid out may already hold the fee.
-  const withFee = fee.on && useVia === 'wallet';
+  const hadFee = state.edit?.meta.form === 'person' && !!state.edit.meta.fee && state.edit.meta.counter === 'w:' + walletId;
+  const feeShown = useVia === 'wallet' && (!isCash(wallets, walletId) || hadFee); // cash has no bank fee (Shahab, 22 Dec)
+  const withFee = fee.on && feeShown;
   const plan = feePlan(withFee ? fee : newFee(), amount, unit, when.date, op !== 'receive');
 
   const submit = async () => {
@@ -166,7 +169,7 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
       {useVia === 'opening' ? null : useVia === 'wallet' ? (
         <div className="field">
           <span className="field-label">{op === 'pay' ? t('op.walletFrom') : t('op.walletTo')}</span>
-          <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={op === 'pay' ? t('op.walletFrom') : t('op.walletTo')} />
+          <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={op === 'pay' ? t('op.walletFrom') : t('op.walletTo')} />
         </div>
       ) : (
         <div className="field">
@@ -175,7 +178,7 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
         </div>
       )}
 
-      {useVia === 'wallet' && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} incoming={op === 'receive'} />}
+      {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} incoming={op === 'receive'} />}
 
 
       <label className="field">

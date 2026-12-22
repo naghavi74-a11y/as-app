@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import { CalendarClock, FolderKanban, Gauge, Gem, ListTree, MessageSquareText, ShieldCheck, Sparkles, Users, Wallet } from 'lucide-react';
 import { Segmented } from '../components/ui';
+import { PickField } from '../components/PickField';
 import type { Lang } from '../lib/i18n';
+import { localDigits } from '../lib/money';
 import { useSettings, type Theme, type Unit } from '../lib/settings';
 
 export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onDue, onSms, onSecurity, onAssets, onGuide }: { onGuide: () => void; onAssets: () => void; onWallets: () => void; onCategories: () => void; onPeople: () => void; onBudgets: () => void; onTags: () => void; onDue: () => void; onSms: () => void; onSecurity: () => void }) {
-  const { t, lang, unit, theme, set } = useSettings();
+  const { t, lang, unit, theme, monthStart, set } = useSettings();
+  const n = (v: number) => localDigits(String(v), lang);
   const groups: { title: string; items: { label: string; icon: ReactNode; go: () => void }[] }[] = [
     { title: t('ui.groupMoney'), items: [
       { label: t('wallets.title'), icon: <Wallet size={21} />, go: onWallets },
@@ -61,6 +64,17 @@ export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onD
             value={unit}
             onChange={(v) => set({ unit: v })}
             options={[{ value: 'toman', label: t('unit.toman') }, { value: 'rial', label: t('unit.rial') }]}
+          />
+        </div>
+        {/* The financial month (Shahab, 22 Dec): from the day the salary comes; months, budgets and reports follow it. */}
+        <div className="setting">
+          <span className="setting-label">{t('more.monthStart')}</span>
+          <PickField
+            label={t('more.monthStart')}
+            placeholder={t('cmb.pick')}
+            value={String(monthStart)}
+            onChange={(v) => set({ monthStart: Number(v) })}
+            options={Array.from({ length: 31 }, (_, i) => ({ id: String(i + 1), name: t('more.monthDay').replace('{d}', n(i + 1)) }))}
           />
         </div>
         <div className="setting">

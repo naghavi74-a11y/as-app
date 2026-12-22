@@ -4,6 +4,9 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
+- [Shahab, 2026-12-22] 0.14.0 Shahab's 16 changes (PR 17): charts in Reports, financial month, account dropdown, Home swipe rows,
+  net worth with every asset's price, stock search, instalments (edit everything, link the bank SMS), new icon and start-up logo,
+  Android shortcuts and reminders. **Ali:** please don't work on these screens until it is on main.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 

@@ -8,8 +8,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff, FileDown, Minus, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { ReportScreen, type ReportId } from './ReportCenter';
 import { WalletMark } from '../components/Bank';
-import { AmountInput, formatJalali, WalletChips } from '../components/Inputs';
-import { Segmented, Sheet, SubScreen, useToast, TileGrid } from '../components/ui';
+import { AmountInput, formatJalali } from '../components/Inputs';
+import { WalletField } from '../components/PickField';
+import { Segmented, Sheet, SubScreen, useToast, SwipeRow } from '../components/ui';
 import { useWhen, WhenField } from '../components/When';
 import { ASSET_GROUPS, ASSET_PRESETS, EXCHANGE_GROUPS, FUND_KINDS, GROUP_UNIT, OFFICIAL_NAME_GROUPS, presetById, type FundKind } from '../data/assets';
 import {
@@ -521,7 +522,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
           {live > 0 && q > 0 && <button type="button" className="link-btn" onClick={() => setPaid(Math.round(fromRials(live * q, unit)))}>{t('as.useLive').replace('{v}', formatMoney(Math.round(live * q), unit, lang))}</button>}
           <div className="field">
             <span className="field-label">{t('as.payFrom')}</span>
-            <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('as.payFrom')} />
+            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('as.payFrom')} />
           </div>
           <WhenField when={when} />
         </>
@@ -719,7 +720,7 @@ export function HomeAssets({ onOpen, onAll }: { onOpen: (id: string) => void; on
         <h2>{t('as.title')}</h2>
         <button type="button" className="link-btn" onClick={onAll}>{t('home.seeAll')}</button>
       </div>
-      <TileGrid>
+      <SwipeRow label={t('as.title')}>
         {shown.map((a) => (
           <button key={a.w.id} type="button" className="wallet-tile" onClick={() => onOpen(a.w.id)}>
             <span className="wallet-tile-top"><WalletMark w={a.w} size={28} /><small className="muted">{qtyText(a.qty, a.w.asset!.unit, t, lang)}</small></span>
@@ -727,7 +728,7 @@ export function HomeAssets({ onOpen, onAll }: { onOpen: (id: string) => void; on
             <b className="num">{hideBalances ? HIDDEN : formatMoney(a.value, unit, lang)}</b>
           </button>
         ))}
-      </TileGrid>
+      </SwipeRow>
     </section>
   );
 }
