@@ -4,6 +4,8 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
+- [Ali, 2026-12-22] 0.11.4 Card-to-card fee wrong when the amount already holds the fee (20,014,500 → 18,000 instead of
+  14,500): fee inside / on top of the amount in every form; fee guessing from SMS switched off; APK on GitHub Releases.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
