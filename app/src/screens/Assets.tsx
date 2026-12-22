@@ -143,7 +143,6 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
       {unlinked.length > 0 && (
         <section className="card list">
           <h2 className="list-title">{t('inv.notLinked')}</h2>
-          <p className="hint">{t('inv.linkHint')}</p>
           {unlinked.map((e) => (
             <button key={e.id} type="button" className="list-row" onClick={() => onOpenEntry(e)}>
               <span className="list-main"><b>{e.note || t('inv.title')}</b><small>{formatJalali(e.date, lang)}</small></span>
@@ -366,7 +365,6 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
               <button key={x.id} type="button" role="radio" aria-checked={preset === x.id} className={'chip is-select' + (preset === x.id ? ' is-on' : '')} onClick={() => setPreset(x.id)}>{lang === 'fa' ? x.fa : x.en}</button>
             ))}
           </div>
-          {p?.src.kind === 'tgjuUsd' && <p className="hint">{t('as.worldPrice')}</p>}
         </div>
       )}
 
@@ -429,11 +427,13 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
       <div className="field">
         <span className="field-label">{t('as.how')}</span>
         <Segmented<How> label={t('as.how')} value={how} onChange={setHow} options={[{ value: 'buy', label: t('as.howBuy') }, { value: 'own', label: t('as.howOwn') }]} />
-        <p className="hint">{how === 'buy' ? t('as.howBuyHint') : t('as.howOwnHint')}</p>
       </div>
       {how === 'buy' ? (
         <>
-          <AmountInput value={paid} onChange={setPaid} tone="transfer" label={t('as.paid')} big={false} />
+          <div className="field">
+            <span className="field-label">{t('as.paid')}</span>
+            <AmountInput value={paid} onChange={setPaid} tone="transfer" label={t('as.paid')} big={false} />
+          </div>
           {live > 0 && q > 0 && <button type="button" className="link-btn" onClick={() => setPaid(Math.round(fromRials(live * q, unit)))}>{t('as.useLive').replace('{v}', formatMoney(Math.round(live * q), unit, lang))}</button>}
           <div className="field">
             <span className="field-label">{t('as.payFrom')}</span>
@@ -443,13 +443,18 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
         </>
       ) : (
         <>
-          <AmountInput value={paid} onChange={setPaid} tone="transfer" label={t('as.cost0')} big={false} />
-          <p className="hint">{t('as.cost0Hint')}</p>
+          <div className="field">
+            <span className="field-label">{t('as.cost0')} <small>({t('optional')})</small></span>
+            <AmountInput value={paid} onChange={setPaid} tone="transfer" label={t('as.cost0')} big={false} />
+          </div>
         </>
       )}
       </>}
       {src.kind === 'none' && group === 'other' && (
-          <AmountInput value={typed} onChange={setTyped} label={t('as.typedPrice')} big={false} />
+          <div className="field">
+            <span className="field-label">{t('as.typedPrice')}</span>
+            <AmountInput value={typed} onChange={setTyped} label={t('as.typedPrice')} big={false} />
+          </div>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
     </Sheet>

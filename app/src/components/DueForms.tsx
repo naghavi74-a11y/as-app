@@ -420,7 +420,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
             <button key={k} type="button" role="radio" aria-checked={kind === k} className={'op-tile is-expense' + (kind === k ? ' is-on' : '')} onClick={() => { setKind(k); setError(''); }}>
               <span className="choice-icon">{k === 'loan' ? <Landmark size={20} /> : <ShoppingBag size={20} />}</span>
               <strong>{t(k === 'loan' ? 'due.kindLoan' : 'due.kindPurchase')}</strong>
-              <small>{t(k === 'loan' ? 'due.kindLoanHint' : 'due.kindPurchaseHint')}</small>
             </button>
           ))}
         </div>
@@ -438,8 +437,10 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
             <PersonField people={people} value={personId} onChange={(id) => { setPersonId(id); setError(''); }} />
           </div>
 
-          <AmountInput value={principal} onChange={setPrincipal} tone={kind === 'loan' ? 'income' : 'expense'} label={kind === 'loan' ? t('due.loanAmount') : t('due.price')} big={false} />
-          <p className="hint">{kind === 'loan' ? t('due.loanAmountHint') : t('due.priceHint')}</p>
+          <div className="field">
+            <span className="field-label">{kind === 'loan' ? t('due.loanAmount') : t('due.price')}</span>
+            <AmountInput value={principal} onChange={setPrincipal} tone={kind === 'loan' ? 'income' : 'expense'} label={kind === 'loan' ? t('due.loanAmount') : t('due.price')} big={false} />
+          </div>
 
           {kind === 'loan' && start === 'new' && (
             <div className="field">
@@ -468,7 +469,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
               onChange={setStart}
               options={[{ value: 'new', label: kind === 'loan' ? t('due.startNewLoan') : t('due.startNewBuy') }, { value: 'old', label: t('due.startOld') }]}
             />
-            <p className="hint">{start === 'new' ? (kind === 'loan' ? t('due.startNewLoanHint') : t('due.startNewBuyHint')) : t('due.startOldHint')}</p>
           </div>
           {start === 'new' && kind === 'purchase' && down > 0 && (
             <div className="field">
@@ -512,7 +512,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
                 <input className="input num-input" inputMode="decimal" value={localDigits(rate, lang)} placeholder={localDigits('23', lang)} onChange={(e) => setRate(cleanRate(e.target.value))} />
                 <span>{t('due.ratePct')}</span>
               </span>
-              <small className="hint">{t('due.rateHint')}</small>
             </label>
           ) : (
             <div className="field">
@@ -688,7 +687,6 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
       <div className="field">
         <span className="field-label">{dir === 'out' ? t('due.chqFor') : t('due.chqForIn')} <small>({t('optional')})</small></span>
         <CategoryField cats={cats} kind={dir === 'out' ? 'expense' : 'income'} value={categoryId} onChange={setCategoryId} path={categoryPath(cats, categoryId, lang)} />
-        <small className="hint">{dir === 'out' ? t('due.chqForHint') : t('due.chqForInHint')}</small>
         {categoryId && <button type="button" className="link-btn" onClick={() => setCategoryId(undefined)}>{t('due.clearCategory')}</button>}
       </div>
       {dir === 'out' ? (

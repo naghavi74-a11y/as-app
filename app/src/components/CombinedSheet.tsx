@@ -259,7 +259,6 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
                     <button type="button" className="icon-btn is-quiet" onClick={() => update(r.id, { forCategory: undefined })} aria-label={t('delete')}><X size={16} /></button>
                   )}
                 </div>
-                <p className="hint">{t('cmb.forHint')}</p>
               </div>
             )}
             {canTag(r) && <TagFields value={r.tags ?? []} onChange={(v) => update(r.id, { tags: v })} date={when.date} label={t('tag.rowLabel')} />}

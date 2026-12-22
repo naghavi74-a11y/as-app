@@ -800,7 +800,7 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .sms-review { display: grid; gap: var(--s-2); }
 .sms-review .foot-row .input { flex: 1; min-width: 0; }
 .foot-row > .segmented { flex: none; }
-.foot-row > .segmented button { flex: 1 0 auto; padding-inline: var(--s-3); }
+.foot-row > .segmented button { flex: 1 0 calc(64 * var(--u)); }
 .sms-aside summary { cursor: pointer; display: flex; align-items: center; gap: var(--s-1h); font-weight: 600; }
 .sms-aside .list li { display: grid; gap: var(--s-1); padding: var(--s-2) 0; }
 /* 0.9.6: SMS senders list */
@@ -1285,8 +1285,6 @@ button.ms-row { cursor: pointer; }
 .kind-opt.is-combined.is-on { border-color: var(--brand); background: var(--brand-soft); }
 @media (prefers-reduced-motion: reduce) { .kind-opt { transition: none; } }
 /* Account form: why to fill every number (0.11.2) */
-.sms-fill-hint { display: flex; gap: var(--s-1h); align-items: flex-start; padding: var(--s-2) var(--s-2h); border-radius: var(--r-sm); background: var(--brand-soft); color: var(--ink); }
-.sms-fill-hint svg { flex: none; color: var(--brand); margin-top: var(--s-0h); }
 
 /* 0.11.3 (Ali): the screen never zooms. Every box the user types into is at least 16px (iPhone zooms on smaller ones),
    and the dialog itself takes focus when a sheet opens, so it shows no ring. */

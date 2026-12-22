@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-22 · Shahab · 0.12.1 — The rest of the explaining texts are gone, only safety and privacy stay
+- Shahab's decision: 40 more texts removed from the loan, cheque, asset, investment, person, bank-fee and combined forms, Home,
+  Reports and the account screen. What stays: never enter a private key or recovery phrase, the app only reads wallets, what an
+  xpub shows, the card number stays on this device, the backup password can't be recovered, how bank SMS are handled.
+- The SMS text no longer says AI reads messages (it is off in the Android app). It now says what is true: SMS are read on the phone,
+  and with a login each recorded transaction is saved to the account with its SMS text.
+- Where a text was also the only name of a field, the field now has a real label (loan amount, amount paid / received, price per unit).
+- Fixed: the picked "withdrawal / deposit" button in the SMS review list was white on grey and could not be read.
+- **For Ali:** gone with them are your line naming the Central Bank tariff in the bank-fee box and the "fill in the card, account
+  number and Sheba" line on an account. The fee calculation, the "same bank" and transfer-limit warnings are unchanged.
+  Report notes are not shown on the screen any more; they are still in the exported files.
+
 ## 2026-12-22 · Shahab · 0.12.0 — New colours, fits every phone, no sideways scrolling, new app lock setup, less text
 - **Colours**: blue and yellow are gone. "Graphite & Turquoise": dark stone cards and menu, one turquoise accent. The app icon, splash
   screen, Coin and exported reports match. Money colours keep their meaning (red out, green in, violet transfer). See `docs/DESIGN.md`.

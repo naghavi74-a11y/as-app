@@ -142,7 +142,6 @@ export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetSt
           <button key={o.op} type="button" role="radio" aria-checked={op === o.op} className={'op-tile ' + o.cls + (op === o.op ? ' is-on' : '')} onClick={() => setOp(o.op)}>
             <span className="choice-icon">{o.icon}</span>
             <strong>{t(`op.${o.op}`)}</strong>
-            <small>{t(`op.${o.op}Hint`)}</small>
           </button>
         ))}
       </div>
@@ -161,9 +160,7 @@ export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetSt
         />
       </div>
 
-      {useVia === 'opening' ? (
-        <p className="muted small">{op === 'pay' ? t('op.openingPayHint') : t('op.openingReceiveHint')}</p>
-      ) : useVia === 'wallet' ? (
+      {useVia === 'opening' ? null : useVia === 'wallet' ? (
         <div className="field">
           <span className="field-label">{op === 'pay' ? t('op.walletFrom') : t('op.walletTo')}</span>
           <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={op === 'pay' ? t('op.walletFrom') : t('op.walletTo')} />

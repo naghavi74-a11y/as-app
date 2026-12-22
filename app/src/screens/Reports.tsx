@@ -226,7 +226,6 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
       <section className="card">
         <h2>{t('rep.netWorth')}</h2>
         <Line ariaLabel={t('rep.netWorth')} labels={worth.map((w) => months[w.m - 1])} values={worth.map((w) => disp(w.value))} color="var(--brand)" format={fmtDisp} />
-        <p className="hint">{t('rep.netWorthNote')}</p>
         <DataTable head={[t('rep.monthCol'), t('rep.netWorth')]} rows={worth.map((w) => [`${months[w.m - 1]} ${formatNumber(w.y, lang).replace(/٬|,/g, '')}`, shown(w.value)])} />
       </section>
 

@@ -190,7 +190,6 @@ export function InvestSheet({ state, onClose, onKind }: { state: InvestState; on
       }
     >
       {!edit && <KindPicker value="invest" onPick={onKind} />}
-      {linking && <p className="hint">{t(isUnlinkedInvestment(edit!) ? 'inv.linkHint' : 'inv.convertHint')}</p>}
       {!linking && (
         <Segmented<InvestMode> label={t('inv.title')} value={mode} onChange={switchMode} options={[{ value: 'buy', label: t('as.buy') }, { value: 'sell', label: t('as.sell') }]} />
       )}
@@ -212,8 +211,10 @@ export function InvestSheet({ state, onClose, onKind }: { state: InvestState; on
       {asset && (
         <QtyInput value={qty} onChange={(v) => { setQty(v); setError(''); }} label={t('as.qty')} unit={asset.asset!.unit} max={mode === 'sell' ? have : undefined} />
       )}
-      <AmountInput value={amount} onChange={(v) => { setAmount(v); setError(''); }} tone={mode === 'buy' ? 'transfer' : 'income'} label={t(mode === 'buy' ? 'as.paid' : 'as.received')} big={false} />
-      <p className="hint">{t(mode === 'buy' ? 'inv.paidHint' : 'inv.receivedHint')}</p>
+      <div className="field">
+        <span className="field-label">{t(mode === 'buy' ? 'as.paid' : 'as.received')}</span>
+        <AmountInput value={amount} onChange={(v) => { setAmount(v); setError(''); }} tone={mode === 'buy' ? 'transfer' : 'income'} label={t(mode === 'buy' ? 'as.paid' : 'as.received')} big={false} />
+      </div>
       {price > 0 && q > 0 && (
         <button type="button" className="link-btn" onClick={() => setAmount(Math.round(fromRials(price * q, unit)))}>{t('as.useLive').replace('{v}', formatMoney(Math.round(price * q), unit, lang))}</button>
       )}

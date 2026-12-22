@@ -44,7 +44,6 @@ export const CRYPTO_FA = {
   'dw.priceClear': 'برگشت به قیمت خودکار',
   'dw.editAmount': 'ویرایش مقدار',
   'dw.readOnly': 'اپ فقط موجودی عمومی را می‌خواند. هیچ‌وقت کلید خصوصی یا عبارت بازیابی (۱۲/۲۴ کلمه) نخواه و جایی وارد نکن.',
-  'dw.exchangeNote': 'آدرس واریز صرافی‌ها (نوبیتکس، والکس، بایننس…) موجودی خودت را نشان نمی‌دهد؛ دارایی داخل صرافی را دستی وارد کن.',
 
   'dwa.title': 'افزودن به کیف‌پول',
   'dwa.field': 'آدرس، کلید حساب (xpub) یا نام',
@@ -184,7 +183,6 @@ export const CRYPTO_EN: Record<keyof typeof CRYPTO_FA, string> = {
   'dw.priceClear': 'Back to automatic price',
   'dw.editAmount': 'Edit amount',
   'dw.readOnly': 'The app only reads public balances. Never enter a private key or recovery phrase (12/24 words) anywhere.',
-  'dw.exchangeNote': "Deposit addresses of exchanges (Nobitex, Wallex, Binance…) don't show your own balance; enter what you hold on an exchange by hand.",
 
   'dwa.title': 'Add to wallet',
   'dwa.field': 'Address, account key (xpub) or name',

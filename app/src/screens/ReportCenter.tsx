@@ -349,7 +349,6 @@ export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onO
           );
         })
       )}
-      {doc.notes.map((n, i) => <p key={i} className="hint">{n}</p>)}
     </div>
   );
 }

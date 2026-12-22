@@ -128,7 +128,6 @@ export function Home({
           <span className="holdings-main">
             <small className="muted">{t('home.holdings')}</small>
             <b>{hideBalances ? HIDDEN : <>≈ <span className="num">{money(holdings)}</span> <span className="unit">{u}</span></>}</b>
-            <small className="muted">{t('home.holdingsHint')}</small>
           </span>
           {dir === 'rtl' ? <ChevronLeft size={18} className="muted" /> : <ChevronRight size={18} className="muted" />}
         </button>
