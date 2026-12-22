@@ -893,7 +893,8 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .picked { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-2h) var(--s-3); }
 .picked > span { display: grid; gap: var(--s-0h); }
 .search-row .btn-ghost { display: inline-flex; align-items: center; gap: var(--s-1h); white-space: nowrap; }
-.hit-list { list-style: none; margin: var(--s-1h) 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); max-height: 260px; overflow: auto; }
+.hit-list { list-style: none; margin: var(--s-1h) 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); max-height: 260px; overflow: hidden auto; }
+.hit-list .list-row { border-radius: 0; width: 100%; margin: 0; padding-inline: var(--s-3); }
 .trade-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--s-2h); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
 .trade-row:last-child { border-bottom: 0; }
 .trade-q { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--brand); }

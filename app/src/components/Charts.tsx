@@ -275,6 +275,13 @@ export const sliceColor = (i: number) => (i < SLICES ? `var(--c${i + 1})` : 'var
 
 export interface Slice { id: string; name: string; amount: number }
 
+/** The largest parts, one colour each, and everything smaller as one grey part. */
+function grouped(slices: Slice[], restName: string): Slice[] {
+  const sorted = slices.filter((s) => s.amount > 0).sort((a, b) => b.amount - a.amount);
+  const rest = sorted.slice(SLICES);
+  return rest.length > 1 ? [...sorted.slice(0, SLICES), { id: '', name: restName, amount: rest.reduce((s, x) => s + x.amount, 0) }] : sorted;
+}
+
 /**
  * A pie (ring) of the parts of a whole, largest first; the smallest ones become one grey "other" slice. The middle shows
  * the whole, or the slice that is touched. Amounts are in rials; `format` writes them.
@@ -283,11 +290,9 @@ export function Donut({ slices, format, label }: { slices: Slice[]; format: (ria
   const { t, lang, unit } = useSettings();
   const compact = useCompact();
   const [on, setOn] = useState(-1);
-  const sorted = slices.filter((s) => s.amount > 0).sort((a, b) => b.amount - a.amount);
-  const total = sorted.reduce((s, x) => s + x.amount, 0);
+  const parts = grouped(slices, t('chart.rest'));
+  const total = parts.reduce((s, x) => s + x.amount, 0);
   if (!total) return null;
-  const rest = sorted.slice(SLICES);
-  const parts = rest.length > 1 ? [...sorted.slice(0, SLICES), { id: '', name: t('chart.rest'), amount: rest.reduce((s, x) => s + x.amount, 0) }] : sorted;
   const R0 = 78;
   const C = 2 * Math.PI * R0;
   const gap = parts.length > 1 ? 3 : 0;
@@ -324,8 +329,8 @@ export function Donut({ slices, format, label }: { slices: Slice[]; format: (ria
 
 /** The names of a pie's slices: colour, name, share. */
 export function DonutLegend({ slices, format }: { slices: Slice[]; format: (rials: number) => string }) {
-  const { lang } = useSettings();
-  const sorted = slices.filter((s) => s.amount > 0).sort((a, b) => b.amount - a.amount);
+  const { t, lang } = useSettings();
+  const sorted = grouped(slices, t('chart.rest'));
   const total = sorted.reduce((s, x) => s + x.amount, 0) || 1;
   return (
     <ul className="donut-legend">

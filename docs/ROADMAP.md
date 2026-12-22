@@ -205,3 +205,11 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   other side (account, card, Sheba, masked numbers), shop/person as the note. The user only picks the category.
 - Decision: the iPhone Shortcut route is dropped (Ali: not worth it); iPhone users paste SMS.
 - Next: tune with Ali's real SMS samples.
+
+## Shahab's 16 changes (0.14.0, 2026-12-22)
+- Reports are graphical first; numbers support the picture.
+- The financial month starts on the day the user picks; "this month" means that everywhere.
+- Accounts are always picked from a dropdown. Home stays short: swiped rows, no kind boxes (they are under "+").
+- Net worth always prices every asset (crypto, gold, coins, stocks); nothing is left out for a missing past price.
+- An instalment on "record by itself" takes the bank SMS of the same amount within a week of its due date.
+- Everything about an instalment plan can be edited. Android reminds at 22:00 and for each new bank transaction.
