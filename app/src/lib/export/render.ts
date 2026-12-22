@@ -28,14 +28,14 @@ export interface Rendered {
 
 const FONT = 'Vazirmatn, Tahoma, "Segoe UI", sans-serif';
 const C = {
-  ink: '#1c1a29',
-  muted: '#6e6a84',
-  line: '#e4e1ee',
-  head: '#efebff',
-  zebra: '#faf9fd',
-  total: '#f4f3f8',
-  section: '#f6f4ff',
-  accent: '#5b3df0',
+  ink: '#171c1f',
+  muted: '#5a6568',
+  line: '#dfe5e3',
+  head: '#e2f3f1',
+  zebra: '#f8faf9',
+  total: '#eff3f2',
+  section: '#f0f7f6',
+  accent: '#0a7672',
   red: '#cc2b2b',
   green: '#0b8a62',
 };
@@ -227,7 +227,7 @@ export async function renderDoc(doc: ReportDoc, opts: RenderOpts): Promise<Rende
         const value = fit(v, bw - 16, 14, true);
         const note = s.note ? fit(s.note, bw - 16, 8.5) : '';
         page!.ops.push((ctx) => {
-          ctx.fillStyle = '#fbfaff';
+          ctx.fillStyle = '#fafcfb';
           ctx.strokeStyle = C.line;
           ctx.lineWidth = 1;
           ctx.beginPath();
@@ -320,7 +320,7 @@ export async function renderDoc(doc: ReportDoc, opts: RenderOpts): Promise<Rende
         if (total) {
           ctx.fillStyle = C.total;
           ctx.fillRect(M, ry, avail, rh);
-          ctx.fillStyle = '#b9b3d6';
+          ctx.fillStyle = '#a9bfbc';
           ctx.fillRect(M, ry, avail, 1);
         } else if (zebra) {
           ctx.fillStyle = C.zebra;

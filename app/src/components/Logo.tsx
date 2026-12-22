@@ -1,5 +1,5 @@
 /**
- * The A&S brand (Part 7, 0.10.0): the saffron "&" coin. The files live in public/brand (made by
+ * The A&S brand (Part 7, 0.10.0): the turquoise "&" coin. The files live in public/brand (made by
  * docs/brand/make_brand.py); see docs/DESIGN.md for when to use which one.
  */
 const src = (f: string) => `${import.meta.env.BASE_URL}brand/${f}`;

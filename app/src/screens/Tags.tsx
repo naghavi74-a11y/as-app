@@ -72,7 +72,6 @@ export function TagsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id
           { value: 'member', label: t('tag.members') },
         ]}
       />
-      <p className="hint">{t(kind === 'member' ? 'tag.memberHint' : 'tag.hint')}</p>
       {list.length === 0 ? (
         <div className="empty">
           <p>{t(KIND_KEYS[kind].empty)}</p>
@@ -198,13 +197,11 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
               {to && <button type="button" className="link-btn is-tiny" onClick={() => setTo(undefined)}>{t('tag.clear')}</button>}
             </div>
           </div>
-          <p className="hint">{t('tag.datesHint')}</p>
         </div>
       )}
       <div className="field">
         <span className="field-label">{kind === 'member' ? t('tag.budgetMonthly') : t('tag.budget')} <small>({t('optional')})</small></span>
         <AmountInput value={budget} onChange={setBudget} tone="expense" label={t('tag.budget')} big={false} />
-        <p className="hint">{kind === 'member' ? t('tag.budgetMemberHint') : t('tag.budgetHint')}</p>
       </div>
       <label className="field">
         <span className="field-label">{t('tag.note')} <small>({t('optional')})</small></span>
@@ -213,7 +210,7 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
       {kind !== 'member' && (
         <label className="check-row">
           <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />
-          <span>{t('tag.markDone')}<br /><small className="muted">{t('tag.doneHint')}</small></span>
+          <span>{t('tag.markDone')}</span>
         </label>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}

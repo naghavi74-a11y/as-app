@@ -213,7 +213,6 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
       {review.length > 0 && (
         <section className="card sms-results">
           <h2>{t('sms.reviewTitle')}</h2>
-          <p className="muted small">{t('sms.reviewHint')}</p>
           {review.map((r) => <ReviewItem key={r.id} r={r} banks={banks} />)}
         </section>
       )}
@@ -227,7 +226,6 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
           <span className="field-label">{t('sms.pasteLabel')}</span>
           <textarea className="input sms-input" dir="rtl" rows={6} value={text} placeholder={t('sms.pastePh')} onChange={(e) => setText(e.target.value)} />
         </label>
-        <p className="muted small">{t('sms.pasteHint')}</p>
         {!banks.length && <p className="form-error">{t('sms.noBank')}</p>}
         <div className="foot-row">
           <button type="button" className="btn-ghost" onClick={pasteClipboard}><ClipboardPaste size={18} /> {t('sms.fromClipboard')}</button>
@@ -275,7 +273,6 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
         <h2>{t('sms.todoTitle')}</h2>
         {todo.length ? (
           <>
-            <p className="muted small">{t('sms.todoHint')}</p>
             <ul className="tx-list">{todo.map((e) => <TxRow key={e.id} entry={e} look={look} onOpen={onOpenEntry} showDate />)}</ul>
           </>
         ) : (
@@ -286,7 +283,6 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
       {setAside.length > 0 && (
         <details className="card sms-aside">
           <summary><Ban size={16} /> {t('sms.ignoredTitle')} ({formatNumber(setAside.length, lang)})</summary>
-          <p className="muted small">{t('sms.ignoredHint')}</p>
           <ul className="list">
             {setAside.map((r) => (
               <li key={r.id} className="sms-result">
@@ -354,11 +350,9 @@ function SendersCard({ waiting }: { waiting: SmsRecord[] }) {
   return (
     <details className="card sms-senders" open={unchecked.length > 0}>
       <summary>{t('sms.sendersTitle')} ({formatNumber(senders.length + unchecked.length, lang)})</summary>
-      <p className="muted small">{t('sms.sendersHint')}</p>
       {unchecked.length > 0 && (
         <>
           <h3 className="small">{t('sms.sendersWait')}</h3>
-          <p className="muted small">{t('sms.sendersWaitHint')}</p>
           <ul className="list">
             {unchecked.map(([key, r]) => (
               <SenderRow key={key} id={key} sample={r.body}>

@@ -1,6 +1,7 @@
+import { FitTable, type StackRow } from '../components/FitTable';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  AlertTriangle, BookOpen, Brain, CalendarClock, CalendarRange, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Filter, Gauge, Grid3x3,
+  AlertTriangle, BookOpen, Brain, CalendarClock, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Filter, Gauge, Grid3x3,
   Image as ImageIcon, Landmark, ListTree, ReceiptText, Scale, Share2, Sheet as SheetIcon, ThumbsUp, TrendingUp, Info, Users, Wallet, Briefcase, PartyPopper, UserRound, Coins, ArrowLeftRight,
 } from 'lucide-react';
 import { DateField, CategoryField } from '../components/Inputs';
@@ -307,21 +308,37 @@ export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onO
                 })}
               </tr>
             );
+          // The same row as a block, for screens the table doesn't fit (FitTable): the name, then label + value.
+          const nameCol = cols.find((c) => c.wide) ?? cols.find((c) => c.type === 'text') ?? cols[0];
+          const stack = (r: Row, k: number, total = false): StackRow => ({
+            key: total ? 'total' : k,
+            heading: !!r.heading,
+            title: r.heading ?? (cell(nameCol, r) || cols.filter((c) => c.type === 'date').map((c) => cell(c, r))[0] || ''),
+            bold: r.bold || total,
+            level: r.level,
+            onOpen: r.entryId && onOpenEntry ? () => onOpenEntry(r.entryId!) : undefined,
+            cells: r.heading ? [] : tb.cols.filter((c) => c !== nameCol && r.cells[c.key] !== undefined && r.cells[c.key] !== null && r.cells[c.key] !== '' && !(c.under && r.cells[c.key] === 0))
+              .map((c) => ({ label: c.label, value: cell(c, r), className: (c.type === 'text' || c.type === 'date' ? '' : 'num') + toneCls(cellTone(c, r)) })),
+          });
           return (
             <section key={ti} className="card rtable-card">
               {tb.title && <h2>{tb.title}</h2>}
               {tb.rows.length === 0 && tb.empty ? (
                 <p className="muted">{tb.empty}</p>
               ) : (
-                <div className="rtable-wrap">
-                  <table className="rtable">
-                    <thead>
-                      <tr>{cols.map((c) => <th key={c.key} className={c.type === 'money' || c.type === 'num' || c.type === 'pct' ? 'num' : ''}>{c.label}</th>)}</tr>
-                    </thead>
-                    <tbody>{rows.map((r, k) => line(r, k))}</tbody>
-                    {tb.total && <tfoot>{line(tb.total, -1, true)}</tfoot>}
-                  </table>
-                </div>
+                <FitTable
+                  watch={rows}
+                  rows={() => [...rows, ...(tb.total ? [tb.total] : [])].map((r, k) => stack(r, k, k === rows.length))}
+                  table={
+                    <table className="rtable">
+                      <thead>
+                        <tr>{cols.map((c) => <th key={c.key} className={c.type === 'money' || c.type === 'num' || c.type === 'pct' ? 'num' : ''}>{c.label}</th>)}</tr>
+                      </thead>
+                      <tbody>{rows.map((r, k) => line(r, k))}</tbody>
+                      {tb.total && <tfoot>{line(tb.total, -1, true)}</tfoot>}
+                    </table>
+                  }
+                />
               )}
               {tb.rows.length > limit && !showAll[ti] && (
                 <button type="button" className="link-btn" onClick={() => setShowAll({ ...showAll, [ti]: true })}>
@@ -340,11 +357,11 @@ export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onO
 // =====================================================================================
 // Export: PDF, Excel, CSV, picture
 // =====================================================================================
-const FORMATS: { f: ExportFormat; icon: ReactNode; key: Key; hint: Key }[] = [
-  { f: 'pdf', icon: <FileText size={22} />, key: 'exp.pdf', hint: 'exp.pdfHint' },
-  { f: 'xlsx', icon: <FileSpreadsheet size={22} />, key: 'exp.xlsx', hint: 'exp.xlsxHint' },
-  { f: 'csv', icon: <SheetIcon size={22} />, key: 'exp.csv', hint: 'exp.csvHint' },
-  { f: 'png', icon: <ImageIcon size={22} />, key: 'exp.png', hint: 'exp.pngHint' },
+const FORMATS: { f: ExportFormat; icon: ReactNode; key: Key }[] = [
+  { f: 'pdf', icon: <FileText size={22} />, key: 'exp.pdf' },
+  { f: 'xlsx', icon: <FileSpreadsheet size={22} />, key: 'exp.xlsx' },
+  { f: 'csv', icon: <SheetIcon size={22} />, key: 'exp.csv' },
+  { f: 'png', icon: <ImageIcon size={22} />, key: 'exp.png' },
 ];
 
 export function ExportSheet({ doc, span, open, onClose }: { doc: ReportDoc; span?: Span; open: boolean; onClose: () => void }) {
@@ -406,7 +423,6 @@ export function ExportSheet({ doc, span, open, onClose }: { doc: ReportDoc; span
           <button key={x.f} type="button" role="radio" aria-checked={format === x.f} className={'export-format' + (format === x.f ? ' is-on' : '')} onClick={() => setFormat(x.f)}>
             {x.icon}
             <b>{t(x.key)}</b>
-            <small>{t(x.hint)}</small>
           </button>
         ))}
       </div>
@@ -426,58 +442,58 @@ export type ReportId =
   | 'portfolio' | 'invTrades' | 'invSummary'
   | 'cheques' | 'instalments' | 'dueList';
 
-export const CATALOG: { group: Key; items: { id: ReportId; icon: ReactNode; name: Key; desc: Key }[] }[] = [
+export const CATALOG: { group: Key; items: { id: ReportId; icon: ReactNode; name: Key }[] }[] = [
   {
     group: 'rp.groupStatements',
     items: [
-      { id: 'pl', icon: <TrendingUp size={20} />, name: 'rp.pl.title', desc: 'rp.pl.desc' },
-      { id: 'balance', icon: <Scale size={20} />, name: 'rp.bs.title', desc: 'rp.bs.desc' },
-      { id: 'cashflow', icon: <Wallet size={20} />, name: 'rp.cash.title', desc: 'rp.cash.desc' },
-      { id: 'trial', icon: <Landmark size={20} />, name: 'rp.trial.title', desc: 'rp.trial.desc' },
-      { id: 'journal', icon: <BookOpen size={20} />, name: 'rp.journal.title', desc: 'rp.journal.desc' },
+      { id: 'pl', icon: <TrendingUp size={20} />, name: 'rp.pl.title' },
+      { id: 'balance', icon: <Scale size={20} />, name: 'rp.bs.title' },
+      { id: 'cashflow', icon: <Wallet size={20} />, name: 'rp.cash.title' },
+      { id: 'trial', icon: <Landmark size={20} />, name: 'rp.trial.title' },
+      { id: 'journal', icon: <BookOpen size={20} />, name: 'rp.journal.title' },
     ],
   },
   {
     group: 'rp.groupAccounts',
     items: [
-      { id: 'account', icon: <ReceiptText size={20} />, name: 'rp.account.title', desc: 'rp.account.desc' },
-      { id: 'person', icon: <Users size={20} />, name: 'rp.person.title', desc: 'rp.person.desc' },
-      { id: 'debts', icon: <Scale size={20} />, name: 'rp.debts.title', desc: 'rp.debts.desc' },
-      { id: 'category', icon: <ListTree size={20} />, name: 'rp.category.title', desc: 'rp.category.desc' },
+      { id: 'account', icon: <ReceiptText size={20} />, name: 'rp.account.title' },
+      { id: 'person', icon: <Users size={20} />, name: 'rp.person.title' },
+      { id: 'debts', icon: <Scale size={20} />, name: 'rp.debts.title' },
+      { id: 'category', icon: <ListTree size={20} />, name: 'rp.category.title' },
     ],
   },
   {
     group: 'rp.groupAnalysis',
     items: [
-      { id: 'analysis', icon: <Brain size={20} />, name: 'ins.title', desc: 'ins.desc' },
-      { id: 'matrixExpense', icon: <Grid3x3 size={20} />, name: 'rp.matrixExpense', desc: 'rp.matrix.desc' },
-      { id: 'matrixIncome', icon: <Grid3x3 size={20} />, name: 'rp.matrixIncome', desc: 'rp.matrix.desc' },
-      { id: 'budget', icon: <Gauge size={20} />, name: 'rp.budget.title', desc: 'rp.budget.desc' },
-      { id: 'txs', icon: <Filter size={20} />, name: 'rp.txs.title', desc: 'rp.txs.desc' },
+      { id: 'analysis', icon: <Brain size={20} />, name: 'ins.title' },
+      { id: 'matrixExpense', icon: <Grid3x3 size={20} />, name: 'rp.matrixExpense' },
+      { id: 'matrixIncome', icon: <Grid3x3 size={20} />, name: 'rp.matrixIncome' },
+      { id: 'budget', icon: <Gauge size={20} />, name: 'rp.budget.title' },
+      { id: 'txs', icon: <Filter size={20} />, name: 'rp.txs.title' },
     ],
   },
   {
     group: 'rp.groupInvest',
     items: [
-      { id: 'portfolio', icon: <Coins size={20} />, name: 'rp.inv.portfolio', desc: 'rp.inv.portfolioDesc' },
-      { id: 'invTrades', icon: <ArrowLeftRight size={20} />, name: 'rp.inv.trades', desc: 'rp.inv.tradesDesc' },
-      { id: 'invSummary', icon: <TrendingUp size={20} />, name: 'rp.inv.summary', desc: 'rp.inv.summaryDesc' },
+      { id: 'portfolio', icon: <Coins size={20} />, name: 'rp.inv.portfolio' },
+      { id: 'invTrades', icon: <ArrowLeftRight size={20} />, name: 'rp.inv.trades' },
+      { id: 'invSummary', icon: <TrendingUp size={20} />, name: 'rp.inv.summary' },
     ],
   },
   {
     group: 'rp.groupTags',
     items: [
-      { id: 'projects', icon: <Briefcase size={20} />, name: 'rp.tags.projects', desc: 'rp.tags.desc' },
-      { id: 'events', icon: <PartyPopper size={20} />, name: 'rp.tags.events', desc: 'rp.tags.desc' },
-      { id: 'members', icon: <UserRound size={20} />, name: 'rp.tags.members', desc: 'rp.tags.membersDesc' },
+      { id: 'projects', icon: <Briefcase size={20} />, name: 'rp.tags.projects' },
+      { id: 'events', icon: <PartyPopper size={20} />, name: 'rp.tags.events' },
+      { id: 'members', icon: <UserRound size={20} />, name: 'rp.tags.members' },
     ],
   },
   {
     group: 'rp.groupDue',
     items: [
-      { id: 'dueList', icon: <CalendarClock size={20} />, name: 'rp.due.list.title', desc: 'rp.due.list.desc' },
-      { id: 'instalments', icon: <Landmark size={20} />, name: 'rp.due.plans.title', desc: 'rp.due.plans.desc' },
-      { id: 'cheques', icon: <FileText size={20} />, name: 'rp.due.chq.title', desc: 'rp.due.chq.desc' },
+      { id: 'dueList', icon: <CalendarClock size={20} />, name: 'rp.due.list.title' },
+      { id: 'instalments', icon: <Landmark size={20} />, name: 'rp.due.plans.title' },
+      { id: 'cheques', icon: <FileText size={20} />, name: 'rp.due.chq.title' },
     ],
   },
 ];
@@ -493,13 +509,12 @@ export function ReportList({ onPick }: { onPick: (id: ReportId) => void }) {
           {g.items.map((it) => (
             <button key={it.id} type="button" className="list-row" onClick={() => onPick(it.id)}>
               <span className="list-icon">{it.icon}</span>
-              <span className="list-main"><b>{t(it.name)}</b><small>{t(it.desc)}</small></span>
+              <span className="list-main"><b>{t(it.name)}</b></span>
               <Go size={18} className="muted" />
             </button>
           ))}
         </section>
       ))}
-      <p className="hint center"><CalendarRange size={14} /> {t('rp.listHint')}</p>
     </>
   );
 }

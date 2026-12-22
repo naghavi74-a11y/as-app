@@ -2,6 +2,23 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-22 · Shahab · 0.12.0 — New colours, fits every phone, no sideways scrolling, new app lock setup, less text
+- **Colours**: blue and yellow are gone. "Graphite & Turquoise": dark stone cards and menu, one turquoise accent. The app icon, splash
+  screen, Coin and exported reports match. Money colours keep their meaning (red out, green in, violet transfer). See `docs/DESIGN.md`.
+- **Fits the phone's shape**: text, spacing, menu, sheets and the PIN pad scale with the phone's width and height; clear of the notch and
+  the gesture bar; a phone on its side gets the menu at the side.
+- **Coin's message** opens on top of the balance card (the entrance animation left the card above it).
+- **No sideways scrolling.** It was in: the accounts row and the assets row on Home; "show as table" under the charts in Reports; the
+  report tables (projects, events, members, investment summary, person statement). Tiles now wrap, with a "more" button above 6;
+  tables become a list when they don't fit.
+- **App lock**: turning it on is one full screen, step by step: PIN, PIN again, fingerprint, done. Security shows the state, a fingerprint
+  switch, change PIN and turn off. Fixed: "I forgot my PIN" opened behind the lock screen. The wait after 5 wrong tries now also
+  counts when changing the PIN or turning the lock off.
+- **Less text**: the explaining lines under cards and fields are gone (about 75 texts). Lines about money and safety stay until Shahab decides.
+- Also fixed: the picked "All" tab was unreadable in the dark theme on Transactions; the ≈ sign was on the wrong side in Persian.
+- For Ali: no data change. CSS variables renamed: `--lapis*` → `--brand*`, `--saffron*` → `--accent*`. New: `components/FitTable.tsx`,
+  `Switch` and `TileGrid` in `ui.tsx`, `--u` and `--sa-*` in `tokens.css`. Two new rules in `CLAUDE.md` (no sideways scroll, no explaining text).
+
 ## 2026-12-22 · Ali · 0.11.4 — The right fee when the amount already holds the fee; Android app on Releases
 - **Ali's case:** 20,000,000 rials card-to-card must be 14,500, the app said 18,000. The tariff was right; the amount in the
   form was the sum the bank took, **20,014,500** (sent + fee). The fee was worked out on that total: a fee on the fee, and

@@ -78,7 +78,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   account numbers: tests use made-up ones. Android app: `app/android/` (Capacitor 8; our native code in
   `app/src/main/java/ir/asapp/money/`), `capacitor.config.ts`, `lib/sms-native.ts`; APK built by
   `.github/workflows/android.yml` (newest from `main` on Releases, tag `android-latest`; every run in Actions → Artifacts). No Android SDK in Claude's container: build there.
-- Part 5: `lib/lock.ts` (PIN hash, 2-minute rule, fingerprint), `components/Lock.tsx` (lock screen, PIN pad),
+- Part 5: `lib/lock.ts` (PIN hash, 2-minute rule, fingerprint), `components/Lock.tsx` (lock screen, PIN pad, the step-by-step `LockFlow`, `LockCard` on the Security screen),
   `lib/backup.ts` (encrypted backup file), `lib/account.ts` (which Google account the data belongs to),
   `components/GoogleSignIn.tsx` + `components/Onboarding.tsx` (first-launch Google sign-in, "Not now"), `lib/google-drive.ts` + `google-config.ts` (Drive backup; setup in
   `docs/GOOGLE-SETUP.md`), `lib/auto-backup.ts`, `screens/Security.tsx`, `lib/i18n-sec.ts`. A new Dexie version must
@@ -124,11 +124,14 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **Every expense / withdrawal / debt increase is RED everywhere.** Income and money owed to you green,
   transfers neutral/purple.
 - **Minimalist design** (flat surfaces, hairline borders, one accent). Other styles only where asked.
-  Part 7 look (0.10.0, Shahab): "Lapis & Saffron", 60-30-10 = mist surfaces / lapis (`--lapis`, `--lapis-deep`) / saffron
-  (`--saffron`, main buttons and the add button only). Transfers use `--transfer` (violet), never the brand colours.
+  Look (0.12.0, Shahab: no blue, no yellow): "Graphite & Turquoise", 60-30-10 = quiet neutral surfaces / graphite (`--stone`,
+  `--brand-deep`, `--btn`) / turquoise (`--accent`: add button and markers; `--brand`: links, picked items). Transfers use `--transfer` (violet).
   Titles and big amounts use `var(--display)` (Lalezar); body Vazirmatn. Motion respects reduced-motion.
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
   Logo = the "&" coin (`components/Logo.tsx`, `public/brand/`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
+- **Nothing scrolls sideways** (Shahab, 0.12.0): wide tables use `components/FitTable.tsx`, tiles wrap (`TileGrid`). Sizes come from
+  `--u` (the phone's width) and safe areas from `--sa-*` (tokens.css); check a new screen at 320px and 360px wide.
+- **No explaining text under cards** (Shahab, 0.12.0): only data, errors, states, and warnings about money or safety.
 - **Money is stored as integer rials.** Convert only for display/input (`money.ts`).
 - **Dates are stored as Gregorian `YYYY-MM-DD` and shown as Jalali** (`jalali.ts`, tested 2015–2045).
   Every entry has a time `HH:MM`.

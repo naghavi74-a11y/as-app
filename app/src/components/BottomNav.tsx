@@ -27,7 +27,7 @@ export function BottomNav({ tab, onTab, onAdd, badge }: { tab: Tab; onTab: (t: T
 
   return (
     <nav className="nav" aria-label={t('appName')} style={{ '--i': COLUMN[tab] } as CSSProperties}>
-      {/* Part 7: the saffron marker that slides under the active tab. */}
+      {/* Part 7: the marker that slides under the active tab. */}
       <span className="nav-mark" aria-hidden="true" />
       <div className="nav-brand" aria-hidden="true"><LogoMark size={48} /></div>
       {item('home', t('nav.home'), <House size={22} strokeWidth={1.8} />)}

@@ -4,7 +4,7 @@ type Mood = 'happy' | 'wink' | 'hopeful';
 
 /** "Coin" (سکه), the placeholder mascot. A final character can replace it in Part 7. */
 export function Mascot({ size = 96, mood = 'happy', bob = true }: { size?: number; mood?: Mood; bob?: boolean }) {
-  const ink = '#2b2140';
+  const ink = '#0d2422';
   return (
     <svg
       className={bob ? 'mascot mascot-bob' : 'mascot'}
@@ -16,14 +16,14 @@ export function Mascot({ size = 96, mood = 'happy', bob = true }: { size?: numbe
     >
       <defs>
         <radialGradient id="coin-face" cx="38%" cy="32%" r="75%">
-          <stop offset="0%" stopColor="#ffe792" />
-          <stop offset="60%" stopColor="#ffc94d" />
-          <stop offset="100%" stopColor="#f2a516" />
+          <stop offset="0%" stopColor="#c9fff6" />
+          <stop offset="60%" stopColor="#4fe3d4" />
+          <stop offset="100%" stopColor="#16b3a6" />
         </radialGradient>
       </defs>
       <ellipse cx="60" cy="110" rx="30" ry="5" fill="#000" opacity="0.12" />
-      <circle cx="60" cy="56" r="46" fill="url(#coin-face)" stroke="#d98b0b" strokeWidth="3" />
-      <circle cx="60" cy="56" r="38" fill="none" stroke="#e9a21c" strokeWidth="2" strokeDasharray="3 4" opacity="0.8" />
+      <circle cx="60" cy="56" r="46" fill="url(#coin-face)" stroke="#0d8f85" strokeWidth="3" />
+      <circle cx="60" cy="56" r="38" fill="none" stroke="#0fa297" strokeWidth="2" strokeDasharray="3 4" opacity="0.8" />
       <path d="M30 40 A34 34 0 0 1 52 22" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity="0.55" />
       {/* eyes */}
       <ellipse cx="47" cy="52" rx="4.2" ry="5.6" fill={ink} />
@@ -47,7 +47,7 @@ export function Mascot({ size = 96, mood = 'happy', bob = true }: { size?: numbe
       )}
       {mood !== 'hopeful' && <path d="M54 71 Q60 75 66 71" fill="#ff6b81" />}
       {/* sparkle */}
-      <path d="M98 18 l2.4 6 6 2.4 -6 2.4 -2.4 6 -2.4 -6 -6 -2.4 6 -2.4 z" fill="#2b3bb8" />
+      <path d="M98 18 l2.4 6 6 2.4 -6 2.4 -2.4 6 -2.4 -6 -6 -2.4 6 -2.4 z" fill="var(--brand)" />
     </svg>
   );
 }

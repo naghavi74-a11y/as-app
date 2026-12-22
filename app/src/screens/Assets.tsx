@@ -9,7 +9,7 @@ import { Eye, EyeOff, FileDown, Minus, Plus, RefreshCw, Search, Trash2 } from 'l
 import { ReportScreen, type ReportId } from './ReportCenter';
 import { WalletMark } from '../components/Bank';
 import { AmountInput, formatJalali, WalletChips } from '../components/Inputs';
-import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
+import { Segmented, Sheet, SubScreen, useToast, TileGrid } from '../components/ui';
 import { useWhen, WhenField } from '../components/When';
 import { ASSET_GROUPS, ASSET_PRESETS, EXCHANGE_GROUPS, FUND_KINDS, GROUP_UNIT, OFFICIAL_NAME_GROUPS, presetById, type FundKind } from '../data/assets';
 import {
@@ -125,7 +125,6 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
           </button>
         </div>
         <p className="balance-value">{loading && !d.total ? <span className="skeleton" aria-label={t('as.refresh')} /> : <><span className="num">{money(d.total)}</span> <span className="unit">{u}</span></>}</p>
-        <p className="muted small">{t('as.homeHint')}</p>
       </section>
 
       {/* Investment (0.10.2, Ali): buy / sell from here too, and its own reports. */}
@@ -356,10 +355,8 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
               <button key={k} type="button" role="radio" aria-checked={sub === k} className={'chip is-select' + (sub === k ? ' is-on' : '')} onClick={() => setSub(k)}>{t(`as.fund.${k}` as Key)}</button>
             ))}
           </div>
-          <p className="hint">{t(`as.fund.${sub}Hint` as Key)}</p>
         </div>
       )}
-      {group === 'bond' && <p className="hint">{t('as.bondHint')}</p>}
 
       {presets.length > 0 && (
         <div className="field">
@@ -396,7 +393,6 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
                   ))}
                 </ul>
               )}
-              <p className="hint">{t('as.symbolHint')}</p>
             </>
           )}
         </div>
@@ -453,10 +449,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
       )}
       </>}
       {src.kind === 'none' && group === 'other' && (
-        <>
           <AmountInput value={typed} onChange={setTyped} label={t('as.typedPrice')} big={false} />
-          <p className="hint">{t('as.typedPriceHint')}</p>
-        </>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
     </Sheet>
@@ -524,7 +517,6 @@ export function AssetDetail({ id, onBack, onInvest, onOpenEntry }: { id: string;
           <div className="tile"><small>{t('as.gain')}</small><b className={'num ' + (a.gain > 0 ? 'is-in' : a.gain < 0 ? 'is-out' : '')}>{a.price.rials ? `${a.gain > 0 ? '+' : a.gain < 0 ? '−' : ''}${hideBalances ? HIDDEN : formatMoney(Math.abs(a.gain), unit, lang)}` : '—'}</b>{pct !== 0 && <small className={pct > 0 ? 'is-in' : 'is-out'}>{formatNumber(pct, lang, 1)}٪</small>}</div>
           {sold && <div className="tile"><small>{t('as.realized')}</small><b className={'num ' + (realized > 0 ? 'is-in' : realized < 0 ? 'is-out' : '')}>{`${realized > 0 ? '+' : realized < 0 ? '−' : ''}${hideBalances ? HIDDEN : formatMoney(Math.abs(realized), unit, lang)}`}</b></div>}
         </div>
-        <p className="hint">{t('as.gainHint')}</p>
       </section>
 
       <section className="card">
@@ -599,7 +591,6 @@ function PriceForm({ a, onDone }: { a: AssetRow; onDone: () => void }) {
   return (
     <>
       <AmountInput value={v} onChange={setV} label={t('as.typedPrice')} big={false} />
-      <p className="hint">{a.w.asset!.src.kind === 'none' ? t('as.typedPriceHint') : t('as.typedOverLive')}</p>
       <div className="foot-row">
         {a.w.asset!.price && <button type="button" className="btn-ghost" onClick={async () => { await setTypedPrice(a.w, 0); onDone(); }}>{t('as.clearPrice')}</button>}
         <button type="button" className="btn-primary is-block" onClick={async () => { await setTypedPrice(a.w, toRials(v, unit)); onDone(); }}>{t('save')}</button>
@@ -624,7 +615,7 @@ export function HomeAssets({ onOpen, onAll }: { onOpen: (id: string) => void; on
         <h2>{t('as.title')}</h2>
         <button type="button" className="link-btn" onClick={onAll}>{t('home.seeAll')}</button>
       </div>
-      <div className="wallet-strip">
+      <TileGrid>
         {shown.map((a) => (
           <button key={a.w.id} type="button" className="wallet-tile" onClick={() => onOpen(a.w.id)}>
             <span className="wallet-tile-top"><WalletMark w={a.w} size={28} /><small className="muted">{qtyText(a.qty, a.w.asset!.unit, t, lang)}</small></span>
@@ -632,7 +623,7 @@ export function HomeAssets({ onOpen, onAll }: { onOpen: (id: string) => void; on
             <b className="num">{hideBalances ? HIDDEN : formatMoney(a.value, unit, lang)}</b>
           </button>
         ))}
-      </div>
+      </TileGrid>
     </section>
   );
 }

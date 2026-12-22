@@ -62,7 +62,7 @@ const SHARED_SMS = takeSharedSms();
 function listenBackButton(): () => void {
   if (Capacitor.getPlatform() !== 'android') return () => undefined;
   const sub = CapApp.addListener('backButton', () => {
-    if (document.querySelector('.sheet')) {
+    if (document.querySelector('.sheet, .lock-flow, .guide')) {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       return;
     }

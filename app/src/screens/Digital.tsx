@@ -166,7 +166,6 @@ export function DigitalWallet({ w }: { w: Wallet }) {
           onChange={(v) => db.wallets.update(w.id, { showIn: v })}
           options={[{ value: 'local', label: unitLabel(unit, lang) }, { value: 'usdt', label: 'USDT' }]}
         />
-        <p className="hint">{t('dw.prices')}</p>
         {priceErr && <p className="hint is-warn">{t('dw.priceError')}</p>}
         {fails.length > 0 && !reading && <p className="hint is-warn">{t('dw.failSummary')}</p>}
       </section>
@@ -187,7 +186,6 @@ export function DigitalWallet({ w }: { w: Wallet }) {
             </button>
             {showOthers && (
               <>
-                <p className="hint">{t('dw.othersHint')}</p>
                 <ul className="asset-list is-quiet">
                   {p.others.map((l) => (
                     <li key={l.coin} className="other-row">
@@ -750,7 +748,6 @@ function AssetSheet({
       </ul>
       {line.unknown && (
         <>
-          <p className="hint">{t('dw.othersHint')}</p>
           <button type="button" className="chip" onClick={() => onHide(line.coin)}><EyeOff size={16} /> {t('dw.hide')}</button>
         </>
       )}
