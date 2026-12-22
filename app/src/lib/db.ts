@@ -21,19 +21,24 @@ export type AssetSource =
   | { kind: 'tgjuUsd'; key: string; mul: number }
   /** Tehran stock exchange / Farabourse (tsetmc.com) instrument: stocks, ETFs and traded funds, bonds. */
   | { kind: 'tse'; insCode: string; symbol: string }
+  /** A crypto coin (0.13.0): its key in crypto/coins.ts, priced like digital wallets (Nobitex, Bitpin, world price). */
+  | { kind: 'coin'; key: string }
   | { kind: 'none' };
 
 /** What an asset wallet holds. Its ledger balance (w:<id>) is what it cost; its value is quantity × price. */
 export interface AssetInfo {
-  /** 'metal' | 'coin' | 'currency' | 'stock' | 'fund' | 'bond' | 'other' — the group on the Assets screen. */
-  group: 'metal' | 'coin' | 'currency' | 'stock' | 'fund' | 'bond' | 'other';
+  /**
+   * The group on the Assets screen. 'crypto' (0.13.0): one coin; the wallet (id 'coin.<key>') holds only its cost, the
+   * coins themselves are in digital wallets (lib/crypto/holdings.ts).
+   */
+  group: 'metal' | 'coin' | 'currency' | 'crypto' | 'stock' | 'fund' | 'bond' | 'other';
   /** Preset id from data/assets.ts ('gold18', 'emami', 'usd'…), or 'custom'. */
   preset: string;
   /** Funds (0.9.8): 'fixed' (درآمد ثابت), 'commodity' (کالایی), 'equity' (سهامی و مختلط). */
   sub?: 'fixed' | 'commodity' | 'equity';
   /** Exchange instruments: the official full name on tsetmc (the wallet name is the symbol). */
   fullName?: string;
-  /** Unit word key: 'gram' | 'mesghal' | 'piece' | 'unit' | 'share' | 'kg' | 'ounce'. */
+  /** Unit word key: 'gram' | 'mesghal' | 'piece' | 'unit' | 'share' | 'kg' | 'ounce'; coins: 'sym:USDT'. */
   unit: string;
   /** Quantity owned when added (before A&S); trades add `entry.aq.q`. */
   qty0: number;
@@ -57,6 +62,8 @@ export interface Holding {
   net?: string;
   /** The address it belongs to, or any note. */
   note?: string;
+  /** Coins moved between two of the user's wallets (0.13.0): both sides share this id; the giving side is negative. */
+  move?: string;
 }
 
 /** An address, account key or name the app reads by itself. */
@@ -222,6 +229,25 @@ export interface Leg {
   q?: number;
   /** A sold asset row: its cost at the average cost when sold. The difference to `amount` is the profit or loss. */
   cost?: number;
+  /** Coins (0.13.0): see `CoinSide`. `open` can sit on any row (a simple sale keeps it on the money row). */
+  at?: string;
+  read?: boolean;
+  open?: number;
+  openQ?: number;
+}
+
+/** What a buy or sale of a crypto coin says besides its quantity (0.13.0). */
+export interface CoinSide {
+  /** The digital wallet or exchange the coins went to / came from. */
+  at?: string;
+  /** That wallet's amount of this coin is read from its address: the trade tells only the cost, the quantity is not added. */
+  read?: boolean;
+  /**
+   * Sale of units whose cost was never known (owned before A&S): `openQ` units, `open` rials of the price. That part is
+   * opening capital (no profit or loss is made up). Negative `openQ` = units lost on the way (network fees).
+   */
+  open?: number;
+  openQ?: number;
 }
 
 /** The form that produced an entry, kept so it can be edited the same way. Lines are the accounting truth. */
@@ -254,7 +280,7 @@ export interface Entry {
    * Asset trade (0.9.7): the asset wallet and the quantity it gained (+, bought) or lost (−, sold), with the price per
    * unit. The money side is a normal transfer (buy) or combined entry (sell, with the gain or loss).
    */
-  aq?: { w: string; q: number; price: number };
+  aq?: { w: string; q: number; price: number } & Omit<CoinSide, 'open'>;
 }
 
 export interface EntrySource {

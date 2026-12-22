@@ -1,4 +1,4 @@
-import { acctsOf, feeLines, simpleLines, type Category, type Entry, type EntryMeta, type Leg, type Line, type PersonOp, type Wallet } from './db';
+import { acctsOf, feeLines, OPENING_ACCOUNT, simpleLines, type Category, type CoinSide, type Entry, type EntryMeta, type Leg, type Line, type PersonOp, type Wallet } from './db';
 
 /** Lines for one combined transaction. Sources are credited, destinations debited. */
 const ASSET_GAIN = 'investment.sale';
@@ -8,10 +8,12 @@ export function combinedLines(legs: Leg[]): Line[] {
   const key = (l: Leg) => (l.type === 'wallet' ? 'w:' : l.type === 'person' ? 'p:' : 'c:') + l.ref;
   const lines: Line[] = [];
   for (const l of legs) {
+    // Coins sold whose cost was never known (0.13.0): that part of the price is opening capital, not profit.
+    if (l.open) lines.push({ a: OPENING_ACCOUNT, dr: 0, cr: l.open });
     if (!l.amount) continue;
     if (l.side === 'from' && l.type === 'wallet' && l.q && l.cost !== undefined) {
       // A sold asset (0.10.2): the asset leaves at its cost; the rest is profit (income) or loss (expense).
-      const gain = l.amount - l.cost;
+      const gain = l.amount - l.cost - (l.open ?? 0);
       if (l.cost) lines.push({ a: key(l), dr: 0, cr: l.cost });
       if (gain > 0) lines.push({ a: 'c:' + ASSET_GAIN, dr: 0, cr: gain });
       if (gain < 0) lines.push({ a: 'c:' + ASSET_LOSS, dr: -gain, cr: 0 });
@@ -95,6 +97,8 @@ export const walletNet = (e: Entry) => e.lines.reduce((s, l) => (l.a.startsWith(
 export function entryAmount(e: Entry): number {
   const m = e.meta;
   if (m.form === 'simple' || m.form === 'person') return m.amount;
+  // A sale: the money received (its sources are the cost and the profit).
+  if (e.aq && e.aq.q < 0) return m.legs.filter((l) => l.side === 'to' && l.type === 'wallet').reduce((s, l) => s + l.amount, 0);
   return m.legs.filter((l) => l.side === 'from').reduce((s, l) => s + l.amount, 0);
 }
 
@@ -151,7 +155,10 @@ export function personParts(e: Entry, personId: string): { kind: PersonPartKind;
  * Asset quantities an entry moves (0.10.2): a simple buy / the old sale form (`entry.aq`) and every asset row of a
  * combined transaction. `q` > 0 bought, < 0 sold; `gain` = a sale's own profit (+) or loss (−).
  */
-export interface AssetMove { w: string; q: number; price: number; amount: number; gain?: number }
+export interface AssetMove extends Omit<CoinSide, 'open'> { w: string; q: number; price: number; amount: number; gain?: number }
+/** Price of one unit; coins worth less than 1000 rials keep decimals. */
+export const pricePer = (amount: number, q: number) => (amount / q >= 1000 ? Math.round(amount / q) : Math.round((amount / q) * 1e6) / 1e6);
+const coinSide = (x: CoinSide) => ({ ...(x.at ? { at: x.at } : {}), ...(x.read ? { read: true } : {}), ...(x.openQ ? { openQ: x.openQ } : {}) });
 export function assetMoves(e: Entry): AssetMove[] {
   const out: AssetMove[] = [];
   const m = e.meta;
@@ -162,12 +169,12 @@ export function assetMoves(e: Entry): AssetMove[] {
       gain = sum(ASSET_GAIN) - sum(ASSET_LOSS);
     }
     const amount = m.form === 'simple' ? m.amount : m.form === 'combined' ? m.legs.filter((l) => l.side === 'to' && l.type === 'wallet').reduce((s, l) => s + l.amount, 0) : 0;
-    out.push({ w: e.aq.w, q: e.aq.q, price: e.aq.price, amount, gain });
+    out.push({ w: e.aq.w, q: e.aq.q, price: e.aq.price, amount, gain, ...coinSide(e.aq) });
   }
   if (m.form === 'combined')
     for (const l of m.legs)
       if (l.type === 'wallet' && l.q && l.q > 0)
-        out.push({ w: l.ref, q: l.side === 'to' ? l.q : -l.q, price: Math.round(l.amount / l.q), amount: l.amount, gain: l.side === 'from' && l.cost !== undefined ? l.amount - l.cost : undefined });
+        out.push({ w: l.ref, q: l.side === 'to' ? l.q : -l.q, price: pricePer(l.amount, l.q), amount: l.amount, gain: l.side === 'from' && l.cost !== undefined ? l.amount - l.cost - (l.open ?? 0) : undefined, ...coinSide(l) });
   return out;
 }
 /** An expense recorded under the Investment category before 0.10.2 (no asset, no quantity): can be linked to an asset. */

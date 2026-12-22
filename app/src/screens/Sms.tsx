@@ -112,8 +112,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
     setItems(out);
     if (out.length && out.every((i) => i.rec?.status === 'recorded' || i.rec?.status === 'ignored')) setText('');
     setBusy(false);
-    // 0.11.0 (Ali: "the user must just select the category"): one SMS recorded → its form opens at once, everything
-    // filled in from the SMS; only the category is left to pick.
+    // One SMS recorded → asked at once what it was (0.13.0, Ali), then its form opens filled in from the SMS.
     const one = out.length === 1 ? out[0].rec : undefined;
     if (one?.status === 'recorded' && one.entryId && one.why !== 'already recorded') {
       const e = await db.entries.get(one.entryId);
@@ -212,7 +211,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
       {review.length > 0 && (
         <section className="card sms-results">
           <h2>{t('sms.reviewTitle')}</h2>
-          {review.map((r) => <ReviewItem key={r.id} r={r} banks={banks} />)}
+          {review.map((r) => <ReviewItem key={r.id} r={r} banks={banks} onRecorded={openSaved} />)}
         </section>
       )}
       {waitAi.filter((r) => r.why !== WAIT_SENDER).length > 0 && <p className="muted small">{t('sms.wait')}: {formatNumber(waitAi.filter((r) => r.why !== WAIT_SENDER).length, lang)}</p>}
@@ -298,7 +297,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
 }
 
 /** One SMS under review: amount, in / out and account can be fixed, then recorded or rejected. */
-function ReviewItem({ r, banks }: { r: SmsRecord; banks: import('../lib/db').Wallet[] }) {
+function ReviewItem({ r, banks, onRecorded }: { r: SmsRecord; banks: import('../lib/db').Wallet[]; onRecorded: (id: string) => void }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   // Shown and typed in the user's unit (toman by default); stored in rials.
@@ -310,8 +309,9 @@ function ReviewItem({ r, banks }: { r: SmsRecord; banks: import('../lib/db').Wal
     if (!ok) return toast(t('sms.amount'));
     setBusy(true);
     const p: ParsedSms = { ...(r.parsed ?? { raw: r.body }), raw: r.body, amount: toRials(Number(amount), unit), dir } as ParsedSms;
-    await confirmReview(r.id, p, walletId);
+    const id = await confirmReview(r.id, p, walletId);
     setBusy(false);
+    if (id) onRecorded(id); // 0.13.0: straight to "What was this?"
   };
   const why = r.why === 'needWallet' ? t('sms.why.needWallet') : t('sms.why.unsure');
   return (

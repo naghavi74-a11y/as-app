@@ -19,11 +19,12 @@ export const ADD_KINDS: { k: AddKind; label: Key; icon: ReactNode }[] = [
   { k: 'combined', label: 'kind.combined', icon: <Layers size={17} /> },
 ];
 
-export function KindPicker({ value, onPick }: { value: AddKind; onPick: (k: AddKind) => void }) {
+/** `only`: just these kinds (an SMS of money out can't be an income). */
+export function KindPicker({ value, onPick, only }: { value?: AddKind; onPick: (k: AddKind) => void; only?: AddKind[] }) {
   const { t } = useSettings();
   return (
     <div className="kind-pick" role="radiogroup" aria-label={t('tx.title')}>
-      {ADD_KINDS.map(({ k, label, icon }) => (
+      {ADD_KINDS.filter((x) => !only || only.includes(x.k)).map(({ k, label, icon }) => (
         <button key={k} type="button" role="radio" aria-checked={value === k} className={`kind-opt is-${k}` + (value === k ? ' is-on' : '')} onClick={() => value !== k && onPick(k)}>
           <span className="kind-ico">{icon}</span>
           <span>{t(label)}</span>

@@ -16,6 +16,7 @@ import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToI
 import { localDigits, toRials } from '../lib/money';
 import { analyze } from '../lib/report/analysis';
 import { assetValue, unitPrice } from '../lib/assets';
+import { coinRows } from '../lib/crypto/holdings';
 import { investSummary, portfolioReport, tradesReport } from '../lib/report/invest';
 import { accountTotals } from '../lib/ledger';
 
@@ -144,7 +145,8 @@ export function useReportCtx(): RCtx {
       unit,
       t,
       today: todayISO(),
-      digitalValue: (w) => digitalValue(w, prices).rials,
+      digitalValue: (w) => digitalValue(w, prices, entries).rials,
+      coins: () => coinRows(wallets.filter((w) => !w.archived), entries, totalsOf(entries), prices, lang),
       assetValue: (w) => assetValue(w, entries, totalsOf(entries), prices),
       assetPrice: (w) => unitPrice(w, prices).rials,
       due: { recurring, plans, cheques },

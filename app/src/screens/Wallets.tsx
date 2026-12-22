@@ -39,7 +39,7 @@ export function WalletsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: 
     >
       <ul className="card list">
         {wallets.map((w) => {
-          const v = w.type === 'digital' ? digitalValue(w, prices).rials : balances.get(w.id) ?? 0;
+          const v = w.type === 'digital' ? digitalValue(w, prices, entries).rials : balances.get(w.id) ?? 0;
           const bank = bankByCode(w.bankCode);
           return (
             <li key={w.id}>
@@ -221,7 +221,7 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
 }
 
 // ---------------- detail ----------------
-export function WalletDetail({ id, onBack, onOpenEntry }: { id: string; onBack: () => void; onOpenEntry: (e: Entry) => void }) {
+export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset }: { id: string; onBack: () => void; onOpenEntry: (e: Entry) => void; onInvest: (mode?: 'buy' | 'sell', assetId?: string, at?: string) => void; onOpenAsset: (id: string) => void }) {
   const { t, lang, unit, hideBalances } = useSettings();
   const toast = useToast();
   const wallets = useWallets(true);
@@ -256,7 +256,7 @@ export function WalletDetail({ id, onBack, onOpenEntry }: { id: string; onBack: 
       }
     >
       {w.type === 'digital' ? (
-        <DigitalWallet w={w} />
+        <DigitalWallet w={w} onInvest={onInvest} onOpenCoin={onOpenAsset} />
       ) : (
         <>
           <section className="card hero">

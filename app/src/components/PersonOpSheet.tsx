@@ -9,6 +9,7 @@ import { FeeField, useWhen, WhenField } from './When';
 import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 import { KindPicker, type AddKind } from './KindPicker';
+import { SmsKindRow, SmsSource } from './SmsKindSheet';
 
 type Via = 'wallet' | 'category' | 'opening';
 
@@ -20,7 +21,7 @@ export interface PersonSheetState {
 }
 
 /** Records one debit or credit against a person's account, always balanced by a wallet or a category. */
-export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetState; onClose: () => void; onKind?: (k: AddKind) => void }) {
+export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: PersonSheetState; onClose: () => void; onKind?: (k: AddKind) => void; onSmsKind: (id: string, k: AddKind) => void }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   const savedToast = useSavedToast();
@@ -132,6 +133,8 @@ export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetSt
     >
       {/* 0.10.3 (Ali): receivables & payables is its own kind of "+", no longer under Transfer. */}
       {!state.edit && !state.personId && onKind && <KindPicker value="person" onPick={onKind} />}
+      <SmsKindRow entry={state.edit} onKind={onSmsKind} />
+      <SmsSource entry={state.edit} />
       <div className="field">
         <span className="field-label">{t('people.pick')}</span>
         <PersonField people={people} value={personId} onChange={(id) => { setPersonId(id); setError(''); }} />

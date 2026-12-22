@@ -203,14 +203,15 @@ export function processPending(): Promise<{ recorded: number; review: number }> 
   return running;
 }
 
-/** The user confirms an SMS under review (with the fields they checked). */
-export async function confirmReview(id: string, p: ParsedSms, walletId: string) {
+/** The user confirms an SMS under review (with the fields they checked). Returns its entry, to be asked for its kind. */
+export async function confirmReview(id: string, p: ParsedSms, walletId: string): Promise<string | undefined> {
   const r = await db.smsInbox.get(id);
-  if (!r) return;
+  if (!r) return undefined;
   const res = await recordSms({ ...p, raw: p.raw || r.body }, walletId);
-  if (res.status === 'needWallet') return;
+  if (res.status === 'needWallet') return undefined;
   await db.smsInbox.put({ ...r, status: 'recorded', by: 'user', parsed: p, entryId: 'id' in res ? res.id : undefined, updatedAt: Date.now() });
   window.dispatchEvent(new Event('as-sms-changed'));
+  return 'id' in res ? res.id : undefined;
 }
 
 /** The user says an SMS is not a transaction / or that an ignored one is one (back to review). */

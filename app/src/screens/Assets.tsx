@@ -13,38 +13,42 @@ import { Segmented, Sheet, SubScreen, useToast, TileGrid } from '../components/u
 import { useWhen, WhenField } from '../components/When';
 import { ASSET_GROUPS, ASSET_PRESETS, EXCHANGE_GROUPS, FUND_KINDS, GROUP_UNIT, OFFICIAL_NAME_GROUPS, presetById, type FundKind } from '../data/assets';
 import {
-  addAsset, assetRow, buyAsset, lastPriceReport, priceKey, quote, refreshAssetPrices, roundQty, searchTse, setTypedPrice,
+  addAsset, assetRow, buyAsset, isOwnAsset, lastPriceReport, priceKey, qtyText, quote, refreshAssetPrices, roundQty, searchTse, setTypedPrice, unitWord,
   type AssetRow, type Quote, type TseHit, type TseSearch,
 } from '../lib/assets';
+import { CoinPicker } from '../components/CoinPicker';
+import { CoinPlaceField } from '../components/CoinPlace';
+import { CoinDetail } from './Coin';
+import { addOwned, coinRows, coinSideOf, coinWalletId, ensureCoinWallet, isCoinId, placeMode, setCoinCost } from '../lib/crypto/holdings';
+import { coinSym } from '../lib/crypto/coins';
+import { refreshPrices, unitPrice as coinPrice } from '../lib/prices';
 import { db, isMoney, type AssetInfo, type AssetSource, type Entry, type Wallet } from '../lib/db';
 import type { Key } from '../lib/i18n';
-import { accountTotals, assetMoves, isUnlinkedInvestment, walletBalances } from '../lib/ledger';
-import { formatMoney, unitLabel } from '../lib/format';
+import { accountTotals, assetMoves, isUnlinkedInvestment, walletBalances, type AssetMove } from '../lib/ledger';
+import { formatMoney, formatUnitPrice, unitLabel } from '../lib/format';
 import { formatNumber, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { deleteEntry, digitalValue, restoreEntry, useEntries, usePrices, useWallets, walletName } from '../lib/store';
 
 type Group = AssetInfo['group'];
 
-/** "2.5 grams", "3 pieces". */
-export function qtyText(q: number, unit: string, t: (k: Key) => string, lang: 'fa' | 'en') {
-  return `${formatNumber(q, lang, 4)} ${t(`as.unit.${unit}` as Key)}`;
-}
-
 /** Every asset row with its value, and the money / crypto totals. */
 export function useAssetData() {
+  const { lang } = useSettings();
   const wallets = useWallets();
   const entries = useEntries();
   const prices = usePrices();
   return useMemo(() => {
     const totals = accountTotals(entries);
     const balances = walletBalances(wallets, totals);
-    const assets = wallets.filter((w) => w.type === 'asset' && w.asset).map((w) => assetRow(w, entries, totals, prices));
+    const assets = wallets.filter(isOwnAsset).map((w) => assetRow(w, entries, totals, prices));
     const money = wallets.filter(isMoney).map((w) => ({ w, value: balances.get(w.id) ?? 0 }));
-    const crypto = wallets.filter((w) => w.type === 'digital').map((w) => ({ w, value: digitalValue(w, prices).rials }));
+    const crypto = wallets.filter((w) => w.type === 'digital').map((w) => ({ w, value: digitalValue(w, prices, entries).rials }));
+    // The same coins by coin (0.13.0): how many, what they cost, their profit. Their value is inside `crypto`.
+    const coins = coinRows(wallets, entries, totals, prices, lang);
     const total = assets.reduce((s, a) => s + a.value, 0) + money.reduce((s, m) => s + m.value, 0) + crypto.reduce((s, c) => s + c.value, 0);
-    return { assets, money, crypto, total, entries, prices };
-  }, [wallets, entries, prices]);
+    return { assets, money, crypto, coins, total, entries, prices };
+  }, [wallets, entries, prices, lang]);
 }
 
 /** Shown on Home? (missing = yes) */
@@ -66,8 +70,8 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
   const refresh = async (force: boolean) => {
     setLoading(true);
     try {
-      const n = await refreshAssetPrices(force);
-      if (force) toast(n ? t('as.pricesUpdated') : t('as.pricesNone'));
+      const [n, c] = await Promise.all([refreshAssetPrices(force), refreshPrices(force)]);
+      if (force) toast(n || (c.ok && d.coins.length) ? t('as.pricesUpdated') : t('as.pricesNone'));
     } finally {
       setLoading(false);
     }
@@ -101,7 +105,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
     );
 
   // Funds are shown by kind (fixed-income, commodity, equity) so each is easy to find.
-  const sections = ASSET_GROUPS.flatMap((g) =>
+  const sections = ASSET_GROUPS.filter((g) => g !== 'crypto').flatMap((g) =>
     g === 'fund' ? FUND_KINDS.map((k) => ({ key: `fund.${k}`, title: t(`as.fund.${k}Title` as Key), rows: d.assets.filter((a) => a.w.asset!.group === 'fund' && (a.w.asset!.sub ?? 'equity') === k) })) : [{ key: g, title: t(`as.g.${g}` as Key), rows: d.assets.filter((a) => a.w.asset!.group === g) }],
   ).filter((x) => x.rows.length);
   const report = lastPriceReport();
@@ -130,7 +134,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
       {/* Investment (0.10.2, Ali): buy / sell from here too, and its own reports. */}
       <div className="range-row">
         <button type="button" className="btn-primary tone-transfer" onClick={() => onInvest('buy')}><Plus size={18} /> {t('inv.newBuy')}</button>
-        <button type="button" className="btn-ghost" onClick={() => onInvest('sell')} disabled={!d.assets.some((a) => a.qty > 0)}><Minus size={18} /> {t('inv.newSell')}</button>
+        <button type="button" className="btn-ghost" onClick={() => onInvest('sell')} disabled={!d.assets.some((a) => a.qty > 0) && !d.coins.some((c) => c.qty > 0)}><Minus size={18} /> {t('inv.newSell')}</button>
       </div>
       <section className="card list">
         <h2 className="list-title">{t('inv.reports')}</h2>
@@ -153,7 +157,37 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
       )}
 
       {simple(t('as.money'), d.money)}
-      {simple(t('as.crypto'), d.crypto)}
+      {/* Crypto (0.13.0, Ali): each coin is an asset with its own cost and profit; under them, where they are kept. */}
+      {(d.crypto.length > 0 || d.coins.length > 0) && (
+        <section className="card list asset-group">
+          <div className="asset-group-head"><h2 className="list-title">{t('as.g.crypto')}</h2><b className="num">{money(d.crypto.reduce((s, r) => s + r.value, 0))}</b></div>
+          {d.coins.filter((c) => c.qty > 0 || c.unseen > 0).map((c) => (
+            <button key={c.key} type="button" className="list-row" onClick={() => onOpenAsset(coinWalletId(c.key))}>
+              <WalletMark w={c.w} size={36} />
+              <span className="list-main">
+                <b>{c.name}</b>
+                <small>{[qtyText(c.qty, `sym:${c.sym}`, t, lang), c.price ? '' : t('as.noPrice')].filter(Boolean).join(' · ')}</small>
+              </span>
+              <span className="asset-val">
+                <b className="num">{c.price ? money(c.value) : '—'}</b>
+                {c.gain !== 0 && !hideBalances && <small className={'num ' + (c.gain > 0 ? 'is-in' : 'is-out')}>{c.gain > 0 ? '+' : '−'}{formatMoney(Math.abs(c.gain), unit, lang)}</small>}
+              </span>
+            </button>
+          ))}
+          {!d.coins.some((c) => c.qty > 0 || c.unseen > 0) && <p className="hint">{t('coin.none')}</p>}
+          <h3 className="coin-places-title">{t('coin.places')}</h3>
+          {d.crypto.map(({ w, value }) => (
+            <div key={w.id} className="asset-row coin-place">
+              <button type="button" className="list-row" onClick={() => onOpenWallet(w.id)}>
+                <WalletMark w={w} size={28} />
+                <span className="list-main"><b>{walletName(w, lang)}</b></span>
+                <span className="num muted">{money(value)}</span>
+              </button>
+              <Eye2 w={w} />
+            </div>
+          ))}
+        </section>
+      )}
       {priceNote && d.assets.length > 0 && <p className="hint is-warn">{priceNote}</p>}
       {sections.map(({ key, title, rows }) => (
         <section key={key} className="card list asset-group">
@@ -176,7 +210,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
           ))}
         </section>
       ))}
-      {!d.assets.length && (
+      {!d.assets.length && !d.coins.length && (
         <div className="empty">
           <p>{t('as.empty')}</p>
           <button type="button" className="btn-primary" onClick={() => setAdding(true)}><Plus size={18} /> {t('as.add')}</button>
@@ -202,8 +236,8 @@ export function QtyInput({ value, onChange, label, unit, max }: { value: string;
       <label className="field-label" htmlFor="qty-in">{label}</label>
       <span className="qty-row">
         <input id="qty-in" className={'input num-input' + (over ? ' is-bad' : '')} inputMode="decimal" value={localDigits(value, lang)} placeholder={localDigits('0', lang)} aria-invalid={over}
-          onChange={(e) => onChange(e.target.value.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٫,]/g, '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 14))} />
-        <span className="muted">{t(`as.unit.${unit}` as Key)}</span>
+          onChange={(e) => onChange(e.target.value.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٫,]/g, '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 18))} />
+        <span className="muted">{unitWord(unit, t)}</span>
       </span>
       {max !== undefined && (
         <span className="qty-have">
@@ -224,6 +258,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   const wallets = useWallets();
+  const entries = useEntries();
   const when = useWhen();
   const [group, setGroup] = useState<Group>('metal');
   const [preset, setPreset] = useState('gold18');
@@ -241,9 +276,13 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
   const [typed, setTyped] = useState(0);
   const [quoteNow, setQuoteNow] = useState<Quote | null>(null);
   const [error, setError] = useState('');
+  /** Crypto (0.13.0): which coin, and the wallet or exchange it is kept in. */
+  const [coin, setCoin] = useState('');
+  const [at, setAt] = useState('');
 
   useEffect(() => {
     if (!open) return;
+    setCoin(''); setAt('');
     const g0 = only?.[0] ?? 'metal';
     setGroup(g0); setPreset(ASSET_PRESETS.find((x) => x.group === g0)?.id ?? ''); setSub('fixed'); setName(''); setHit(null); setQuery(''); setFound(null); setQty(''); setHow('buy');
     setPaid(0); setTyped(0); setError(''); setUnitKey('unit'); setQuoteNow(null);
@@ -254,10 +293,11 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
 
   const presets = ASSET_PRESETS.filter((p) => p.group === group);
   const exchange = EXCHANGE_GROUPS.has(group);
+  const crypto = group === 'crypto';
   const p = presets.length ? presetById(preset) : undefined;
-  const unitOf = p?.unit ?? (group === 'other' ? unitKey : GROUP_UNIT[group]);
+  const unitOf = crypto ? `sym:${coin ? coinSym(coin) : ''}` : p?.unit ?? (group === 'other' ? unitKey : GROUP_UNIT[group]);
   const src: AssetSource = p ? p.src : hit ? { kind: 'tse', insCode: hit.insCode, symbol: hit.symbol } : { kind: 'none' };
-  const nameBox = !OFFICIAL_NAME_GROUPS.has(group);
+  const nameBox = !crypto && !OFFICIAL_NAME_GROUPS.has(group);
   const finalName = exchange ? hit?.symbol ?? '' : p && !nameBox ? (lang === 'fa' ? p.fa : p.en) : name.trim() || (p ? (lang === 'fa' ? p.fa : p.en) : '');
   const q = parseDecimal(qty);
   const live = quoteNow?.rials ?? 0;
@@ -267,13 +307,25 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     if (!open) return;
     let stop = false;
     setQuoteNow(null);
+    if (crypto) {
+      if (!coin) return;
+      // A coin's price: Nobitex, Bitpin or the world price, like in the digital wallet.
+      (async () => {
+        await refreshPrices(false, coin).catch(() => undefined);
+        const r = coinPrice(coin, new Map((await db.prices.toArray()).map((x) => [x.asset, x]))).rials;
+        if (!stop && r) setQuoteNow({ rials: r, change24: 0, src: 'tgju' });
+      })();
+      return () => {
+        stop = true;
+      };
+    }
     if (src.kind === 'none') return;
     quote(src, p?.id).then((r) => !stop && setQuoteNow(r));
     return () => {
       stop = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, preset, group, hit?.insCode]);
+  }, [open, preset, group, hit?.insCode, coin]);
 
   // Search as the user types (stocks, funds, bonds).
   useEffect(() => {
@@ -300,10 +352,40 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     setGroup(g);
     const first = ASSET_PRESETS.find((x) => x.group === g);
     setPreset(first?.id ?? '');
-    setHit(null); setFound(null); setQuery(''); setError(''); setName('');
+    setHit(null); setFound(null); setQuery(''); setError(''); setName(''); setCoin(''); setAt('');
+  };
+
+  /** A coin: bought now, or owned before (then it is only added to its wallet, with a cost for its profit). */
+  const submitCoin = async () => {
+    if (!coin) return setError(t('coin.needCoin'));
+    if (pickOnly) {
+      onClose();
+      return onAdded(coinWalletId(coin));
+    }
+    if (!(q > 0)) return setError(t('as.needQty'));
+    if (!at) return setError(t('coin.needKeep'));
+    if (how === 'buy' && !paid) return setError(t('as.needPaid'));
+    if (how === 'buy' && !walletId) return setError(t('as.needAccount'));
+    const place = wallets.find((w) => w.id === at)!;
+    const w = await ensureCoinWallet(coin);
+    const mode = placeMode(place, coin, entries);
+    if (how === 'buy') {
+      const { date, time } = when.commit();
+      await buyAsset(w, { qty: q, amount: toRials(paid, unit), walletId, date, time, coin: coinSideOf(at, mode) });
+    } else {
+      if (mode === 'hand') await addOwned(place, coin, q);
+      // No cost given: today's value stands in for it, so profit counts from today (like any other asset).
+      const cost = toRials(paid, unit) || Math.round((quoteNow?.rials ?? 0) * q);
+      if (cost) await setCoinCost(coin, (w.asset!.qty0 ?? 0) + q, (w.initialBalance || 0) + cost);
+    }
+    refreshPrices(true);
+    toast(t('as.added'));
+    onClose();
+    onAdded(w.id);
   };
 
   const submit = async () => {
+    if (crypto) return submitCoin();
     if (exchange && !hit) return setError(t('as.needSymbol'));
     if (!finalName) return setError(t('as.needName'));
     if (!pickOnly) {
@@ -356,6 +438,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
           </div>
         </div>
       )}
+      {crypto && <CoinPicker coinsOnly value={coin} onChange={(k) => { setCoin(k); setError(''); }} />}
 
       {presets.length > 0 && (
         <div className="field">
@@ -416,12 +499,13 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
 
       {quoteNow && (
         <p className="hint">
-          {t('as.todayPrice').replace('{u}', t(`as.unit.${unitOf}` as Key))}: <b className="num">{formatMoney(quoteNow.rials, unit, lang)}</b> {unitLabel(unit, lang)}
+          {t('as.todayPrice').replace('{u}', unitWord(unitOf, t))}: <b className="num">{formatMoney(quoteNow.rials, unit, lang)}</b> {unitLabel(unit, lang)}
           {quoteNow.src === 'approx' && ` (${t('as.approx')})`}
         </p>
       )}
 
-      {!pickOnly && <>
+      {!pickOnly && (!crypto || coin) && <>
+      {crypto && <CoinPlaceField coinKey={coin} side="buy" value={at} onChange={(id) => { setAt(id); setError(''); }} entries={entries} />}
       <QtyInput value={qty} onChange={setQty} label={t('as.qty')} unit={unitOf} />
 
       <div className="field">
@@ -464,7 +548,12 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
 // =====================================================================================
 // One asset
 // =====================================================================================
-export function AssetDetail({ id, onBack, onInvest, onOpenEntry }: { id: string; onBack: () => void; onInvest: (mode?: 'buy' | 'sell', assetId?: string) => void; onOpenEntry: (e: Entry) => void }) {
+type DetailProps = { id: string; onBack: () => void; onInvest: (mode?: 'buy' | 'sell', assetId?: string, at?: string) => void; onOpenEntry: (e: Entry) => void; onOpenWallet: (id: string) => void };
+export function AssetDetail(p: DetailProps) {
+  return isCoinId(p.id) ? <CoinDetail {...p} /> : <OneAsset {...p} />;
+}
+
+function OneAsset({ id, onBack, onInvest, onOpenEntry }: DetailProps) {
   const { t, lang, unit, hideBalances } = useSettings();
   const toast = useToast();
   const d = useAssetData();
@@ -481,9 +570,7 @@ export function AssetDetail({ id, onBack, onInvest, onOpenEntry }: { id: string;
   const money = (r: number) => (hideBalances ? HIDDEN : `${r < 0 ? '−' : ''}${formatMoney(Math.abs(r), unit, lang)}`);
   const u = unitLabel(unit, lang);
   // Every buy and sale of this asset, from the Investment form and from combined transactions (0.10.2).
-  const trades = d.entries
-    .flatMap((e) => assetMoves(e).filter((m) => m.w === id).map((mv, i) => ({ e, mv, k: `${e.id}:${i}` })))
-    .sort((x, y) => (y.e.date + (y.e.time ?? '')).localeCompare(x.e.date + (x.e.time ?? '')));
+  const trades = tradesOf(d.entries, id);
   // Realized profit/loss: each sale's own; their sum is the total on sales.
   const realized = trades.reduce((s, x) => s + (x.mv.q < 0 ? x.mv.gain ?? 0 : 0), 0);
   const sold = trades.some((x) => x.mv.q < 0);
@@ -492,10 +579,6 @@ export function AssetDetail({ id, onBack, onInvest, onOpenEntry }: { id: string;
   const srcText = info.src.kind === 'tse' ? `tsetmc · ${info.src.symbol}` : info.src.kind === 'none' ? '' : a.price.approx ? t('as.approxSrc') : 'tgju';
   const canRename = !OFFICIAL_NAME_GROUPS.has(info.group);
 
-  const removeTrade = async (e: Entry) => {
-    await deleteEntry(e.id);
-    toast({ text: t('as.tradeDeleted'), action: { label: t('undo'), run: () => restoreEntry(e) } });
-  };
   const removeAsset = async () => {
     const gone = [...new Map(trades.map((x) => [x.e.id, x.e])).values()];
     for (const e of gone) await deleteEntry(e.id);
@@ -518,7 +601,7 @@ export function AssetDetail({ id, onBack, onInvest, onOpenEntry }: { id: string;
         <div className="tiles">
           <div className="tile"><small>{t('as.qty')}</small><b>{qtyText(a.qty, info.unit, t, lang)}</b></div>
           <div className="tile"><small>{t('as.cost')}</small><b className="num">{money(a.cost)}</b></div>
-          <div className="tile"><small>{t('as.avgCost')}</small><b className="num">{money(Math.round(avg))}</b><small>{t('as.perUnit').replace('{u}', t(`as.unit.${info.unit}` as Key))}</small></div>
+          <div className="tile"><small>{t('as.avgCost')}</small><b className="num">{money(Math.round(avg))}</b><small>{t('as.perUnit').replace('{u}', unitWord(info.unit, t))}</small></div>
           <div className="tile"><small>{t('as.gain')}</small><b className={'num ' + (a.gain > 0 ? 'is-in' : a.gain < 0 ? 'is-out' : '')}>{a.price.rials ? `${a.gain > 0 ? '+' : a.gain < 0 ? '−' : ''}${hideBalances ? HIDDEN : formatMoney(Math.abs(a.gain), unit, lang)}` : '—'}</b>{pct !== 0 && <small className={pct > 0 ? 'is-in' : 'is-out'}>{formatNumber(pct, lang, 1)}٪</small>}</div>
           {sold && <div className="tile"><small>{t('as.realized')}</small><b className={'num ' + (realized > 0 ? 'is-in' : realized < 0 ? 'is-out' : '')}>{`${realized > 0 ? '+' : realized < 0 ? '−' : ''}${hideBalances ? HIDDEN : formatMoney(Math.abs(realized), unit, lang)}`}</b></div>}
         </div>
@@ -527,7 +610,7 @@ export function AssetDetail({ id, onBack, onInvest, onOpenEntry }: { id: string;
       <section className="card">
         <div className="asset-price">
           <span>
-            <small className="muted">{t('as.price').replace('{u}', t(`as.unit.${info.unit}` as Key))}</small>
+            <small className="muted">{t('as.price').replace('{u}', unitWord(info.unit, t))}</small>
             <b className="num">{a.price.rials ? `${formatMoney(a.price.rials, unit, lang)} ${u}` : t('as.noPrice')}</b>
             <small className="muted">
               {a.price.from === 'live' ? `${a.price.approx ? t('as.approx') : t('as.live')} · ${srcText}${a.price.at ? ' · ' + new Date(a.price.at).toLocaleTimeString(lang === 'fa' ? 'fa-IR' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}` : a.price.from === 'typed' ? t('as.typed') : info.src.kind === 'none' ? t('as.noSource') : t('as.liveMissing')}
@@ -545,24 +628,7 @@ export function AssetDetail({ id, onBack, onInvest, onOpenEntry }: { id: string;
       <section className="card">
         <h2 className="list-title">{t('as.trades')}</h2>
         {info.qty0 > 0 && <p className="muted small">{t('as.ownedBefore').replace('{q}', qtyText(info.qty0, info.unit, t, lang))}</p>}
-        {trades.length ? (
-          <ul className="tx-list">
-            {trades.map(({ e, mv, k }) => (
-              <li key={k} className="trade-row">
-                <button type="button" className="trade-open" onClick={() => onOpenEntry(e)}>
-                  <span className="trade-q">{mv.q > 0 ? '+' : '−'}{qtyText(Math.abs(mv.q), info.unit, t, lang)}</span>
-                  <span className="muted small">{formatJalali(e.date, lang)} · {t(mv.q > 0 ? 'as.bought' : 'as.sold')} · {formatMoney(mv.price, unit, lang)}/{t(`as.unit.${info.unit}` as Key)}{e.meta.form === 'combined' && !e.aq ? ` · ${t('kind.combined')}` : ''}</span>
-                </button>
-                {mv.q < 0 && mv.gain !== undefined ? (
-                  <small className={'num trade-gain ' + (mv.gain > 0 ? 'is-in' : mv.gain < 0 ? 'is-out' : 'muted')}>{mv.gain >= 0 ? t('as.profit') : t('as.loss')} {mv.gain > 0 ? '+' : mv.gain < 0 ? '−' : ''}{hideBalances ? HIDDEN : formatMoney(Math.abs(mv.gain), unit, lang)}</small>
-                ) : <span />}
-                <button type="button" className="icon-btn is-quiet" onClick={() => removeTrade(e)} aria-label={t('delete')} title={t('delete')}><Trash2 size={16} /></button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted small">{t('as.noTrades')}</p>
-        )}
+        <TradeList trades={trades} unitKey={info.unit} onOpen={onOpenEntry} />
       </section>
 
       <div className="foot-row">
@@ -587,6 +653,39 @@ export function AssetDetail({ id, onBack, onInvest, onOpenEntry }: { id: string;
         <input className="input" value={rename ?? ''} onChange={(e) => setRename(e.target.value)} aria-label={t('as.name')} />
       </Sheet>
     </SubScreen>
+  );
+}
+
+export interface TradeLine { e: Entry; mv: AssetMove; k: string }
+/** Every buy and sale of one asset, newest first. */
+export const tradesOf = (entries: Entry[], id: string): TradeLine[] =>
+  entries
+    .flatMap((e) => assetMoves(e).filter((m) => m.w === id).map((mv, i) => ({ e, mv, k: `${e.id}:${i}` })))
+    .sort((x, y) => (y.e.date + (y.e.time ?? '')).localeCompare(x.e.date + (x.e.time ?? '')));
+
+export function TradeList({ trades, unitKey, onOpen, places }: { trades: TradeLine[]; unitKey: string; onOpen: (e: Entry) => void; places?: Map<string, string> }) {
+  const { t, lang, unit, hideBalances } = useSettings();
+  const toast = useToast();
+  const remove = async (e: Entry) => {
+    await deleteEntry(e.id);
+    toast({ text: t('as.tradeDeleted'), action: { label: t('undo'), run: () => restoreEntry(e) } });
+  };
+  if (!trades.length) return <p className="muted small">{t('as.noTrades')}</p>;
+  return (
+    <ul className="tx-list">
+      {trades.map(({ e, mv, k }) => (
+        <li key={k} className="trade-row">
+          <button type="button" className="trade-open" onClick={() => onOpen(e)}>
+            <span className="trade-q">{mv.q > 0 ? '+' : '−'}{qtyText(Math.abs(mv.q), unitKey, t, lang)}</span>
+            <span className="muted small">{[formatJalali(e.date, lang), t(mv.q > 0 ? 'as.bought' : 'as.sold'), `${formatUnitPrice(mv.price, unit, lang)}/${unitWord(unitKey, t)}`, (mv.at && places?.get(mv.at)) || '', e.meta.form === 'combined' && !e.aq ? t('kind.combined') : ''].filter(Boolean).join(' · ')}</span>
+          </button>
+          {mv.q < 0 && mv.gain !== undefined ? (
+            <small className={'num trade-gain ' + (mv.gain > 0 ? 'is-in' : mv.gain < 0 ? 'is-out' : 'muted')}>{mv.gain >= 0 ? t('as.profit') : t('as.loss')} {mv.gain > 0 ? '+' : mv.gain < 0 ? '−' : ''}{hideBalances ? HIDDEN : formatMoney(Math.abs(mv.gain), unit, lang)}</small>
+          ) : <span />}
+          <button type="button" className="icon-btn is-quiet" onClick={() => remove(e)} aria-label={t('delete')} title={t('delete')}><Trash2 size={16} /></button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

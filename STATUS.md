@@ -4,9 +4,6 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-22] 0.12.0 (1) Every bank SMS asks what kind of transaction it was (expense, transfer, investment, person,
-  combined…) before its form opens. (2) Crypto coins are assets: buy / sell from any account, with cost and profit; digital
-  wallets and exchanges are where coins are kept. Touches Sms.tsx, all entry forms, Digital.tsx, Assets.tsx, reports.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
@@ -15,7 +12,10 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
-- [Shahab, 2026-12-22] 0.12.0 / 0.12.1 New colours (graphite and turquoise), fits every phone shape, no sideways scrolling, new app lock and
+- [Ali, 2026-12-22] 0.13.0 (1) Every bank SMS asks "What was this?" and opens that kind's form filled in; offers what may already
+  be recorded. (2) Crypto coins are assets: buy / sell from any account, cost and profit, moved between exchange and wallet.
+  **Shahab:** the SMS is still recorded at once (your rule); only the step after it is new. Reading SMS itself is unchanged.
+- [Shahab, 2026-12-22] 0.12.0 / 0.13.1 New colours (graphite and turquoise), fits every phone shape, no sideways scrolling, new app lock and
   fingerprint setup, less text under cards, Coin's message on top. Look approved by Shahab,
   on main since 22 Dec; to test on real phones: fingerprint, small screens.
 - [Ali, 2026-12-22] 0.11.4 Fee when the amount already holds the fee (20,014,500 = 20,000,000 + 14,500) in every form; fee

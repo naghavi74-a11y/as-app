@@ -17,7 +17,7 @@ import { BudgetBar } from './Budgets';
 import { HomeDueCard } from './Due';
 import { SmsHomeCard } from './Sms';
 import { HomeAssets } from './Assets';
-import { assetValue } from '../lib/assets';
+import { assetValue, isOwnAsset } from '../lib/assets';
 
 export function Home({
   onSeeAll,
@@ -61,15 +61,15 @@ export function Home({
     () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])), tags: new Map(tags.map((x) => [x.id, x])) }),
     [cats, wallets, people, tags],
   );
-  const digital = wallets.filter((w) => w.type === 'digital').map((w) => ({ w, v: digitalValue(w, prices) }));
+  const digital = wallets.filter((w) => w.type === 'digital').map((w) => ({ w, v: digitalValue(w, prices, entries) }));
   const cashBank = wallets.filter(isMoney).reduce((s, w) => s + (balances.get(w.id) ?? 0), 0);
   // Assets (0.9.7) count at today's price, like digital wallets.
-  const assets = wallets.filter((w) => w.type === 'asset').reduce((s, w) => s + assetValue(w, entries, totals, prices), 0);
+  const assets = wallets.filter(isOwnAsset).reduce((s, w) => s + assetValue(w, entries, totals, prices), 0);
   // Ali (0.10.3): the total is money only (cash and bank accounts). Assets and digital wallets are worth only an
   // estimate at today's price, so they get their own box under it.
   const total = cashBank;
   const holdings = assets + digital.reduce((a, d) => a + d.v.rials, 0);
-  const hasHoldings = digital.length > 0 || wallets.some((w) => w.type === 'asset');
+  const hasHoldings = digital.length > 0 || wallets.some(isOwnAsset);
   // The accounts row: money accounts and digital wallets the user keeps on Home (eye on the Assets screen).
   const shownWallets = wallets.filter((w) => w.type !== 'asset' && w.home !== false);
 
