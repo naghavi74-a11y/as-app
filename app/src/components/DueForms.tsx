@@ -2,18 +2,19 @@
  * Forms of Part 3: a repeating item, a loan / instalment purchase, a cheque — and the small fields they share
  * (repeat, due date, reminder, record-by-itself or ask).
  */
-import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Landmark, ShoppingBag, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { CalendarDays, Landmark, Pencil, ShoppingBag, Trash2, X } from 'lucide-react';
 import { BANKS, defaultBankName } from '../data/banks';
-import { db, newId, type Cheque, type Plan, type PlanRow, type Recurring, type Repeat } from '../lib/db';
-import { addRepeat, buildSchedule, firstFromNext, rowAmount, runAuto, openPlan, validSayad } from '../lib/due';
+import { db, newId, type Cheque, type Entry, type Plan, type PlanRow, type Recurring, type Repeat } from '../lib/db';
+import { addRepeat, buildSchedule, changeRow, firstFromNext, openPlan, paidRows, reschedule, rowAmount, runAuto, settledRows, updatePlan, validSayad } from '../lib/due';
 import { instalmentLabel } from '../lib/due-text';
 import { isoToJalali, todayISO } from '../lib/jalali';
 import { digitsOnly, formatNumber, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
 import { formatMoney, unitLabel } from '../lib/format';
-import { useSettings } from '../lib/settings';
-import { categoryPath, savePerson, useCategories, usePeople, useWallets } from '../lib/store';
-import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField, WalletChips } from './Inputs';
+import { useSettings, type Unit } from '../lib/settings';
+import { categoryPath, savePerson, useCategories, useEntries, usePeople, useWallets } from '../lib/store';
+import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from './Inputs';
+import { WalletField } from './PickField';
 import { Segmented, Sheet, useToast } from './ui';
 
 // =====================================================================================
@@ -219,18 +220,18 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
           </div>
           <div className="field">
             <span className="field-label">{kind === 'expense' ? t('tx.walletExpense') : t('tx.walletIncome')}</span>
-            <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
+            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
           </div>
         </>
       ) : (
         <>
           <div className="field">
             <span className="field-label">{t('tx.from')}</span>
-            <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.from')} />
+            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.from')} />
           </div>
           <div className="field">
             <span className="field-label">{t('tx.to')}</span>
-            <WalletChips wallets={wallets} value={toWalletId} onChange={setToWalletId} label={t('tx.to')} exclude={walletId} />
+            <WalletField wallets={wallets} value={toWalletId} onChange={setToWalletId} label={t('tx.to')} exclude={walletId} />
           </div>
         </>
       )}
@@ -272,6 +273,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const wallets = useWallets();
   const cats = useCategories();
   const people = usePeople();
+  const entries = useEntries();
   const u = unitLabel(unit, lang);
   const fmt = (r: number) => formatMoney(r, unit, lang);
   const edit = state.edit;
@@ -295,17 +297,39 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const [remind, setRemind] = useState(3);
   const [note, setNote] = useState('');
   const [showAll, setShowAll] = useState(false);
+  /** Editing: where and when the loan came in / the down payment was paid. */
+  const [receiveWalletId, setReceiveWalletId] = useState('');
+  const [startDate, setStartDate] = useState('');
+  /** Single instalments with another date or amount. */
+  const [changed, setChanged] = useState<Map<number, { due: string; amount: number }>>(new Map());
+  const [row, setRow] = useState<PlanRow | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!state.open) return;
     setError('');
-    setShowAll(false);
+    setShowAll(!!edit);
+    setChanged(new Map());
+    setRow(null);
     if (edit) {
+      const f = planForm(edit, entries, unit);
       setKind(edit.kind);
       setName(edit.name);
       setPersonId(edit.personId);
+      setPrincipal(f.principal);
+      setDown(f.down);
+      setCategoryId(edit.categoryId);
+      setStart(f.start);
+      setPaidBefore(f.pre);
       setWalletId(edit.walletId);
+      setDownWalletId(f.downWalletId);
+      setReceiveWalletId(f.receiveWalletId);
+      setStartDate(f.startDate);
+      setCount(edit.rows.length);
+      setFirst(f.next);
+      setHow(f.how);
+      setRate(f.rate);
+      setInst(f.inst);
       setAuto(edit.auto);
       setRemind(edit.remind);
       setNote(edit.note ?? '');
@@ -339,66 +363,76 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   // first one is worked out from how many were already paid (Shahab, 0.8.4).
   const k = start === 'old' ? Math.min(paidBefore, Math.max(0, count - 1)) : 0;
   const firstDue = first ? firstFromNext(first, k) : '';
-  const rows: PlanRow[] = useMemo(() => {
-    if (edit || !financed || !count || !firstDue) return [];
-    return buildSchedule({
-      principal: toRials(financed, unit),
-      count,
-      first: firstDue,
-      rate: how === 'rate' && rateNum > 0 ? rateNum : undefined,
-      amount: how === 'amount' && inst ? toRials(inst, unit) : undefined,
-    });
-  }, [edit, financed, count, firstDue, how, rateNum, inst, unit]);
+  // Editing: the paid instalments stay as they are; the others are worked out again only when something about them changed.
+  const was = useMemo(() => (edit && state.open ? planForm(edit, entries, unit) : undefined), [edit, state.open, entries, unit]);
+  const settled = useMemo(() => (edit ? settledRows(edit, entries, k) : new Set<number>()), [edit, entries, k]);
+  const debt = was && was.kind === kind && was.financed === financed ? edit!.principal : toRials(financed, unit);
+  const sameRows = !!was && was.kind === kind && was.financed === financed && was.pre === k && edit!.rows.length === count && was.next === first && was.how === how && (how === 'rate' ? parseDecimal(was.rate) === rateNum : was.inst === inst);
+  const base: PlanRow[] = useMemo(() => {
+    if (sameRows) return edit!.rows;
+    if (!financed || !count || !firstDue) return [];
+    const o = { principal: debt, count, rate: how === 'rate' && rateNum > 0 ? rateNum : undefined, amount: how === 'amount' && inst ? toRials(inst, unit) : undefined };
+    if (edit) return Math.max(0, ...settled) > count ? [] : reschedule(edit, entries, { ...o, next: first, pre: k });
+    return buildSchedule({ ...o, first: firstDue }).map((r) => (r.n <= k ? { ...r, pre: true } : r));
+  }, [sameRows, edit, entries, settled, financed, debt, count, first, firstDue, how, rateNum, inst, unit, k]);
+  const isOpen = (r: PlanRow) => !r.pre && !settled.has(r.n);
+  const rows = useMemo(() => base.map((r) => (changed.has(r.n) && !r.pre && !settled.has(r.n) ? changeRow(r, changed.get(r.n)!) : r)), [base, changed, settled]);
   const totalPay = rows.reduce((s, r) => s + rowAmount(r), 0);
   const totalInterest = rows.reduce((s, r) => s + r.interest, 0);
-
+  const paid = useMemo(() => (edit ? paidRows(edit, entries) : new Map()), [edit, entries]);
 
   const submit = async () => {
-    if (edit) {
-      if (!name.trim()) return setError(t('due.needName'));
-      await db.plans.update(edit.id, { name: name.trim(), walletId, auto, remind, tags: undefined, note: note.trim() || undefined });
-      await runAuto((n, of) => instalmentLabel(n, of, t, lang));
-      toast({ text: t('due.saved') });
-      return onClose();
-    }
     if (!name.trim()) return setError(t('due.needName'));
     if (!personId) return setError(kind === 'loan' ? t('due.needLender') : t('due.needSeller'));
     if (!principal) return setError(t('tx.needAmount'));
     if (kind === 'purchase' && !categoryId) return setError(t('tx.needCategory'));
     if (start === 'new' && kind === 'purchase' && down > 0 && !downWalletId) return setError(t('due.needDownWallet'));
-    if (!walletId) return setError(t(start === 'new' && kind === 'loan' ? 'tx.needToWalletIn' : 'tx.needWallet'));
+    if (!walletId) return setError(t(!edit && start === 'new' && kind === 'loan' ? 'tx.needToWalletIn' : 'tx.needWallet'));
     if (kind === 'purchase' && down >= principal) return setError(t('due.downTooBig'));
     if (!count || count > 600) return setError(t('due.needCount'));
-    if (how === 'amount' && inst && toRials(inst, unit) * count < toRials(financed, unit)) return setError(t('due.instTooSmall'));
+    const last = Math.max(0, ...settled);
+    if (last > count) return setError(t('due.countBelowPaid').replace('{n}', formatNumber(last, lang)));
     if (!rows.length) return setError(t('due.needCount'));
-    const id = newId();
+    const open = rows.filter(isOpen);
+    const left = debt - rows.filter((r) => !isOpen(r)).reduce((s, r) => s + r.principal, 0);
+    if (!sameRows && how === 'amount' && inst && toRials(inst, unit) * open.length < left) return setError(t('due.instTooSmall'));
+    /** A typed amount in rials; the saved one when it wasn't touched (rials below a toman stay). */
+    const keep = (v: number, old?: number) => (old !== undefined && fromRials(old, unit) === v ? old : toRials(v, unit));
     const plan: Plan = {
-      id,
+      id: edit?.id ?? newId(),
       kind,
       name: name.trim(),
       personId,
       walletId,
-      principal: toRials(financed, unit),
-      price: kind === 'purchase' ? toRials(principal, unit) : undefined,
-      down: kind === 'purchase' && down ? toRials(down, unit) : undefined,
-      fee: kind === 'loan' && start === 'new' && down ? toRials(down, unit) : undefined,
+      principal: debt,
+      price: kind === 'purchase' ? keep(principal, edit?.price) : undefined,
+      down: kind === 'purchase' && down ? keep(down, edit?.down) : undefined,
+      fee: kind === 'loan' && start === 'new' && down ? keep(down, edit?.fee) : undefined,
       categoryId: kind === 'purchase' ? categoryId : undefined,
       rate: how === 'rate' && rateNum > 0 ? rateNum : undefined,
-      interestCategory: 'loans.interest',
-      rows: rows.map((r) => (r.n <= k ? { ...r, pre: true } : r)),
+      interestCategory: edit?.interestCategory ?? 'loans.interest',
+      rows,
       auto,
       remind,
       tags: undefined,
       note: note.trim() || undefined,
-      createdAt: Date.now(),
+      createdAt: edit?.createdAt ?? Date.now(),
+      ...(edit?.pendingStart ? { pendingStart: edit.pendingStart } : {}),
     };
-    await db.plans.put(plan);
-    // Just received / bought: the money moved today. From before: nothing is recorded (openPlan).
-    await openPlan(plan, { start, date: todayISO(), downWalletId, label: start === 'old' ? t('due.openingLabel') : kind === 'loan' ? t('due.loanReceived') : t('due.downPaid'), feeLabel: t('due.loanFee') });
+    const label = start === 'old' ? t('due.openingLabel') : kind === 'loan' ? t('due.loanReceived') : t('due.downPaid');
+    if (edit && was) {
+      // The entries that opened the plan follow only when something about them was changed.
+      const moved = was.kind !== kind || was.start !== start || was.principal !== principal || was.down !== down || was.startDate !== startDate || was.receiveWalletId !== receiveWalletId || was.downWalletId !== downWalletId || (kind === 'purchase' && edit.categoryId !== categoryId);
+      await updatePlan(edit, plan, moved ? { start, date: startDate || todayISO(), receiveWalletId, downWalletId, label, feeLabel: t('due.loanFee') } : undefined);
+    } else {
+      await db.plans.put(plan);
+      // Just received / bought: the money moved today. From before: nothing is recorded (openPlan).
+      await openPlan(plan, { start, date: todayISO(), downWalletId, label, feeLabel: t('due.loanFee') });
+    }
     const person = people.find((p) => p.id === personId);
     if (person && person.role === 'other') await savePerson({ ...person, role: 'lender' });
     const made = await runAuto((n, of) => instalmentLabel(n, of, t, lang));
-    toast({ text: made ? t('due.savedAuto').replace('{n}', formatNumber(made, lang)) : t('due.planSaved') });
+    toast({ text: made ? t('due.savedAuto').replace('{n}', formatNumber(made, lang)) : edit ? t('due.saved') : t('due.planSaved') });
     onClose();
   };
 
@@ -414,127 +448,131 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       full
       footer={<button type="button" className="btn-primary is-block tone-expense" onClick={submit}>{t('save')}</button>}
     >
-      {!edit && (
-        <div className="op-grid" role="radiogroup" aria-label={t('due.planKind')}>
-          {(['loan', 'purchase'] as const).map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={kind === k} className={'op-tile is-expense' + (kind === k ? ' is-on' : '')} onClick={() => { setKind(k); setError(''); }}>
-              <span className="choice-icon">{k === 'loan' ? <Landmark size={20} /> : <ShoppingBag size={20} />}</span>
-              <strong>{t(k === 'loan' ? 'due.kindLoan' : 'due.kindPurchase')}</strong>
-              <small>{t(k === 'loan' ? 'due.kindLoanHint' : 'due.kindPurchaseHint')}</small>
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="op-grid" role="radiogroup" aria-label={t('due.planKind')}>
+        {(['loan', 'purchase'] as const).map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={kind === k} className={'op-tile is-expense' + (kind === k ? ' is-on' : '')} onClick={() => { setKind(k); setError(''); }}>
+            <span className="choice-icon">{k === 'loan' ? <Landmark size={20} /> : <ShoppingBag size={20} />}</span>
+            <strong>{t(k === 'loan' ? 'due.kindLoan' : 'due.kindPurchase')}</strong>
+          </button>
+        ))}
+      </div>
 
       <label className="field">
         <span className="field-label">{t('due.planName')}</span>
         <input className="input" value={name} placeholder={kind === 'loan' ? t('due.planNamePhLoan') : t('due.planNamePhBuy')} onChange={(e) => setName(e.target.value)} />
       </label>
 
-      {!edit && (
+      <div className="field">
+        <span className="field-label">{kind === 'loan' ? t('due.lender') : t('due.seller')}</span>
+        <PersonField people={people} value={personId} onChange={(id) => { setPersonId(id); setError(''); }} />
+      </div>
+
+      <div className="field">
+        <span className="field-label">{kind === 'loan' ? t('due.loanAmount') : t('due.price')}</span>
+        <AmountInput value={principal} onChange={setPrincipal} tone={kind === 'loan' ? 'income' : 'expense'} label={kind === 'loan' ? t('due.loanAmount') : t('due.price')} big={false} />
+      </div>
+
+      {kind === 'loan' && start === 'new' && (
+        <div className="field">
+          <span className="field-label">{t('due.loanFee')} <small>({t('optional')})</small></span>
+          <AmountInput value={down} onChange={setDown} tone="expense" label={t('due.loanFee')} big={false} />
+        </div>
+      )}
+      {kind === 'purchase' && (
         <>
           <div className="field">
-            <span className="field-label">{kind === 'loan' ? t('due.lender') : t('due.seller')}</span>
-            <PersonField people={people} value={personId} onChange={(id) => { setPersonId(id); setError(''); }} />
+            <span className="field-label">{t('due.buyCategory')}</span>
+            <CategoryField cats={cats} kind="expense" value={categoryId} onChange={setCategoryId} path={categoryPath(cats, categoryId, lang)} />
           </div>
-
-          <AmountInput value={principal} onChange={setPrincipal} tone={kind === 'loan' ? 'income' : 'expense'} label={kind === 'loan' ? t('due.loanAmount') : t('due.price')} big={false} />
-          <p className="hint">{kind === 'loan' ? t('due.loanAmountHint') : t('due.priceHint')}</p>
-
-          {kind === 'loan' && start === 'new' && (
-            <div className="field">
-              <span className="field-label">{t('due.loanFee')} <small>({t('optional')})</small></span>
-              <AmountInput value={down} onChange={setDown} tone="expense" label={t('due.loanFee')} big={false} />
-            </div>
-          )}
-          {kind === 'purchase' && (
-            <>
-              <div className="field">
-                <span className="field-label">{t('due.buyCategory')}</span>
-                <CategoryField cats={cats} kind="expense" value={categoryId} onChange={setCategoryId} path={categoryPath(cats, categoryId, lang)} />
-              </div>
-              <div className="field">
-                <span className="field-label">{t('due.down')} <small>({t('optional')})</small></span>
-                <AmountInput value={down} onChange={setDown} tone="expense" label={t('due.down')} big={false} />
-              </div>
-            </>
-          )}
-
           <div className="field">
-            <span className="field-label">{t('due.startWhen')}</span>
-            <Segmented<'new' | 'old'>
-              label={t('due.startWhen')}
-              value={start}
-              onChange={setStart}
-              options={[{ value: 'new', label: kind === 'loan' ? t('due.startNewLoan') : t('due.startNewBuy') }, { value: 'old', label: t('due.startOld') }]}
-            />
-            <p className="hint">{start === 'new' ? (kind === 'loan' ? t('due.startNewLoanHint') : t('due.startNewBuyHint')) : t('due.startOldHint')}</p>
+            <span className="field-label">{t('due.down')} <small>({t('optional')})</small></span>
+            <AmountInput value={down} onChange={setDown} tone="expense" label={t('due.down')} big={false} />
           </div>
-          {start === 'new' && kind === 'purchase' && down > 0 && (
-            <div className="field">
-              <span className="field-label">{t('due.downFrom')}</span>
-              <WalletChips wallets={wallets} value={downWalletId} onChange={setDownWalletId} label={t('due.downFrom')} />
-            </div>
-          )}
         </>
       )}
 
       <div className="field">
+        <span className="field-label">{t('due.startWhen')}</span>
+        <Segmented<'new' | 'old'>
+          label={t('due.startWhen')}
+          value={start}
+          onChange={setStart}
+          options={[{ value: 'new', label: kind === 'loan' ? t('due.startNewLoan') : t('due.startNewBuy') }, { value: 'old', label: t('due.startOld') }]}
+        />
+      </div>
+      {edit && start === 'new' && (kind === 'loan' || down > 0) && <DueDateField value={startDate} onChange={setStartDate} label={t(kind === 'loan' ? 'due.receivedOn' : 'due.boughtOn')} />}
+      {edit && start === 'new' && kind === 'loan' && (
+        <div className="field">
+          <span className="field-label">{t('due.loanTo')}</span>
+          <WalletField wallets={wallets} value={receiveWalletId} onChange={setReceiveWalletId} label={t('due.loanTo')} />
+        </div>
+      )}
+      {start === 'new' && kind === 'purchase' && down > 0 && (
+        <div className="field">
+          <span className="field-label">{t('due.downFrom')}</span>
+          <WalletField wallets={wallets} value={downWalletId} onChange={setDownWalletId} label={t('due.downFrom')} />
+        </div>
+      )}
+
+      <div className="field">
         <span className="field-label">{!edit && start === 'new' && kind === 'loan' ? t('due.walletLoan') : t('due.walletPay')}</span>
-        <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('due.walletPay')} />
+        <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('due.walletPay')} />
       </div>
 
-      {!edit && (
-        <section className="card plan-calc">
-          <h3>{t('due.schedule')}</h3>
-          <div className="range-row">
+      <section className="card plan-calc">
+        <h3>{t('due.schedule')}</h3>
+        <div className="range-row">
+          <label className="field">
+            <span className="field-label">{t('due.count')}</span>
+            {num(count, setCount, t('due.count'))}
+          </label>
+          {start === 'old' ? (
             <label className="field">
-              <span className="field-label">{t('due.count')}</span>
-              {num(count, setCount, t('due.count'))}
+              <span className="field-label">{t('due.paidBefore')}</span>
+              {num(paidBefore, setPaidBefore, t('due.paidBefore'), count)}
             </label>
-            {start === 'old' ? (
-              <label className="field">
-                <span className="field-label">{t('due.paidBefore')}</span>
-                {num(paidBefore, setPaidBefore, t('due.paidBefore'), count)}
-              </label>
-            ) : <span />}
-          </div>
-          <DueDateField value={first} onChange={setFirst} label={start === 'old' ? t('due.nextInst') : t('due.firstInst')} />
-          {start === 'old' && firstDue && count > 0 && <p className="hint">{t('due.startedOn').replace('{d}', formatJalali(firstDue, lang)).replace('{n}', formatNumber(count - k, lang))}</p>}
+          ) : <span />}
+        </div>
+        <DueDateField value={first} onChange={setFirst} label={start === 'old' || settled.size > 0 ? t('due.nextInst') : t('due.firstInst')} />
+        {!edit && start === 'old' && firstDue && count > 0 && <p className="hint">{t('due.startedOn').replace('{d}', formatJalali(firstDue, lang)).replace('{n}', formatNumber(count - k, lang))}</p>}
+        <div className="field">
+          <span className="field-label">{t('due.how')}</span>
+          <Segmented<How> label={t('due.how')} value={how} onChange={setHow} options={[{ value: 'rate', label: t('due.howRate') }, { value: 'amount', label: t('due.howAmount') }]} />
+        </div>
+        {how === 'rate' ? (
+          <label className="field">
+            <span className="field-label">{t('due.rate')}</span>
+            <span className="rate-row">
+              <input className="input num-input" inputMode="decimal" value={localDigits(rate, lang)} placeholder={localDigits('23', lang)} onChange={(e) => setRate(cleanRate(e.target.value))} />
+              <span>{t('due.ratePct')}</span>
+            </span>
+          </label>
+        ) : (
           <div className="field">
-            <span className="field-label">{t('due.how')}</span>
-            <Segmented<How> label={t('due.how')} value={how} onChange={setHow} options={[{ value: 'rate', label: t('due.howRate') }, { value: 'amount', label: t('due.howAmount') }]} />
+            <span className="field-label">{t('due.instAmount')}</span>
+            <AmountInput value={inst} onChange={setInst} tone="expense" label={t('due.instAmount')} big={false} />
           </div>
-          {how === 'rate' ? (
-            <label className="field">
-              <span className="field-label">{t('due.rate')}</span>
-              <span className="rate-row">
-                <input className="input num-input" inputMode="decimal" value={localDigits(rate, lang)} placeholder={localDigits('23', lang)} onChange={(e) => setRate(cleanRate(e.target.value))} />
-                <span>{t('due.ratePct')}</span>
-              </span>
-              <small className="hint">{t('due.rateHint')}</small>
-            </label>
-          ) : (
-            <div className="field">
-              <span className="field-label">{t('due.instAmount')}</span>
-              <AmountInput value={inst} onChange={setInst} tone="expense" label={t('due.instAmount')} big={false} />
+        )}
+        {rows.length > 0 && (
+          <div className="plan-preview">
+            <div className="tiles">
+              <div className="tile"><small>{t('due.eachInst')}</small><b className="num is-out">{fmt(rowAmount(rows.find(isOpen) ?? rows[0]))}</b><small>{u}</small></div>
+              <div className="tile"><small>{t('due.totalInterest')}</small><b className="num is-out">{fmt(totalInterest)}</b><small>{u}</small></div>
+              <div className="tile"><small>{t('due.totalPay')}</small><b className="num">{fmt(totalPay)}</b><small>{u}</small></div>
+              <div className="tile"><small>{t('due.lastInst')}</small><b>{formatJalali(rows[rows.length - 1].due, lang)}</b></div>
             </div>
-          )}
-          {rows.length > 0 && (
-            <div className="plan-preview">
-              <div className="tiles">
-                <div className="tile"><small>{t('due.eachInst')}</small><b className="num is-out">{fmt(rowAmount(rows[0]))}</b><small>{u}</small></div>
-                <div className="tile"><small>{t('due.totalInterest')}</small><b className="num is-out">{fmt(totalInterest)}</b><small>{u}</small></div>
-                <div className="tile"><small>{t('due.totalPay')}</small><b className="num">{fmt(totalPay)}</b><small>{u}</small></div>
-                <div className="tile"><small>{t('due.lastInst')}</small><b>{formatJalali(rows[rows.length - 1].due, lang)}</b></div>
-              </div>
-              <button type="button" className="link-btn" onClick={() => setShowAll(!showAll)}>{showAll ? t('due.hideSchedule') : t('due.showSchedule')}</button>
-              {showAll && <ScheduleTable rows={rows} />}
-            </div>
-          )}
-        </section>
-      )}
-      {edit && <p className="hint">{t('due.editLimited')}</p>}
+            <button type="button" className="link-btn" onClick={() => setShowAll(!showAll)}>{showAll ? t('due.hideSchedule') : t('due.showSchedule')}</button>
+            {showAll && (
+              <ScheduleTable
+                rows={rows}
+                canOpen={isOpen}
+                onRow={setRow}
+                status={(r) => (r.pre ? { text: t('due.paidBefore'), cls: 'muted' } : paid.has(r.n) ? { text: '✓ ' + t('due.paid'), cls: 'is-in' } : { text: <Pencil size={16} aria-label={t('edit')} />, cls: 'muted' })}
+              />
+            )}
+          </div>
+        )}
+      </section>
 
       <AutoField value={auto} onChange={setAuto} />
       <RemindField value={remind} onChange={setRemind} />
@@ -543,44 +581,91 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
         <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       {error && <p className="form-error" role="alert">{error}</p>}
+      <InstalmentSheet row={row} of={rows.length} onClose={() => setRow(null)} onSave={(n, v) => { setChanged(new Map(changed).set(n, v)); setRow(null); }} />
     </Sheet>
   );
 }
 
-/** The instalment table (preview and plan details). */
-export function ScheduleTable({ rows, status, onRow }: { rows: PlanRow[]; status?: (r: PlanRow) => { text: string; cls?: string }; onRow?: (r: PlanRow) => void }) {
+const dayOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/** What the form shows for a saved plan. */
+function planForm(p: Plan, entries: Entry[], unit: Unit) {
+  const of = (act: string) => entries.find((e) => e.src?.kind === 'plan' && e.src.id === p.id && e.src.act === act);
+  const walletOf = (e?: Entry) => (e?.meta.form === 'simple' ? e.meta.walletId : undefined);
+  const pre = p.rows.filter((r) => r.pre).length;
+  const received = of('start');
+  const downEntry = of('down');
+  const paid = paidRows(p, entries);
+  const open = p.rows.filter((r) => !r.pre && !paid.has(r.n));
+  const last = p.rows[p.rows.length - 1];
+  const start: 'new' | 'old' = received || downEntry || p.pendingStart || p.fee || (p.kind === 'purchase' && !pre) ? 'new' : 'old';
+  const how: How = p.rate ? 'rate' : 'amount';
+  return {
+    kind: p.kind, start, pre, how,
+    principal: fromRials(p.kind === 'purchase' ? p.price ?? p.principal + (p.down ?? 0) : p.principal, unit),
+    financed: p.kind === 'purchase' ? Math.max(0, fromRials(p.price ?? p.principal + (p.down ?? 0), unit) - fromRials(p.down ?? 0, unit)) : fromRials(p.principal, unit),
+    down: fromRials((p.kind === 'purchase' ? p.down : p.fee) ?? 0, unit),
+    next: open[0]?.due ?? (last ? addRepeat(last.due, { unit: 'month', n: 1 }) : ''),
+    rate: p.rate ? String(p.rate) : '',
+    inst: fromRials(open[0] || last ? rowAmount(open[0] ?? last) : 0, unit),
+    startDate: received?.date ?? downEntry?.date ?? p.pendingStart?.date ?? dayOf(p.createdAt),
+    receiveWalletId: walletOf(received) ?? p.walletId,
+    downWalletId: walletOf(downEntry) ?? p.pendingStart?.downWalletId ?? '',
+  };
+}
+
+/** One instalment's own date and amount. */
+function InstalmentSheet({ row, of, onClose, onSave }: { row: PlanRow | null; of: number; onClose: () => void; onSave: (n: number, v: { due: string; amount: number }) => void }) {
   const { t, lang, unit } = useSettings();
-  const fmt = (r: number) => formatMoney(r, unit, lang);
+  const [due, setDue] = useState('');
+  const [amount, setAmount] = useState(0);
+  useEffect(() => {
+    if (!row) return;
+    setDue(row.due);
+    setAmount(fromRials(rowAmount(row), unit));
+  }, [row, unit]);
   return (
-    <div className="rtable-wrap">
-      <table className="rtable">
-        <thead>
-          <tr>
-            <th className="num">#</th>
-            <th>{t('rp.date')}</th>
-            <th className="num">{t('due.inst')}</th>
-            <th className="num">{t('due.principalPart')}</th>
-            <th className="num">{t('due.interestPart')}</th>
-            {status && <th>{t('due.status')}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => {
-            const s = status?.(r);
-            return (
-              <tr key={r.n} className={onRow ? 'is-link' : undefined} tabIndex={onRow ? 0 : undefined} onClick={onRow ? () => onRow(r) : undefined} onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(r) : undefined}>
-                <td className="num">{formatNumber(r.n, lang)}</td>
-                <td className="rt-date">{formatJalali(r.due, lang)}</td>
-                <td className="num is-out">{fmt(rowAmount(r))}</td>
-                <td className="num">{fmt(r.principal)}</td>
-                <td className="num">{fmt(r.interest)}</td>
-                {s && <td className={s.cls}>{s.text}</td>}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <Sheet
+      open={!!row}
+      onClose={onClose}
+      title={row ? instalmentLabel(row.n, of, t, lang) : ''}
+      footer={<button type="button" className="btn-primary is-block tone-expense" disabled={!amount} onClick={() => row && onSave(row.n, { due, amount: fromRials(rowAmount(row), unit) === amount ? rowAmount(row) : toRials(amount, unit) })}>{t('save')}</button>}
+    >
+      <DueDateField value={due} onChange={setDue} label={t('due.dueDate')} />
+      <div className="field">
+        <span className="field-label">{t('due.instAmount')}</span>
+        <AmountInput value={amount} onChange={setAmount} tone="expense" label={t('due.instAmount')} big={false} />
+      </div>
+    </Sheet>
+  );
+}
+
+/** The instalment table (preview and plan details): date, amount, status. Three columns only (Shahab, 0.14.0). */
+export function ScheduleTable({ rows, status, onRow, canOpen = () => true }: { rows: PlanRow[]; status: (r: PlanRow) => { text: ReactNode; cls?: string }; onRow?: (r: PlanRow) => void; canOpen?: (r: PlanRow) => boolean }) {
+  const { t, lang, unit } = useSettings();
+  return (
+    <table className="rtable is-fit schedule">
+      <thead>
+        <tr>
+          <th>{t('rp.date')}</th>
+          <th className="num">{t('due.inst')}</th>
+          <th>{t('due.status')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => {
+          const s = status(r);
+          const open = onRow && canOpen(r) ? () => onRow(r) : undefined;
+          return (
+            <tr key={r.n} className={open ? 'is-link' : undefined} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={open ? (e) => e.key === 'Enter' && open() : undefined}>
+              <td className="rt-date"><small className="muted">{formatNumber(r.n, lang)}</small> {formatJalali(r.due, lang)}</td>
+              <td className="num is-out">{formatMoney(rowAmount(r), unit, lang)}</td>
+              <td className={s.cls}>{s.text}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -688,13 +773,12 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
       <div className="field">
         <span className="field-label">{dir === 'out' ? t('due.chqFor') : t('due.chqForIn')} <small>({t('optional')})</small></span>
         <CategoryField cats={cats} kind={dir === 'out' ? 'expense' : 'income'} value={categoryId} onChange={setCategoryId} path={categoryPath(cats, categoryId, lang)} />
-        <small className="hint">{dir === 'out' ? t('due.chqForHint') : t('due.chqForInHint')}</small>
         {categoryId && <button type="button" className="link-btn" onClick={() => setCategoryId(undefined)}>{t('due.clearCategory')}</button>}
       </div>
       {dir === 'out' ? (
         <div className="field">
           <span className="field-label">{t('due.chqAccount')}</span>
-          {banks.length ? <WalletChips wallets={banks} value={walletId} onChange={setWalletId} label={t('due.chqAccount')} /> : <p className="hint">{t('due.noBankAccount')}</p>}
+          {banks.length ? <WalletField wallets={banks} value={walletId} onChange={setWalletId} label={t('due.chqAccount')} /> : <p className="hint">{t('due.noBankAccount')}</p>}
         </div>
       ) : (
         <label className="field">

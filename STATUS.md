@@ -12,11 +12,15 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-22] 0.14.0 Shahab's 16 changes (PR 17, **not on main until he says so**): charts, financial month, account dropdown, Home
+  swipe rows, net worth with every asset, stock search, instalments, new logo and start-up motion, Android shortcuts and reminders.
+  To test on a real phone: the notifications, the long press on the icon, Play Protect. **Ali:** please don't work on these screens until then.
 - [Ali, 2026-12-22] 0.13.0 (1) Every bank SMS asks "What was this?" and opens that kind's form filled in; offers what may already
   be recorded. (2) Crypto coins are assets: buy / sell from any account, cost and profit, moved between exchange and wallet.
   **Shahab:** the SMS is still recorded at once (your rule); only the step after it is new. Reading SMS itself is unchanged.
-- [Shahab, 2026-12-22] 0.12.0 New colours (graphite and turquoise), fits every phone shape, no sideways scrolling, new app lock and
-  fingerprint setup, less text under cards, Coin's message on top. In a pull request until Shahab approves the look.
+- [Shahab, 2026-12-22] 0.12.0 / 0.13.1 New colours (graphite and turquoise), fits every phone shape, no sideways scrolling, new app lock and
+  fingerprint setup, less text under cards, Coin's message on top. Look approved by Shahab,
+  on main since 22 Dec; to test on real phones: fingerprint, small screens.
 - [Ali, 2026-12-22] 0.11.4 Fee when the amount already holds the fee (20,014,500 = 20,000,000 + 14,500) in every form; fee
   guessing from SMS off until the banks' full SMS formats are here; newest APK always on the repo's Releases page
   (`android-latest`). **Shahab:** share that link with Android testers instead of Actions → Artifacts.

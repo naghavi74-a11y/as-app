@@ -50,7 +50,7 @@ ok(A.tseHits([{ insCode: '12345678', lVal18AFC: 'عيار', lVal30: 'صندوق 
 const reply = (status: number, body: unknown) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
 A.setFetcher(async (u) => (String(u).includes('tsetmc') ? reply(403, 'host not allowed: cdn.tsetmc.com') : reply(200, {})));
 const sr = await A.searchTse('فولاد');
-ok(sr.why === 'server-old' && sr.hits.length === 0, 'search: an old server is reported as such (not "nothing found")', sr);
+ok(sr.why === 'server-old' && sr.hits[0]?.symbol === 'فولاد' && !sr.hits[0].insCode, 'search: an old server is reported as such, with the names the app knows', sr);
 A.setFetcher(async () => { throw new TypeError('Failed to fetch'); });
 ok((await A.searchTse('فولاد')).why === 'unreachable', 'search: no answer → unreachable');
 A.setFetcher(async () => reply(200, { instrumentSearch: [{ insCode: '46348559193224090', lVal18AFC: 'فولاد', lVal30: 'فولاد مباركه' }, { insCode: '1111111111', lVal18AFC: 'فولاژ', lVal30: 'x' }] }));
@@ -124,6 +124,20 @@ ok(n >= 2 && pg?.src === 'approx' && pg.rials! > 0 && pf?.rials === 250000, 'ref
 ok(A.lastPriceReport()?.market === 'approx' && A.lastPriceReport()?.exchange === 'ok', 'refresh reports what happened', A.lastPriceReport());
 ok((await db.wallets.get(fund.id))!.initialBalance === 2500000 && (await db.wallets.get(gold2.id))!.initialBalance === pg!.rials, 'owned before without a cost: the first price sets it');
 await db.wallets.bulkDelete([gold2.id, fund.id]);
+
+// ---------------- the exchange can't be reached (0.14.0): names from the app, code and price later ----------------
+A.setFetcher(async () => reply(403, 'host not allowed: cdn.tsetmc.com'));
+const known = await A.searchTse('فولا');
+ok(known.why === 'server-old' && known.hits[0]?.symbol === 'فولاد' && known.hits.every((h) => h.insCode === ''), 'search without the site: known names', known);
+ok(A.knownTse('ملی صنايع')[0]?.symbol === 'فملی' && A.knownTse('عیار')[0]?.symbol === 'عیار' && !A.knownTse('zzz').length, 'known names: by company name, Arabic letters');
+const late = await A.addAsset({ name: 'فولاد', info: { group: 'stock', preset: 'custom', unit: 'share', src: { kind: 'tse', insCode: '', symbol: 'فولاد' }, price: 5000 }, qty0: 10, cost0: 40_000 });
+await A.refreshAssetPrices(true);
+ok(A.unitPrice((await db.wallets.get(late.id))!, new Map()).rials === 5000, 'no code yet: the typed price is used');
+A.setFetcher(async (u) => String(u).includes('GetInstrumentSearch') ? reply(200, { instrumentSearch: [{ insCode: '46348559193224090', lVal18AFC: 'فولاد', lVal30: 'فولاد مباركه' }] }) : String(u).includes('GetClosingPriceInfo/46348559193224090') ? reply(200, { closingPriceInfo: { pClosing: 6100, priceYesterday: 6000 } }) : reply(404, ''));
+await A.refreshAssetPrices(true);
+const late2 = (await db.wallets.get(late.id))!;
+ok(A.unitPrice(late2, new Map((await db.prices.toArray()).map((p) => [p.asset, p]))).rials === 6100, 'the site answers: code found, live price', late2.asset);
+await db.wallets.delete(late.id);
 
 // ---------------- balance sheet at market value ----------------
 const B = await import('../src/lib/report/build.ts');

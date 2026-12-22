@@ -9,7 +9,7 @@ import { Trash2 } from 'lucide-react';
 import { KindPicker, type AddKind } from './KindPicker';
 import { SmsKindRow, SmsSource } from './SmsKindSheet';
 import { fromSms } from '../lib/sms-kind';
-import type { Entry } from '../lib/db';
+import { isCash, type Entry } from '../lib/db';
 import { qtyText, roundQty, sellLegs } from '../lib/assets';
 import { coinSideOf, isCoinId } from '../lib/crypto/holdings';
 import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
@@ -19,7 +19,8 @@ import { fromRials, parseDecimal, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { deleteEntry, restoreEntry, saveEntry, useEntries, useWallets } from '../lib/store';
 import { AssetField, readyAsset, useInvestables } from './AssetField';
-import { AmountInput, WalletChips } from './Inputs';
+import { AmountInput } from './Inputs';
+import { WalletField } from './PickField';
 import { TagFields } from './TagFields';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 import { FeeField, useWhen, WhenField } from './When';
@@ -122,7 +123,9 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
   const have = asset ? inv.have(asset.id, at, placeIs) : 0;
   const q = parseDecimal(qty);
   // The money paid and its fee (0.11.4): the amount typed may already hold the fee.
-  const feeUsed = mode === 'buy' && fee.on;
+  const hadFee = edit?.meta.form === 'simple' && !!edit.meta.fee && edit.meta.walletId === walletId;
+  const feeShown = mode === 'buy' && (!isCash(wallets, walletId) || hadFee); // cash has no bank fee (Shahab, 22 Dec)
+  const feeUsed = feeShown && fee.on;
   const plan = feePlan(feeUsed ? fee : newFee(), amount, unit, when.date);
   const rials = toRials(plan.sent, unit);
   const price = asset?.price ?? 0;
@@ -196,7 +199,6 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
       {!edit && <KindPicker value="invest" onPick={onKind} />}
       <SmsKindRow entry={edit} value="invest" onKind={onSmsKind} />
       <SmsSource entry={edit} />
-      {linking && !fromSms(edit) && <p className="hint">{t(isUnlinkedInvestment(edit!) ? 'inv.linkHint' : 'inv.convertHint')}</p>}
       {!linking && (
         <Segmented<InvestMode> label={t('inv.title')} value={mode} onChange={switchMode} options={[{ value: 'buy', label: t('as.buy') }, { value: 'sell', label: t('as.sell') }]} />
       )}
@@ -213,16 +215,18 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
         onQty={(v) => { setQty(v); setError(''); }}
         was={was}
       />
-      <AmountInput value={amount} onChange={(v) => { setAmount(v); setError(''); }} tone={mode === 'buy' ? 'transfer' : 'income'} label={t(mode === 'buy' ? 'as.paid' : 'as.received')} big={false} />
-      <p className="hint">{t(mode === 'buy' ? 'inv.paidHint' : 'inv.receivedHint')}</p>
+      <div className="field">
+        <span className="field-label">{t(mode === 'buy' ? 'as.paid' : 'as.received')}</span>
+        <AmountInput value={amount} onChange={(v) => { setAmount(v); setError(''); }} tone={mode === 'buy' ? 'transfer' : 'income'} label={t(mode === 'buy' ? 'as.paid' : 'as.received')} big={false} />
+      </div>
       {price > 0 && q > 0 && (
         <button type="button" className="link-btn" onClick={() => setAmount(Math.round(fromRials(price * q, unit)))}>{t('as.useLive').replace('{v}', formatMoney(Math.round(price * q), unit, lang))}</button>
       )}
       <div className="field">
         <span className="field-label">{t(mode === 'buy' ? 'as.payFrom' : 'as.payInto')}</span>
-        <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('as.payFrom')} />
+        <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('as.payFrom')} />
       </div>
-      {mode === 'buy' && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} />}
+      {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} />}
       <WhenField when={when} />
       {sale && (
         <p className={'hint ' + (gain > 0 ? 'is-in' : gain < 0 ? 'is-out' : '')}>

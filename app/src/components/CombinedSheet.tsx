@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import type { Entry, Leg } from '../lib/db';
-import { newId } from '../lib/db';
+import { isCash, newId } from '../lib/db';
 import { formatNumber, fromRials, parseDecimal, toRials } from '../lib/money';
 import { costOf, qtyText, roundQty } from '../lib/assets';
 import { coinSale, coinSideOf, isCoinId } from '../lib/crypto/holdings';
@@ -9,7 +9,8 @@ import { formatMoney } from '../lib/format';
 import { AssetField, readyAsset, useInvestables } from './AssetField';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useEntries, usePeople, useWallets } from '../lib/store';
-import { AmountInput, CategoryField, PersonField, WalletSelect } from './Inputs';
+import { AmountInput, CategoryField, PersonField } from './Inputs';
+import { WalletField } from './PickField';
 import { FeeField, useWhen, WhenField } from './When';
 import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { TagFields } from './TagFields';
@@ -25,8 +26,6 @@ type Row = Omit<Leg, 'amount' | 'fee' | 'feeType' | 'type' | 'q' | 'cost' | 'ope
 const blank = (side: Leg['side'], type: RowType = 'wallet', ref = ''): Row => ({ id: newId(), side, type, ref, value: 0, fee: newFee(), ...(type === 'asset' ? { qty: '' } : {}) });
 /** Rows that are income or expense can carry their own project / event / member. */
 const canTag = (l: { type: RowType; side: Leg['side']; forCategory?: string }) => l.type === 'category' || (l.type === 'person' && l.side === 'to' && !!l.forCategory);
-/** Each source account can carry its own bank fee (0.6.2). */
-const canFee = (l: { type: RowType; side: Leg['side'] }) => l.type === 'wallet' && l.side === 'from';
 
 /**
  * One operation with many sources and many destinations, e.g. a 100M purchase paid from three accounts to two sellers.
@@ -43,6 +42,9 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
   const cats = useCategories();
   const people = usePeople();
   const entries = useEntries();
+  /** Each source bank account can carry its own bank fee (0.6.2); cash has none (Shahab, 22 Dec), unless it was saved with one. */
+  const canFee = (l: { id: string; type: RowType; side: Leg['side']; ref: string }) =>
+    l.type === 'wallet' && l.side === 'from' && (!isCash(wallets, l.ref) || (edit?.meta.form === 'combined' && edit.meta.legs.some((x) => x.id === l.id && !!x.fee && x.ref === l.ref)));
   const [rows, setRows] = useState<Row[]>([]);
   /** A fee from before 0.6.2 that was paid from an account that is not one of the sources: kept as it was. */
   const [legacyFee, setLegacyFee] = useState<{ fee: number; walletId: string } | undefined>();
@@ -155,7 +157,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
       const { value: _v, fee: rf, qty, type, ...r } = row;
       const plan = planOf(row);
       const forCategory = type === 'person' ? r.forCategory : undefined;
-      const fee = canFee({ type, side: r.side }) && rf.on ? toRials(plan.fee, unit) : undefined;
+      const fee = canFee(row) && rf.on ? toRials(plan.fee, unit) : undefined;
       const s = sold.get(r.id);
       const asset = type === 'asset' ? { q: roundQty(parseDecimal(qty ?? '')), ...(s ? { cost: s.cost, ...(s.open ? { open: s.open } : {}) } : {}), at: undefined, ...(isCoinId(r.ref) ? coinSideOf(r.at!, placeOf(row), s?.openQ) : {}) } : { at: undefined };
       const leg: Leg = { ...r, type: type === 'asset' ? 'wallet' : type, ...asset, amount: toRials(plan.sent, unit), forCategory, fee, feeType: fee ? rf.type : undefined };
@@ -221,7 +223,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
                 </button>
               )}
             </div>
-            {r.type === 'wallet' && <WalletSelect wallets={wallets} value={r.ref} onChange={(v) => update(r.id, { ref: v })} />}
+            {r.type === 'wallet' && <WalletField wallets={wallets} value={r.ref} onChange={(v) => update(r.id, { ref: v })} label={t('cmb.typeWallet')} />}
             {r.type === 'person' && <PersonField people={people} value={r.ref} onChange={(v) => update(r.id, { ref: v })} />}
             {r.type === 'category' && (
               <CategoryField cats={cats} kind={side === 'from' ? 'income' : 'expense'} value={r.ref || undefined} onChange={(v) => update(r.id, { ref: v })} path={categoryPath(cats, r.ref, lang)} />
@@ -270,7 +272,6 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
                     <button type="button" className="icon-btn is-quiet" onClick={() => update(r.id, { forCategory: undefined })} aria-label={t('delete')}><X size={16} /></button>
                   )}
                 </div>
-                <p className="hint">{t('cmb.forHint')}</p>
               </div>
             )}
             {canTag(r) && <TagFields value={r.tags ?? []} onChange={(v) => update(r.id, { tags: v })} date={when.date} label={t('tag.rowLabel')} />}

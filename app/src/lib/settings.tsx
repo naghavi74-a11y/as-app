@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { setMonthStart } from './jalali';
 import { dirOf, translate, type Key, type Lang } from './i18n';
 
 export type Unit = 'toman' | 'rial';
@@ -10,9 +11,11 @@ export interface Settings {
   theme: Theme;
   /** Part 5 (0.8.0): account balances shown as •••••• (transactions stay visible). Kept until changed. */
   hideBalances: boolean;
+  /** First day of the financial month, 1–31 of the Jalali month (0.13.1, Shahab): his salary comes on the 25th. */
+  monthStart: number;
 }
 
-const DEFAULTS: Settings = { lang: 'fa', unit: 'toman', theme: 'auto', hideBalances: false };
+const DEFAULTS: Settings = { lang: 'fa', unit: 'toman', theme: 'auto', hideBalances: false, monthStart: 1 };
 const STORAGE_KEY = 'as.settings.v1';
 
 function load(): Settings {
@@ -35,6 +38,8 @@ const SettingsContext = createContext<Ctx | null>(null);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(load);
+  // Before the screens draw: every month, budget and report reads it from jalali.ts.
+  setMonthStart(settings.monthStart);
 
   useEffect(() => {
     try {

@@ -9,7 +9,8 @@ import {
 } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon';
 import { ChequeSheet, PlanSheet, RecurringSheet, ScheduleTable, type ChequeSheetState, type PlanSheetState, type RecurringSheetState } from '../components/DueForms';
-import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField, WalletChips } from '../components/Inputs';
+import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from '../components/Inputs';
+import { WalletField } from '../components/PickField';
 import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { bankByCode, defaultBankName } from '../data/banks';
 import { db, type Cheque, type Entry, type Plan, type PlanRow, type Recurring } from '../lib/db';
@@ -166,7 +167,7 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
       {rec?.kind !== 'transfer' && (
         <div className="field">
           <span className="field-label">{i.tone === 'in' ? t('tx.walletIncome') : t('tx.walletExpense')}</span>
-          <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
+          <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
         </div>
       )}
       {rec?.kind === 'transfer' && <p className="muted">{recurringName({ ...rec, note: undefined }, look)}</p>}
@@ -249,7 +250,7 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
     onPay({ key: `plan:${p.id}:${r.n}`, type: 'plan', id: p.id, n: r.n, date: r.due, amount: rowAmount(r), tone: 'out', remind: p.remind, auto: p.auto, days: Math.round((Date.parse(r.due) - Date.parse(today)) / 864e5) });
   };
   const remove = async (withPayments: boolean) => {
-    const keep = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && (withPayments || e.src.act === 'start')).toArray();
+    const keep = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && (withPayments || e.src.act === 'start' || e.src.act === 'down')).toArray();
     await deletePlan(p, withPayments);
     onClose();
     toast({ text: t('due.planDeleted'), action: { label: t('undo'), run: async () => { await db.plans.put(p); for (const e of keep) await restoreEntry(e); } } });
@@ -404,9 +405,8 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
           {dateBtn}
           <div className="field">
             <span className="field-label">{c.dir === 'out' ? t('due.chqAccount') : t('due.depositTo')}</span>
-            <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('due.depositTo')} />
+            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('due.depositTo')} />
           </div>
-          <p className="hint">{c.dir === 'out' ? (c.personId && c.categoryId ? t('due.cashOutHintBuy') : c.personId ? t('due.cashOutHintPerson') : t('due.cashOutHintCat')) : c.categoryId ? t('due.cashInHintCat') : t('due.cashInHintPerson')}</p>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="foot-row">
             <button type="button" className="btn-ghost" onClick={() => setAction(null)}>{t('cancel')}</button>
@@ -417,7 +417,6 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
       {action === 'pass' && (
         <section className="card action-card">
           <h3>{t('due.passTitle')}</h3>
-          <p className="hint">{t('due.passHint')}</p>
           {dateBtn}
           <div className="field">
             <span className="field-label">{t('due.passToPerson')}</span>
@@ -450,7 +449,6 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
           {status === 'passed' && <button type="button" className="btn-ghost is-danger" onClick={() => doState('bounced')}>{t('due.bouncedAfterPass')}</button>}
         </div>
       )}
-      {(status === 'cashed' || status === 'passed') && !action && <p className="hint">{t('due.undoHint')}</p>}
 
       {(c.history?.length ?? 0) > 0 && (
         <section>

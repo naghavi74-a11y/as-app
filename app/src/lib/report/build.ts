@@ -7,7 +7,7 @@ import type { Budget, Category, Cheque, Entry, Line, Person, Plan, Recurring, Ta
 import { isMoney } from '../db';
 import { coinKeyOf, qtyText } from '../assets';
 import type { Key, Lang } from '../i18n';
-import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
+import { addDaysISO, finMonthOf, finMonthRange, getMonthStart, jalaliMonthLength, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
 import { assetMoves, entryAmount, entryFee, feeFrom, personParts, sortKey, walletNet, type AssetMove } from '../ledger';
 import { localDigits } from '../money';
 import { descendants } from '../reports';
@@ -29,6 +29,8 @@ export interface RCtx {
   today: string;
   /** Current value of a digital wallet in rials (for the balance sheet). */
   digitalValue?: (w: Wallet) => number;
+  /** Value of each asset and digital wallet at the prices of a day (0.13.1); for past balance sheets. */
+  valuesOn?: (day: string) => Map<string, number>;
   /** Crypto coins over all digital wallets, today (0.13.0). */
   coins?: () => import('../crypto/holdings').CoinRow[];
   /** Today's value of an asset wallet (0.9.7); without it, assets count at cost. */
@@ -52,10 +54,13 @@ export function spanLabel(s: Span, ctx: Pick<RCtx, 'lang' | 't'>): string {
   const { lang, t } = ctx;
   if (s.kind === 'all') return t('rp.allTime');
   const months = lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN;
-  const [y, m] = isoToJalali(s.from);
-  if (s.kind === 'month') return `${months[m - 1]} ${localDigits(String(y), lang)}`;
-  if (s.kind === 'year') return `${t('rep.year')} ${localDigits(String(y), lang)}`;
-  return `${jalaliText(s.from, lang)} – ${jalaliText(s.to, lang)}`;
+  const [y, m] = finMonthOf(s.from);
+  // A financial month that starts on another day says its dates too (0.13.1).
+  const dates = `${jalaliText(s.from, lang)} – ${jalaliText(s.to, lang)}`;
+  const own = getMonthStart() > 1 ? ` (${dates})` : '';
+  if (s.kind === 'month') return `${months[m - 1]} ${localDigits(String(y), lang)}${own}`;
+  if (s.kind === 'year') return `${t('rep.year')} ${localDigits(String(y), lang)}${own}`;
+  return dates;
 }
 
 // ---------------- names and descriptions ----------------
@@ -279,8 +284,8 @@ export function incomeStatement(ctx: RCtx, span: Span, prevSpan?: Span, pick?: (
       ...(inc > 0 ? [{ label: t('rep.savingsRate'), value: net / inc, type: 'pct' as const }] : []),
     ],
     tables: [
-      { title: t('rep.whereFrom'), cols: cols('income'), rows: treeRows(ctx, 'income', now, prev, inc), total: totalRow('income', inc, pInc), empty: t('rp.none') },
-      { title: t('rep.whereWent'), cols: cols('expense'), rows: treeRows(ctx, 'expense', now, prev, exp), total: totalRow('expense', exp, pExp), empty: t('rp.none') },
+      { title: t('rep.whereFrom'), pie: 'amount', cols: cols('income'), rows: treeRows(ctx, 'income', now, prev, inc), total: totalRow('income', inc, pInc), empty: t('rp.none') },
+      { title: t('rep.whereWent'), pie: 'amount', cols: cols('expense'), rows: treeRows(ctx, 'expense', now, prev, exp), total: totalRow('expense', exp, pExp), empty: t('rp.none') },
       {
         title: t('rp.result'),
         cols: [
@@ -312,14 +317,14 @@ export function monthsOf(span: Span, ctx: RCtx): { y: number; m: number; from: s
   }
   if (span.kind === 'month') {
     // One month alone says little: show the 12 months ending with it.
-    const [y, m] = isoToJalali(span.from);
+    const [y, m] = finMonthOf(span.from);
     const start = m === 12 ? [y, 1] : [y - 1, m + 1];
-    from = jalaliToISO(start[0], start[1], 1);
+    from = finMonthRange(start[0], start[1])[0];
   }
   const out: { y: number; m: number; from: string; to: string }[] = [];
-  let [y, m] = isoToJalali(from);
+  let [y, m] = finMonthOf(from);
   for (let i = 0; i < 120; i++) {
-    const [f, l] = jalaliMonthRange(y, m);
+    const [f, l] = finMonthRange(y, m);
     if (f > to) break;
     out.push({ y, m, from: f, to: l });
     m++;
@@ -635,8 +640,8 @@ export function debtsReport(ctx: RCtx, span: Span): ReportDoc {
       { label: t('rp.netDebt'), value: R - P, type: 'money', tone: R - P >= 0 ? 'in' : 'out' },
     ],
     tables: [
-      { title: t('rp.debtors'), cols: cols('in'), rows: rowsOf(rec), total: { bold: true, cells: { name: t('rp.total'), amount: R } }, empty: t('rp.noDebtors') },
-      { title: t('rp.creditors'), cols: cols('out'), rows: rowsOf(pay), total: { bold: true, cells: { name: t('rp.total'), amount: P } }, empty: t('rp.noCreditors') },
+      { title: t('rp.debtors'), pie: 'amount', cols: cols('in'), rows: rowsOf(rec), total: { bold: true, cells: { name: t('rp.total'), amount: R } }, empty: t('rp.noDebtors') },
+      { title: t('rp.creditors'), pie: 'amount', cols: cols('out'), rows: rowsOf(pay), total: { bold: true, cells: { name: t('rp.total'), amount: P } }, empty: t('rp.noCreditors') },
     ],
     notes: [t('rp.debts.note')],
   };
@@ -654,21 +659,22 @@ export function balanceSheet(ctx: RCtx, span: Span): ReportDoc {
   const liabs: Row[] = [];
   let A = 0;
   let L = 0;
+  // Every asset counts, at the prices of that day (Shahab, 22 Dec: never leave digital wallets out).
+  const past = to < ctx.today ? ctx.valuesOn?.(to) : undefined;
+  const showDigital = !!(past || (to >= ctx.today && ctx.digitalValue));
   for (const w of ctx.wallets.filter((x) => !x.archived || totals.get('w:' + x.id))) {
     if (w.type === 'digital') continue;
-    // Coins are counted at today's value in their digital wallets; on a past date, at cost like other assets (0.13.0).
-    if (coinKeyOf(w) && to >= ctx.today && ctx.digitalValue) continue;
+    // Coins are counted in their digital wallets (0.13.0).
+    if (coinKeyOf(w) && showDigital) continue;
     const cost = (w.initialBalance || 0) + (totals.get('w:' + w.id) ?? 0);
-    // Assets at today's price when the sheet is for today (like digital wallets), else at cost.
-    const b = w.type === 'asset' && to >= ctx.today && ctx.assetValue ? ctx.assetValue(w) : cost;
+    const b = w.type !== 'asset' ? cost : past ? past.get(w.id) ?? cost : to >= ctx.today && ctx.assetValue ? ctx.assetValue(w) : cost;
     if (b > 0) { assets.push({ cells: { name: walletName(w, ctx.lang), type: acctType(ctx, 'w:' + w.id), amount: b } }); A += b; }
     else if (b < 0) { liabs.push({ cells: { name: walletName(w, ctx.lang), type: t('rp.overdrawn'), amount: -b } }); L -= b; }
   }
   const digital = ctx.wallets.filter((w) => w.type === 'digital' && !w.archived);
-  const showDigital = to >= ctx.today && ctx.digitalValue;
   if (showDigital) {
     for (const w of digital) {
-      const v = ctx.digitalValue!(w);
+      const v = past ? past.get(w.id) ?? 0 : ctx.digitalValue!(w);
       if (v > 0) { assets.push({ cells: { name: walletName(w, ctx.lang), type: t('rp.typeDigital'), amount: v } }); A += v; }
     }
   }
@@ -696,10 +702,10 @@ export function balanceSheet(ctx: RCtx, span: Span): ReportDoc {
       { label: t('rep.netWorth'), value: A - L, type: 'money', tone: A - L < 0 ? 'out' : undefined },
     ],
     tables: [
-      { title: t('rp.assets'), cols: cols('in'), rows: assets, total: { bold: true, cells: { name: t('rp.totalAssets'), amount: A } }, empty: t('rp.none') },
-      { title: t('rp.liabilities'), cols: cols('out'), rows: liabs, total: { bold: true, cells: { name: t('rp.totalLiabilities'), amount: L } }, empty: t('rp.none') },
+      { title: t('rp.assets'), pie: 'amount', cols: cols('in'), rows: assets, total: { bold: true, cells: { name: t('rp.totalAssets'), amount: A } }, empty: t('rp.none') },
+      { title: t('rp.liabilities'), pie: 'amount', cols: cols('out'), rows: liabs, total: { bold: true, cells: { name: t('rp.totalLiabilities'), amount: L } }, empty: t('rp.none') },
     ],
-    notes: [showDigital && digital.length ? t('rp.bs.digitalNote') : digital.length ? t('rp.bs.noDigitalPast') : ''].filter(Boolean),
+    notes: showDigital && digital.length ? [t(past ? 'rp.bs.pastNote' : 'rp.bs.digitalNote')] : [],
   };
 }
 
@@ -978,6 +984,7 @@ export function cashFlow(ctx: RCtx, span: Span): ReportDoc {
     tables: [
       {
         title: days ? t('rp.byDay') : t('rp.byMonth'),
+        columns: { label: 'period', in: 'in', out: 'out' },
         cols: [
           { key: 'period', label: days ? t('rep.day') : t('rep.monthCol'), type: 'text', wide: true },
           { key: 'in', label: t('rp.cashIn'), type: 'money', tone: 'in' },
@@ -1011,7 +1018,7 @@ export function cashFlow(ctx: RCtx, span: Span): ReportDoc {
 // =====================================================================================
 export function budgetReport(ctx: RCtx, span: Span): ReportDoc {
   const { t, lang } = ctx;
-  const months = span.kind === 'month' ? [{ ...((): { y: number; m: number } => { const [y, m] = isoToJalali(span.from); return { y, m }; })(), from: span.from, to: span.to }] : monthsOf(span, ctx);
+  const months = span.kind === 'month' ? [{ ...((): { y: number; m: number } => { const [y, m] = finMonthOf(span.from); return { y, m }; })(), from: span.from, to: span.to }] : monthsOf(span, ctx);
   const names = lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN;
   const label = (b: Budget) => (b.id === 'total' ? t('bud.total') : catPath(ctx, b.id.slice(2)));
   const spentIn = (b: Budget, from: string, to: string) => {
@@ -1104,8 +1111,8 @@ export function tagTotals(ctx: RCtx, tagId: string, from = ALL_FROM, to = ALL_TO
 export function tagBudgetUse(ctx: RCtx, tag: Tag): { spent: number; limit: number } | null {
   if (!tag.budget) return null;
   if (tag.kind === 'member') {
-    const [y, m] = isoToJalali(ctx.today);
-    const [f, l] = jalaliMonthRange(y, m);
+    const [y, m] = finMonthOf(ctx.today);
+    const [f, l] = finMonthRange(y, m);
     return { spent: tagTotals(ctx, tag.id, f, l).expense, limit: tag.budget };
   }
   return { spent: tagTotals(ctx, tag.id).expense, limit: tag.budget };
@@ -1149,6 +1156,7 @@ export function tagsReport(ctx: RCtx, span: Span, kind: TagKind): ReportDoc {
     ],
     tables: [
       {
+        pie: 'expense',
         cols: [
           { key: 'name', label: t('tag.name'), type: 'text', wide: true },
           ...(kind !== 'member' ? [{ key: 'status', label: t('rp.status'), type: 'text' as const }, { key: 'from', label: t('tag.from'), type: 'date' as const }, { key: 'to', label: t('tag.to'), type: 'date' as const }] : []),

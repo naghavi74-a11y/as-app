@@ -1,18 +1,11 @@
 package ir.asapp.money;
 
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
-import android.os.Build;
 import android.provider.Telephony;
 import android.telephony.SmsMessage;
-import androidx.core.app.NotificationCompat;
-import androidx.core.content.ContextCompat;
 import java.util.regex.Pattern;
 
 /**
@@ -26,9 +19,7 @@ import java.util.regex.Pattern;
  */
 public class SmsReceiver extends BroadcastReceiver {
     static final String PREFS = "as_sms";
-    private static final String CHANNEL = "bank_sms";
     private static final int NOTE_ID = 4004;
-    static final String OPEN_EXTRA = "as_open";
 
     /** A finished transaction: the bank says money moved or what is left. */
     private static final Pattern DONE_TX = Pattern.compile("(مانده|موجودی|برداشت\\s*شد|واریز\\s*شد|انجام\\s*شد|کسر\\s*شد|پرداخت\\s*شد|منتقل\\s*شد|بدهکار|بستانکار)");
@@ -70,6 +61,7 @@ public class SmsReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context ctx, Intent intent) {
         if (!Telephony.Sms.Intents.SMS_RECEIVED_ACTION.equals(intent.getAction())) return;
+        Reminder.schedule(ctx); // the evening reminder, lost when the phone restarts
         if (!autoOn(ctx)) return;
         SmsReaderPlugin plugin = SmsReaderPlugin.active;
         if (plugin != null && SmsReaderPlugin.visible) {
@@ -84,30 +76,17 @@ public class SmsReceiver extends BroadcastReceiver {
         if (transaction(body.toString())) notifyUser(ctx);
     }
 
+    /** "A new bank transaction: record it." Several unseen ones are counted in one notification (only the count is kept). */
     private static void notifyUser(Context ctx) {
-        if (Build.VERSION.SDK_INT >= 33
-                && ContextCompat.checkSelfPermission(ctx, "android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return;
-        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(new NotificationChannel(CHANNEL, "پیامک بانک", NotificationManager.IMPORTANCE_DEFAULT));
-        }
-        Intent open = new Intent(ctx, MainActivity.class)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(OPEN_EXTRA, "sms");
-        PendingIntent pi = PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String text = "پیامک بانکی تازه رسید. برای دیدن و ثبت، بزن.";
-        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_notify_chat)
-            .setContentTitle("A&S")
-            .setContentText(text)
-            .setContentIntent(pi)
-            .setAutoCancel(true);
-        nm.notify(NOTE_ID, b.build());
+        SharedPreferences p = Reminder.prefs(ctx);
+        int n = p.getInt("fresh", 0) + 1;
+        p.edit().putInt("fresh", n).apply();
+        boolean en = "en".equals(p.getString("lang", "fa"));
+        String title = n == 1 ? (en ? "New bank transaction" : "تراکنش بانکی تازه") : (en ? n + " new bank transactions" : Notes.digits(n) + " تراکنش بانکی تازه");
+        Notes.show(ctx, NOTE_ID, "bank_tx", en ? "Bank transactions" : "تراکنش بانکی", title, en ? "Tap to record it." : "برای ثبت کردنش بزن.", "sms");
     }
 
     static void clearNotification(Context ctx) {
-        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null) nm.cancel(NOTE_ID);
+        Notes.cancel(ctx, NOTE_ID);
     }
 }

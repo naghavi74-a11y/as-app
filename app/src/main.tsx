@@ -12,6 +12,7 @@ import { Onboarding } from './components/Onboarding';
 import { ToastProvider } from './components/ui';
 import { SettingsProvider } from './lib/settings';
 import { startSync } from './lib/sync';
+import { endIntro } from './lib/intro';
 
 // The screen never zooms (Ali, 22 Dec). Android follows the page's "no zoom" setting (index.html) and the CSS stops
 // double-tap zoom; iPhone Safari ignores "no zoom" for pinching, so a two-finger pinch is stopped here.
@@ -38,3 +39,4 @@ createRoot(document.getElementById('root')!).render(
     </SettingsProvider>
   </StrictMode>,
 );
+endIntro();

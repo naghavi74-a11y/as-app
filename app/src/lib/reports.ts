@@ -1,13 +1,13 @@
 import type { Budget, Category, Entry, Person, Wallet } from './db';
 import { isMoney } from './db';
-import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO } from './jalali';
+import { addDaysISO, finMonthOf, finMonthRange, finYearRange } from './jalali';
 
 // ---------------- periods ----------------
 export type Period = { kind: 'month'; y: number; m: number } | { kind: 'year'; y: number } | { kind: 'range'; from: string; to: string };
 
 export function rangeOf(p: Period): [string, string] {
-  if (p.kind === 'month') return jalaliMonthRange(p.y, p.m);
-  if (p.kind === 'year') return [jalaliToISO(p.y, 1, 1), jalaliToISO(p.y, 12, jalaliMonthLength(p.y, 12))];
+  if (p.kind === 'month') return finMonthRange(p.y, p.m);
+  if (p.kind === 'year') return finYearRange(p.y);
   return [p.from, p.to];
 }
 
@@ -92,12 +92,12 @@ export function income_expense(entries: Entry[], cats: Map<string, Category>, fr
   return { income, expense };
 }
 
-/** The `n` Jalali months ending with (endY, endM). */
+/** The `n` financial months ending with (endY, endM). */
 export function lastMonths(endY: number, endM: number, n = 12): { y: number; m: number; from: string; to: string }[] {
   const out = [];
   for (let i = n - 1; i >= 0; i--) {
     const p = stepPeriod({ kind: 'month', y: endY, m: endM }, -i) as { y: number; m: number };
-    const [from, to] = jalaliMonthRange(p.y, p.m);
+    const [from, to] = finMonthRange(p.y, p.m);
     out.push({ y: p.y, m: p.m, from, to });
   }
   return out;
@@ -160,20 +160,6 @@ export function walletFlows(entries: Entry[], wallets: Wallet[], from: string, t
     });
 }
 
-/** Cash + bank balances + money owed to you − money you owe, at each month end. */
-export function netWorthSeries(entries: Entry[], wallets: Wallet[], endY: number, endM: number, n = 12) {
-  const opening = wallets.filter((w) => isMoney(w)).reduce((s, w) => s + (w.initialBalance || 0), 0);
-  const money = new Set(wallets.filter((w) => isMoney(w)).map((w) => 'w:' + w.id));
-  return lastMonths(endY, endM, n).map((mo) => {
-    let v = opening;
-    for (const e of entries) {
-      if (e.date > mo.to) continue;
-      for (const l of e.lines) if (money.has(l.a) || l.a.startsWith('p:')) v += l.dr - l.cr;
-    }
-    return { ...mo, value: v };
-  });
-}
-
 export function debtSummary(entries: Entry[], people: Person[], to?: string) {
   const bal = new Map<string, number>();
   for (const e of entries) {
@@ -195,9 +181,9 @@ export interface BudgetStatus {
   over: boolean;
 }
 
-/** Spending against every budget for one Jalali month. */
+/** Spending against every budget for one financial month. */
 export function budgetStatus(budgets: Budget[], entries: Entry[], cats: Category[], y: number, m: number): BudgetStatus[] {
-  const [from, to] = jalaliMonthRange(y, m);
+  const [from, to] = finMonthRange(y, m);
   const map = new Map(cats.map((c) => [c.id, c]));
   const totals = categoryTotals(entries, map, from, to);
   const totalExpense = [...totals].reduce((s, [id, v]) => (map.get(id)?.kind === 'expense' ? s + v : s), 0);
@@ -208,6 +194,6 @@ export function budgetStatus(budgets: Budget[], entries: Entry[], cats: Category
 }
 
 export const monthOf = (iso: string) => {
-  const [y, m] = isoToJalali(iso);
+  const [y, m] = finMonthOf(iso);
   return { y, m };
 };

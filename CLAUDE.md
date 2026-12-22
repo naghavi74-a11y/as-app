@@ -112,6 +112,13 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `placeMode()` 'read' / 'hand', `coinRows()`, `coinSale()`); value assets with `isOwnAsset(w)` so coins never count twice;
   units through `qtyText()` / `unitWord()` (assets.ts). `components/AssetField.tsx` = the asset picker of both forms.
   Tests `tests/sms-kind.test.mts`, `tests/coins.test.mts`.
+- 0.14.0 (Shahab): "this month" = the user's financial month: use `finMonth*()` (jalali.ts), never the calendar month. Accounts are picked with
+  `WalletField` / `PickField` (dropdown), no fee box when `isCash(w)`. Charts: `components/Charts.tsx`, colours `--c1`…`--c6`, `--c-rest`. Net worth:
+  `lib/worth.ts` + `lib/price-history.ts` (every asset priced, past months too). Stocks: `data/tse-names.ts` (names only) when the exchange can't be reached.
+  Instalments: `updatePlan` / `reschedule` / `changeRow`, `adoptSms` / `waitingSms` (`SMS_WEEK`) in `lib/due.ts`, `linkToPlan` in `sms-record.ts`.
+  Start-up motion: `index.html` + `lib/intro.ts`. Outside the app's screen: `lib/phone.ts` ↔ `PhonePlugin.java`, `Reminder.java` (22:00, no exact-alarm or
+  boot permission: Play Protect), `Notes.java`; what a tap opens = `openTarget()` in App.tsx, also `?go=add:expense|add:invest|add:budget|sms`.
+  Tests `tests/plan-edit.test.mts`, `tests/worth.test.mts`.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
@@ -138,8 +145,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `--brand-deep`, `--btn`) / turquoise (`--accent`: add button and markers; `--brand`: links, picked items). Transfers use `--transfer` (violet).
   Titles and big amounts use `var(--display)` (Lalezar); body Vazirmatn. Motion respects reduced-motion.
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
-  Logo = the "&" coin (`components/Logo.tsx`, `public/brand/`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
-- **Nothing scrolls sideways** (Shahab, 0.12.0): wide tables use `components/FitTable.tsx`, tiles wrap (`TileGrid`). Sizes come from
+  Logo (0.14.0, from Shahab's picture) = the M with a check mark on a steel-teal tile (`components/Logo.tsx`, `public/brand/`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
+- **Nothing scrolls sideways** (Shahab, 0.12.0): wide tables use `components/FitTable.tsx`. Only exception (Shahab, 0.14.0): Home's
+  accounts row and assets row are swiped (`SwipeRow`). Sizes come from
   `--u` (the phone's width) and safe areas from `--sa-*` (tokens.css); check a new screen at 320px and 360px wide.
 - **No explaining text under cards** (Shahab, 0.12.0): only data, errors, states, and warnings about money or safety.
 - **Money is stored as integer rials.** Convert only for display/input (`money.ts`).

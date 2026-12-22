@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import type { Category, Person, Wallet } from '../lib/db';
-import { isMoney } from '../lib/db';
+import type { Category, Person } from '../lib/db';
 import {
   addDaysISO, isoToJalali, jalaliMonthLength, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO, weekdayOf,
 } from '../lib/jalali';
-import { amountInWords, digitsOnly, formatNumber, localDigits } from '../lib/money';
+import { amountInWords, digitsOnly, formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
-import { addCategory, catName, childrenOf, savePerson, walletName } from '../lib/store';
+import { addCategory, catName, childrenOf, savePerson } from '../lib/store';
 import { notPickable } from '../data/categories';
-import { CardTail, WalletMark } from './Bank';
 import { CatIcon, PICKABLE_ICONS } from './CatIcon';
 import { PromptSheet, Sheet, useToast } from './ui';
 
@@ -64,43 +62,6 @@ export function AmountInput({
         )}
       </div>
       <p className="amount-words">{amountInWords(value, unit, lang)}</p>
-    </div>
-  );
-}
-
-// ---------------- Wallet chips ----------------
-export function WalletChips({
-  wallets,
-  value,
-  onChange,
-  label,
-  exclude,
-}: {
-  wallets: Wallet[];
-  value: string;
-  onChange: (id: string) => void;
-  label: string;
-  exclude?: string;
-}) {
-  const { lang } = useSettings();
-  return (
-    <div className="chips" role="radiogroup" aria-label={label}>
-      {wallets
-        .filter((w) => isMoney(w) && w.id !== exclude)
-        .map((w) => (
-          <button
-            key={w.id}
-            type="button"
-            role="radio"
-            aria-checked={value === w.id}
-            className={'chip is-select has-mark' + (value === w.id ? ' is-on' : '')}
-            onClick={() => onChange(w.id)}
-          >
-            <WalletMark w={w} size={26} />
-            {walletName(w, lang)}
-            <CardTail w={w} />
-          </button>
-        ))}
     </div>
   );
 }
@@ -395,25 +356,5 @@ export function PersonField({ people, value, onChange }: { people: Person[]; val
         }}
       />
     </>
-  );
-}
-
-/** Native select of money accounts (cash and bank), used in rows where chips would not fit. */
-export function WalletSelect({ wallets, value, onChange }: { wallets: Wallet[]; value: string; onChange: (id: string) => void }) {
-  const { t, lang } = useSettings();
-  return (
-    <select className="input" value={value} onChange={(e) => onChange(e.target.value)} aria-label={t('cmb.typeWallet')}>
-      <option value="">{t('cmb.pick')}</option>
-      {wallets
-        .filter((w) => isMoney(w))
-        .map((w) => {
-          const tail = w.cardNumber?.slice(-4) ?? w.cardLast4;
-          return (
-            <option key={w.id} value={w.id}>
-              {walletName(w, lang)}{tail ? ` **${localDigits(tail, lang)}` : ''}
-            </option>
-          );
-        })}
-    </select>
   );
 }

@@ -2,6 +2,48 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-22 · Shahab · 0.14.0 — Charts, financial month, dropdowns, every asset in the net worth, instalments, new logo, reminders
+**Reports**
+- Pie charts and graphs in Overview, in the reports and in the analysis (the six largest parts have a colour, the rest is grey).
+- The daily spending chart is right in Persian: the numbers no longer sit under the first bar.
+- Net worth counts **every** asset at its latest price (coins, gold, stocks, currencies). Past months use that month's price
+  (`lib/price-history.ts`, `lib/worth.ts`); a price that can't be read falls back to the nearest one known, never to "left out".
+**Settings and forms**
+- More → "First day of the financial month" (1 to 31). "This month" everywhere (Home, budgets, reports) follows it: `finMonth*()`.
+- An account is picked from a dropdown everywhere (`WalletField` / `PickField`), also in combined rows. No bank fee box for cash (`isCash()`).
+**Home**
+- Accounts and assets are one row each, swiped left and right (`SwipeRow`; the only places that scroll sideways). The six boxes are gone
+  (all six are under "+"). Last transactions show only the main category and the date.
+**Assets**
+- Stock and fund search: the names come from the app when the exchange's site can't be reached (`data/tse-names.ts`), any other symbol can be
+  added by typing it, and the user can type a price until the live one is read. Gold and currency prices come straight from tgju's open
+  addresses on phones, without our server.
+**Instalments**
+- Everything can be edited (amounts, count, dates, rate, account, a single instalment); instalments already paid are kept.
+- The table has three columns: date, instalment, status.
+- "Record by itself": a bank SMS with the instalment's amount (also with a bank fee inside) up to 7 days around the due date is linked to it by
+  itself, also when it arrives after the instalment was recorded; nothing is counted twice.
+**Logo and Android**
+- New logo from Shahab's picture (app, web app, Android), and it draws itself when the app starts (`index.html`, `lib/intro.ts`).
+- Android: long press on the icon = add transaction / investment / budget; a notification for a new bank transaction opens its form; at 10 p.m. a
+  reminder to record what is left (can be turned off in More). `lib/phone.ts`, `PhonePlugin.java`, `Reminder.java`, `Notes.java`.
+- **For Ali:** no database change (still v14). The reminder uses an ordinary alarm, on purpose: no "exact alarm" and no "start with the phone"
+  permission (Play Protect). A left-over merge line in styles.css made your "What was this?" sheet lose its spacing; fixed. The live server is
+  still the old 0.9.1 and refuses the stock exchange's address: the "Deploy to Liara" step is skipped because the secret `LIARA_API_TOKEN` and
+  the variable `LIARA_APP` are not set in the repo's settings (only you can set them).
+
+## 2026-12-22 · Shahab · 0.13.1 — The rest of the explaining texts are gone, only safety and privacy stay
+- Shahab's decision: 40 more texts removed from the loan, cheque, asset, investment, person, bank-fee and combined forms, Home,
+  Reports and the account screen. What stays: never enter a private key or recovery phrase, the app only reads wallets, what an
+  xpub shows, the card number stays on this device, the backup password can't be recovered, how bank SMS are handled.
+- The SMS text no longer says AI reads messages (it is off in the Android app). It now says what is true: SMS are read on the phone,
+  and with a login each recorded transaction is saved to the account with its SMS text.
+- Where a text was also the only name of a field, the field now has a real label (loan amount, amount paid / received, price per unit).
+- Fixed: the picked "withdrawal / deposit" button in the SMS review list was white on grey and could not be read.
+- **For Ali:** gone with them are your line naming the Central Bank tariff in the bank-fee box and the "fill in the card, account
+  number and Sheba" line on an account. The fee calculation, the "same bank" and transfer-limit warnings are unchanged.
+  Report notes are not shown on the screen any more; they are still in the exported files.
+
 ## 2026-12-22 · Ali · 0.13.0 — Every bank SMS asks what it was; crypto coins are assets
 **1. "What was this?" (every bank SMS, pasted or read by the Android app)**
 - The SMS is still recorded at once (balances stay right), then the user picks its kind: money out = expense, to my own

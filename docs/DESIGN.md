@@ -27,7 +27,7 @@ Every text colour has at least 4.5:1 contrast on its background, in both themes.
 - Heights follow the phone's height (`dvh`): the dock (`--nav-h`), sheets, the lock's number pad. A phone on its side gets a side dock.
 - `--sa-t/r/b/l` keep everything clear of the notch, the status bar and the gesture bar, in the browser and in the Android app.
 - **Nothing scrolls sideways.** Wide tables use `components/FitTable.tsx`: a table when it fits, a stacked list when it doesn't.
-  Account and asset tiles wrap (`TileGrid` in `ui.tsx`: more than 6 shows 4 and a "more" button). Long amounts shrink to fit (container units).
+  The only exception (Shahab, 0.14.0): Home's accounts and assets are one row each that is swiped (`SwipeRow`), the next tile always peeks in. Long amounts shrink to fit (container units).
 
 ## Text
 Say it once. A card has its title and its data, with no line explaining what the card is for. Text under a control is only for an error, a state,
@@ -94,3 +94,14 @@ The coin ties it to money and to Coin, the mascot. Files are in `app/public/bran
 - Touch targets are at least 40px, and main actions are 48px.
 - Colour is never the only signal: amounts carry + and −, and tabs carry labels.
 - Every motion respects reduced-motion.
+
+## Charts (0.14.0)
+- A number that has parts, a direction or a history gets a picture: pie for shares, columns for months and days, a line for net worth, a ring for one percentage.
+- Six colours in fixed order (`--c1` … `--c6`), everything smaller is one grey part (`--c-rest`). Checked for colour-blind users in both themes.
+  Money in stays green and money out stays red (`--chart-in`, `--chart-out`). Every chart has its numbers beside or under it.
+- Charts keep left-to-right time in English and right-to-left in Persian; the numbers of the axis have their own space.
+
+## Logo and start-up (0.14.0)
+- The mark: an M whose right leg passes behind a check mark, on a steel-teal tile (`#4892ab`, ink `#0b2035`). Made by `docs/brand/make_brand.py`.
+- Start-up: the tile stands still, the M is drawn, then the check, then it fades into the app (about 1.6 seconds, once per visit, a tap skips it).
+  With "reduce motion" the logo only stands there for a moment.

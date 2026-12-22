@@ -88,12 +88,30 @@ export function entryText(entry: Entry, look: Lookups, t: (k: Key) => string, la
   return { title, sub, tone, icon, iconCls, fee, net, amount };
 }
 
-export function TxRow({ entry, look, onOpen, showDate = false }: { entry: Entry; look: Lookups; onOpen: (e: Entry) => void; showDate?: boolean }) {
+/** Home's "last transactions" (Shahab, 22 Dec): the main category only, no sub-category, note or time. */
+function briefTitle(entry: Entry, look: Lookups, full: string, t: (k: Key) => string, lang: 'fa' | 'en'): string {
+  const m = entry.meta;
+  if (entry.aq || m.form === 'person') return full;
+  if (entry.kind === 'transfer') return t('kind.transfer');
+  const main = (id?: string) => {
+    let c = id ? look.cats.get(id) : undefined;
+    while (c?.parentId && look.cats.get(c.parentId)) c = look.cats.get(c.parentId);
+    return catName(c, lang);
+  };
+  if (m.form === 'simple') return main(m.categoryId) || t(`kind.${entry.kind}` as Key);
+  const names = [...new Set(m.legs.map((l) => main(l.type === 'category' ? l.ref : l.forCategory)).filter(Boolean))];
+  return names.length === 1 ? names[0] : t('cmb.title');
+}
+
+export function TxRow({ entry, look, onOpen, showDate = false, brief = false }: { entry: Entry; look: Lookups; onOpen: (e: Entry) => void; showDate?: boolean; brief?: boolean }) {
   const { t, lang, unit } = useSettings();
-  const { title, sub, tone, icon, iconCls, fee, amount } = entryText(entry, look, t, lang);
-  const tagNames = (entry.tags ?? []).map((id) => look.tags?.get(id)?.name).filter(Boolean) as string[];
-  if (showDate) sub.push(formatJalali(entry.date, lang, false, false));
-  if (entry.time) sub.push(lang === 'fa' ? entry.time.replace(/\d/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[+c]) : entry.time);
+  const text = entryText(entry, look, t, lang);
+  const { tone, icon, iconCls, fee, amount } = text;
+  const title = brief ? briefTitle(entry, look, text.title, t, lang) : text.title;
+  const sub = brief ? [] : text.sub;
+  const tagNames = brief ? [] : ((entry.tags ?? []).map((id) => look.tags?.get(id)?.name).filter(Boolean) as string[]);
+  if (showDate || brief) sub.push(formatJalali(entry.date, lang, false, false));
+  if (entry.time && !brief) sub.push(lang === 'fa' ? entry.time.replace(/\d/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[+c]) : entry.time);
 
   const sign = tone === 'in' ? '+' : tone === 'out' ? '−' : '';
 

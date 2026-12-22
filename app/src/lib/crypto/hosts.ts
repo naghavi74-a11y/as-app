@@ -21,6 +21,9 @@ const EXTRA = [
   'solana-rpc.publicnode.com',
   // Asset prices (0.9.7): gold, coins, currencies (tgju.org) and the Tehran stock exchange (tsetmc.com)
   'call1.tgju.org',
+  'call3.tgju.org',
+  'call5.tgju.org',
+  'api.tgju.org', // past prices (0.14.0)
   'cdn.tsetmc.com',
 ];
 

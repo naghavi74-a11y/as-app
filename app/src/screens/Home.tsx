@@ -1,14 +1,13 @@
 import { useMemo, type CSSProperties } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react';
-import { ADD_KINDS, type AddKind } from '../components/KindPicker';
-import { TileGrid, useCountUp } from '../components/ui';
+import { SwipeRow, useCountUp } from '../components/ui';
 import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { isMoney, type Entry } from '../lib/db';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
-import { isoToJalali, jalaliMonthRange, todayISO } from '../lib/jalali';
+import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
 import { accountTotals, periodTotals, sortKey, walletBalances } from '../lib/ledger';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { budgetStatus } from '../lib/reports';
@@ -29,7 +28,6 @@ export function Home({
   onSms,
   onAsset,
   onAssets,
-  onQuick,
 }: {
   onSeeAll: () => void;
   onOpen: (e: Entry) => void;
@@ -40,8 +38,6 @@ export function Home({
   onSms: () => void;
   onAsset: (id: string) => void;
   onAssets: () => void;
-  /** Part 7 quick add: opens the add form on this kind, or the combined form. */
-  onQuick: (k: AddKind) => void;
 }) {
   const { t, lang, unit, hideBalances, set } = useSettings();
   const wallets = useWallets();
@@ -73,8 +69,8 @@ export function Home({
   // The accounts row: money accounts and digital wallets the user keeps on Home (eye on the Assets screen).
   const shownWallets = wallets.filter((w) => w.type !== 'asset' && w.home !== false);
 
-  const [jy, jm] = isoToJalali(todayISO());
-  const [from, to] = jalaliMonthRange(jy, jm);
+  const [jy, jm] = finMonthOf(todayISO());
+  const [from, to] = finMonthRange(jy, jm);
   const { income, expense } = periodTotals(entries, look.cats, from, to);
 
   const over = budgetStatus(budgets, entries, cats, jy, jm).filter((b) => b.over);
@@ -128,25 +124,17 @@ export function Home({
           <span className="holdings-main">
             <small className="muted">{t('home.holdings')}</small>
             <b>{hideBalances ? HIDDEN : <>≈ <span className="num">{money(holdings)}</span> <span className="unit">{u}</span></>}</b>
-            <small className="muted">{t('home.holdingsHint')}</small>
           </span>
           {dir === 'rtl' ? <ChevronLeft size={18} className="muted" /> : <ChevronRight size={18} className="muted" />}
         </button>
       )}
-
-      {/* The six kinds of "+" (0.10.3, Ali), in two rows of three. */}
-      <nav className="quick" aria-label={t('ui.quick')}>
-        {ADD_KINDS.map(({ k, label, icon }) => (
-          <button key={k} type="button" className={'quick-btn is-' + k} onClick={() => onQuick(k)}><span className="quick-ico">{icon}</span>{t(label)}</button>
-        ))}
-      </nav>
 
       <section className="home-wallets">
         <div className="section-head">
           <h2>{t('home.wallets')}</h2>
           <button type="button" className="link-btn" onClick={onWallets}>{t('home.seeAll')}</button>
         </div>
-        <TileGrid>
+        <SwipeRow label={t('home.wallets')}>
           {shownWallets.map((w) => {
             const v = w.type === 'digital' ? digital.find((d) => d.w.id === w.id)!.v.rials : balances.get(w.id) ?? 0;
             return (
@@ -161,7 +149,7 @@ export function Home({
             <Plus size={18} />
             <span className="wallet-tile-name">{t('home.addWallet')}</span>
           </button>
-        </TileGrid>
+        </SwipeRow>
       </section>
 
       <HomeAssets onOpen={onAsset} onAll={onAssets} />
@@ -190,7 +178,7 @@ export function Home({
         </div>
         {recent.length ? (
           <ul className="tx-list">
-            {recent.map((e) => <TxRow key={e.id} entry={e} look={look} onOpen={onOpen} showDate />)}
+            {recent.map((e) => <TxRow key={e.id} entry={e} look={look} onOpen={onOpen} brief />)}
           </ul>
         ) : (
           <p className="muted">{t('home.emptyRecent')}</p>

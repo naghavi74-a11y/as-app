@@ -4,6 +4,8 @@ import {
   AlertTriangle, BookOpen, Brain, CalendarClock, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Filter, Gauge, Grid3x3,
   Image as ImageIcon, Landmark, ListTree, ReceiptText, Scale, Share2, Sheet as SheetIcon, ThumbsUp, TrendingUp, Info, Users, Wallet, Briefcase, PartyPopper, UserRound, Coins, ArrowLeftRight,
 } from 'lucide-react';
+import { Columns, Donut, DonutLegend, Ring } from '../components/Charts';
+import { MonthName } from '../components/MonthName';
 import { DateField, CategoryField } from '../components/Inputs';
 import { Segmented, Sheet, useToast } from '../components/ui';
 import type { Entry, TagKind } from '../lib/db';
@@ -12,10 +14,12 @@ import { EXT, exportDoc, type ExportFormat } from '../lib/export';
 import { canShareFiles, download, share } from '../lib/export/share';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Key } from '../lib/i18n';
-import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO } from '../lib/jalali';
+import { addDaysISO, finMonthOf, finMonthRange, finYearRange, jalaliToISO, todayISO } from '../lib/jalali';
 import { localDigits, toRials } from '../lib/money';
 import { analyze } from '../lib/report/analysis';
 import { assetValue, unitPrice } from '../lib/assets';
+import { useWorthInput } from '../lib/use-worth';
+import { worthOn } from '../lib/worth';
 import { coinRows } from '../lib/crypto/holdings';
 import { investSummary, portfolioReport, tradesReport } from '../lib/report/invest';
 import { accountTotals } from '../lib/ledger';
@@ -31,7 +35,7 @@ import {
   ALL_FROM, ALL_TO, accountStatement, balanceSheet, budgetReport, cashFlow, categoryLedger, categoryMatrix, debtsReport, incomeStatement, journal,
   overviewReport, personStatement, spanLabel, tagReport, tagsReport, transactionsReport, trialBalance, type RCtx, type Span, type TxFilter,
 } from '../lib/report/build';
-import { cellText, cellTone, fileName, jalaliText, type Col, type Insight, type ReportDoc, type Row } from '../lib/report/doc';
+import { cellText, cellTone, fileName, jalaliText, type Col, type Insight, type ReportDoc, type Row, type Table } from '../lib/report/doc';
 import { useSettings } from '../lib/settings';
 import { catName, categoryPath, useBudgets, useCategories, useEntries, usePeople, usePrices, useTags, useWallets, walletName, digitalValue, useRecurring, usePlans, useCheques } from '../lib/store';
 
@@ -42,10 +46,10 @@ export type PeriodSel = { kind: 'month'; y: number; m: number } | { kind: 'year'
 
 export function spanOf(p: PeriodSel): Span {
   if (p.kind === 'month') {
-    const [from, to] = jalaliMonthRange(p.y, p.m);
+    const [from, to] = finMonthRange(p.y, p.m);
     return { kind: 'month', from, to };
   }
-  if (p.kind === 'year') return { kind: 'year', from: jalaliToISO(p.y, 1, 1), to: jalaliToISO(p.y, 12, jalaliMonthLength(p.y, 12)) };
+  if (p.kind === 'year') return { kind: 'year', from: finYearRange(p.y)[0], to: finYearRange(p.y)[1] };
   if (p.kind === 'range') return { kind: 'range', from: p.from, to: p.to };
   return { kind: 'all', from: ALL_FROM, to: ALL_TO };
 }
@@ -69,13 +73,12 @@ export function prevSpanOf(p: PeriodSel, today: string): Span | undefined {
 }
 
 export function PeriodPicker({ value, onChange, allowAll = true }: { value: PeriodSel; onChange: (p: PeriodSel) => void; allowAll?: boolean }) {
-  const { t, lang, dir } = useSettings();
+  const { t, dir } = useSettings();
   const today = todayISO();
-  const [ty, tm] = isoToJalali(today);
-  const months = lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN;
+  const [ty, tm] = finMonthOf(today);
   const Prev = dir === 'rtl' ? ChevronRight : ChevronLeft;
   const Next = dir === 'rtl' ? ChevronLeft : ChevronRight;
-  const [from, setFrom] = useState(value.kind === 'range' ? value.from : jalaliMonthRange(ty, tm)[0]);
+  const [from, setFrom] = useState(value.kind === 'range' ? value.from : finMonthRange(ty, tm)[0]);
   const [to, setTo] = useState(value.kind === 'range' ? value.to : today);
   const step = (n: number) => {
     if (value.kind === 'month') {
@@ -103,7 +106,7 @@ export function PeriodPicker({ value, onChange, allowAll = true }: { value: Peri
       {(value.kind === 'month' || value.kind === 'year') && (
         <div className="month-bar">
           <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label={t('rp.prevPeriod')}><Prev size={20} /></button>
-          <b>{value.kind === 'month' ? `${months[value.m - 1]} ${localDigits(String(value.y), lang)}` : localDigits(String(value.y), lang)}</b>
+          <MonthName y={value.y} m={value.kind === 'month' ? value.m : undefined} />
           <button type="button" className="icon-btn" onClick={() => step(1)} disabled={atEnd} aria-label={t('rp.nextPeriod')}><Next size={20} /></button>
         </div>
       )}
@@ -132,6 +135,7 @@ export function useReportCtx(): RCtx {
   const recurring = useRecurring();
   const plans = usePlans();
   const cheques = useCheques();
+  const wi = useWorthInput();
   return useMemo(
     () => ({
       entries,
@@ -145,13 +149,14 @@ export function useReportCtx(): RCtx {
       unit,
       t,
       today: todayISO(),
+      valuesOn: (day) => worthOn(day, wi).wallets,
       digitalValue: (w) => digitalValue(w, prices, entries).rials,
       coins: () => coinRows(wallets.filter((w) => !w.archived), entries, totalsOf(entries), prices, lang),
       assetValue: (w) => assetValue(w, entries, totalsOf(entries), prices),
       assetPrice: (w) => unitPrice(w, prices).rials,
       due: { recurring, plans, cheques },
     }),
-    [entries, cats, wallets, people, tags, budgets, lang, unit, t, prices, recurring, plans, cheques],
+    [entries, cats, wallets, people, tags, budgets, lang, unit, t, prices, recurring, plans, cheques, wi],
   );
 }
 
@@ -177,6 +182,65 @@ function useNarrow(px = 640) {
     return () => m.removeEventListener('change', on);
   }, [q]);
   return narrow;
+}
+
+/** Is there anything to draw? (One slice says nothing.) */
+const drawn = (i: Insight) => !!i.chart && (i.chart.kind !== 'pie' || i.chart.parts.length > 1);
+
+/** A finding drawn: a pie, bars, a ring or the days of the week. The words and amounts stay beside it. */
+function InsightChart({ i }: { i: Insight }) {
+  const { t, lang, unit } = useSettings();
+  const c = i.chart!;
+  const money = (r: number) => cellText('money', r, unit, lang);
+  const full = (r: number) => `${money(r)} ${unitLabel(unit, lang)}`;
+  if (c.kind === 'pie') return (<><Donut slices={c.parts} format={full} label={t('rp.total')} /><DonutLegend slices={c.parts} format={money} /></>);
+  if (c.kind === 'ring') return <Ring value={c.value} color={c.tone === 'out' ? 'var(--chart-out)' : 'var(--chart-in)'} size={92} />;
+  if (c.kind === 'columns')
+    return <Columns ariaLabel={i.title} labels={c.labels.map((l) => (lang === 'fa' ? l.replace(/\u200c.*|شنبه$/, '') || l : l.slice(0, 3)))} series={[{ key: 'v', name: t('rep.expense'), color: 'var(--chart-out)' }]} values={c.values.map((v) => [unit === 'toman' ? v / 10 : v])} format={(v) => full(unit === 'toman' ? v * 10 : v)} height={170} />;
+  const max = Math.max(1, ...c.values);
+  return (
+    <ul className="insight-bars">
+      {(i.items ?? []).map((it, k) => {
+        const part = c.values[k] / (c.of ? c.of[k] || 1 : max);
+        return (
+          <li key={k}>
+            <span>{it.label}</span>
+            {it.value && <b className={'num-mixed' + (it.tone === 'in' ? ' is-in' : it.tone === 'out' ? ' is-out' : '')}>{it.value}</b>}
+            <i className="barlist-track"><span style={{ width: `${Math.min(100, Math.max(1.5, part * 100))}%`, background: it.tone === 'in' ? 'var(--chart-in)' : it.tone === 'out' ? 'var(--chart-out)' : 'var(--c1)' }} /></i>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The main rows of a table as slices: a name and its amount. */
+function pieOf(tb: Table): { id: string; name: string; amount: number }[] {
+  const name = tb.cols.find((c) => c.wide)?.key ?? tb.cols[0].key;
+  return tb.rows.filter((r) => !r.heading && !r.level && Number(r.cells[tb.pie!]) > 0).map((r, i) => ({ id: String(i), name: String(r.cells[name] ?? ''), amount: Number(r.cells[tb.pie!]) }));
+}
+
+/** The picture above a table: the parts of its whole as a pie, or money in and out as columns. */
+function TableChart({ tb, title }: { tb: Table; title: string }) {
+  const { t, lang, unit } = useSettings();
+  const full = (r: number) => `${cellText('money', r, unit, lang)} ${unitLabel(unit, lang)}`;
+  if (tb.pie) {
+    const parts = pieOf(tb);
+    return parts.length > 1 ? <Donut slices={parts} format={full} label={t('rp.total')} /> : null;
+  }
+  const c = tb.columns;
+  const rows = c ? tb.rows.filter((r) => !r.heading && !r.level) : [];
+  if (!c || rows.length < 2) return null;
+  const disp = (v: unknown) => (Number(v) || 0) / (unit === 'toman' ? 10 : 1);
+  const name = (k: string) => tb.cols.find((x) => x.key === k)?.label ?? '';
+  const type = tb.cols.find((x) => x.key === c.label)?.type ?? 'text';
+  return (
+    <Columns
+      ariaLabel={title} labels={rows.map((r) => cellText(type, r.cells[c.label], unit, lang).replace(/^\D*[\d۰-۹]{4}\//, ''))} height={190}
+      series={[{ key: 'in', name: name(c.in), color: 'var(--chart-in)' }, { key: 'out', name: name(c.out), color: 'var(--chart-out)' }]}
+      values={rows.map((r) => [disp(r.cells[c.in]), disp(r.cells[c.out])])} format={(v) => full(unit === 'toman' ? v * 10 : v)}
+    />
+  );
 }
 
 export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onOpenEntry?: (id: string) => void; limit?: number }) {
@@ -209,7 +273,7 @@ export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onO
               <div className="insight-body">
                 <b>{i.title}</b>
                 <p>{i.text}</p>
-                {!!i.items?.length && (
+                {!drawn(i) && !!i.items?.length && (
                   <ul className="insight-items">
                     {i.items.map((it, k) => (
                       <li key={k}><span>{it.label}</span>{it.value && <b className={'num-mixed' + toneCls(it.tone)}>{it.value}</b>}</li>
@@ -217,6 +281,7 @@ export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onO
                   </ul>
                 )}
               </div>
+              {drawn(i) && <div className="insight-chart"><InsightChart i={i} /></div>}
             </li>
           ))}
         </ul>
@@ -271,6 +336,7 @@ export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onO
             return (
               <section key={ti} className="card rtable-card">
                 {tb.title && <h2>{tb.title}</h2>}
+                <TableChart tb={tb} title={tb.title ?? doc.title} />
                 <ul className="ms-list">
                   {rows.map((r, k) => item(r, k))}
                   {tb.total && item(tb.total, -1, true)}
@@ -325,6 +391,7 @@ export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onO
           return (
             <section key={ti} className="card rtable-card">
               {tb.title && <h2>{tb.title}</h2>}
+              <TableChart tb={tb} title={tb.title ?? doc.title} />
               {tb.rows.length === 0 && tb.empty ? (
                 <p className="muted">{tb.empty}</p>
               ) : (
@@ -351,7 +418,6 @@ export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onO
           );
         })
       )}
-      {doc.notes.map((n, i) => <p key={i} className="hint">{n}</p>)}
     </div>
   );
 }
@@ -579,7 +645,7 @@ export function ReportScreen({
 }) {
   const { t, lang, unit } = useSettings();
   const ctx = useReportCtx();
-  const [ty, tm] = isoToJalali(ctx.today);
+  const [ty, tm] = finMonthOf(ctx.today);
   const [period, setPeriod] = useState<PeriodSel>(initialPeriod ?? (ALL_TIME.includes(id) ? { kind: 'all' } : { kind: 'month', y: ty, m: tm }));
   const [params, setParams] = useState<ReportParams>(initial ?? {});
   const [exporting, setExporting] = useState(false);

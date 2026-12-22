@@ -1,0 +1,69 @@
+/**
+ * The app outside its own screen (0.14.0, Shahab): the menu on a long press of the icon (add a transaction, an investment,
+ * a budget), the notification for a bank SMS and the reminder every evening at ten. Android: PhonePlugin.java,
+ * Reminder.java, Notes.java. The installed web app has the same menu (manifest.webmanifest, `?go=`); a web page can't
+ * wake up by itself, so the notifications are in the Android app only.
+ */
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import type { Key, Lang } from './i18n';
+import { isAndroidApp } from './sms-native';
+import { smsTodo } from './sms-record';
+
+/** What a notification or a menu item opens. */
+export type OpenTarget = 'sms' | 'add:expense' | 'add:invest' | 'add:budget';
+const TARGETS: OpenTarget[] = ['sms', 'add:expense', 'add:invest', 'add:budget'];
+
+interface PhonePlugin {
+  openedFor(): Promise<{ target?: string }>;
+  setState(o: { remind: boolean; lang: Lang; todo: number; addTx: string; addInvest: string; addBudget: string }): Promise<void>;
+  notifyStatus(): Promise<{ on: boolean }>;
+  askNotify(): Promise<{ on: boolean }>;
+  addListener(event: 'open', fn: (e: { target: string }) => void): Promise<PluginListenerHandle>;
+}
+const Phone = registerPlugin<PhonePlugin>('Phone');
+
+const REMIND_KEY = 'as.eveningReminder';
+const ASKED_KEY = 'as.notifyAsked';
+/** The evening reminder is on until the user turns it off. */
+export const reminderOn = () => localStorage.getItem(REMIND_KEY) !== 'off';
+
+/** Tells Android the user's choice, the menu's names and how many bank transactions still wait for details. */
+export async function tellPhone(lang: Lang, t: (k: Key) => string) {
+  if (!isAndroidApp()) return;
+  const todo = (await smsTodo()).length;
+  await Phone.setState({ remind: reminderOn(), lang, todo, addTx: t('ph.addTx'), addInvest: t('ph.addInvest'), addBudget: t('ph.addBudget') }).catch(() => undefined);
+}
+
+/** Turns the evening reminder on (asks Android for notifications) or off. False when Android refuses notifications. */
+export async function setReminder(on: boolean, lang: Lang, t: (k: Key) => string): Promise<boolean> {
+  const ok = !on || (await Phone.askNotify().catch(() => ({ on: false }))).on;
+  localStorage.setItem(REMIND_KEY, on && ok ? 'on' : 'off');
+  await tellPhone(lang, t);
+  return ok;
+}
+
+/** Once, after the first steps: Android's own question about notifications. */
+export async function askOnce() {
+  if (!isAndroidApp() || localStorage.getItem(ASKED_KEY)) return;
+  localStorage.setItem(ASKED_KEY, '1');
+  await Phone.askNotify().catch(() => undefined);
+}
+
+const isTarget = (x?: string | null): x is OpenTarget => TARGETS.includes(x as OpenTarget);
+
+/** The menu of the installed web app opens "?go=…". Read once; the address is cleaned so a reload doesn't open it again. */
+const fromAddress = (() => {
+  const q = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('go');
+  if (!isTarget(q)) return undefined;
+  history.replaceState(null, '', window.location.pathname + window.location.hash);
+  return q;
+})();
+
+/** Calls `open` for what the app was started with, and for every later tap on a notification or menu item. */
+export function watchTargets(open: (t: OpenTarget) => void): () => void {
+  if (fromAddress) setTimeout(() => open(fromAddress), 0);
+  if (!isAndroidApp()) return () => undefined;
+  Phone.openedFor().then((r) => isTarget(r.target) && open(r.target)).catch(() => undefined);
+  const sub = Phone.addListener('open', (e) => isTarget(e.target) && open(e.target));
+  return () => { sub.then((h) => h.remove()).catch(() => undefined); };
+}

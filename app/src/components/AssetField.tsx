@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { assetCost, assetQty, costOf, isOwnAsset, unitPrice } from '../lib/assets';
+import { assetCost, assetQty, costOf, isOwnAsset, qtyText, unitPrice } from '../lib/assets';
 import { coinRows, coinSale, ensureCoinWallet, isCoinId, keyOfId, placeMode, coinWallet, type CoinRow } from '../lib/crypto/holdings';
 import type { Entry, Wallet } from '../lib/db';
 import { accountTotals } from '../lib/ledger';
@@ -13,6 +13,7 @@ import { usePrices, useWallets, walletName } from '../lib/store';
 import { AddAssetSheet, QtyInput } from '../screens/Assets';
 import { WalletMark } from './Bank';
 import { CoinPlaceField } from './CoinPlace';
+import { PickField } from './PickField';
 
 export interface Investable {
   id: string;
@@ -103,15 +104,14 @@ export function AssetField({ inv, entries, side, value, onChange, at, onAt, qty,
     <>
       <div className="field">
         <span className="field-label">{t('as.whichAsset')}</span>
-        <div className="chips" role="radiogroup" aria-label={t('as.whichAsset')}>
-          {choices.map((c) => (
-            <button key={c.id} type="button" role="radio" aria-checked={value === c.id} className={'chip is-select has-mark' + (value === c.id ? ' is-on' : '')} onClick={() => onChange(c.id)}>
-              <WalletMark w={c.w} size={size} />
-              {walletName(c.w, lang)}
-            </button>
-          ))}
-          {side === 'buy' && <button type="button" className="chip" onClick={() => setAdding(true)}><Plus size={16} /> {t('as.newAsset')}</button>}
-        </div>
+        <PickField
+          label={t('as.whichAsset')}
+          placeholder={t('cmb.pick')}
+          value={value}
+          onChange={onChange}
+          options={choices.map((c) => ({ id: c.id, name: walletName(c.w, lang), mark: <WalletMark w={c.w} size={size} />, end: c.qty > EPS ? <small className="num muted">{qtyText(c.qty, c.unit, t, lang)}</small> : undefined }))}
+          action={side === 'buy' ? { label: t('as.newAsset'), icon: <Plus size={18} />, run: () => setAdding(true) } : undefined}
+        />
         {!choices.length && <p className="hint">{t(side === 'sell' ? 'inv.nothingToSell' : 'inv.noAssets')}</p>}
       </div>
       {x && coin && <CoinPlaceField coinKey={keyOfId(x.id)} row={x.coin} side={side} value={at} onChange={onAt} entries={entries} />}

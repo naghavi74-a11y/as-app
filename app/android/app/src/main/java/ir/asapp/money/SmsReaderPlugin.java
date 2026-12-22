@@ -1,7 +1,6 @@
 package ir.asapp.money;
 
 import android.Manifest;
-import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -61,29 +60,6 @@ public class SmsReaderPlugin extends Plugin {
     /** Called by SmsReceiver while the app is on screen. */
     void newSms() {
         notifyListeners("sms", new JSObject(), true);
-    }
-
-    /** Opened from the bank SMS notification: tell the web part to show the SMS screen. */
-    @Override
-    protected void handleOnNewIntent(Intent intent) {
-        super.handleOnNewIntent(intent);
-        if (intent != null && "sms".equals(intent.getStringExtra(SmsReceiver.OPEN_EXTRA))) {
-            intent.removeExtra(SmsReceiver.OPEN_EXTRA);
-            JSObject o = new JSObject();
-            o.put("target", "sms");
-            notifyListeners("open", o, true);
-        }
-    }
-
-    /** Whether the app was started by the bank SMS notification (asked once at start). */
-    @PluginMethod
-    public void openedFrom(PluginCall call) {
-        JSObject r = new JSObject();
-        Intent i = getActivity() != null ? getActivity().getIntent() : null;
-        boolean sms = i != null && "sms".equals(i.getStringExtra(SmsReceiver.OPEN_EXTRA));
-        if (sms) i.removeExtra(SmsReceiver.OPEN_EXTRA);
-        r.put("sms", sms);
-        call.resolve(r);
     }
 
     /** Turns the receiver on / off (it ignores SMS while automatic reading is off). */

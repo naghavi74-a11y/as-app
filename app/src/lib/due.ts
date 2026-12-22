@@ -262,14 +262,42 @@ export const LOAN_INCOME_CATEGORY = 'loan_in';
 /** The expense category of a plan's instalments. */
 export const instalmentCategory = (p: Pick<Plan, 'kind' | 'categoryId'>) => (p.kind === 'purchase' ? p.categoryId ?? 'loans.bnpl' : 'loans.bank');
 
-/** Pays one instalment: an expense from the account. */
-export async function payInstalment(p: Plan, row: PlanRow, o: { amount?: number; date?: string; walletId?: string; time?: string; noteLabel: string; sms?: string }): Promise<string | undefined> {
+/** Pays one instalment: an expense from the account. `auto`: recorded by itself. */
+export async function payInstalment(p: Plan, row: PlanRow, o: { amount?: number; fee?: number; date?: string; walletId?: string; time?: string; noteLabel: string; sms?: string; auto?: boolean }): Promise<string | undefined> {
   const already = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && e.src.n === row.n).first();
   if (already) return already.id;
   const amount = o.amount ?? rowAmount(row);
   const walletId = o.walletId ?? p.walletId;
-  const src: EntrySource = { kind: 'plan', id: p.id, n: row.n, due: row.due, ...(o.sms ? { sms: o.sms } : {}) };
-  return (await saveEntry({ kind: 'expense', date: o.date ?? row.due, time: o.time, note: `${p.name} — ${o.noteLabel}`, meta: { form: 'simple', amount, walletId, categoryId: instalmentCategory(p) }, src })).id;
+  const src: EntrySource = { kind: 'plan', id: p.id, n: row.n, due: row.due, ...(o.sms ? { sms: o.sms } : {}), ...(o.auto ? { auto: true } : {}) };
+  return (await saveEntry({ kind: 'expense', date: o.date ?? row.due, time: o.time, note: `${p.name} — ${o.noteLabel}`, meta: { form: 'simple', amount, walletId, categoryId: instalmentCategory(p), ...(o.fee ? { fee: o.fee, feeType: 'card' as const } : {}) }, src })).id;
+}
+
+// ---------------- an instalment and its bank SMS (0.14.0, Shahab) ----------------
+/** "In the very week of the due date": how far a bank SMS may be from the due date. */
+export const SMS_WEEK = 7;
+/**
+ * Is `paid` (money that left the account) this instalment? Returns the bank fee inside it (0 = the exact amount), or
+ * undefined. A little more than the instalment (at most 1%, at most 100,000 toman) is the bank's fee.
+ */
+export function instalmentFee(paid: number, amount: number): number | undefined {
+  const more = paid - amount;
+  return more === 0 ? 0 : more > 0 && more <= Math.min(1_000_000, amount * 0.01) ? more : undefined;
+}
+/** A withdrawal SMS already recorded, still waiting for its kind, that is this instalment. */
+const waitingSms = (row: PlanRow, entries: Entry[]) =>
+  entries
+    .filter((e) => e.kind === 'expense' && e.src?.kind === 'sms' && e.src.act === 'todo' && e.meta.form === 'simple' && Math.abs(daysBetween(row.due, e.date)) <= SMS_WEEK && instalmentFee(e.meta.amount, rowAmount(row)) !== undefined)
+    .sort((a, b) => Math.abs(daysBetween(row.due, a.date)) - Math.abs(daysBetween(row.due, b.date)))[0];
+/** That SMS entry becomes the instalment's payment (same entry, so the money is counted once). */
+async function adoptSms(p: Plan, row: PlanRow, e: Entry, noteLabel: string) {
+  if (e.meta.form !== 'simple') return;
+  const inside = instalmentFee(e.meta.amount, rowAmount(row)) ?? 0;
+  const fee = inside || e.meta.fee || 0;
+  await saveEntry({
+    id: e.id, kind: 'expense', date: e.date, time: e.time, note: `${p.name} — ${noteLabel}`, tags: e.tags,
+    meta: { form: 'simple', amount: rowAmount(row), walletId: e.meta.walletId, categoryId: instalmentCategory(p), ...(fee ? { fee, feeType: e.meta.feeType ?? 'card' } : {}) },
+    src: { kind: 'plan', id: p.id, n: row.n, due: row.due, sms: e.src!.id },
+  });
 }
 
 /**
@@ -292,6 +320,78 @@ export async function openPlan(p: Plan, o: { start: 'new' | 'old'; date: string;
     return;
   }
   if (p.down) await saveEntry({ kind: 'expense', date: o.date, note, meta: { form: 'simple', amount: p.down, walletId: o.downWalletId ?? p.walletId, categoryId: p.categoryId ?? 'loans.bnpl' }, src: { kind: 'plan', id: p.id, act: 'down' } });
+}
+
+// ---------------- editing a plan (0.14.0, Shahab: everything can be changed) ----------------
+/** Instalments that stay as they are when a plan is edited: the ones with an entry, and the first `pre` ones. */
+export const settledRows = (plan: Plan, entries: Entry[], pre: number) => {
+  const paid = paidRows(plan, entries);
+  return new Set([...paid.keys(), ...Array.from({ length: pre }, (_, i) => i + 1)]);
+};
+
+/**
+ * The instalments after an edit: the settled ones keep their date and amount, and what is left of the debt is spread
+ * over the others from the next due date on.
+ */
+export function reschedule(plan: Plan, entries: Entry[], o: { principal: number; count: number; next: string; rate?: number; amount?: number; pre: number }): PlanRow[] {
+  const settled = settledRows(plan, entries, o.pre);
+  const paid = paidRows(plan, entries);
+  const whole = () => buildSchedule({ principal: o.principal, count: o.count, first: firstFromNext(o.next, settled.size), rate: o.rate, amount: o.amount });
+  const kept = Array.from({ length: o.count }, (_, i) => i + 1)
+    .filter((n) => settled.has(n))
+    .map((n): PlanRow => {
+      const { pre: _pre, ...row } = plan.rows.find((r) => r.n === n) ?? whole()[n - 1];
+      return paid.has(n) ? row : { ...row, pre: true };
+    });
+  const open = Array.from({ length: o.count }, (_, i) => i + 1).filter((n) => !settled.has(n));
+  if (!open.length) return kept;
+  const left = Math.max(0, o.principal - kept.reduce((s, r) => s + r.principal, 0));
+  const rest = buildSchedule({ principal: left, count: open.length, first: o.next, rate: o.rate, amount: o.amount }).map((r, i) => ({ ...r, n: open[i] }));
+  return [...kept, ...rest].sort((a, b) => a.n - b.n);
+}
+
+/** One instalment with another date or amount: the difference is markup, the debt part stays. */
+export function changeRow(r: PlanRow, o: { due: string; amount: number }): PlanRow {
+  const principal = Math.min(r.principal, o.amount);
+  return { ...r, due: o.due, principal, interest: o.amount - principal };
+}
+
+const planStartEntries = (id: string) => db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === id && (e.src.act === 'start' || e.src.act === 'down')).toArray();
+
+export interface PlanStart { start: 'new' | 'old'; date: string; receiveWalletId?: string; downWalletId?: string; label: string; feeLabel?: string }
+/**
+ * Saves an edited plan. Paid instalments stay paid; their entries follow a new name or category. `start` (only when the
+ * loan's receipt / the down payment was changed): the entries that opened the plan are corrected, added or removed.
+ */
+export async function updatePlan(old: Plan, plan: Plan, start?: PlanStart, today = todayISO()) {
+  await db.plans.put(plan);
+  const was = instalmentCategory(old);
+  const cat = instalmentCategory(plan);
+  if (old.name !== plan.name || was !== cat) {
+    for (const e of await db.entries.filter((x) => x.src?.kind === 'plan' && x.src.id === plan.id).toArray()) {
+      const note = e.note?.startsWith(`${old.name} — `) ? plan.name + e.note.slice(old.name.length) : e.note;
+      const meta = e.src?.n && e.meta.form === 'simple' && e.meta.categoryId === was ? { ...e.meta, categoryId: cat } : e.meta;
+      await saveEntry({ id: e.id, kind: e.kind, date: e.date, time: e.time, note, tags: e.tags, meta, src: e.src });
+    }
+  }
+  if (!start) return;
+  const have = new Map((await planStartEntries(plan.id)).map((e) => [e.src!.act!, e]));
+  const later = start.start === 'new' && start.date > today;
+  const want = new Map<string, { kind: 'income' | 'expense'; amount: number; walletId: string; categoryId: string; note: string }>();
+  if (start.start === 'new' && !later) {
+    const receive = start.receiveWalletId || plan.walletId;
+    if (plan.kind === 'loan') {
+      want.set('start', { kind: 'income', amount: plan.principal, walletId: receive, categoryId: LOAN_INCOME_CATEGORY, note: start.label });
+      if (plan.fee) want.set('down', { kind: 'expense', amount: plan.fee, walletId: start.downWalletId || receive, categoryId: plan.interestCategory, note: start.feeLabel ?? start.label });
+    } else if (plan.down) want.set('down', { kind: 'expense', amount: plan.down, walletId: start.downWalletId || plan.walletId, categoryId: plan.categoryId ?? 'loans.bnpl', note: start.label });
+  }
+  for (const act of ['start', 'down']) {
+    const e = have.get(act);
+    const w = want.get(act);
+    if (e && !w) await deleteEntry(e.id);
+    if (w) await saveEntry({ id: e?.id, kind: w.kind, date: start.date, time: e?.date === start.date ? e.time : undefined, note: `${plan.name} — ${w.note}`, tags: e?.tags, meta: { form: 'simple', amount: w.amount, walletId: w.walletId, categoryId: w.categoryId }, src: e?.src ?? { kind: 'plan', id: plan.id, act } });
+  }
+  await db.plans.update(plan.id, { pendingStart: later && (plan.kind === 'loan' || plan.down) ? { date: start.date, label: start.label, feeLabel: start.feeLabel, downWalletId: start.downWalletId } : undefined });
 }
 
 /** Deletes a plan with its opening entry; paid instalments stay as normal entries unless asked. */
@@ -382,7 +482,12 @@ export function runAuto(noteLabel: (n: number, of: number) => string, today = to
       if (!p.auto) continue;
       for (const row of planStatus(p, entries).left) {
         if (row.due > today) break;
-        await payInstalment(p, row, { noteLabel: noteLabel(row.n, p.rows.length) });
+        // Its bank SMS is already here, waiting: that is the payment (0.14.0).
+        const sms = waitingSms(row, entries);
+        if (sms) {
+          await adoptSms(p, row, sms, noteLabel(row.n, p.rows.length));
+          entries.splice(entries.indexOf(sms), 1);
+        } else await payInstalment(p, row, { noteLabel: noteLabel(row.n, p.rows.length), auto: true });
         made++;
       }
     }

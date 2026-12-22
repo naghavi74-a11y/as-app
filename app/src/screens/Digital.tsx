@@ -523,7 +523,6 @@ function AddSheet({
         <button type="button" className="link-btn" onClick={() => onManual({})}><Pencil size={16} /> {t('dw.addManual')}</button>
         <button type="button" className="link-btn" onClick={onToken}><Plus size={16} /> {t('dw.addToken')}</button>
       </div>
-      <p className="hint">{t('dw.exchangeNote')}</p>
       <p className="hint">{t('dw.readOnly')}</p>
     </Sheet>
   );

@@ -115,6 +115,7 @@ export function portfolioReport(ctx: RCtx, span: Span): ReportDoc {
     ],
     tables: [
       {
+        pie: 'value',
         cols,
         rows,
         total: { bold: true, cells: { name: t('rp.total'), cost: tCost, value: tValue, gain: tGain, realized: realized || undefined }, tones: { gain: tGain > 0 ? 'in' : tGain < 0 ? 'out' : undefined } },
@@ -257,6 +258,7 @@ export function investSummary(ctx: RCtx, span: Span): ReportDoc {
     tables: [
       {
         title: t('rp.inv.byMonth'),
+        columns: { label: 'month', in: 'sold', out: 'bought' },
         cols: [{ key: 'month', label: t('rp.inv.month'), type: 'text', wide: true }, money('bought', 'rp.inv.bought', 'out'), money('sold', 'rp.inv.sold', 'in'), money('net', 'rp.inv.netIn'), money('realized', 'as.realized'), money('income', 'rp.inv.income', 'in')],
         rows: mRows,
         total: { bold: true, cells: { month: t('rp.total'), bought: tb, sold: ts, net: tb - ts, realized: tr || undefined, income: ti || undefined } },

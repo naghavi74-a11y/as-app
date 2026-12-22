@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Ban, CheckCircle2, ClipboardPaste, Copy, MessageSquareText, Radio, Smartphone, Sparkles, TriangleAlert } from 'lucide-react';
-import { formatJalali, WalletChips } from '../components/Inputs';
+import { formatJalali } from '../components/Inputs';
+import { WalletField } from '../components/PickField';
 import { TxRow, type Lookups } from '../components/TxRow';
-import { SubScreen, useToast } from '../components/ui';
+import { Segmented, SubScreen, useToast } from '../components/ui';
 import { db, type Entry } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { formatNumber, fromRials, localDigits, toRials } from '../lib/money';
@@ -187,7 +188,6 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
       {!android && (
         <section className="card">
           <h2><Smartphone size={18} /> {t('sms.fasterTitle')}</h2>
-          <p className="muted small">{t('sms.fasterText')}</p>
         </section>
       )}
 
@@ -321,13 +321,16 @@ function ReviewItem({ r, banks, onRecorded }: { r: SmsRecord; banks: import('../
       <small className="sms-snippet">{r.body.slice(0, 160)}</small>
       <div className="foot-row">
         <input className="input num-input" dir="ltr" inputMode="numeric" aria-label={t('sms.amount')} placeholder={unitLabel(unit, lang)} value={amount ? formatNumber(Number(amount), lang) : ''} onChange={(e) => setAmount(e.target.value.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/\D/g, ''))} />
-        <div className="segmented is-toned" role="group">
-          <button type="button" className={dir === 'out' ? 'is-on tone-expense' : ''} onClick={() => setDir('out')}>{t('sms.out')}</button>
-          <button type="button" className={dir === 'in' ? 'is-on tone-income' : ''} onClick={() => setDir('in')}>{t('sms.in')}</button>
-        </div>
+        <Segmented<'out' | 'in'>
+          tone
+          label={t('rp.type')}
+          value={dir}
+          onChange={setDir}
+          options={[{ value: 'out', label: t('sms.out'), tone: 'expense' }, { value: 'in', label: t('sms.in'), tone: 'income' }]}
+        />
       </div>
       <span className="field-label">{t('sms.pickWallet')}</span>
-      <WalletChips wallets={banks} value="" onChange={(id) => !busy && save(id)} label={t('sms.pickWallet')} />
+      <WalletField wallets={banks} value="" onChange={(id) => !busy && save(id)} label={t('sms.pickWallet')} />
       <button type="button" className="link-btn" onClick={() => setReview(r.id, false)}><Ban size={14} /> {t('sms.reject')}</button>
     </div>
   );

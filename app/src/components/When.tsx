@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CalendarDays, Clock, RotateCcw } from 'lucide-react';
 import { addDaysISO, todayISO } from '../lib/jalali';
-import { feePlan, feeRule, TRANSFER_TYPES, typeLimit, type FeeState, type TransferType } from '../lib/bank-fees';
+import { feePlan, TRANSFER_TYPES, typeLimit, type FeeState, type TransferType } from '../lib/bank-fees';
 import { formatNumber, fromRials, localDigits, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { defaultWhen, isOtherThanNow, nowTime, rememberWhen } from '../lib/when';
@@ -188,14 +188,6 @@ export function FeeField({
   const n = (v: number) => formatNumber(v, lang);
   // The rule behind the default, in the user's unit: so the number can be checked against the bank's.
   const money = (rials: number) => n(Math.round(fromRials(rials, unit))) + ' ' + unitName;
-  const rule = feeRule(fee.type, date);
-  const ruleName = localDigits(rule.name, lang);
-  const ruleText =
-    fee.type === 'card'
-      ? t('fee.ruleCard').replace('{name}', ruleName).replace('{base}', money(rule.baseFee!)).replaceAll('{limit}', money(rule.base!)).replace('{step}', money(rule.stepFee!))
-      : t('fee.rulePct').replace('{name}', ruleName).replace('{pct}', formatNumber(rule.pct!, lang, 3)) +
-        (rule.min ? t('fee.ruleMin').replace('{min}', money(rule.min)) : '') +
-        (rule.max !== undefined ? t('fee.ruleMax').replace('{max}', money(rule.max)) : t('fee.ruleNoMax'));
   // Two accounts of one bank: usually free, and the limits between banks do not apply.
   const limit = sameBank ? undefined : typeLimit(fee.type, toRials(plan.sent, unit), date);
   return (
@@ -233,7 +225,6 @@ export function FeeField({
           )}
           {sameBank && <p className="hint">{t('fee.sameBank')}</p>}
           {limit && <p className="hint">{t(limit.kind === 'max' ? 'fee.cardMax' : 'fee.satnaMin').replace('{v}', money(limit.rials))}</p>}
-          <p className="hint fee-rule">{ruleText}</p>
         </>
       )}
     </div>

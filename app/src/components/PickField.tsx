@@ -1,0 +1,125 @@
+/**
+ * A dropdown with a picture per row (Shahab, 22 Dec: accounts are picked from a dropdown everywhere, never from a row of
+ * boxes that grows with every account). `WalletField` = the user's money accounts; assets and places of coins use the
+ * same dropdown. The list opens under the box and scrolls inside itself when it is long.
+ */
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
+import { isMoney, type Wallet } from '../lib/db';
+import { useSettings } from '../lib/settings';
+import { walletName } from '../lib/store';
+import { CardTail, WalletMark } from './Bank';
+
+export interface PickOption {
+  id: string;
+  mark?: ReactNode;
+  name: string;
+  /** Small text at the end of the row (last digits of the card, quantity held). */
+  end?: ReactNode;
+}
+
+export function PickField({ options, value, onChange, label, placeholder, action }: {
+  options: PickOption[];
+  value: string;
+  onChange: (id: string) => void;
+  label: string;
+  placeholder: string;
+  /** A last row that is not a choice, e.g. "New asset". */
+  action?: { label: string; icon?: ReactNode; run: () => void };
+}) {
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(-1);
+  const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const id = useId();
+  const picked = options.find((o) => o.id === value);
+  const count = options.length + (action ? 1 : 0);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    // On the window, before the sheet's own Escape (also the Android Back button): the first one only closes this list.
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      setOpen(false);
+    };
+    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('keydown', esc, true);
+    list.current?.scrollIntoView({ block: 'nearest' });
+    return () => {
+      window.removeEventListener('pointerdown', away, true);
+      window.removeEventListener('keydown', esc, true);
+    };
+  }, [open]);
+  useEffect(() => {
+    if (open && at >= 0) list.current?.children[at]?.scrollIntoView({ block: 'nearest' });
+  }, [open, at]);
+
+  const show = () => {
+    setAt(options.findIndex((o) => o.id === value));
+    setOpen(true);
+  };
+  const choose = (i: number) => {
+    setOpen(false);
+    if (i < options.length) onChange(options[i].id);
+    else action?.run();
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) return show();
+      setAt((i) => Math.min(count - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1))));
+    } else if (open && (e.key === 'Enter' || e.key === ' ') && at >= 0) {
+      e.preventDefault();
+      choose(at);
+    } else if (e.key === 'Tab') setOpen(false);
+  };
+
+  return (
+    <div className={'pick' + (open ? ' is-open' : '')} ref={box}>
+      <button
+        type="button" role="combobox" aria-label={label + (picked ? `: ${picked.name}` : '')} aria-haspopup="listbox" aria-expanded={open} aria-controls={id}
+        aria-activedescendant={open && at >= 0 ? `${id}-${at}` : undefined}
+        className={'picker-btn pick-btn' + (picked ? '' : ' is-empty')} onClick={() => (open ? setOpen(false) : show())} onKeyDown={onKey}
+      >
+        {picked?.mark}
+        <span className="pick-name">{picked?.name ?? placeholder}</span>
+        {picked?.end}
+        <ChevronDown size={18} className="pick-arrow" aria-hidden="true" />
+      </button>
+      {open && (
+        <ul className="pick-list" id={id} role="listbox" aria-label={label} ref={list}>
+          {options.map((o, i) => (
+            <li key={o.id} id={`${id}-${i}`} role="option" aria-selected={o.id === value} className={'pick-opt' + (o.id === value ? ' is-on' : '') + (i === at ? ' is-at' : '')} onClick={() => choose(i)}>
+              {o.mark}
+              <span className="pick-name">{o.name}</span>
+              {o.end}
+              {o.id === value && <Check size={18} className="pick-tick" aria-hidden="true" />}
+            </li>
+          ))}
+          {action && (
+            <li id={`${id}-${options.length}`} role="option" aria-selected={false} className={'pick-opt is-action' + (at === options.length ? ' is-at' : '')} onClick={() => choose(options.length)}>
+              {action.icon}
+              <span className="pick-name">{action.label}</span>
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** The user's cash and bank accounts. */
+export function WalletField({ wallets, value, onChange, label, exclude }: { wallets: Wallet[]; value: string; onChange: (id: string) => void; label: string; exclude?: string }) {
+  const { t, lang } = useSettings();
+  return (
+    <PickField
+      label={label}
+      placeholder={t('cmb.pick')}
+      value={value}
+      onChange={onChange}
+      options={wallets.filter((w) => isMoney(w) && w.id !== exclude).map((w) => ({ id: w.id, name: walletName(w, lang), mark: <WalletMark w={w} size={28} />, end: <CardTail w={w} /> }))}
+    />
+  );
+}

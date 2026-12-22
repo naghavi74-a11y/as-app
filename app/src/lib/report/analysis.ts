@@ -5,7 +5,7 @@
  */
 import type { Entry } from '../db';
 import { isMoney } from '../db';
-import { addDaysISO, isoToJalali, jalaliMonthRange } from '../jalali';
+import { addDaysISO, finMonthOf, finMonthRange } from '../jalali';
 import { entryFee } from '../ledger';
 import { formatNumber } from '../money';
 import { descendants } from '../reports';
@@ -66,6 +66,9 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
       tone: rate >= 0.2 ? 'good' : rate >= 0 ? 'warn' : 'bad',
       title: rate >= 0 ? fill(t('ins.savedTitle'), { rate: P(rate) }) : t('ins.deficitTitle'),
       text: rate >= 0.2 ? fill(t('ins.savedGood'), { amount: M(saved) }) : rate >= 0 ? fill(t('ins.savedLow'), { amount: M(saved) }) : fill(t('ins.deficitText'), { amount: M(-saved) }),
+      ...(rate >= 0
+        ? { chart: { kind: 'ring' as const, value: rate, tone: 'in' as const } }
+        : { items: [{ label: t('rep.income'), value: M(income), tone: 'in' as const }, { label: t('rep.expense'), value: M(expense), tone: 'out' as const }], chart: { kind: 'bars' as const, values: [income, expense] } }),
     });
   } else if (expense > 0) {
     out.push({ id: 'noIncome', tone: 'info', title: t('ins.noIncomeTitle'), text: fill(t('ins.noIncomeText'), { amount: M(expense) }) });
@@ -80,6 +83,9 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
     const prevTotal = prevSpan ? ctx.entries.filter((e) => e.date >= prevSpan.from && e.date <= prevSpan.to).reduce((s, e) => s + kindAmount(ctx, e, 'expense'), 0) : 0;
     const totalBudget = ctx.budgets.find((b) => b.id === 'total')?.amount;
     const over = totalBudget ? projected > totalBudget : prevTotal ? projected > prevTotal * 1.1 : false;
+    const bars: [string, number, 'out' | undefined][] = [[t('ins.spentSoFar'), expense, 'out'], [t('ins.byMonthEnd'), projected, undefined]];
+    if (prevTotal && prevSpan) bars.push([t('ins.prevMonth'), prevTotal, undefined]);
+    if (totalBudget) bars.push([t('bud.total'), totalBudget, undefined]);
     out.push({
       id: 'pace',
       tone: over ? 'warn' : 'info',
@@ -87,6 +93,8 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
       text: fill(t('ins.paceText'), { days: N(gone), total: N(total), spent: M(expense) }) +
         (totalBudget ? ' ' + fill(projected > totalBudget ? t('ins.paceOverBudget') : t('ins.paceUnderBudget'), { budget: M(totalBudget) }) : '') +
         (prevTotal ? ' ' + fill(t('ins.pacePrev'), { prev: M(prevTotal) }) : ''),
+      items: bars.map(([label, v, tone]) => ({ label, value: M(v), tone })),
+      chart: { kind: 'bars', values: bars.map((b) => b[1]) },
     });
   }
 
@@ -111,6 +119,7 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         title: t('ins.upTitle'),
         text: fill(t('ins.upText'), { prev: spanLabel(prevSpan, ctx) }),
         items: ups.map((x) => ({ label: catName(x.c, lang), value: `+${M(x.d)}${x.b ? ` (${P(x.d / x.b)})` : ''}`, tone: 'out' })),
+        chart: { kind: 'bars', values: ups.map((x) => x.d) },
       });
     }
     if (downs.length) {
@@ -120,6 +129,7 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         title: t('ins.downTitle'),
         text: fill(t('ins.downText'), { prev: spanLabel(prevSpan, ctx) }),
         items: downs.map((x) => ({ label: catName(x.c, lang), value: `−${M(-x.d)} (${P(-x.d / x.b)})`, tone: 'in' })),
+        chart: { kind: 'bars', values: downs.map((x) => -x.d) },
       });
     }
   }
@@ -138,6 +148,7 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         title: fill(t('ins.topTitle'), { cat: catName(top.c, lang), share: P(share) }),
         text: t('ins.topText'),
         items: ranked.slice(0, 5).map((x) => ({ label: catName(x.c, lang), value: `${M(x.v)} · ${P(x.v / expense)}` })),
+        chart: { kind: 'pie', parts: ranked.map((x) => ({ id: x.c.id, name: catName(x.c, lang), amount: x.v })) },
       });
     }
   }
@@ -165,19 +176,20 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         title: t('ins.unusualTitle'),
         text: t('ins.unusualText'),
         items: odd.map((x) => ({ label: `${jalaliText(x.e.date, lang)} · ${describeEntry(ctx, x.e).title}`, value: `${M(x.a)} (${N(Math.round(x.a / x.med))}× ${t('ins.usual')})`, tone: 'out' })),
+        chart: { kind: 'bars', values: odd.map((x) => x.a) },
       });
     }
   }
 
   // 6. Regular payments (same category, about the same amount, in at least 3 of the last 6 months)
   {
-    const [y, m] = isoToJalali(end);
+    const [y, m] = finMonthOf(end);
     const months: [string, string][] = [];
     for (let i = 0; i < 6; i++) {
       let mm = m - i;
       let yy = y;
       while (mm < 1) { mm += 12; yy--; }
-      months.push(jalaliMonthRange(yy, mm));
+      months.push(finMonthRange(yy, mm));
     }
     const groups = new Map<string, { cat: string; amounts: number[]; months: Set<number>; title: string }>();
     for (const e of ctx.entries) {
@@ -203,6 +215,7 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         title: fill(t('ins.regularTitle'), { amount: M(monthly) }),
         text: t('ins.regularText'),
         items: regular.slice(0, 8).map((g) => ({ label: g.title, value: `${M(median(g.amounts))} · ${N(g.months.size)} ${t('ins.ofMonths')}` })),
+        chart: { kind: 'bars', values: regular.slice(0, 8).map((g) => median(g.amounts)) },
       });
     }
   }
@@ -219,6 +232,7 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         tone: 'info',
         title: fill(t('ins.smallTitle'), { count: N(small.length), limit: M(limit) }),
         text: fill(t('ins.smallText'), { sum: M(sum), share: P(sum / expense) }),
+        chart: { kind: 'ring', value: expense ? sum / expense : 0, tone: 'out' },
       });
     }
   }
@@ -245,6 +259,7 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         title: fill(t('ins.dayTitle'), { day: names[top], share: P(byDay[top] / expense) }),
         text: fill(t('ins.dayText'), { weekend: P(weekend / expense), free: N(free), days: N(days) }),
         items: byDay.map((v, i) => ({ label: names[i], value: `${M(v)} · ${P(v / expense)}` })),
+        chart: { kind: 'columns', labels: names, values: byDay },
       });
     }
   }
@@ -275,6 +290,7 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         title: fill(t('ins.incomeTitle'), { count: N(ranked.length) }),
         text: ranked.length === 1 || share > 0.85 ? fill(t('ins.incomeOne'), { cat: catName(ranked[0].c, lang), share: P(share) }) : t('ins.incomeMany'),
         items: ranked.slice(0, 5).map((x) => ({ label: catName(x.c, lang), value: `${M(x.v)} · ${P(x.v / income)}`, tone: 'in' })),
+        ...(ranked.length > 1 ? { chart: { kind: 'pie' as const, parts: ranked.map((x) => ({ id: x.c.id, name: catName(x.c, lang), amount: x.v })) } } : {}),
       });
     }
   }
@@ -293,6 +309,8 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         tone: months >= 6 ? 'good' : months >= 2 ? 'info' : 'warn',
         title: fill(t('ins.runwayTitle'), { months: formatNumber(months, lang, 1) }),
         text: fill(t('ins.runwayText'), { cash: M(cash), avg: M(perMonth) }),
+        items: [{ label: t('ins.cashNow'), value: M(cash), tone: 'in' }, { label: t('ins.perMonth'), value: M(perMonth), tone: 'out' }],
+        chart: { kind: 'bars', values: [cash, perMonth] },
       });
     }
   }
@@ -321,6 +339,7 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         title: fill(t('ins.oldDebtsTitle'), { amount: M(old.reduce((s, x) => s + x.b, 0)) }),
         text: t('ins.oldDebtsText'),
         items: old.slice(0, 6).map((x) => ({ label: x.p.name, value: `${M(x.b)} · ${N(daysIn(x.d!, end))} ${t('ins.daysAgo')}`, tone: 'in' })),
+        chart: { kind: 'bars', values: old.slice(0, 6).map((x) => x.b) },
       });
     }
     const owe = ctx.people.map((p) => ({ p, b: bal.get(p.id) ?? 0 })).filter((x) => x.b < 0);
@@ -331,14 +350,15 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         title: fill(t('ins.oweTitle'), { amount: M(-owe.reduce((s, x) => s + x.b, 0)) }),
         text: t('ins.oweText'),
         items: owe.sort((a, b) => a.b - b.b).slice(0, 6).map((x) => ({ label: x.p.name, value: M(-x.b), tone: 'out' })),
+        chart: { kind: 'bars', values: owe.slice(0, 6).map((x) => -x.b) },
       });
     }
   }
 
   // 13. Budgets this month
   if (ctx.budgets.length) {
-    const [y, m] = isoToJalali(end);
-    const [f, l] = jalaliMonthRange(y, m);
+    const [y, m] = finMonthOf(end);
+    const [f, l] = finMonthRange(y, m);
     const totals = catTotals(ctx, f, l);
     const spentOf = (id: string) =>
       id === 'total' ? [...totals].reduce((s, [cid, v]) => (ctx.catMap.get(cid)?.kind === 'expense' ? s + v : s), 0) : [...descendants(ctx.cats, id.slice(2))].reduce((s, cid) => s + (totals.get(cid) ?? 0), 0);
@@ -352,6 +372,7 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         title: over.length ? fill(t('ins.budgetOverTitle'), { count: N(over.length) }) : t('ins.budgetNearTitle'),
         text: t('ins.budgetText'),
         items: list.map((x) => ({ label: name(x.b.id), value: `${M(x.s)} / ${M(x.b.amount)} (${P(x.s / x.b.amount)})`, tone: x.s > x.b.amount ? 'out' : undefined })),
+        chart: { kind: 'bars', values: list.map((x) => x.s), of: list.map((x) => x.b.amount) },
       });
     }
   }
@@ -369,6 +390,7 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
         title: t('ins.tagBudgetTitle'),
         text: t('ins.tagBudgetText'),
         items: items.map((x) => ({ label: x.tag.name, value: `${M(x.use!.spent)} / ${M(x.use!.limit)} (${P(x.use!.spent / x.use!.limit)})`, tone: x.use!.spent > x.use!.limit ? 'out' : undefined })),
+        chart: { kind: 'bars', values: items.map((x) => x.use!.spent), of: items.map((x) => x.use!.limit) },
       });
     }
     const members = ctx.tags.filter((tg) => tg.kind === 'member');
@@ -384,6 +406,7 @@ export function analyze(ctx: RCtx, span: Span, prevSpan?: Span): ReportDoc {
           title: t('ins.membersTitle'),
           text: t('ins.membersText'),
           items: per.map((x) => ({ label: x.mb.name, value: `${M(x.v)} · ${P(x.v / expense)}` })),
+          chart: { kind: 'pie', parts: per.map((x) => ({ id: x.mb.id, name: x.mb.name, amount: x.v })) },
         });
       }
     }

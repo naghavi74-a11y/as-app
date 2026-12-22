@@ -1,8 +1,5 @@
 /** Texts of Part 7 "Fun layer and UI/UX" (0.10.0): quick actions, grouped More, the short guide. Merged into i18n.ts. */
 export const UI_FA = {
-  'ui.quick': 'ثبت سریع',
-  'ui.showMore': '{n} مورد دیگر',
-  'ui.showLess': 'کمتر',
   'ui.spentOfIncome': '{p} درآمد این ماه خرج شده',
   'ui.noIncomeYet': 'این ماه هنوز درآمدی ثبت نشده',
   'ui.groupMoney': 'پول من',
@@ -22,9 +19,6 @@ export const UI_FA = {
 } as const;
 
 export const UI_EN: Record<keyof typeof UI_FA, string> = {
-  'ui.showMore': '{n} more',
-  'ui.showLess': 'Show less',
-  'ui.quick': 'Quick add',
   'ui.spentOfIncome': '{p} of this month’s income spent',
   'ui.noIncomeYet': 'No income recorded this month yet',
   'ui.groupMoney': 'My money',
