@@ -2,6 +2,27 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-22 · Shahab · 0.14.1 — Back button, new Reports, heat maps, exact instalments, category order, rolling time picker
+**Back and the bottom tab**
+- Back (phone button, browser, swipe, the arrow on the screen) goes one step back everywhere: it closes the newest open window (a report, a form,
+  a list) first, then returns to the screen before it at the same height. The bottom tab stays on the section you came from (Bank SMS keeps "More").
+**Reports**
+- The Reports tab is redesigned: three tiles per row, every report opens with one big number, a picture, then rows of one shape; filters are in their
+  own sheet and show as chips; export is an icon at the top. Nothing scrolls sideways.
+- New pictures: heat maps (days of the month, the year, day of the week and hour, categories by month), asset map, waterfall, step line,
+  two-way bars, timeline of cheques and instalments. Touching a part shows its number.
+- Fixed: the profit percentage in the investment portfolio report was 100 times too large.
+**Instalments**
+- Amounts are exact to the rial, never rounded to a toman (2,000,000,000 rials, 23%, 18 months = 132,428,759). Plans saved before are corrected
+  by the update, only their unpaid instalments; paid ones and amounts typed by hand stay.
+**Categories, names, boxes**
+- Hide / show is inside a category's edit form. Categories are dragged into the user's own order; every form and report filter lists them that way.
+- "People, debts and credits" is now "Debts and credits"; "Projects, events and members" is now "Tags" (برچسب‌ها).
+- The time box opens a small window in the middle with two endless rollers. The last phone-style lists became our dropdown (`PickField`).
+- **For Ali:** database **v15** (exact instalments, `lib/plan-exact.ts`, also in backup.ts). New files: `lib/back.ts`, `components/TimeWheel.tsx`,
+  `lib/report/screen.ts`, `components/Visuals.tsx`, `components/ReportRows.tsx`, `lib/i18n-viz.ts`. A toman amount can now show one decimal (a
+  single rial). The live server is on 0.13.0 since 22 Dec: stock search and prices work through it.
+
 ## 2026-12-22 · Shahab · 0.14.0 — Charts, financial month, dropdowns, every asset in the net worth, instalments, new logo, reminders
 **Reports**
 - Pie charts and graphs in Overview, in the reports and in the analysis (the six largest parts have a colour, the rest is grey).

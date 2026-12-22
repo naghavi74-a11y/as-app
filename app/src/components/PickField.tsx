@@ -9,7 +9,8 @@ import { isMoney, type Wallet } from '../lib/db';
 import { useBackClose } from '../lib/back';
 import { useSettings } from '../lib/settings';
 import { walletName } from '../lib/store';
-import { CardTail, WalletMark } from './Bank';
+import { BankBadge, CardTail, WalletMark } from './Bank';
+import { BANKS, defaultBankName } from '../data/banks';
 
 export interface PickOption {
   id: string;
@@ -17,6 +18,10 @@ export interface PickOption {
   name: string;
   /** Small text at the end of the row (last digits of the card, quantity held). */
   end?: ReactNode;
+  /** Rows with the same group come under one heading. */
+  group?: string;
+  /** A step to the inside (a sub-category). */
+  sub?: boolean;
 }
 
 export function PickField({ options, value, onChange, label, placeholder, action }: {
@@ -93,7 +98,7 @@ export function PickField({ options, value, onChange, label, placeholder, action
       {open && (
         <ul className="pick-list" id={id} role="listbox" aria-label={label} ref={list}>
           {options.map((o, i) => (
-            <li key={o.id} id={`${id}-${i}`} role="option" aria-selected={o.id === value} className={'pick-opt' + (o.id === value ? ' is-on' : '') + (i === at ? ' is-at' : '')} onClick={() => choose(i)}>
+            <li key={o.id} id={`${id}-${i}`} role="option" aria-selected={o.id === value} data-group={o.group && o.group !== options[i - 1]?.group ? o.group : undefined} className={'pick-opt' + (o.sub ? ' is-sub' : '') + (o.id === value ? ' is-on' : '') + (i === at ? ' is-at' : '')} onClick={() => choose(i)}>
               {o.mark}
               <span className="pick-name">{o.name}</span>
               {o.end}
@@ -122,6 +127,17 @@ export function WalletField({ wallets, value, onChange, label, exclude }: { wall
       value={value}
       onChange={onChange}
       options={wallets.filter((w) => isMoney(w) && w.id !== exclude).map((w) => ({ id: w.id, name: walletName(w, lang), mark: <WalletMark w={w} size={28} />, end: <CardTail w={w} /> }))}
+    />
+  );
+}
+
+/** An Iranian bank, by its logo and name. `first` = the row for "none" or "don't know". */
+export function BankField({ value, onChange, label, placeholder, first }: { value: string; onChange: (code: string) => void; label: string; placeholder?: string; first: PickOption }) {
+  const { lang } = useSettings();
+  return (
+    <PickField
+      label={label} placeholder={placeholder ?? label} value={value} onChange={onChange}
+      options={[first, ...BANKS.map((b) => ({ id: b.code, name: defaultBankName(b, lang), mark: <BankBadge code={b.code} size={28} /> }))]}
     />
   );
 }

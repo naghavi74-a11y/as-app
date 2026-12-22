@@ -60,7 +60,35 @@ export interface Table {
    * Phone view (0.10.1, a tester: short, bank-style statements with no sideways scrolling): which columns make a row
    * of the short list. Tapping a row opens the transaction for the rest. Exports always use the full table.
    */
-  mobile?: { date: string; time?: string; title: string; sub?: string[]; amounts: string[]; side?: string };
+  mobile?: Phone;
+}
+/** Which columns make one row on a phone (keys of `cols`). */
+export interface Phone {
+  /** Rows of the same day come under one heading. */
+  date?: string;
+  time?: string;
+  title: string;
+  sub?: string[];
+  /** The first of these with a value is the row's amount; a total row shows them all. */
+  amounts: string[];
+  /** Say the amount's column name too (debit or credit). */
+  label?: boolean;
+  /** Small, under the amount. */
+  side?: string;
+  /** The amount's limit: "of 5,000,000". */
+  of?: string;
+  /** A share (0 to 1, or "3/12") drawn as a bar. */
+  bar?: string;
+  /** A short state, as a chip. */
+  chip?: string;
+  /** Up to three more values on one line. */
+  facts?: string[];
+  /** Shown when the row is tapped. */
+  more?: string[];
+  /** Rows with the same value in this column come under one heading. */
+  group?: string;
+  /** A journal: a main row with its debit and credit lines. */
+  voucher?: boolean;
 }
 export interface SummaryItem {
   label: string;

@@ -4,6 +4,7 @@ import { chequeStatus, dueItems, planStatus, rowAmount } from '../due';
 import { chequeName, chequeStatusKey, itemTitle, lookMaps, type DueLook } from '../due-text';
 import { bankByCode, defaultBankName } from '../../data/banks';
 import { ALL_FROM, ALL_TO, spanLabel, type RCtx, type Span } from './build';
+import { localDigits } from '../money';
 import { jalaliText, type Col, type ReportDoc, type Row } from './doc';
 
 export interface DueData {
@@ -101,7 +102,7 @@ export function plansReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
       if (r.due < span.from || r.due > span.to) continue;
       const paid = r.pre || st.paid.has(r.n);
       inPeriod.push({
-        cells: { date: r.due, name: `${p.name} · ${r.n}/${p.rows.length}`, principal: r.principal, interest: r.interest, amount: rowAmount(r), status: paid ? t('due.paid') : r.due < ctx.today ? t('due.overdue') : '' },
+        cells: { date: r.due, name: `${p.name} · ${t('due.instN').replace('{n}', localDigits(String(r.n), ctx.lang)).replace('{of}', localDigits(String(p.rows.length), ctx.lang))}`, principal: r.principal, interest: r.interest, amount: rowAmount(r), status: paid ? t('due.paid') : r.due < ctx.today ? t('due.overdue') : '' },
         tones: { amount: 'out', status: !paid && r.due < ctx.today ? 'out' : undefined },
         entryId: st.paid.get(r.n)?.id,
       });

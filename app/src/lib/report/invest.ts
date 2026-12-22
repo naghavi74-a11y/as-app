@@ -85,7 +85,7 @@ export function portfolioReport(ctx: RCtx, span: Span): ReportDoc {
     rows.push({
       cells: {
         name: walletName(w, ctx.lang), kind: kindName(ctx, w), qty: qtyText(ctx, w, q), avg: q > 0 && cost ? Math.round(cost / (coin ? coin.tracked || q : q)) : undefined,
-        cost, price: price || undefined, value, gain: price ? gain : undefined, pct: price && cost > 0 ? (gain / cost) * 100 : undefined, realized: real || undefined,
+        cost, price: price || undefined, value, gain: price ? gain : undefined, pct: price && cost > 0 ? gain / cost : undefined, realized: real || undefined,
       },
       tones: { gain: gain > 0 ? 'in' : gain < 0 ? 'out' : undefined, pct: gain > 0 ? 'in' : gain < 0 ? 'out' : undefined, realized: real > 0 ? 'in' : real < 0 ? 'out' : undefined },
     });

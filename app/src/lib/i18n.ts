@@ -1,6 +1,7 @@
 import { CRYPTO_EN, CRYPTO_FA } from './i18n-crypto';
 import { REPORTS_EN, REPORTS_FA } from './i18n-reports';
 import { DUE_EN, DUE_FA } from './i18n-due';
+import { VIZ_EN, VIZ_FA } from './i18n-viz';
 import { ASSETS_EN, ASSETS_FA } from './i18n-assets';
 import { SMS_EN, SMS_FA } from './i18n-sms';
 import { SEC_EN, SEC_FA } from './i18n-sec';
@@ -192,7 +193,7 @@ const fa = {
   'cats.deleteWithSubs': 'حذف «{name}» و {n} زیرشاخه‌اش',
   'cats.deleted': 'دسته حذف شد',
   'cats.deletedWithSubs': 'دسته و {n} زیرشاخه‌اش حذف شدند',
-  'cats.cantDeleteUsed': 'این دسته (یا یکی از زیرشاخه‌هایش) تراکنش دارد، پس حذف نمی‌شود؛ می‌توانی پنهانش کنی (دکمهٔ چشم) تا در انتخاب‌ها دیده نشود.',
+  'cats.cantDeleteUsed': 'این دسته (یا یکی از زیرشاخه‌هایش) تراکنش دارد، پس حذف نمی‌شود؛ می‌توانی پنهانش کنی تا در انتخاب‌ها دیده نشود.',
   'cats.cantDeleteSystem': 'اپ کارمزدهای بانکی را در این دسته ثبت می‌کند، پس حذف نمی‌شود؛ فقط می‌شود پنهانش کرد.',
 
   'more.title': 'بیشتر',
@@ -216,7 +217,7 @@ const fa = {
   'more.themeLight': 'روشن',
   'more.themeDark': 'تیره',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۱۴.۰',
+  'more.version': 'نسخه ۰.۱۴.۱',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -369,6 +370,7 @@ const fa = {
   ...CRYPTO_FA,
   ...REPORTS_FA,
   ...DUE_FA,
+  ...VIZ_FA,
   ...ASSETS_FA,
   ...SMS_FA,
   ...SEC_FA,
@@ -561,7 +563,7 @@ const en: Record<Key, string> = {
   'cats.deleteWithSubs': 'Delete "{name}" and its {n} sub-categories',
   'cats.deleted': 'Category deleted',
   'cats.deletedWithSubs': 'Category and its {n} sub-categories deleted',
-  'cats.cantDeleteUsed': 'This category (or one of its sub-categories) has transactions, so it can\'t be deleted. You can hide it (eye button) so it no longer shows in choices.',
+  'cats.cantDeleteUsed': 'This category (or one of its sub-categories) has transactions, so it can\'t be deleted. You can hide it so it no longer shows in choices.',
   'cats.cantDeleteSystem': 'The app records bank fees in this category, so it can\'t be deleted; it can only be hidden.',
 
   'more.title': 'More',
@@ -585,7 +587,7 @@ const en: Record<Key, string> = {
   'more.themeLight': 'Light',
   'more.themeDark': 'Dark',
   'more.about': 'About',
-  'more.version': 'Version 0.14.0',
+  'more.version': 'Version 0.14.1',
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
@@ -738,6 +740,7 @@ const en: Record<Key, string> = {
   ...CRYPTO_EN,
   ...REPORTS_EN,
   ...DUE_EN,
+  ...VIZ_EN,
   ...ASSETS_EN,
   ...SMS_EN,
   ...SEC_EN,

@@ -51,6 +51,8 @@
   --chart-out: #e03131;
   /* The slices of a pie, in this order (checked with the colour-blind test, light and dark); --c-rest = everything else. */
   --c1: #0b8f86; --c2: #e0662a; --c3: #7a4fe0; --c4: #6a9a16; --c5: #d13f8b; --c6: #a3632a; --c-rest: #9aa5a8;
+  /* The five steps of a heat map, as shares of its colour (--heat); text on the strongest red. */
+  --heat-1: 14%; --heat-2: 30%; --heat-3: 50%; --heat-4: 74%; --heat-5: 100%; --heat-ink: #ffffff;
   color-scheme: light;
   --bg: #f3f5f4;
   --surface: #ffffff;
@@ -101,6 +103,7 @@
   --chart-in: #2fae5f;
   --chart-out: #ee4b4b;
   --c1: #14a89c; --c2: #e8743a; --c3: #9273ee; --c4: #7ba82a; --c5: #e2579c; --c6: #b27336; --c-rest: #5d696d;
+  --heat-1: 20%; --heat-2: 36%; --heat-3: 52%; --heat-4: 66%; --heat-5: 80%; --heat-ink: #ffffff;
   color-scheme: dark;
   --bg: #0d1011; --surface: #161b1d; --surface-2: #212829; --ink: #edf2f1; --muted: #9ba8aa; --line: #293133; --title: #edf2f1;
   --mint: #58d98a; --mint-soft: #14301f; --red: #ff7070; --red-soft: #3a1c1e;
@@ -115,7 +118,8 @@
     --chart-in: #2fae5f;
     --chart-out: #ee4b4b;
     --c1: #14a89c; --c2: #e8743a; --c3: #9273ee; --c4: #7ba82a; --c5: #e2579c; --c6: #b27336; --c-rest: #5d696d;
-    color-scheme: dark;
+    --heat-1: 20%; --heat-2: 36%; --heat-3: 52%; --heat-4: 66%; --heat-5: 80%; --heat-ink: #ffffff;
+  color-scheme: dark;
     --bg: #0d1011; --surface: #161b1d; --surface-2: #212829; --ink: #edf2f1; --muted: #9ba8aa; --line: #293133; --title: #edf2f1;
     --mint: #58d98a; --mint-soft: #14301f; --red: #ff7070; --red-soft: #3a1c1e;
     --brand: #4fdccd; --on-brand: #04211f; --brand-soft: #143735; --brand-deep: #1b2224;

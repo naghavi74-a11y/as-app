@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Ban, CheckCircle2, ClipboardPaste, Copy, MessageSquareText, Radio, Smartphone, Sparkles, TriangleAlert } from 'lucide-react';
 import { formatJalali } from '../components/Inputs';
-import { WalletField } from '../components/PickField';
+import { BankField, WalletField } from '../components/PickField';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { Segmented, SubScreen, useToast } from '../components/ui';
 import { db, type Entry } from '../lib/db';
@@ -410,14 +410,6 @@ function SenderRow({ id, sample, note, children }: { id: string; sample?: string
 
 /** "Which bank?" list; choosing one (or "don't know") marks the sender as a bank. */
 function BankPick({ value, onPick, label }: { value?: string; onPick: (code?: string) => void; label?: string }) {
-  const { t, lang } = useSettings();
-  return (
-    <select className="input sms-bank-pick" aria-label={label ?? t('sms.whichBank')} value={value ?? ''} onChange={(e) => onPick(e.target.value === '-' ? undefined : e.target.value || undefined)}>
-      <option value="" disabled={!!value}>{label ?? t('sms.isBank')} — {t('sms.whichBank')}</option>
-      <option value="-">{t('sms.bankUnknown')}</option>
-      {BANKS.map((b) => (
-        <option key={b.code} value={b.code}>{defaultBankName(b, lang)}</option>
-      ))}
-    </select>
-  );
+  const { t } = useSettings();
+  return <BankField label={t('sms.whichBank')} placeholder={label ?? t('sms.whichBank')} value={value ?? ''} onChange={(c) => onPick(c === '-' ? undefined : c)} first={{ id: '-', name: t('sms.bankUnknown') }} />;
 }

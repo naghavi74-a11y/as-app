@@ -10,6 +10,7 @@ import { fromRials, toRials } from '../lib/money';
 import { tagBudgetUse, tagTotals } from '../lib/report/build';
 import { jalaliText, pctText } from '../lib/report/doc';
 import { useKept } from '../lib/back';
+import { lookOf } from '../lib/report/screen';
 import { useSettings } from '../lib/settings';
 import { deleteTag, restoreTag, saveTag, useTags } from '../lib/store';
 import { DocView, ExportSheet, PeriodPicker, spanOf, buildReport, useReportCtx, type PeriodSel } from './ReportCenter';
@@ -259,7 +260,7 @@ export function TagDetail({ id, onBack, onOpenEntry }: { id: string; onBack: () 
         </div>
       )}
       <PeriodPicker value={period} onChange={setPeriod} />
-      <DocView doc={doc} onOpenEntry={(eid) => { const e = ctx.entries.find((x) => x.id === eid); if (e) onOpenEntry(e); }} />
+      <DocView doc={doc} look={lookOf(ctx, doc, spanOf(period), tag.id)} onOpenEntry={(eid) => { const e = ctx.entries.find((x) => x.id === eid); if (e) onOpenEntry(e); }} />
       <button type="button" className="btn-primary is-block" onClick={() => setExporting(true)}><Download size={18} /> {t('exp.button')}</button>
       <ExportSheet doc={doc} span={spanOf(period)} open={exporting} onClose={() => setExporting(false)} />
       <TagSheet tag={editing ? tag : null} onClose={() => setEditing(false)} onDeleted={onBack} />

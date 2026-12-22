@@ -4,8 +4,6 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Shahab, 2026-12-22] 0.14.1 Shahab's 10 fixes: back button and tab, exact instalments, category order and hiding, rolling time picker,
-  Reports redesign with a heat map and more charts. **Ali:** please don't work on Reports, Categories and the date/time field until it is on main.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
@@ -14,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-22] 0.14.1 Shahab's 10 fixes: Back goes one step back everywhere and the bottom tab stays, Reports redesigned with heat maps
+  and more charts, exact instalments (db v15), own category order and hiding in edit, rolling time picker, names "Debts and credits" and "Tags".
 - [Shahab, 2026-12-22] 0.14.0 Shahab's 16 changes (on main since 22 Dec): charts, financial month, account dropdown, Home
   swipe rows, net worth with every asset, stock search, instalments, new logo and start-up motion, Android shortcuts and reminders.
   To test on a real phone: the notifications, the long press on the icon, Play Protect.

@@ -1,12 +1,18 @@
-import { FitTable, type StackRow } from '../components/FitTable';
+import { FitTable } from '../components/FitTable';
+import { ReportRows } from '../components/ReportRows';
+import { Picture } from '../components/Visuals';
+import { lookOf, type Look } from '../lib/report/screen';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AlertTriangle, BookOpen, Brain, CalendarClock, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Filter, Gauge, Grid3x3,
-  Image as ImageIcon, Landmark, ListTree, ReceiptText, Scale, Share2, Sheet as SheetIcon, ThumbsUp, TrendingUp, Info, Users, Wallet, Briefcase, PartyPopper, UserRound, Coins, ArrowLeftRight,
+  Image as ImageIcon, Landmark, ListTree, ReceiptText, Scale, Share2, Sheet as SheetIcon, ThumbsUp, TrendingUp, Info, Users, Wallet, Briefcase, PartyPopper, UserRound, Coins, ArrowLeftRight, HandCoins, X,
 } from 'lucide-react';
 import { Columns, Donut, DonutLegend, Ring } from '../components/Charts';
 import { MonthName } from '../components/MonthName';
+import { CardTail, WalletMark } from '../components/Bank';
+import { CatIcon } from '../components/CatIcon';
 import { DateField, CategoryField } from '../components/Inputs';
+import { PickField, WalletField } from '../components/PickField';
 import { Segmented, Sheet, useToast } from '../components/ui';
 import type { Entry, TagKind } from '../lib/db';
 import { isMoney } from '../lib/db';
@@ -15,7 +21,7 @@ import { canShareFiles, download, share } from '../lib/export/share';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Key } from '../lib/i18n';
 import { addDaysISO, finMonthOf, finMonthRange, finYearRange, jalaliToISO, todayISO } from '../lib/jalali';
-import { localDigits, toRials } from '../lib/money';
+import { formatNumber, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
 import { analyze } from '../lib/report/analysis';
 import { assetValue, unitPrice } from '../lib/assets';
 import { useWorthInput } from '../lib/use-worth';
@@ -35,9 +41,9 @@ import {
   ALL_FROM, ALL_TO, accountStatement, balanceSheet, budgetReport, cashFlow, categoryLedger, categoryMatrix, debtsReport, incomeStatement, journal,
   overviewReport, personStatement, spanLabel, tagReport, tagsReport, transactionsReport, trialBalance, type RCtx, type Span, type TxFilter,
 } from '../lib/report/build';
-import { cellText, cellTone, fileName, jalaliText, type Col, type Insight, type ReportDoc, type Row, type Table } from '../lib/report/doc';
+import { cellText, cellTone, fileName, jalaliText, type Col, type Insight, type ReportDoc, type Row, type SummaryItem, type Table } from '../lib/report/doc';
 import { useSettings } from '../lib/settings';
-import { catName, categoryPath, useBudgets, useCategories, useEntries, usePeople, usePrices, useTags, useWallets, walletName, digitalValue, useRecurring, usePlans, useCheques } from '../lib/store';
+import { catName, categoryPath, childrenOf, useBudgets, useCategories, useEntries, usePeople, usePrices, useTags, useWallets, walletName, digitalValue, useRecurring, usePlans, useCheques } from '../lib/store';
 
 // =====================================================================================
 // Periods
@@ -220,50 +226,44 @@ function pieOf(tb: Table): { id: string; name: string; amount: number }[] {
   return tb.rows.filter((r) => !r.heading && !r.level && Number(r.cells[tb.pie!]) > 0).map((r, i) => ({ id: String(i), name: String(r.cells[name] ?? ''), amount: Number(r.cells[tb.pie!]) }));
 }
 
-/** The picture above a table: the parts of its whole as a pie, or money in and out as columns. */
-function TableChart({ tb, title }: { tb: Table; title: string }) {
-  const { t, lang, unit } = useSettings();
-  const full = (r: number) => `${cellText('money', r, unit, lang)} ${unitLabel(unit, lang)}`;
-  if (tb.pie) {
-    const parts = pieOf(tb);
-    return parts.length > 1 ? <Donut slices={parts} format={full} label={t('rp.total')} /> : null;
-  }
-  const c = tb.columns;
-  const rows = c ? tb.rows.filter((r) => !r.heading && !r.level) : [];
-  if (!c || rows.length < 2) return null;
-  const disp = (v: unknown) => (Number(v) || 0) / (unit === 'toman' ? 10 : 1);
-  const name = (k: string) => tb.cols.find((x) => x.key === k)?.label ?? '';
-  const type = tb.cols.find((x) => x.key === c.label)?.type ?? 'text';
+/** The figures of a report: the one that matters big, the others one under the other. */
+function Figures({ items, main }: { items: ReportDoc['summary']; main: number }) {
+  const { lang, unit } = useSettings();
+  if (!items.length) return null;
+  const toneCls = (x?: string) => (x === 'in' ? ' is-in' : x === 'out' ? ' is-out' : '');
+  const text = (s: SummaryItem) => (s.type === 'date' ? jalaliText(String(s.value), lang) : cellText(s.type, s.value, unit, lang, s.exact));
+  const big = items[Math.min(main, items.length - 1)];
+  const rest = items.filter((x) => x !== big);
   return (
-    <Columns
-      ariaLabel={title} labels={rows.map((r) => cellText(type, r.cells[c.label], unit, lang).replace(/^\D*[\d۰-۹]{4}\//, ''))} height={190}
-      series={[{ key: 'in', name: name(c.in), color: 'var(--chart-in)' }, { key: 'out', name: name(c.out), color: 'var(--chart-out)' }]}
-      values={rows.map((r) => [disp(r.cells[c.in]), disp(r.cells[c.out])])} format={(v) => full(unit === 'toman' ? v * 10 : v)}
-    />
+    <section className="card rx-sum">
+      <div className="rx-big">
+        <small>{big.label}</small>
+        <p><b className={'num' + toneCls(big.tone)}>{text(big)}</b>{big.type === 'money' && <small>{unitLabel(unit, lang)}</small>}</p>
+        {big.note && <small>{big.note}</small>}
+      </div>
+      {rest.length > 0 && (
+        <dl>
+          {rest.map((s, i) => (
+            <div key={i}><dt>{s.label}</dt><dd><b className={'num' + toneCls(s.tone)}>{text(s)}</b>{s.note && <small>{s.note}</small>}</dd></div>
+          ))}
+        </dl>
+      )}
+    </section>
   );
 }
 
-export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onOpenEntry?: (id: string) => void; limit?: number }) {
+export function DocView({ doc, look, onOpenEntry, limit = 200 }: { doc: ReportDoc; look: Look; onOpenEntry?: (id: string) => void; limit?: number }) {
   const { t, lang, unit } = useSettings();
   const [showAll, setShowAll] = useState<Record<number, boolean>>({});
   const narrow = useNarrow();
   const toneCls = (x?: string) => (x === 'in' ? ' is-in' : x === 'out' ? ' is-out' : '');
-  const summaryText = (s: ReportDoc['summary'][number]) =>
-    s.type === 'money' ? `${cellText('money', s.value, unit, lang)}` : s.type === 'date' ? jalaliText(String(s.value), lang) : cellText(s.type, s.value, unit, lang);
+  const full = (r: number) => `${cellText('money', r, unit, lang)} ${unitLabel(unit, lang)}`;
   return (
     <div className="doc">
-      {doc.summary.length > 0 && (
-        <div className="tiles">
-          {doc.summary.map((s, i) => (
-            <div key={i} className="tile">
-              <small>{s.label}</small>
-              <b className={'num' + toneCls(s.tone)}>{summaryText(s)}</b>
-              {s.note && <small className="muted">{s.note}</small>}
-            </div>
-          ))}
-        </div>
-      )}
-      {doc.summary.some((s) => s.type === 'money') && <p className="muted small center">{unitLabel(unit, lang)}</p>}
+      <Figures items={doc.summary} main={look.main} />
+      {look.visuals.map((x) => (
+        <section key={x.title} className="card viz-card"><h2>{x.title}</h2><Picture v={x.v} label={x.title} /></section>
+      ))}
 
       {doc.insights ? (
         <ul className="insights">
@@ -287,128 +287,44 @@ export function DocView({ doc, onOpenEntry, limit = 200 }: { doc: ReportDoc; onO
         </ul>
       ) : (
         doc.tables.map((tb, ti) => {
+          const tl = look.tables[ti] ?? {};
+          if (tl.hidden) return null;
           const rows = showAll[ti] ? tb.rows : tb.rows.slice(0, limit);
-          // Columns shown under another column (the fee under the amount), not as columns of their own.
-          const cols = tb.cols.filter((c) => !c.under);
-          const underOf = (key: string) => tb.cols.filter((c) => c.under === key);
-          const cell = (c: Col, r: Row) => cellText(c.type, r.cells[c.key], unit, lang);
-          const subLine = (c: Col, r: Row) =>
-            underOf(c.key).filter((u) => r.cells[u.key] !== undefined && r.cells[u.key] !== '' && r.cells[u.key] !== 0).map((u) => (
-              <small key={u.key} className={'rt-under' + toneCls(cellTone(u, r))}>{u.label} {cell(u, r)}</small>
-            ));
-          // Phone: a short, bank-style list (date and time, title, amount; tap for the rest).
-          if (narrow && tb.mobile && tb.rows.length) {
-            const mb = tb.mobile;
-            const item = (r: Row, k: number, total = false) => {
-              if (r.heading) return <li key={k} className="ms-heading">{r.heading}</li>;
-              const amts = mb.amounts.map((key) => tb.cols.find((c) => c.key === key)!).filter((c) => c && r.cells[c.key] !== undefined && r.cells[c.key] !== '' && (r.cells[c.key] !== 0 || !total));
-              // A row shows its one amount, signed (+ in, − out); the total row shows them all.
-              const shown = total ? amts : amts.slice(0, 1);
-              const sign = (c: Col) => (total || !((r.cells[c.key] as number) > 0) ? '' : cellTone(c, r) === 'out' ? '−' : cellTone(c, r) === 'in' ? '+' : '');
-              const side = mb.side ? tb.cols.find((c) => c.key === mb.side) : undefined;
-              const when = [r.cells[mb.date] ? jalaliText(String(r.cells[mb.date]), lang) : '', mb.time && r.cells[mb.time] ? String(r.cells[mb.time]) : ''].filter(Boolean).join(' · ');
-              const subs = (mb.sub ?? []).map((key) => r.cells[key]).filter((v) => v !== undefined && v !== '').map(String);
-              const link = !!(r.entryId && onOpenEntry);
-              const body = (
-                <>
-                  <span className="ms-main">
-                    {when && <small className="muted">{when}</small>}
-                    <b>{String(r.cells[mb.title] ?? '')}</b>
-                    {subs.length > 0 && <small className="muted ms-sub">{subs.join(' · ')}</small>}
-                  </span>
-                  <span className="ms-amt">
-                    {shown.map((c) => (
-                      <span key={c.key} className="ms-amt-one">
-                        <b className={'num' + toneCls(cellTone(c, r))}>{total && shown.length > 1 ? <small className="muted">{c.label} </small> : null}{sign(c)}{cell(c, r)}</b>
-                        {subLine(c, r)}
-                      </span>
-                    ))}
-                    {side && r.cells[side.key] !== undefined && <small className={'num muted' + toneCls(r.tones?.[side.key])}>{side.label} {cell(side, r)}</small>}
-                  </span>
-                </>
-              );
-              return (
-                <li key={k} className={(r.bold || total ? 'is-bold' : '') + (total ? ' ms-total' : '')}>
-                  {link ? <button type="button" className="ms-row" onClick={() => onOpenEntry!(r.entryId!)}>{body}</button> : <div className="ms-row">{body}</div>}
-                </li>
+          const parts = tb.pie && !tl.noPie ? pieOf(tb) : [];
+          const table = () => {
+            // Columns shown under another column (the fee under the amount), not as columns of their own.
+            const cols = tb.cols.filter((c) => !c.under);
+            const numeric = (c: Col) => c.type === 'money' || c.type === 'num' || c.type === 'pct';
+            const cell = (c: Col, r: Row) => cellText(c.type, r.cells[c.key], unit, lang, c.exact);
+            const line = (r: Row, k: number, total = false) => {
+              const link = r.entryId && onOpenEntry ? () => onOpenEntry(r.entryId!) : undefined;
+              return r.heading ? (
+                <tr key={k} className="rt-heading"><td colSpan={cols.length}>{r.heading}</td></tr>
+              ) : (
+                <tr key={k} className={(r.bold || total ? 'is-bold' : '') + (total ? ' rt-total' : '') + (link ? ' is-link' : '')} onClick={link} tabIndex={link ? 0 : undefined} onKeyDown={link ? (e) => e.key === 'Enter' && link() : undefined}>
+                  {cols.map((c, ci) => (
+                    <td key={c.key} className={(numeric(c) ? 'num' : c.type === 'date' ? 'rt-date' : '') + (c.wide ? ' rt-wide' : '') + toneCls(cellTone(c, r))} style={(ci === 0 || c.wide) && r.level ? { paddingInlineStart: 8 + r.level * 14 } : undefined}>
+                      {cell(c, r)}
+                      {tb.cols.filter((u) => u.under === c.key && r.cells[u.key]).map((u) => <small key={u.key} className={'rt-under' + toneCls(cellTone(u, r))}>{u.label} {cell(u, r)}</small>)}
+                    </td>
+                  ))}
+                </tr>
               );
             };
             return (
-              <section key={ti} className="card rtable-card">
-                {tb.title && <h2>{tb.title}</h2>}
-                <TableChart tb={tb} title={tb.title ?? doc.title} />
-                <ul className="ms-list">
-                  {rows.map((r, k) => item(r, k))}
-                  {tb.total && item(tb.total, -1, true)}
-                </ul>
-                {tb.rows.length > limit && !showAll[ti] && (
-                  <button type="button" className="link-btn" onClick={() => setShowAll({ ...showAll, [ti]: true })}>
-                    {t('rp.showAllRows').replace('{n}', localDigits(String(tb.rows.length), lang))}
-                  </button>
-                )}
-              </section>
+              <table className="rtable">
+                <thead><tr>{cols.map((c) => <th key={c.key} className={numeric(c) ? 'num' : ''}>{c.label}</th>)}</tr></thead>
+                <tbody>{rows.map((r, k) => line(r, k))}</tbody>
+                {tb.total && <tfoot>{line(tb.total, -1, true)}</tfoot>}
+              </table>
             );
-          }
-          const line = (r: Row, k: number, total = false) =>
-            r.heading ? (
-              <tr key={k} className="rt-heading"><td colSpan={cols.length}>{r.heading}</td></tr>
-            ) : (
-              <tr
-                key={k}
-                className={(r.bold || total ? 'is-bold' : '') + (total ? ' rt-total' : '') + (r.entryId && onOpenEntry ? ' is-link' : '')}
-                onClick={r.entryId && onOpenEntry ? () => onOpenEntry(r.entryId!) : undefined}
-                tabIndex={r.entryId && onOpenEntry ? 0 : undefined}
-                onKeyDown={r.entryId && onOpenEntry ? (e) => e.key === 'Enter' && onOpenEntry(r.entryId!) : undefined}
-              >
-                {cols.map((c, ci) => {
-                  const numeric = c.type === 'money' || c.type === 'num' || c.type === 'pct';
-                  const unders = subLine(c, r);
-                  return (
-                    <td
-                      key={c.key}
-                      className={(numeric ? 'num' : c.type === 'date' ? 'rt-date' : '') + (c.wide ? ' rt-wide' : '') + toneCls(cellTone(c, r))}
-                      style={(ci === 0 || c.wide) && r.level ? { paddingInlineStart: 8 + r.level * 14 } : undefined}
-                    >
-                      {cell(c, r)}
-                      {unders.length > 0 && <span className="rt-unders">{unders}</span>}
-                    </td>
-                  );
-                })}
-              </tr>
-            );
-          // The same row as a block, for screens the table doesn't fit (FitTable): the name, then label + value.
-          const nameCol = cols.find((c) => c.wide) ?? cols.find((c) => c.type === 'text') ?? cols[0];
-          const stack = (r: Row, k: number, total = false): StackRow => ({
-            key: total ? 'total' : k,
-            heading: !!r.heading,
-            title: r.heading ?? (cell(nameCol, r) || cols.filter((c) => c.type === 'date').map((c) => cell(c, r))[0] || ''),
-            bold: r.bold || total,
-            level: r.level,
-            onOpen: r.entryId && onOpenEntry ? () => onOpenEntry(r.entryId!) : undefined,
-            cells: r.heading ? [] : tb.cols.filter((c) => c !== nameCol && r.cells[c.key] !== undefined && r.cells[c.key] !== null && r.cells[c.key] !== '' && !(c.under && r.cells[c.key] === 0))
-              .map((c) => ({ label: c.label, value: cell(c, r), className: (c.type === 'text' || c.type === 'date' ? '' : 'num') + toneCls(cellTone(c, r)) })),
-          });
+          };
+          const list = <ReportRows tb={tb} rows={rows} look={tl} onOpenEntry={onOpenEntry} />;
           return (
             <section key={ti} className="card rtable-card">
               {tb.title && <h2>{tb.title}</h2>}
-              <TableChart tb={tb} title={tb.title ?? doc.title} />
-              {tb.rows.length === 0 && tb.empty ? (
-                <p className="muted">{tb.empty}</p>
-              ) : (
-                <FitTable
-                  watch={rows}
-                  rows={() => [...rows, ...(tb.total ? [tb.total] : [])].map((r, k) => stack(r, k, k === rows.length))}
-                  table={
-                    <table className="rtable">
-                      <thead>
-                        <tr>{cols.map((c) => <th key={c.key} className={c.type === 'money' || c.type === 'num' || c.type === 'pct' ? 'num' : ''}>{c.label}</th>)}</tr>
-                      </thead>
-                      <tbody>{rows.map((r, k) => line(r, k))}</tbody>
-                      {tb.total && <tfoot>{line(tb.total, -1, true)}</tfoot>}
-                    </table>
-                  }
-                />
-              )}
+              {parts.length > 1 && <Donut slices={parts} format={full} label={t('rp.total')} />}
+              {tb.rows.length === 0 ? <p className="muted">{tb.empty ?? t('rp.none')}</p> : narrow ? list : <FitTable watch={rows} table={table()} instead={list} />}
               {tb.rows.length > limit && !showAll[ti] && (
                 <button type="button" className="link-btn" onClick={() => setShowAll({ ...showAll, [ti]: true })}>
                   {t('rp.showAllRows').replace('{n}', localDigits(String(tb.rows.length), lang))}
@@ -514,73 +430,74 @@ export const CATALOG: { group: Key; items: { id: ReportId; icon: ReactNode; name
   {
     group: 'rp.groupStatements',
     items: [
-      { id: 'pl', icon: <TrendingUp size={20} />, name: 'rp.pl.title' },
-      { id: 'balance', icon: <Scale size={20} />, name: 'rp.bs.title' },
-      { id: 'cashflow', icon: <Wallet size={20} />, name: 'rp.cash.title' },
-      { id: 'trial', icon: <Landmark size={20} />, name: 'rp.trial.title' },
-      { id: 'journal', icon: <BookOpen size={20} />, name: 'rp.journal.title' },
-    ],
-  },
-  {
-    group: 'rp.groupAccounts',
-    items: [
-      { id: 'account', icon: <ReceiptText size={20} />, name: 'rp.account.title' },
-      { id: 'person', icon: <Users size={20} />, name: 'rp.person.title' },
-      { id: 'debts', icon: <Scale size={20} />, name: 'rp.debts.title' },
-      { id: 'category', icon: <ListTree size={20} />, name: 'rp.category.title' },
+      { id: 'pl', icon: <TrendingUp size={22} />, name: 'rp.pl.title' },
+      { id: 'balance', icon: <Scale size={22} />, name: 'rp.bs.title' },
+      { id: 'cashflow', icon: <Wallet size={22} />, name: 'rp.cash.title' },
     ],
   },
   {
     group: 'rp.groupAnalysis',
     items: [
-      { id: 'analysis', icon: <Brain size={20} />, name: 'ins.title' },
-      { id: 'matrixExpense', icon: <Grid3x3 size={20} />, name: 'rp.matrixExpense' },
-      { id: 'matrixIncome', icon: <Grid3x3 size={20} />, name: 'rp.matrixIncome' },
-      { id: 'budget', icon: <Gauge size={20} />, name: 'rp.budget.title' },
-      { id: 'txs', icon: <Filter size={20} />, name: 'rp.txs.title' },
+      { id: 'analysis', icon: <Brain size={22} />, name: 'ins.title' },
+      { id: 'category', icon: <ListTree size={22} />, name: 'rp.category.title' },
+      { id: 'budget', icon: <Gauge size={22} />, name: 'rp.budget.title' },
+      { id: 'matrixExpense', icon: <Grid3x3 size={22} />, name: 'rp.matrixExpense' },
+      { id: 'matrixIncome', icon: <Grid3x3 size={22} />, name: 'rp.matrixIncome' },
+      { id: 'txs', icon: <Filter size={22} />, name: 'rp.txs.title' },
+    ],
+  },
+  {
+    group: 'rp.groupAccounts',
+    items: [
+      { id: 'account', icon: <ReceiptText size={22} />, name: 'rp.account.title' },
+      { id: 'person', icon: <Users size={22} />, name: 'rp.person.title' },
+      { id: 'debts', icon: <HandCoins size={22} />, name: 'rp.debts.title' },
+      { id: 'trial', icon: <Landmark size={22} />, name: 'rp.trial.title' },
+      { id: 'journal', icon: <BookOpen size={22} />, name: 'rp.journal.title' },
     ],
   },
   {
     group: 'rp.groupInvest',
     items: [
-      { id: 'portfolio', icon: <Coins size={20} />, name: 'rp.inv.portfolio' },
-      { id: 'invTrades', icon: <ArrowLeftRight size={20} />, name: 'rp.inv.trades' },
-      { id: 'invSummary', icon: <TrendingUp size={20} />, name: 'rp.inv.summary' },
+      { id: 'portfolio', icon: <Coins size={22} />, name: 'rp.inv.portfolio' },
+      { id: 'invTrades', icon: <ArrowLeftRight size={22} />, name: 'rp.inv.trades' },
+      { id: 'invSummary', icon: <TrendingUp size={22} />, name: 'rp.inv.summary' },
     ],
   },
   {
     group: 'rp.groupTags',
     items: [
-      { id: 'projects', icon: <Briefcase size={20} />, name: 'rp.tags.projects' },
-      { id: 'events', icon: <PartyPopper size={20} />, name: 'rp.tags.events' },
-      { id: 'members', icon: <UserRound size={20} />, name: 'rp.tags.members' },
+      { id: 'projects', icon: <Briefcase size={22} />, name: 'rp.tags.projects' },
+      { id: 'events', icon: <PartyPopper size={22} />, name: 'rp.tags.events' },
+      { id: 'members', icon: <UserRound size={22} />, name: 'rp.tags.members' },
     ],
   },
   {
     group: 'rp.groupDue',
     items: [
-      { id: 'dueList', icon: <CalendarClock size={20} />, name: 'rp.due.list.title' },
-      { id: 'instalments', icon: <Landmark size={20} />, name: 'rp.due.plans.title' },
-      { id: 'cheques', icon: <FileText size={20} />, name: 'rp.due.chq.title' },
+      { id: 'dueList', icon: <CalendarClock size={22} />, name: 'rp.due.list.title' },
+      { id: 'instalments', icon: <Landmark size={22} />, name: 'rp.due.plans.title' },
+      { id: 'cheques', icon: <FileText size={22} />, name: 'rp.due.chq.title' },
     ],
   },
 ];
 
+/** All reports as a menu of small tiles, three in a row. */
 export function ReportList({ onPick }: { onPick: (id: ReportId) => void }) {
-  const { t, dir } = useSettings();
-  const Go = dir === 'rtl' ? ChevronLeft : ChevronRight;
+  const { t } = useSettings();
   return (
     <>
       {CATALOG.map((g) => (
-        <section key={g.group} className="card list">
+        <section key={g.group} className="card rp-group">
           <h2 className="list-title">{t(g.group)}</h2>
-          {g.items.map((it) => (
-            <button key={it.id} type="button" className="list-row" onClick={() => onPick(it.id)}>
-              <span className="list-icon">{it.icon}</span>
-              <span className="list-main"><b>{t(it.name)}</b></span>
-              <Go size={18} className="muted" />
-            </button>
-          ))}
+          <div className="rp-grid">
+            {g.items.map((it) => (
+              <button key={it.id} type="button" className="rp-tile" onClick={() => onPick(it.id)}>
+                <span className="list-icon">{it.icon}</span>
+                <b>{t(it.name)}</b>
+              </button>
+            ))}
+          </div>
         </section>
       ))}
     </>
@@ -653,22 +570,31 @@ export function ReportScreen({
   const [catKind, setCatKind] = useState<'expense' | 'income'>(ctx.catMap.get(initial?.categoryId ?? '')?.kind ?? 'expense');
   const money = ctx.wallets.filter((w) => isMoney(w) && !w.archived);
   const f = params.filter ?? {};
-  const filterText = useMemo(() => {
-    const parts: string[] = [];
-    if (f.kind) parts.push(f.kind === 'person' ? t('rp.kindPerson') : f.kind === 'combined' ? t('cmb.title') : t(`kind.${f.kind}` as Key));
-    if (f.categoryId) parts.push(categoryPath(ctx.cats, f.categoryId, lang));
-    if (f.walletId) parts.push(walletName(ctx.wallets.find((w) => w.id === f.walletId), lang));
-    if (f.personId) parts.push(ctx.people.find((p) => p.id === f.personId)?.name ?? '');
-    if (f.tagId) parts.push(ctx.tags.find((x) => x.id === f.tagId)?.name ?? '');
-    if (f.text) parts.push(`«${f.text}»`);
-    if (f.min) parts.push(`≥ ${formatMoney(f.min, unit, lang)}`);
-    if (f.max) parts.push(`≤ ${formatMoney(f.max, unit, lang)}`);
-    return parts.join(' · ');
-  }, [f, ctx, lang, unit, t]);
+  const kindName = (k: NonNullable<TxFilter['kind']>) => (k === 'person' ? t('rp.kindPerson') : k === 'combined' ? t('cmb.title') : t(`kind.${k}` as Key));
+  const filterName = (k: keyof TxFilter): string => {
+    switch (k) {
+      case 'kind': return kindName(f.kind!);
+      case 'categoryId': return categoryPath(ctx.cats, f.categoryId, lang);
+      case 'walletId': return walletName(ctx.wallets.find((w) => w.id === f.walletId), lang);
+      case 'personId': return ctx.people.find((p) => p.id === f.personId)?.name ?? '';
+      case 'tagId': return ctx.tags.find((x) => x.id === f.tagId)?.name ?? '';
+      case 'text': return `«${f.text}»`;
+      case 'min': return `≥ ${formatMoney(f.min!, unit, lang)}`;
+      case 'max': return `≤ ${formatMoney(f.max!, unit, lang)}`;
+    }
+  };
+  const filterText = (['kind', 'categoryId', 'walletId', 'personId', 'tagId', 'text', 'min', 'max'] as const).filter((k) => f[k]).map(filterName).join(' · ');
   const doc = useMemo(() => buildReport(ctx, id, period, params, filterText), [ctx, id, period, params, filterText]);
   const title = doc?.title || t((CATALOG.flatMap((g) => g.items).find((x) => x.id === id)?.name ?? 'reports.title') as Key);
   const openEntry = onOpenEntry ? (eid: string) => { const e = ctx.entries.find((x) => x.id === eid); if (e) onOpenEntry(e); } : undefined;
   const setFilter = (patch: Partial<TxFilter>) => setParams({ ...params, filter: { ...f, ...patch } });
+  const ref = id === 'category' ? params.categoryId : id === 'tag' ? params.tagId : undefined;
+  const look = useMemo(() => (doc ? lookOf(ctx, doc, spanOf(period), ref) : null), [ctx, doc, period, ref]);
+  const span = spanLabel(spanOf(period), ctx);
+  const sub = !doc || id === 'txs' || doc.subtitle === span ? '' : doc.subtitle.startsWith(`${span} · `) ? doc.subtitle.slice(span.length + 3) : doc.subtitle;
+  const face = (name: string) => <span className="pick-face" aria-hidden="true">{name.trim().slice(0, 1)}</span>;
+  // Every filter in use, as a chip that takes it off again.
+  const used = (Object.keys(f) as (keyof TxFilter)[]).filter((k) => f[k]);
 
   return (
     <Sheet
@@ -676,30 +602,19 @@ export function ReportScreen({
       onClose={onClose}
       title={title}
       full
-      footer={doc ? <button type="button" className="btn-primary is-block" onClick={() => setExporting(true)}><Download size={18} /> {t('exp.button')}</button> : undefined}
+      action={doc ? <button type="button" className="icon-btn" onClick={() => setExporting(true)} aria-label={t('exp.button')} title={t('exp.button')}><Download size={22} /></button> : undefined}
     >
       <PeriodPicker value={period} onChange={setPeriod} />
       {id === 'account' && (
-        <div className="field">
-          <span className="field-label">{t('rp.account')}</span>
-          <select className="input" value={params.walletId ?? ''} onChange={(e) => setParams({ ...params, walletId: e.target.value || undefined })}>
-            <option value="">{t('rp.pickAccount')}</option>
-            {money.map((w) => <option key={w.id} value={w.id}>{walletName(w, lang)}</option>)}
-          </select>
-        </div>
+        <div className="rp-about"><WalletField label={t('rp.account')} wallets={money} value={params.walletId ?? ''} onChange={(v) => setParams({ ...params, walletId: v })} /></div>
       )}
       {id === 'person' && (
-        <div className="field">
-          <span className="field-label">{t('rp.person')}</span>
-          <select className="input" value={params.personId ?? ''} onChange={(e) => setParams({ ...params, personId: e.target.value || undefined })}>
-            <option value="">{t('people.pick')}</option>
-            {ctx.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+        <div className="rp-about">
+          <PickField label={t('rp.person')} placeholder={t('people.pick')} value={params.personId ?? ''} onChange={(v) => setParams({ ...params, personId: v })} options={ctx.people.map((p) => ({ id: p.id, name: p.name, mark: face(p.name) }))} />
         </div>
       )}
       {id === 'category' && (
-        <div className="field">
-          <span className="field-label">{t('rep.category')}</span>
+        <div className="rp-about">
           <Segmented<'expense' | 'income'>
             label={t('rep.category')}
             value={catKind}
@@ -710,88 +625,90 @@ export function ReportScreen({
         </div>
       )}
       {id === 'txs' && (
-        <div className="filters">
-          <button type="button" className="chip" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}>
-            <Filter size={16} /> {t('rp.filters')}{filterText ? `: ${filterText}` : ''}
-          </button>
-          {filtersOpen && (
-            <div className="filter-grid">
-              <label className="field">
-                <span className="field-label">{t('rp.type')}</span>
-                <select className="input" value={f.kind ?? ''} onChange={(e) => setFilter({ kind: (e.target.value || undefined) as TxFilter['kind'] })}>
-                  <option value="">{t('rp.allTypes')}</option>
-                  <option value="expense">{t('kind.expense')}</option>
-                  <option value="income">{t('kind.income')}</option>
-                  <option value="transfer">{t('kind.transfer')}</option>
-                  <option value="person">{t('rp.kindPerson')}</option>
-                  <option value="combined">{t('cmb.title')}</option>
-                </select>
-              </label>
-              <label className="field">
-                <span className="field-label">{t('rep.category')}</span>
-                <select className="input" value={f.categoryId ?? ''} onChange={(e) => setFilter({ categoryId: e.target.value || undefined })}>
-                  <option value="">{t('rp.allCategories')}</option>
-                  {(['expense', 'income'] as const).map((k) => (
-                    <optgroup key={k} label={t(`kind.${k}` as Key)}>
-                      {ctx.cats.filter((c) => c.kind === k && c.parentId === null && !c.archived).flatMap((c) => [
-                        <option key={c.id} value={c.id}>{catName(c, lang)}</option>,
-                        ...ctx.cats.filter((s) => s.parentId === c.id && !s.archived).map((s) => <option key={s.id} value={s.id}>{'— ' + catName(s, lang)}</option>),
-                      ])}
-                    </optgroup>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span className="field-label">{t('rp.account')}</span>
-                <select className="input" value={f.walletId ?? ''} onChange={(e) => setFilter({ walletId: e.target.value || undefined })}>
-                  <option value="">{t('rp.allAccounts')}</option>
-                  {money.map((w) => <option key={w.id} value={w.id}>{walletName(w, lang)}</option>)}
-                </select>
-              </label>
-              <label className="field">
-                <span className="field-label">{t('rp.person')}</span>
-                <select className="input" value={f.personId ?? ''} onChange={(e) => setFilter({ personId: e.target.value || undefined })}>
-                  <option value="">{t('rp.allPeople')}</option>
-                  {ctx.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </label>
-              <label className="field">
-                <span className="field-label">{t('tag.labels')}</span>
-                <select className="input" value={f.tagId ?? ''} onChange={(e) => setFilter({ tagId: e.target.value || undefined })}>
-                  <option value="">{t('rp.allTags')}</option>
-                  {(['project', 'event', 'member'] as TagKind[]).map((k) => (
-                    <optgroup key={k} label={t(`tag.${k}` as Key)}>
-                      {ctx.tags.filter((x) => x.kind === k).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                    </optgroup>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span className="field-label">{t('rp.search')}</span>
-                <input className="input" value={f.text ?? ''} placeholder={t('rp.searchPh')} onChange={(e) => setFilter({ text: e.target.value || undefined })} />
-              </label>
-              <label className="field">
-                <span className="field-label">{t('rp.min')} ({unitLabel(unit, lang)})</span>
-                <input className="input num-input" inputMode="numeric" dir="ltr" value={f.min ? String(f.min / (unit === 'toman' ? 10 : 1)) : ''} onChange={(e) => setFilter({ min: Number(e.target.value.replace(/\D/g, '')) ? toRials(Number(e.target.value.replace(/\D/g, '')), unit) : undefined })} />
-              </label>
-              <label className="field">
-                <span className="field-label">{t('rp.max')} ({unitLabel(unit, lang)})</span>
-                <input className="input num-input" inputMode="numeric" dir="ltr" value={f.max ? String(f.max / (unit === 'toman' ? 10 : 1)) : ''} onChange={(e) => setFilter({ max: Number(e.target.value.replace(/\D/g, '')) ? toRials(Number(e.target.value.replace(/\D/g, '')), unit) : undefined })} />
-              </label>
-              {filterText && <button type="button" className="link-btn" onClick={() => setParams({ ...params, filter: {} })}>{t('rp.clearFilters')}</button>}
-            </div>
-          )}
+        <div className="rp-filters">
+          <button type="button" className="chip" onClick={() => setFiltersOpen(true)}><Filter size={16} /> {t('rp.filters')}</button>
+          {used.map((k) => (
+            <button key={k} type="button" className="chip is-used" onClick={() => setFilter({ [k]: undefined })} aria-label={`${t('rp.clearFilters')}: ${filterName(k)}`}><span>{filterName(k)}</span> <X size={14} /></button>
+          ))}
         </div>
       )}
-      {doc ? (
+      {doc && look ? (
         <>
-          <p className="muted small">{doc.subtitle}</p>
-          <DocView doc={doc} onOpenEntry={openEntry} />
+          {/* The period is already on top: only what it doesn't say (compared with…, a date). */}
+          {sub && <p className="rp-sub">{sub}</p>}
+          <DocView doc={doc} look={look} onOpenEntry={openEntry} />
           <ExportSheet doc={doc} span={spanOf(period)} open={exporting} onClose={() => setExporting(false)} />
         </>
       ) : (
         <p className="muted">{id === 'account' ? t('rp.pickAccount') : id === 'person' ? t('people.pick') : t('rp.pickCategory')}</p>
       )}
+      <Sheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title={t('rp.filters')}
+        footer={
+          <div className="foot-row">
+            {used.length > 0 && <button type="button" className="btn-ghost" onClick={() => setParams({ ...params, filter: {} })}>{t('rp.clearFilters')}</button>}
+            <button type="button" className="btn-primary is-block" onClick={() => setFiltersOpen(false)}>{t('viz.show').replace('{n}', localDigits(String(doc?.tables[0]?.rows.length ?? 0), lang))}</button>
+          </div>
+        }
+      >
+        <div className="field">
+          <span className="field-label">{t('rp.type')}</span>
+          <PickField
+            label={t('rp.type')} placeholder={t('rp.allTypes')} value={f.kind ?? ''} onChange={(v) => setFilter({ kind: (v || undefined) as TxFilter['kind'] })}
+            options={[{ id: '', name: t('rp.allTypes') }, ...(['expense', 'income', 'transfer', 'person', 'combined'] as const).map((k) => ({ id: k, name: kindName(k) }))]}
+          />
+        </div>
+        <div className="field">
+          <span className="field-label">{t('rep.category')}</span>
+          <PickField
+            label={t('rep.category')} placeholder={t('rp.allCategories')} value={f.categoryId ?? ''} onChange={(v) => setFilter({ categoryId: v || undefined })}
+            options={[
+              { id: '', name: t('rp.allCategories') },
+              // In the user's own order (0.14.1).
+              ...(['expense', 'income'] as const).flatMap((k) => childrenOf(ctx.cats, null, k).flatMap((c) => [
+                { id: c.id, name: catName(c, lang), group: t(`kind.${k}` as Key), mark: <CatIcon name={c.icon} size={20} /> },
+                ...childrenOf(ctx.cats, c.id).map((x) => ({ id: x.id, name: catName(x, lang), group: t(`kind.${k}` as Key), sub: true })),
+              ])),
+            ]}
+          />
+        </div>
+        <div className="field">
+          <span className="field-label">{t('rp.account')}</span>
+          <PickField
+            label={t('rp.account')} placeholder={t('rp.allAccounts')} value={f.walletId ?? ''} onChange={(v) => setFilter({ walletId: v || undefined })}
+            options={[{ id: '', name: t('rp.allAccounts') }, ...money.map((w) => ({ id: w.id, name: walletName(w, lang), mark: <WalletMark w={w} size={28} />, end: <CardTail w={w} /> }))]}
+          />
+        </div>
+        {ctx.people.length > 0 && (
+          <div className="field">
+            <span className="field-label">{t('rp.person')}</span>
+            <PickField label={t('rp.person')} placeholder={t('rp.allPeople')} value={f.personId ?? ''} onChange={(v) => setFilter({ personId: v || undefined })} options={[{ id: '', name: t('rp.allPeople') }, ...ctx.people.map((p) => ({ id: p.id, name: p.name, mark: face(p.name) }))]} />
+          </div>
+        )}
+        {ctx.tags.length > 0 && (
+          <div className="field">
+            <span className="field-label">{t('tag.labels')}</span>
+            <PickField
+              label={t('tag.labels')} placeholder={t('rp.allTags')} value={f.tagId ?? ''} onChange={(v) => setFilter({ tagId: v || undefined })}
+              options={[{ id: '', name: t('rp.allTags') }, ...(['project', 'event', 'member'] as TagKind[]).flatMap((k) => ctx.tags.filter((x) => x.kind === k).map((x) => ({ id: x.id, name: x.name, group: t(`tag.${k}` as Key) })))]}
+            />
+          </div>
+        )}
+        <label className="field">
+          <span className="field-label">{t('rp.search')}</span>
+          <input className="input" value={f.text ?? ''} placeholder={t('rp.searchPh')} onChange={(e) => setFilter({ text: e.target.value || undefined })} />
+        </label>
+        <div className="field-pair">
+          {(['min', 'max'] as const).map((k) => (
+            <label key={k} className="field">
+              <span className="field-label">{t(`rp.${k}` as Key)} ({unitLabel(unit, lang)})</span>
+              <input className="input num-input" inputMode="numeric" dir="ltr" value={f[k] ? formatNumber(fromRials(f[k]!, unit), lang) : ''} onChange={(e) => { const n = parseDecimal(e.target.value); setFilter({ [k]: n ? toRials(n, unit) : undefined }); }} />
+            </label>
+          ))}
+        </div>
+      </Sheet>
     </Sheet>
   );
 }

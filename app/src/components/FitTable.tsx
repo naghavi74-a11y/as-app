@@ -18,7 +18,8 @@ export interface StackRow {
   onOpen?: () => void;
 }
 
-export function FitTable({ table, rows, watch }: { table: ReactNode; rows: () => StackRow[]; watch: unknown }) {
+/** `instead` = what to show when the table doesn't fit; without it, each row as a small block. */
+export function FitTable({ table, rows, instead, watch }: { table: ReactNode; rows?: () => StackRow[]; instead?: ReactNode; watch: unknown }) {
   const box = useRef<HTMLDivElement>(null);
   const [stacked, setStacked] = useState(false);
   const [width, setWidth] = useState(0);
@@ -38,9 +39,9 @@ export function FitTable({ table, rows, watch }: { table: ReactNode; rows: () =>
 
   return (
     <div className="fit-table" ref={box}>
-      {!stacked ? table : (
+      {!stacked ? table : instead ?? (
         <ul className="stack">
-          {rows().map((r) =>
+          {rows?.().map((r) =>
             r.heading ? <li key={r.key} className="ms-heading">{r.title}</li> : (
               <li
                 key={r.key}
