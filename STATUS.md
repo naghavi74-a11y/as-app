@@ -12,9 +12,11 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
-- [Shahab, 2026-12-22] 0.14.0 Shahab's 16 changes (PR 17, **not on main until he says so**): charts, financial month, account dropdown, Home
+- [Shahab, 2026-12-22] 0.14.1 Shahab's 10 fixes: Back goes one step back everywhere and the bottom tab stays, Reports redesigned with heat maps
+  and more charts, exact instalments (db v15), own category order and hiding in edit, rolling time picker, names "Debts and credits" and "Tags".
+- [Shahab, 2026-12-22] 0.14.0 Shahab's 16 changes (on main since 22 Dec): charts, financial month, account dropdown, Home
   swipe rows, net worth with every asset, stock search, instalments, new logo and start-up motion, Android shortcuts and reminders.
-  To test on a real phone: the notifications, the long press on the icon, Play Protect. **Ali:** please don't work on these screens until then.
+  To test on a real phone: the notifications, the long press on the icon, Play Protect.
 - [Ali, 2026-12-22] 0.13.0 (1) Every bank SMS asks "What was this?" and opens that kind's form filled in; offers what may already
   be recorded. (2) Crypto coins are assets: buy / sell from any account, cost and profit, moved between exchange and wallet.
   **Shahab:** the SMS is still recorded at once (your rule); only the step after it is new. Reading SMS itself is unchanged.

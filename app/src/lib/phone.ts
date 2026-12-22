@@ -55,7 +55,7 @@ const isTarget = (x?: string | null): x is OpenTarget => TARGETS.includes(x as O
 const fromAddress = (() => {
   const q = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('go');
   if (!isTarget(q)) return undefined;
-  history.replaceState(null, '', window.location.pathname + window.location.hash);
+  history.replaceState(history.state, '', window.location.pathname + window.location.hash);
   return q;
 })();
 

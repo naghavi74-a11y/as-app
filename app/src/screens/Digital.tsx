@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeftRight, ChartLine, ChevronDown, ChevronUp, ClipboardPaste, Copy, ExternalLink, EyeOff, Minus, Pencil, Plus, QrCode, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 import { PromptSheet, Segmented, Sheet, useToast } from '../components/ui';
+import { PickField } from '../components/PickField';
 import { CoinPicker } from '../components/CoinPicker';
 import { CoinPlaceField } from '../components/CoinPlace';
 import { QtyInput } from './Assets';
@@ -638,12 +639,10 @@ function TokenSheet({ w, open, onClose, onAdded }: { w: Wallet; open: boolean; o
         )
       }
     >
-      <label className="field">
+      <div className="field">
         <span className="field-label">{t('tok.net')}</span>
-        <select className="input" value={net} onChange={(e) => setNet(e.target.value)}>
-          {nets.map((n) => <option key={n} value={n}>{netName(n, lang)}</option>)}
-        </select>
-      </label>
+        <PickField label={t('tok.net')} placeholder={t('tok.net')} value={net} onChange={setNet} options={nets.map((n) => ({ id: n, name: netName(n, lang) }))} />
+      </div>
       <label className="field">
         <span className="field-label">{t('tok.contract')}</span>
         <input className="input addr-input" dir="ltr" value={contract} spellCheck={false} autoCapitalize="off" onChange={(e) => setContract(e.target.value)} />

@@ -2,6 +2,7 @@ import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { appState, keepState, openWindows, whenSettled } from './lib/back';
 import { Guide, guideDone } from './components/Guide';
 import { reducedMotion, useToast } from './components/ui';
 import { BottomNav, type Tab } from './components/BottomNav';
@@ -33,7 +34,7 @@ import { TagDetail, TagsScreen } from './screens/Tags';
 import { WalletDetail, WalletsScreen } from './screens/Wallets';
 import { AssetDetail, AssetsScreen } from './screens/Assets';
 
-/** Routes live in the address hash so the browser Back button works. */
+/** Routes live in the address hash; Back is in lib/back.ts. */
 type Route = Tab | 'wallets' | 'categories' | 'people' | 'budgets' | 'tags' | 'due' | 'sms' | 'security' | 'assets' | `asset:${string}` | `wallet:${string}` | `person:${string}` | `tag:${string}`;
 const TABS: Tab[] = ['home', 'transactions', 'reports', 'more'];
 const SUB = ['wallets', 'categories', 'people', 'budgets', 'tags', 'due', 'sms', 'security', 'assets'];
@@ -55,32 +56,21 @@ function takeSharedSms(): string | undefined {
     }
   }
   if (!text.trim()) return undefined;
-  history.replaceState(null, '', window.location.pathname + '#sms');
+  history.replaceState(history.state, '', window.location.pathname + '#sms');
   return text;
 }
 const SHARED_SMS = takeSharedSms();
 
 /**
- * Android Back button (Shahab, 0.8.4): closes an open sheet first, then goes back through the screens that were
- * opened, one by one, to Home; only Back on Home leaves the app.
+ * Android's Back button (Shahab, 0.8.4 and 0.14.1): the newest open window closes first, then the screens that were
+ * opened come back one by one; only Back on Home leaves the app. In the browser the same steps come from lib/back.ts.
  */
-function listenBackButton(): () => void {
+function listenBackButton(leave: () => void): () => void {
   if (Capacitor.getPlatform() !== 'android') return () => undefined;
   const sub = CapApp.addListener('backButton', () => {
-    if (document.querySelector('.sheet, .lock-flow, .guide')) {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      return;
-    }
-    if (readRoute() === 'home') {
-      CapApp.exitApp();
-      return;
-    }
-    const before = window.location.hash;
-    history.back();
-    // Nothing earlier in this visit (e.g. the app was opened on a screen): go to Home instead.
-    setTimeout(() => {
-      if (window.location.hash === before) window.location.hash = 'home';
-    }, 250);
+    if (openWindows()) history.back();
+    else if (readRoute() === 'home') CapApp.exitApp();
+    else leave();
   });
   return () => {
     sub.then((h) => h.remove());
@@ -101,8 +91,22 @@ const readRoute = (): Route => {
   return 'home';
 };
 
+/** The bottom tab a screen belongs to: the one it was opened from (Shahab, 0.14.1), never a fixed one. */
+const readTab = (r: Route): Tab => (TABS.includes(r as Tab) ? (r as Tab) : TABS.includes(appState().asTab as Tab) ? (appState().asTab as Tab) : 'more');
+
+/** Back where the screen was scrolled to; its lists come from the database, so it may take a moment to be long enough. */
+function scrollBack(y: number) {
+  const start = performance.now();
+  const step = () => {
+    window.scrollTo({ top: y });
+    if (Math.abs(window.scrollY - y) > 2 && performance.now() - start < 600) requestAnimationFrame(step);
+  };
+  step();
+}
+
 export function App() {
   const [route, setRoute] = useState<Route>(readRoute);
+  const [tab, setTab] = useState<Tab>(() => readTab(readRoute()));
   const [txSheet, setTxSheet] = useState<TxSheetState>({ open: false, kind: 'expense' });
   const [combined, setCombined] = useState<{ open: boolean; edit?: Entry; start?: CombinedStart }>({ open: false });
   const [invest, setInvest] = useState<InvestState>({ open: false });
@@ -118,23 +122,44 @@ export function App() {
   /** The budgets screen opened to add one. */
   const [newBudget, setNewBudget] = useState(false);
 
-  useEffect(() => {
-    const onHash = () => {
-      const next = readRoute();
-      const apply = () => {
-        flushSync(() => setRoute(next));
-        current.current = next;
-        window.scrollTo({ top: 0 });
-      };
-      // Part 7: screens slide in (forward) or out (back) where the browser supports View Transitions.
-      if (!('startViewTransition' in document) || reducedMotion() || next === current.current) return apply();
-      const a = depth(current.current);
-      const b = depth(next);
-      document.documentElement.dataset.nav = b === a ? 'tab' : b > a ? 'fwd' : 'back';
-      document.startViewTransition(apply);
+  /** Shows the screen the address says. */
+  const show = (y = 0) => {
+    const next = readRoute();
+    const apply = () => {
+      flushSync(() => { setRoute(next); setTab(readTab(next)); });
+      current.current = next;
+      if (y) scrollBack(y);
+      else window.scrollTo({ top: 0 });
     };
+    // The same screen (a window over it closed): it stays exactly where it is.
+    if (next === current.current) return setTab(readTab(next));
+    // Part 7: screens slide in (forward) or out (back) where the browser supports View Transitions.
+    if (!('startViewTransition' in document) || reducedMotion()) return apply();
+    const a = depth(current.current);
+    const b = depth(next);
+    document.documentElement.dataset.nav = b === a ? 'tab' : b > a ? 'fwd' : 'back';
+    document.startViewTransition(apply);
+  };
+  const go = (r: Route) => whenSettled(() => {
+    if (r === readRoute()) return;
+    keepState({ asY: window.scrollY });
+    const st = appState();
+    history.pushState({ asTab: TABS.includes(r as Tab) ? r : readTab(readRoute()), asIndex: (st.asIndex ?? 0) + 1 }, '', '#' + r);
+    show();
+  });
+  /** The arrow of a screen: the screen before it, or its tab when the app was opened right on it. */
+  const back = () => whenSettled(() => {
+    if (appState().asIndex) return history.back();
+    history.replaceState({ asTab: readTab(readRoute()) }, '', '#' + (depth(readRoute()) ? readTab(readRoute()) : 'home'));
+    show();
+  });
+  const backRef = useRef(back);
+  backRef.current = back;
+
+  useEffect(() => {
+    const onHash = () => show(appState().asY);
     window.addEventListener('hashchange', onHash);
-    const offBack = listenBackButton();
+    const offBack = listenBackButton(() => backRef.current());
     refreshDigitalWallets();
     // A bank SMS while the app is open: offer to record it at once (0.14.0).
     startSmsWatch(() => toast({ text: text.current('ph.newTx'), action: { label: text.current('ph.record'), run: () => target.current('sms') } }));
@@ -147,11 +172,6 @@ export function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const go = (r: Route) => {
-    if (r !== route) window.location.hash = r;
-  };
-  const back = () => (history.length > 1 ? history.back() : go('home'));
 
   const openNew = () => setTxSheet({ open: true, kind: 'expense' });
   const closeForms = () => {
@@ -216,12 +236,6 @@ export function App() {
   useEffect(() => { if (!guide) askOnce(); }, [guide]);
 
   const closeTx = useCallback(() => setTxSheet((s) => ({ ...s, open: false, edit: undefined })), []);
-
-  const tab: Tab = TABS.includes(route as Tab)
-    ? (route as Tab)
-    : route === 'wallets' || route.startsWith('wallet:') || route === 'due' || route === 'sms'
-      ? 'home'
-      : 'more';
 
   return (
     <div className="shell">

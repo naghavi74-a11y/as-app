@@ -119,6 +119,11 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   Start-up motion: `index.html` + `lib/intro.ts`. Outside the app's screen: `lib/phone.ts` ↔ `PhonePlugin.java`, `Reminder.java` (22:00, no exact-alarm or
   boot permission: Play Protect), `Notes.java`; what a tap opens = `openTarget()` in App.tsx, also `?go=add:expense|add:invest|add:budget|sms`.
   Tests `tests/plan-edit.test.mts`, `tests/worth.test.mts`.
+- 0.14.1 (Shahab): **Back** `lib/back.ts`: any window over a screen (Sheet, picker, dropdown) registers itself there, so Back closes it first; a new
+  overlay must do the same (`Sheet` does it by itself) and a screen is opened with App's `go()`, never by writing `location.hash`. **Reports on
+  the phone** `lib/report/screen.ts` (`lookOf()`: big number, pictures, row look) + `components/Visuals.tsx` + `components/ReportRows.tsx`, texts
+  `lib/i18n-viz.ts`; a new report adds its look there. `components/TimeWheel.tsx`. Category order = `category.order`, set by dragging. db v15
+  `lib/plan-exact.ts` (instalments exact to the rial; never round them). Test `tests/exact-instalments.test.mts`.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
@@ -146,6 +151,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   Titles and big amounts use `var(--display)` (Lalezar); body Vazirmatn. Motion respects reduced-motion.
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
   Logo (0.14.0, from Shahab's picture) = the M with a check mark on a steel-teal tile (`components/Logo.tsx`, `public/brand/`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
+- **Instalments are never rounded** (Shahab, 0.14.1): exact to the rial, shown with the last rial when there is one.
+- **Back = one step back** (Shahab, 0.14.1), and the bottom tab stays on the section the user came from.
 - **Nothing scrolls sideways** (Shahab, 0.12.0): wide tables use `components/FitTable.tsx`. Only exception (Shahab, 0.14.0): Home's
   accounts row and assets row are swiped (`SwipeRow`). Sizes come from
   `--u` (the phone's width) and safe areas from `--sa-*` (tokens.css); check a new screen at 320px and 360px wide.

@@ -108,7 +108,7 @@ export function Columns({
   const axisX = rtl ? W - pad.side : pad.side; // value axis sits on the reading-start side
   const bandX = (i: number) => (rtl ? axisX - (i + 1) * band : axisX + 8 + i * band);
   const y = (v: number) => pad.top + plotH - (v / top) * plotH;
-  const showEvery = Math.ceil(n / Math.max(1, Math.floor(plotW / 34)));
+  const showEvery = Math.ceil(n / Math.max(1, Math.floor(plotW / Math.max(24, labelWidth(labels) + 2))));
 
   const col = (x: number, v: number, color: string, k: string) => {
     if (v <= 0) return null;
@@ -223,7 +223,7 @@ export function Line({
   const y = (v: number) => pad.top + plotH - ((v - ymin) / (ymax - ymin || 1)) * plotH;
   const pts = values.map((v, i) => `${x(i)},${y(v)}`).join(' ');
   const area = `${x(0)},${y(Math.max(ymin, 0))} ${pts} ${x(n - 1)},${y(Math.max(ymin, 0))}`;
-  const showEvery = Math.ceil(n / Math.max(1, Math.floor(plotW / 34)));
+  const showEvery = Math.ceil(n / Math.max(1, Math.floor(plotW / Math.max(24, labelWidth(labels) + 2))));
   const last = n - 1;
 
   return (
@@ -266,7 +266,8 @@ export function Line({
   );
 }
 
-const pctOf = (v: number, lang: 'fa' | 'en') => new Intl.NumberFormat(lang === 'fa' ? 'fa-IR' : 'en-US', { style: 'percent', maximumFractionDigits: 0 }).format(v);
+/** A share or a change; above ten times it only says "999%+". */
+export const pctOf = (v: number, lang: 'fa' | 'en') => new Intl.NumberFormat(lang === 'fa' ? 'fa-IR' : 'en-US', { style: 'percent', maximumFractionDigits: 0 }).format(Math.min(v, 9.99)) + (v > 9.99 ? '+' : '');
 
 // ---------------- parts of a whole ----------------
 /** Six colours told apart by colour-blind people too (tokens.css --c1…--c6), then one grey for all the rest. */

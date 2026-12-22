@@ -20,9 +20,10 @@ import {
 } from '../lib/due';
 import { chequeName, chequeStatusKey, instalmentLabel, itemTitle, lookMaps, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
 import { share } from '../lib/export/share';
-import { formatMoney, unitLabel } from '../lib/format';
+import { exactMoney, unitLabel } from '../lib/format';
 import { todayISO } from '../lib/jalali';
 import { formatNumber, fromRials, localDigits, toRials } from '../lib/money';
+import { useKept } from '../lib/back';
 import { useSettings } from '../lib/settings';
 import { categoryPath, catName, deleteEntry, restoreEntry, useCategories, useCheques, useEntries, usePeople, usePlans, useRecurring, useWallets, walletName } from '../lib/store';
 
@@ -83,7 +84,7 @@ function DueRow({ i, look, onOpen, withAccount, plain }: { i: DueItem; look: Due
           <small className={i.days < 0 ? 'is-out' : undefined}>{sub.join(' · ')}</small>
         </span>
         <span className={'tx-amount ' + (plain ? 'is-plain' : 'is-' + (i.tone === 'move' ? 'move' : i.tone))}>
-          <span className="num">{plain ? '' : i.tone === 'out' ? '−' : i.tone === 'in' ? '+' : ''}{formatMoney(i.amount, unit, lang)}</span>
+          <span className="num">{plain ? '' : i.tone === 'out' ? '−' : i.tone === 'in' ? '+' : ''}{exactMoney(i.amount, unit, lang)}</span>
         </span>
       </button>
     </li>
@@ -154,7 +155,7 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
       <AmountInput value={amount} onChange={setAmount} tone={tone} label={t('tx.amount')} />
       {row && (
         <p className="hint">
-          {t('due.principalPart')}: <span className="num">{formatMoney(principal, unit, lang)}</span> · {t('due.interestPart')}: <span className="num">{formatMoney(Math.max(0, rials - principal), unit, lang)}</span> {unitLabel(unit, lang)}
+          {t('due.principalPart')}: <span className="num">{exactMoney(principal, unit, lang)}</span> · {t('due.interestPart')}: <span className="num">{exactMoney(Math.max(0, rials - principal), unit, lang)}</span> {unitLabel(unit, lang)}
         </p>
       )}
       <div className="field">
@@ -225,7 +226,7 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
   if (!id || !p) return null;
   const st = planStatus(p, entries);
   const today = todayISO();
-  const fmt = (r: number) => formatMoney(r, unit, lang);
+  const fmt = (r: number) => exactMoney(r, unit, lang);
   const u = unitLabel(unit, lang);
   const total = p.rows.length;
   const person = look.people.get(p.personId);
@@ -328,7 +329,7 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
   }, [id]);
   if (!id || !c) return null;
   const status = chequeStatus(c, entries);
-  const fmt = (r: number) => formatMoney(r, unit, lang);
+  const fmt = (r: number) => exactMoney(r, unit, lang);
   const note = chequeName(c, look) + (c.sayad ? ` · ${t('due.sayadShort')} ${c.sayad.slice(-6)}` : '');
 
   const doCash = async () => {
@@ -505,7 +506,7 @@ export function DueWatcher({ onCount }: { onCount: (n: number) => void }) {
         attention.map((i) => ({
           key: i.key,
           title: itemTitle(i, look),
-          body: `${formatMoney(i.amount, unit, lang)} ${unitLabel(unit, lang)} · ${formatJalali(i.date, lang, true)} (${relDays(i.days, t, lang)})`,
+          body: `${exactMoney(i.amount, unit, lang)} ${unitLabel(unit, lang)} · ${formatJalali(i.date, lang, true)} (${relDays(i.days, t, lang)})`,
         })),
       );
     send();
@@ -576,11 +577,11 @@ type DueTab = 'upcoming' | 'recurring' | 'plans' | 'cheques';
 export function DueScreen({ onBack, onOpenEntry }: { onBack: () => void; onOpenEntry: (e: Entry) => void }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
-  const [tab, setTab] = useState<DueTab>('upcoming');
+  const [tab, setTab] = useKept<DueTab>('due.tab', 'upcoming');
   const data = useDue(60);
   const { items, look, recurring, plans, cheques, entries } = data;
   const act = useDueActions(look, onOpenEntry);
-  const fmt = (r: number) => formatMoney(r, unit, lang);
+  const fmt = (r: number) => exactMoney(r, unit, lang);
   const u = unitLabel(unit, lang);
 
   const exportCalendar = async () => {
@@ -691,8 +692,8 @@ function Upcoming({ items, look, act, onCalendar, empty }: { items: DueItem[]; l
     <>
       <section className="card due-top">
         <div className="balance-split">
-          <div className="stat is-out"><span><small>{t('due.toPay30')}</small><b className="num">{formatMoney(sum('out'), unit, lang)}</b></span></div>
-          <div className="stat is-in"><span><small>{t('due.toGet30')}</small><b className="num">{formatMoney(sum('in'), unit, lang)}</b></span></div>
+          <div className="stat is-out"><span><small>{t('due.toPay30')}</small><b className="num">{exactMoney(sum('out'), unit, lang)}</b></span></div>
+          <div className="stat is-in"><span><small>{t('due.toGet30')}</small><b className="num">{exactMoney(sum('in'), unit, lang)}</b></span></div>
         </div>
         <NotifyCard />
         <button type="button" className="chip" onClick={onCalendar}><CalendarPlus size={16} /> {t('due.addCalendar')}</button>
@@ -728,7 +729,7 @@ function RecurringList({ list, look, act }: { list: Recurring[]; look: DueLook; 
                     <b>{recurringName(r, look)}</b>
                     <small>{[repeatText(r.repeat, t, lang), r.paused ? t('due.pausedShort') : ended ? t('due.ended') : `${t('due.nextShort')} ${formatJalali(r.next, lang, false, false)}`, r.auto ? t('due.autoShort') : t('due.askShort')].join(' · ')}</small>
                   </span>
-                  <span className={'tx-amount is-' + tone}><span className="num">{formatMoney(r.amount, unit, lang)}</span></span>
+                  <span className={'tx-amount is-' + tone}><span className="num">{exactMoney(r.amount, unit, lang)}</span></span>
                 </button>
               </li>
             );
@@ -758,7 +759,7 @@ function PlanList({ list, entries, look, act }: { list: Plan[]; entries: Entry[]
                   <small>{[look.people.get(p.personId)?.name ?? '', `${formatNumber(st.done, lang)}/${formatNumber(p.rows.length, lang)}`, st.next ? `${t('due.nextShort')} ${formatJalali(st.next.due, lang, false, false)}` : t('due.planDone')].filter(Boolean).join(' · ')}</small>
                   <span className="mini-bar" aria-hidden="true"><span style={{ width: `${(st.done / p.rows.length) * 100}%` }} /></span>
                 </span>
-                <span className="tx-amount is-out"><span className="num">{formatMoney(st.leftTotal, unit, lang)}</span><small>{t('due.left')}</small></span>
+                <span className="tx-amount is-out"><span className="num">{exactMoney(st.leftTotal, unit, lang)}</span><small>{t('due.left')}</small></span>
               </button>
             </li>
           ))}
@@ -774,7 +775,7 @@ function PlanList({ list, entries, look, act }: { list: Plan[]; entries: Entry[]
 function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Entry[]; look: DueLook; act: Act }) {
   const { t, lang, unit } = useSettings();
   // One filter at a time: all, written by me, received by me, or pending (waiting) only.
-  const [filter, setFilter] = useState<'all' | Cheque['dir'] | 'waiting'>('waiting');
+  const [filter, setFilter] = useKept<'all' | Cheque['dir'] | 'waiting'>('due.cheques', 'waiting');
   const onlyOpen = filter === 'waiting';
   const shown = list
     .map((c) => ({ c, s: chequeStatus(c, entries) }))
@@ -785,8 +786,8 @@ function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Ent
     <>
       <section className="card">
         <div className="balance-split">
-          <div className="stat is-out"><span><small>{t('due.chqOutWaiting')}</small><b className="num">{formatMoney(waiting('out'), unit, lang)}</b></span></div>
-          <div className="stat is-in"><span><small>{t('due.chqInWaiting')}</small><b className="num">{formatMoney(waiting('in'), unit, lang)}</b></span></div>
+          <div className="stat is-out"><span><small>{t('due.chqOutWaiting')}</small><b className="num">{exactMoney(waiting('out'), unit, lang)}</b></span></div>
+          <div className="stat is-in"><span><small>{t('due.chqInWaiting')}</small><b className="num">{exactMoney(waiting('in'), unit, lang)}</b></span></div>
         </div>
       </section>
       <div className="chips">
@@ -806,7 +807,7 @@ function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Ent
                   <b>{chequeName(c, look)}</b>
                   <small>{[formatJalali(c.due, lang, false, true), t(chequeStatusKey(s)), c.sayad ? `${t('due.sayadShort')} …${localDigits(c.sayad.slice(-4), lang)}` : ''].filter(Boolean).join(' · ')}</small>
                 </span>
-                <span className={'tx-amount is-' + (c.dir === 'out' ? 'out' : 'in')}><span className="num">{c.dir === 'out' ? '−' : '+'}{formatMoney(c.amount, unit, lang)}</span></span>
+                <span className={'tx-amount is-' + (c.dir === 'out' ? 'out' : 'in')}><span className="num">{c.dir === 'out' ? '−' : '+'}{exactMoney(c.amount, unit, lang)}</span></span>
               </button>
             </li>
           ))}

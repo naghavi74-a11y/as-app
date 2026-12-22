@@ -4,17 +4,16 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CalendarDays, Landmark, Pencil, ShoppingBag, Trash2, X } from 'lucide-react';
-import { BANKS, defaultBankName } from '../data/banks';
 import { db, newId, type Cheque, type Entry, type Plan, type PlanRow, type Recurring, type Repeat } from '../lib/db';
 import { addRepeat, buildSchedule, changeRow, firstFromNext, openPlan, paidRows, reschedule, rowAmount, runAuto, settledRows, updatePlan, validSayad } from '../lib/due';
 import { instalmentLabel } from '../lib/due-text';
 import { isoToJalali, todayISO } from '../lib/jalali';
 import { digitsOnly, formatNumber, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
-import { formatMoney, unitLabel } from '../lib/format';
+import { exactMoney, unitLabel } from '../lib/format';
 import { useSettings, type Unit } from '../lib/settings';
 import { categoryPath, savePerson, useCategories, useEntries, usePeople, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from './Inputs';
-import { WalletField } from './PickField';
+import { BankField, PickField, WalletField } from './PickField';
 import { Segmented, Sheet, useToast } from './ui';
 
 // =====================================================================================
@@ -59,12 +58,10 @@ export function RepeatField({ value, onChange }: { value: Repeat; onChange: (r: 
           onChange={(e) => onChange({ ...value, n: Math.min(99, Number(digitsOnly(e.target.value)) || 0) })}
           onBlur={() => !value.n && onChange({ ...value, n: 1 })}
         />
-        <select className="input" value={value.unit} aria-label={t('due.repeat')} onChange={(e) => onChange({ ...value, unit: e.target.value as Repeat['unit'] })}>
-          <option value="day">{t('due.unit.day')}</option>
-          <option value="week">{t('due.unit.week')}</option>
-          <option value="month">{t('due.unit.month')}</option>
-          <option value="year">{t('due.unit.year')}</option>
-        </select>
+        <PickField
+          label={t('due.repeat')} placeholder={t('due.repeat')} value={value.unit} onChange={(u) => onChange({ ...value, unit: u as Repeat['unit'] })}
+          options={(['day', 'week', 'month', 'year'] as const).map((u) => ({ id: u, name: t(`due.unit.${u}`) }))}
+        />
       </div>
     </div>
   );
@@ -275,7 +272,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const people = usePeople();
   const entries = useEntries();
   const u = unitLabel(unit, lang);
-  const fmt = (r: number) => formatMoney(r, unit, lang);
+  const fmt = (r: number) => exactMoney(r, unit, lang);
   const edit = state.edit;
 
   const [kind, setKind] = useState<Plan['kind']>('loan');
@@ -659,7 +656,7 @@ export function ScheduleTable({ rows, status, onRow, canOpen = () => true }: { r
           return (
             <tr key={r.n} className={open ? 'is-link' : undefined} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={open ? (e) => e.key === 'Enter' && open() : undefined}>
               <td className="rt-date"><small className="muted">{formatNumber(r.n, lang)}</small> {formatJalali(r.due, lang)}</td>
-              <td className="num is-out">{formatMoney(rowAmount(r), unit, lang)}</td>
+              <td className="num is-out">{exactMoney(rowAmount(r), unit, lang)}</td>
               <td className={s.cls}>{s.text}</td>
             </tr>
           );
@@ -781,13 +778,10 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
           {banks.length ? <WalletField wallets={banks} value={walletId} onChange={setWalletId} label={t('due.chqAccount')} /> : <p className="hint">{t('due.noBankAccount')}</p>}
         </div>
       ) : (
-        <label className="field">
+        <div className="field">
           <span className="field-label">{t('due.chqBank')} <small>({t('optional')})</small></span>
-          <select className="input" value={bank} onChange={(e) => setBank(e.target.value)}>
-            <option value="">—</option>
-            {BANKS.map((b) => <option key={b.code} value={b.code}>{defaultBankName(b, lang)}</option>)}
-          </select>
-        </label>
+          <BankField label={t('due.chqBank')} placeholder="—" value={bank} onChange={setBank} first={{ id: '', name: '—' }} />
+        </div>
       )}
       <label className="field">
         <span className="field-label">{t('due.sayad')} <small>({t('optional')})</small></span>

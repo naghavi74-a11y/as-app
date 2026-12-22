@@ -9,6 +9,7 @@ import { useSettings } from '../lib/settings';
 import { addCategory, catName, childrenOf, savePerson } from '../lib/store';
 import { notPickable } from '../data/categories';
 import { CatIcon, PICKABLE_ICONS } from './CatIcon';
+import { PickField } from './PickField';
 import { PromptSheet, Sheet, useToast } from './ui';
 
 // ---------------- Amount ----------------
@@ -27,12 +28,18 @@ export function AmountInput({
   big?: boolean;
 }) {
   const { t, lang, unit } = useSettings();
-  const shown = value ? formatNumber(value, lang) : '';
+  // In Toman one decimal is a rial: an exact amount (an instalment) is shown and kept whole (0.14.1).
+  const [point, setPoint] = useState(false);
+  const mark = lang === 'fa' ? '٫' : '.';
+  const shown = value || point ? formatNumber(value, lang, unit === 'toman' ? 1 : 0) + (point && Number.isInteger(value) ? mark : '') : '';
   const set = (raw: string) => {
-    const d = digitsOnly(raw).slice(0, 15);
-    onChange(d ? Number(d) : 0);
+    const [whole, rial] = unit === 'toman' ? raw.split(/[.٫]/) : [raw];
+    const d = digitsOnly(whole).slice(0, 15);
+    const last = digitsOnly(rial ?? '').slice(0, 1);
+    setPoint(rial !== undefined && !!d);
+    onChange(d ? Number(last ? `${d}.${last}` : d) : 0);
   };
-  const times = (z: number) => onChange(value ? value * z : z);
+  const times = (z: number) => onChange(value ? Math.round(value * z * 10) / 10 : z);
   return (
     <div className={'amount' + (big ? ' is-big' : '') + (tone ? ' tone-' + tone : '')}>
       <label className="amount-row">
@@ -252,12 +259,10 @@ export function CategoryPicker({
 
   return (
     <>
-      <Sheet open={open} onClose={onClose} title={title} full>
+      {/* Back goes up one level first (0.14.1), then closes the list. */}
+      <Sheet open={open} onClose={() => (stack.length ? setStack(stack.slice(0, -1)) : onClose())} title={title} full>
         {parent && (
           <div className="picker-top">
-            <button type="button" className="chip" onClick={() => setStack(stack.slice(0, -1))}>
-              {t('back')}
-            </button>
             <button type="button" className="chip is-select is-on" onClick={() => onPick(parent.id)}>
               <Check size={16} /> {t('cats.this')}
             </button>
@@ -328,22 +333,20 @@ export function IconChooser({ value, onChange }: { value: string; onChange: (v: 
   );
 }
 
-// ---------------- Time (optional) ----------------
 // ---------------- Person picker (with quick add) ----------------
 export function PersonField({ people, value, onChange }: { people: Person[]; value: string; onChange: (id: string) => void }) {
   const { t } = useSettings();
   const [adding, setAdding] = useState(false);
   return (
     <>
-      <div className="select-row">
-        <select className="input" value={value} onChange={(e) => (e.target.value === '__new' ? setAdding(true) : onChange(e.target.value))} aria-label={t('people.pick')}>
-          <option value="">{t('people.pick')}</option>
-          {people.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-          <option value="__new">+ {t('people.add')}</option>
-        </select>
-      </div>
+      <PickField
+        label={t('people.pick')}
+        placeholder={t('people.pick')}
+        value={value}
+        onChange={onChange}
+        options={people.map((p) => ({ id: p.id, name: p.name, mark: <span className="pick-face" aria-hidden="true">{p.name.trim().slice(0, 1)}</span> }))}
+        action={{ label: t('people.add'), icon: <Plus size={18} aria-hidden="true" />, run: () => setAdding(true) }}
+      />
       <PromptSheet
         open={adding}
         title={t('people.add')}

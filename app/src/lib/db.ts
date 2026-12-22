@@ -6,6 +6,7 @@ import { EVM_NETS } from './crypto/networks';
 import type { Bal, CustomToken } from './crypto/readers';
 import type { FailKind } from './crypto/net';
 import type { TransferType } from './bank-fees';
+import { exactPlan, paidByPlan } from './plan-exact';
 
 /** 'asset' (0.9.7): something owned that has a market price (gold, coins, currencies, stocks, funds, bonds…). */
 export type WalletType = 'cash' | 'bank' | 'digital' | 'asset';
@@ -893,6 +894,30 @@ export class ASDatabase extends Dexie {
         const { put, del } = v14Categories((await cats.toArray()) as Category[], used);
         if (del.length) await cats.bulkDelete(del);
         if (put.length) await cats.bulkPut(put);
+      });
+    // v15 (0.14.1, Shahab): instalments to the rial, nothing rounded to a toman (plan-exact.ts).
+    this.version(15)
+      .stores({
+        wallets: 'id, type, order',
+        categories: 'id, parentId, kind, order',
+        txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+        entries: 'id, date, kind, *accts, *tags, createdAt',
+        people: 'id, name',
+        budgets: 'id',
+        prices: 'asset',
+        tags: 'id, kind, order',
+        recurring: 'id, next',
+        plans: 'id',
+        cheques: 'id, due, status',
+        smsInbox: 'id, status, at',
+        smsSenders: 'id, status',
+      })
+      .upgrade(async (tx) => {
+        const plans = (await tx.table('plans').toArray()) as Plan[];
+        if (!plans.length) return;
+        const paid = paidByPlan((await tx.table('entries').toArray()) as Entry[]);
+        const next = plans.map((p) => exactPlan(p, paid.get(p.id) ?? new Set())).filter((p, i) => p !== plans[i]);
+        if (next.length) await tx.table('plans').bulkPut(next);
       });
     this.on('populate', (tx) => {
       tx.table('wallets').add(cashWallet());

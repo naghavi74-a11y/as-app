@@ -1,13 +1,17 @@
-import { useState } from 'react';
-import { ChevronDown, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ChevronDown, Eye, EyeOff, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon';
 import { IconChooser } from '../components/Inputs';
 import { PromptSheet, Segmented, SubScreen, useToast } from '../components/ui';
 import { notPickable, TRANSFER_FEE_CATEGORY } from '../data/categories';
 import type { Category } from '../lib/db';
 import { formatNumber } from '../lib/money';
+import { useKept } from '../lib/back';
 import { useSettings } from '../lib/settings';
-import { addCategory, catName, childrenOf, deleteCategory, renameCategory, restoreCategories, setCategoryHidden, setCategoryIcon, subtreeIds, useCategories, useUsedCategoryIds } from '../lib/store';
+import { addCategory, catName, childrenOf, deleteCategory, orderCategories, renameCategory, restoreCategories, setCategoryHidden, setCategoryIcon, subtreeIds, useCategories, useUsedCategoryIds } from '../lib/store';
+
+/** A category being dragged: its level's ids as shown, where it started and where it would land. */
+interface Drag { id: string; ids: string[]; from: number; to: number; dy: number; heights: number[] }
 
 type Dialog = { mode: 'add'; parent: Category | null } | { mode: 'edit'; cat: Category } | null;
 
@@ -15,7 +19,7 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
   const { t, lang } = useSettings();
   const toast = useToast();
   const cats = useCategories();
-  const [kind, setKind] = useState<'expense' | 'income'>('expense');
+  const [kind, setKind] = useKept<'expense' | 'income'>('cat.kind', 'expense');
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [showHidden, setShowHidden] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -50,15 +54,72 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
     if (!c.archived) toast({ text: t('cats.hiddenToast'), action: { label: t('undo'), run: () => setCategoryHidden(c.id, false) } });
   };
 
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const live = useRef<Drag | null>(null);
+  const setLive = (d: Drag | null) => { live.current = d; setDrag(d); };
+  /** Drag by the handle: the row follows the finger, the others make room, the page scrolls near its edges. */
+  const startDrag = (e: React.PointerEvent<HTMLButtonElement>, c: Category, list: Category[]) => {
+    if (e.button) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    const rows = [...handle.closest('ul')!.children] as HTMLElement[];
+    const from = list.findIndex((x) => x.id === c.id);
+    const startY = e.clientY + window.scrollY;
+    let y = e.clientY;
+    let raf = 0;
+    const update = () => {
+      const d = live.current!;
+      const dy = y + window.scrollY - startY;
+      // It lands past every neighbour whose middle it has crossed.
+      let to = from;
+      let edge = 0;
+      if (dy > 0) while (to < d.ids.length - 1 && dy > edge + d.heights[to + 1] / 2) edge += d.heights[++to];
+      else while (to > 0 && -dy > edge + d.heights[to - 1] / 2) edge += d.heights[--to];
+      if (to !== d.to || dy !== d.dy) setLive({ ...d, to, dy });
+    };
+    const scroll = () => {
+      const by = y < 110 ? -8 : y > window.innerHeight - 130 ? 8 : 0;
+      if (by) { window.scrollBy(0, by); update(); }
+      raf = requestAnimationFrame(scroll);
+    };
+    const move = (ev: PointerEvent) => { y = ev.clientY; update(); };
+    const end = async (ev: PointerEvent) => {
+      cancelAnimationFrame(raf);
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      const d = live.current!;
+      if (ev.type === 'pointerup' && d.to !== d.from) await orderCategories(moved(d.ids, d.from, d.to));
+      setLive(null);
+    };
+    setLive({ id: c.id, ids: list.map((x) => x.id), from, to: from, dy: 0, heights: rows.map((r) => r.getBoundingClientRect().height) });
+    handle.setPointerCapture(e.pointerId);
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+    raf = requestAnimationFrame(scroll);
+  };
+  const moved = (ids: string[], from: number, to: number) => {
+    const next = ids.filter((_, i) => i !== from);
+    next.splice(to, 0, ids[from]);
+    return next;
+  };
+  const shift = (i: number, id: string) => {
+    if (!drag || !drag.ids.includes(id)) return undefined;
+    if (id === drag.id) return { transform: `translateY(${drag.dy}px)` };
+    const h = drag.heights[drag.from];
+    return { transform: `translateY(${i > drag.from && i <= drag.to ? -h : i < drag.from && i >= drag.to ? h : 0}px)` };
+  };
+
   const renderLevel = (parentId: string | null, depth: number) => {
     const list = childrenOf(cats, parentId, kind, showHidden);
     return (
       <ul className={'tree' + (depth ? ' is-nested' : '')}>
-        {list.map((c) => {
+        {list.map((c, i) => {
           const kids = childrenOf(cats, c.id, kind, showHidden);
           const isOpen = open.has(c.id);
           return (
-            <li key={c.id} className={c.archived ? 'is-hidden' : ''}>
+            <li key={c.id} className={(c.archived ? 'is-hidden' : '') + (drag?.ids.includes(c.id) ? (drag.id === c.id ? ' is-dragged' : ' is-moving') : '')} style={shift(i, c.id)}>
               <div className="tree-row">
                 <button type="button" className="tree-main" onClick={() => kids.length && toggle(c.id)} aria-expanded={kids.length ? isOpen : undefined}>
                   <span className="cat-icon is-small"><CatIcon name={c.icon} size={18} /></span>
@@ -75,9 +136,17 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
                 </button>
                 <button type="button" className="icon-btn is-quiet" onClick={() => { setIcon(c.icon || 'Tag'); setDialog({ mode: 'add', parent: c }); }} aria-label={t('cats.addSub')} title={t('cats.addSub')}><Plus size={16} /></button>
                 <button type="button" className="icon-btn is-quiet" onClick={() => { setIcon(c.icon || 'Tag'); setDialog({ mode: 'edit', cat: c }); }} aria-label={t('edit')} title={t('edit')}><Pencil size={16} /></button>
-                <button type="button" className="icon-btn is-quiet" onClick={() => hide(c)} aria-label={c.archived ? t('unhide') : t('hide')} title={c.archived ? t('unhide') : t('hide')}>
-                  {c.archived ? <Eye size={16} /> : <EyeOff size={16} />}
-                </button>
+                {list.length > 1 && (
+                  <button
+                    type="button" className="icon-btn is-quiet tree-grip" aria-label={`${t('cats.move')}: ${catName(c, lang)}`} title={t('cats.move')} onPointerDown={(e) => startDrag(e, c, list)}
+                    onKeyDown={(e) => {
+                      const to = i + (e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0);
+                      if (to === i) return;
+                      e.preventDefault();
+                      if (to >= 0 && to < list.length) orderCategories(moved(list.map((x) => x.id), i, to));
+                    }}
+                  ><GripVertical size={18} /></button>
+                )}
               </div>
               {kids.length > 0 && isOpen && renderLevel(c.id, depth + 1)}
             </li>
@@ -137,6 +206,9 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
           dialog?.mode === 'edit' ? (
             <>
               <IconChooser value={icon} onChange={setIcon} />
+              <button type="button" className="btn-ghost is-block" onClick={async () => { await hide(dialog.cat); setDialog(null); }}>
+                {dialog.cat.archived ? <Eye size={18} /> : <EyeOff size={18} />} {t(dialog.cat.archived ? 'cats.unhide' : 'cats.hide')}
+              </button>
               <div className="cat-danger">
                 {blockReason(dialog.cat) ? (
                   <p className="hint">{blockReason(dialog.cat)}</p>

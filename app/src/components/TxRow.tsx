@@ -1,7 +1,7 @@
 import { ArrowLeftRight, Layers, TrendingUp, UserRound } from 'lucide-react';
 import type { Key } from '../lib/i18n';
 import type { Category, Entry, Person, Tag, Wallet } from '../lib/db';
-import { formatMoney } from '../lib/format';
+import { exactMoney } from '../lib/format';
 import { assetMoves, entryAmount, entryFee, walletNet, type AssetMove } from '../lib/ledger';
 import { qtyText } from '../lib/assets';
 import { formatNumber } from '../lib/money';
@@ -125,8 +125,8 @@ export function TxRow({ entry, look, onOpen, showDate = false, brief = false }: 
           {tagNames.length > 0 && <small className="tx-tags">{tagNames.map((n) => <span key={n}>{n}</span>)}</small>}
         </span>
         <span className={'tx-amount is-' + tone}>
-          <span className="num">{sign}{formatMoney(amount, unit, lang)}</span>
-          {fee > 0 && <small className="is-out">{t('tx.fee')} <span className="num">−{formatMoney(fee, unit, lang)}</span></small>}
+          <span className="num">{sign}{exactMoney(amount, unit, lang)}</span>
+          {fee > 0 && <small className="is-out">{t('tx.fee')} <span className="num">−{exactMoney(fee, unit, lang)}</span></small>}
         </span>
       </button>
     </li>

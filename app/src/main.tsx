@@ -12,6 +12,7 @@ import { Onboarding } from './components/Onboarding';
 import { ToastProvider } from './components/ui';
 import { SettingsProvider } from './lib/settings';
 import { startSync } from './lib/sync';
+import { startBack } from './lib/back';
 import { endIntro } from './lib/intro';
 
 // The screen never zooms (Ali, 22 Dec). Android follows the page's "no zoom" setting (index.html) and the CSS stops
@@ -25,6 +26,8 @@ document.addEventListener('touchmove', (e) => e.touches.length > 1 && e.preventD
 navigator.storage?.persist?.().catch(() => {});
 // Part 6: note every change from now on and sync with the account when logged in.
 startSync();
+// Back closes the newest open window first, then goes to the screen before (0.14.1).
+startBack();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

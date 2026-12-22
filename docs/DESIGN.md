@@ -105,3 +105,16 @@ The coin ties it to money and to Coin, the mascot. Files are in `app/public/bran
 - The mark: an M whose right leg passes behind a check mark, on a steel-teal tile (`#4892ab`, ink `#0b2035`). Made by `docs/brand/make_brand.py`.
 - Start-up: the tile stands still, the M is drawn, then the check, then it fades into the app (about 1.6 seconds, once per visit, a tap skips it).
   With "reduce motion" the logo only stands there for a moment.
+
+## Reports (0.14.1)
+- A report on the phone is: one big number, its picture, then rows (`components/ReportRows.tsx`: name, a small line under it, the amount at the end).
+  Never a table with columns to scroll. What a report shows is decided in `lib/report/screen.ts` (`lookOf()`).
+- The picture follows the question (`components/Visuals.tsx`): when = heat map; how a total came to be = waterfall; parts of many = map of boxes;
+  better or worse = two-way bars; a balance over time = step line; what is coming = timeline.
+- Heat maps use one hue in five steps (`--heat-1` … `--heat-5`), empty cells are neutral grey, and always "less … more" under them. Touch, slide or
+  the arrow keys pick a part; its number stands above the picture.
+- A report's page is `--bg` with white cards. Filters live in one sheet and show as chips that can be removed.
+
+## Boxes and small windows (0.14.1)
+- Every choice from a list is a `PickField` (accounts `WalletField`, banks `BankField`), never the phone's own list.
+- A small choice (time) opens a small window in the middle, not a page.

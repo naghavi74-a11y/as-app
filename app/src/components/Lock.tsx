@@ -4,6 +4,7 @@ import { Check, ChevronLeft, ChevronRight, Delete, Fingerprint, KeyRound, Shield
 import { LogoHorizontal } from './Logo';
 import { db } from '../lib/db';
 import { formatNumber, localDigits } from '../lib/money';
+import { useBackClose } from '../lib/back';
 import { useSettings } from '../lib/settings';
 import { awayTooLong, bioAvailable, bioOn, checkPin, clearAway, disableBio, enableBio, lockOn, markAway, PIN_LENGTH, removeLock, setPin as savePin, verifyBio, waitSeconds } from '../lib/lock';
 import { Sheet, Switch, useToast } from './ui';
@@ -220,6 +221,7 @@ function LockFlow({ flow, canBio, onClose }: { flow: Flow; canBio: boolean; onCl
   };
   const backRef = useRef(back);
   backRef.current = back;
+  useBackClose(true, back);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     box.current?.focus({ preventScroll: true });

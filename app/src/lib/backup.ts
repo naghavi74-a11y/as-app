@@ -11,6 +11,7 @@
  * so a backup can be made without asking; a restore always needs the password.
  */
 import { afterRestore } from './sync';
+import { exactPlan, paidByPlan } from './plan-exact';
 import { gcm } from '@noble/ciphers/aes.js';
 import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
@@ -149,6 +150,11 @@ export function upgradeTables(tables: Record<string, unknown[]>, schema: number)
       const byId = new Map(put.map((c) => [c.id, c]));
       tables = { ...tables, categories: cats.filter((c) => !del.includes(c.id)).map((c) => byId.get(c.id) ?? c) };
     }
+  }
+  if (schema < 15 && tables.plans?.length) {
+    // v15 (0.14.1): instalments to the rial.
+    const paid = paidByPlan((tables.entries ?? []) as Entry[]);
+    tables = { ...tables, plans: (tables.plans as Plan[]).map((p) => exactPlan(p, paid.get(p.id) ?? new Set())) };
   }
   return tables;
 }

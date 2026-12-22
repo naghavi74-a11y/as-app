@@ -213,3 +213,10 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Net worth always prices every asset (crypto, gold, coins, stocks); nothing is left out for a missing past price.
 - An instalment on "record by itself" takes the bank SMS of the same amount within a week of its due date.
 - Everything about an instalment plan can be edited. Android reminds at 22:00 and for each new bank transaction.
+
+## Shahab's 10 fixes (0.14.1, 2026-12-22)
+- Back is one step back everywhere; the bottom tab belongs to where the user came from.
+- Instalments are exact to the rial, never rounded.
+- The user's own category order is the order in every form.
+- Names: "Debts and credits" (not "People, …") and "Tags" / «برچسب‌ها» (for projects, events and members).
+- Reports: the picture that fits the question (heat map, asset map, waterfall, timeline…), one row design, no sideways scrolling.

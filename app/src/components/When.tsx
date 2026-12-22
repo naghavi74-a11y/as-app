@@ -6,6 +6,7 @@ import { formatNumber, fromRials, localDigits, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { defaultWhen, isOtherThanNow, nowTime, rememberWhen } from '../lib/when';
 import { AmountInput, formatJalali, JalaliCalendar } from './Inputs';
+import { TimeSheet } from './TimeWheel';
 import { Segmented, Sheet } from './ui';
 
 /** Date + time state of an entry form. While untouched on a new entry, it saves the exact moment of saving. */
@@ -103,54 +104,6 @@ export function WhenField({ when }: { when: When }) {
 
       {open === 'time' && <TimeSheet value={when.time} onClose={() => setOpen(null)} onPick={(v) => { when.change(when.date, v); setOpen(null); }} />}
     </div>
-  );
-}
-
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
-const two = (n: number) => String(n).padStart(2, '0');
-
-/** Tap an hour, tap the minutes (5-minute steps); the exact current minute is kept until a minute is tapped. */
-function TimeSheet({ value, onClose, onPick }: { value?: string; onClose: () => void; onPick: (v: string) => void }) {
-  const { t, lang } = useSettings();
-  const start = value ?? nowTime();
-  const [h, setH] = useState(Number(start.slice(0, 2)));
-  const [m, setM] = useState(Number(start.slice(3, 5)));
-  const d = (n: number) => localDigits(two(n), lang);
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={t('tx.time')}
-      footer={
-        <button type="button" className="btn-primary is-block" onClick={() => onPick(`${two(h)}:${two(m)}`)}>
-          {t('when.setTime')} <span className="num">{localDigits(`${two(h)}:${two(m)}`, lang)}</span>
-        </button>
-      }
-    >
-      <div className="time-big num" dir="ltr">{d(h)}:{d(m)}</div>
-      <div className="chips is-center">
-        <button type="button" className="chip" onClick={() => { const n = nowTime(); setH(+n.slice(0, 2)); setM(+n.slice(3, 5)); }}>
-          {t('when.now')}
-        </button>
-      </div>
-      <span className="field-label">{t('when.hour')}</span>
-      <div className="time-grid is-hours">
-        {HOURS.map((x) => (
-          <button key={x} type="button" className={'time-cell' + (x === h ? ' is-on' : '')} onClick={() => setH(x)} aria-pressed={x === h}>
-            {d(x)}
-          </button>
-        ))}
-      </div>
-      <span className="field-label">{t('when.minute')}</span>
-      <div className="time-grid">
-        {MINUTES.map((x) => (
-          <button key={x} type="button" className={'time-cell' + (x === m ? ' is-on' : '')} onClick={() => setM(x)} aria-pressed={x === m}>
-            {d(x)}
-          </button>
-        ))}
-      </div>
-    </Sheet>
   );
 }
 

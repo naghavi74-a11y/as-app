@@ -12,7 +12,7 @@ type Font = 'normal' | 'bold' | 'title' | 'muted';
 interface Style {
   font: Font;
   color?: 'red' | 'green';
-  fmt?: 'money' | 'pct' | 'num';
+  fmt?: 'money' | 'exact' | 'pct' | 'num';
   fill?: 'head' | 'total' | 'section';
   indent?: number;
   wrap?: boolean;
@@ -100,7 +100,8 @@ export function docToXlsx(doc: ReportDoc, unit: Unit, lang: Lang, labels: XlsxLa
           s: {
             font: r.bold || isTotal ? 'bold' : 'normal',
             color: toneColor(cellTone(c, r)),
-            fmt: fmtOf(c),
+            // An instalment in Toman keeps its last rial on the sheet too.
+            fmt: c.exact && typeof r.cells[c.key] === 'number' && !Number.isInteger(moneyValue(r.cells[c.key] as number, unit)) ? 'exact' : fmtOf(c),
             fill: isTotal ? 'total' : undefined,
             indent: i === 0 || c.wide ? r.level : undefined,
             wrap: c.wide,
@@ -165,7 +166,7 @@ export function docToXlsx(doc: ReportDoc, unit: Unit, lang: Lang, labels: XlsxLa
   };
   const fills = ['head', 'total', 'section'];
   const fillColor: Record<string, string> = { head: 'FFEFEBFF', total: 'FFF4F3F8', section: 'FFFFFFFF' };
-  const numFmtId = (s: Style) => (s.fmt === 'money' || s.fmt === 'num' ? 164 : s.fmt === 'pct' ? 165 : 0);
+  const numFmtId = (s: Style) => (s.fmt === 'money' || s.fmt === 'num' ? 164 : s.fmt === 'pct' ? 165 : s.fmt === 'exact' ? 166 : 0);
   const xfs = styleList
     .map((s, i) => {
       const fillId = s.fill ? fills.indexOf(s.fill) + 2 : 0;
@@ -176,7 +177,7 @@ export function docToXlsx(doc: ReportDoc, unit: Unit, lang: Lang, labels: XlsxLa
     .join('');
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0;[Red]\\-#,##0"/><numFmt numFmtId="165" formatCode="0.0%"/></numFmts>
+<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0;[Red]\\-#,##0"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="#,##0.0;[Red]\\-#,##0.0"/></numFmts>
 <fonts count="${styleList.length + 1}"><font><sz val="11"/><color rgb="FF1C1A29"/><name val="Tahoma"/><family val="2"/></font>${styleList.map(fontXml).join('')}</fonts>
 <fills count="${fills.length + 2}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fills.map((f) => `<fill><patternFill patternType="solid"><fgColor rgb="${fillColor[f]}"/><bgColor indexed="64"/></patternFill></fill>`).join('')}</fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFB9B3D6"/></bottom><diagonal/></border></borders>

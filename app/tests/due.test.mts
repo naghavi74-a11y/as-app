@@ -51,7 +51,7 @@ const { deleteEntry } = await import('../src/lib/store.ts');
   ok(rows[0].interest > rows[11].interest, 'interest falls over time');
   ok(rows.every((x) => x.principal >= 0 && x.interest >= 0), 'no negative parts');
   ok(isoToJalali(rows[11].due).join('/') === '1406/9/5', 'last instalment date is 11 Jalali months later');
-  ok(rows.slice(0, 11).every((x) => Math.abs(rowAmount(x) - rowAmount(rows[0])) <= 10), 'equal instalments');
+  ok(rows.every((x) => Math.abs(rowAmount(x) - rowAmount(rows[0])) === 0), 'equal instalments');
   // Fixed amount: bought for 60,000,000 on 6 instalments of 11,000,000 → markup 6,000,000.
   const f = buildSchedule({ principal: 60_000_000, count: 6, first: '2026-01-10', amount: 11_000_000 });
   ok(f.reduce((s, x) => s + x.principal, 0) === 60_000_000 && f.reduce((s, x) => s + x.interest, 0) === 6_000_000, 'fixed instalments: principal + markup split');
@@ -60,7 +60,7 @@ const { deleteEntry } = await import('../src/lib/store.ts');
   ok(z.reduce((s, x) => s + rowAmount(x), 0) === 10_000_000 && z.reduce((s, x) => s + x.principal, 0) === 10_000_000, 'no rate, no amount: principal split, no made-up markup');
   // 0.6.2: the last instalment is never rounded; every schedule adds up to the loan to the last rial.
   const odd = buildSchedule({ principal: 10_000_007, count: 3, first: '2026-01-10' });
-  ok(odd.reduce((s, x) => s + rowAmount(x), 0) === 10_000_007 && odd[0].principal === 3_333_330 && odd[2].principal === 3_333_347, 'no rate: last instalment takes the remaining rials');
+  ok(odd.reduce((s, x) => s + rowAmount(x), 0) === 10_000_007 && odd[0].principal === 3_333_335 && odd[2].principal === 3_333_337, 'no rate: last instalment takes the remaining rials');
   for (const [P, n, rate] of [[123_456_789, 7, 18], [99_999_991, 24, 23], [5_000_003, 5, 30]] as const) {
     const g = buildSchedule({ principal: P, count: n, first: '2026-01-10', rate });
     ok(g.reduce((s, x) => s + x.principal, 0) === P && g.every((x) => x.principal >= 0 && x.interest >= 0), `rate ${rate}%: principal parts = ${P} exactly`);

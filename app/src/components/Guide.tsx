@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, ChartPie, CheckCheck, MessageSquareText, Minus, Plus } from 'lucide-react';
+import { useBackClose } from '../lib/back';
 import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { Mascot } from './Mascot';
@@ -22,6 +23,8 @@ export function Guide({ onClose }: { onClose: () => void }) {
   };
   const finishRef = useRef(finish);
   finishRef.current = finish;
+  // Back = the card before; on the first one it ends the guide.
+  useBackClose(true, () => (step ? setStep(step - 1) : finish()));
 
   useEffect(() => {
     main.current?.focus();
