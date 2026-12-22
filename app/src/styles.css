@@ -799,7 +799,8 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 /* 0.9.1: SMS review and set-aside lists */
 .sms-review { display: grid; gap: var(--s-2); }
 .sms-review .foot-row .input { flex: 1; min-width: 0; }
-.sms-review .foot-row .segmented { flex: none; }
+.foot-row > .segmented { flex: none; }
+.foot-row > .segmented button { flex: 1 0 auto; padding-inline: var(--s-3); }
 .sms-aside summary { cursor: pointer; display: flex; align-items: center; gap: var(--s-1h); font-weight: 600; }
 .sms-aside .list li { display: grid; gap: var(--s-1); padding: var(--s-2) 0; }
 /* 0.9.6: SMS senders list */
