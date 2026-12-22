@@ -1,12 +1,12 @@
 /**
- * Pure (no app settings: the server reuses it through sms.ts). UI helpers are in bank-fees.ts.
+ * Pure (no app settings). UI helpers are in bank-fees.ts.
  * Default bank fees for money sent out — the Central Bank's tariffs, by the date of the transfer (0.11.3, Ali: the
  * fees were not precise; real examples: Pol 2,000,000,000 rials → 400,000, Paya 520,000,000 → 52,000).
  * The Central Bank sets the HIGHEST fee each bank may take; banks may take up to 30% less, so this is the usual fee,
  * and the user can always change it. Everything is in rials.
  *
  * Tariffs (sources: Central Bank circulars as reported by ISNA / Ecoiran / Tejarat News):
- *  - 1405 revision — approved 25 Khordad 1405, sent to the banks in Mordad 1405 (in force from 1405/05/25 here):
+ *  - 1405 revision — approved 25 Khordad 1405, in force from the day the banks got it, 1405/05/24:
  *      card-to-card (Shetab) and card-to-Sheba (Sahab): 11,000 up to 10M, then 3,500 per started 10M more;
  *      Paya (single): 0.01%, at least 4,000, at most 120,000;
  *      Satna: 0.02%, at most 500,000;  Pol: 0.02%, at least 8,000, no upper limit.
@@ -30,7 +30,7 @@ export interface FeeTariff {
 /** Newest first. */
 export const FEE_TARIFFS: FeeTariff[] = [
   {
-    from: '2026-08-16', // 1405/05/25
+    from: '2026-08-15', // 1405/05/24
     name: '1405',
     card: { base: 10_000_000, baseFee: 11_000, step: 10_000_000, stepFee: 3_500 },
     paya: { rate: 0.0001, min: 4_000, max: 120_000 },
@@ -77,40 +77,81 @@ export function feeRule(type: TransferType, date?: string): { name: string; pct?
 }
 
 /**
- * Some banks write one total in the SMS: the amount sent plus its fee. Finds the amount and fee inside such a total
- * (0.11.3): the amount A with A + fee(A) = total. Returns undefined when no A fits exactly.
- * `loose` (only when the bank itself says the fee is inside): the roundest A whose fee is between the tariff and 30%
- * below it (banks may take up to 30% less).
+ * The fee INSIDE an amount (0.11.4, Ali). Banks take one sum from the account, the money sent plus its fee, and that is
+ * the number people see and type: 20,014,500 rials = 20,000,000 sent + 14,500 fee. Working the fee out on that total
+ * charges the fee on the fee, and for card-to-card it also jumps to the next step (18,000 instead of 14,500).
+ * So: the money sent A and its fee, with A + fee(A) = total.
+ *  - an exact match with the tariff, or a bank that takes up to 30% less: the roundest A wins;
+ *  - no such A (an amount that is no round number): the tariff's fee for the largest A that fits.
+ * `sure`: the total is so clearly "round amount + its fee" that a form may take it that way by itself.
  */
-export function splitFee(type: TransferType, total: number, date?: string, opts: { loose?: boolean } = {}): { amount: number; fee: number } | undefined {
-  if (opts.loose) {
-    for (let k = 9; k >= 4; k--) {
-      const p = 10 ** k;
-      const a = Math.floor(total / p) * p;
-      if (a <= 0 || a === total) continue;
-      const max = defaultFeeRials(type, a, date);
-      const f = total - a;
-      if (f <= max && f >= Math.floor(max * 0.7)) return { amount: a, fee: f };
-    }
-    return undefined;
+export function insideFee(type: TransferType, total: number, date?: string): { amount: number; fee: number; sure: boolean } | undefined {
+  const exact = exactInside(type, total, date);
+  const less = discountInside(type, total, date);
+  const round = [exact, less].filter((x) => x !== undefined).sort((x, y) => trailingZeros(y) - trailingZeros(x))[0];
+  if (round !== undefined && trailingZeros(round) >= trailingZeros(total) + 2) {
+    const fee = total - round;
+    // Below the tariff only from 10M rials up, where the wrong step would be charged, and never for a round rest
+    // (5,010,000 can well be a real amount).
+    const sure = round % 10_000 === 0 && (round === exact || (round >= 10_000_000 && round % 1_000_000 === 0 && fee % 10_000 !== 0));
+    return { amount: round, fee, sure };
   }
-  const fits = (a: number) => a > 0 && a + defaultFeeRials(type, a, date) === total;
+  if (exact !== undefined) return { amount: exact, fee: total - exact, sure: false };
+  let fee = defaultFeeRials(type, total, date);
+  if (fee >= total) return undefined;
+  fee = defaultFeeRials(type, total - fee, date);
+  return { amount: total - fee, fee, sure: false };
+}
+
+/** A with A + tariff fee(A) = total exactly (the roundest one). */
+function exactInside(type: TransferType, total: number, date?: string): number | undefined {
   const tf = tariffOn(date);
   const tries = new Set<number>();
   if (type === 'card') {
     const c = tf.card;
-    // fee = baseFee + k × stepFee: try each k that could be.
-    const kMax = Math.ceil(Math.max(0, total - c.base) / c.step) + 1;
-    for (let k = 0; k <= kMax; k++) tries.add(total - (c.baseFee + k * c.stepFee));
+    // fee = baseFee + k x stepFee: only the k around the total's own step can fit.
+    const top = Math.ceil(Math.max(0, total - c.base) / c.step);
+    for (let k = Math.max(0, top - 2 - Math.ceil((top * c.stepFee) / c.step)); k <= top; k++) tries.add(total - (c.baseFee + k * c.stepFee));
   } else {
     const { rate, min, max } = tf[type];
     tries.add(total - min);
     if (max !== undefined) tries.add(total - max);
-    const a = total / (1 + rate);
-    for (const d of [-2, -1, 0, 1, 2]) tries.add(Math.round(a) + d);
+    const a = Math.round(total / (1 + rate));
+    for (const d of [-2, -1, 0, 1, 2]) tries.add(a + d);
   }
-  const found = [...tries].filter(fits).sort((x, y) => trailingZeros(y) - trailingZeros(x));
-  return found.length ? { amount: found[0], fee: total - found[0] } : undefined;
+  const found = [...tries].filter((a) => a > 0 && a + defaultFeeRials(type, a, date) === total);
+  return found.sort((x, y) => trailingZeros(y) - trailingZeros(x))[0];
+}
+
+/** The roundest A whose fee (total - A) is the tariff's or up to 30% below it. */
+function discountInside(type: TransferType, total: number, date?: string): number | undefined {
+  for (let k = 12; k >= 4; k--) {
+    const p = 10 ** k;
+    const a = Math.floor(total / p) * p;
+    if (a <= 0 || a === total) continue;
+    const max = defaultFeeRials(type, a, date);
+    const f = total - a;
+    if (f <= max && f >= Math.floor(max * 0.7)) return a;
+  }
+  return undefined;
+}
+
+/**
+ * Amounts a transfer type is not made for (between two banks), for a short hint, never a stop:
+ *  - card-to-card: at most 150M rials (15M Toman) a day for each card, 100M before 1404/12/10;
+ *  - Satna: from 2,000M rials up since 1405/08/18 (1,000M before).
+ */
+export function typeLimit(type: TransferType, amount: number, date?: string): { kind: 'max' | 'min'; rials: number } | undefined {
+  const on = date ?? todayIso();
+  if (type === 'card') {
+    const max = on >= '2026-03-01' ? 150_000_000 : 100_000_000;
+    return amount > max ? { kind: 'max', rials: max } : undefined;
+  }
+  if (type === 'satna') {
+    const min = on >= '2026-11-09' ? 2_000_000_000 : 1_000_000_000;
+    return amount > 0 && amount < min ? { kind: 'min', rials: min } : undefined;
+  }
+  return undefined;
 }
 
 /** How many zeros a number ends with (1,500,000 → 5): round amounts are what people send. */

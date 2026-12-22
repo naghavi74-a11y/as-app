@@ -520,6 +520,12 @@ select.input { appearance: auto; }
 .fee-field > .field { margin-top: var(--s-2); }
 .fee-field .segmented button { white-space: nowrap; padding-inline: var(--s-1); }
 .fee-default { display: block; margin: var(--s-1h) 0 var(--s-0h); }
+.fee-inside { min-height: 40px; color: var(--ink); cursor: pointer; }
+.fee-sum { margin: var(--s-1) 0 var(--s-2); padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.fee-sum > div { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-0h) 0; }
+.fee-sum dt { color: var(--muted); }
+.fee-sum dd { margin: 0; font-weight: 700; }
+.fee-sum .is-total { margin-top: var(--s-1); padding-top: var(--s-1h); border-top: 1px solid var(--line); }
 
 .fail-list { margin: var(--s-1) 0 0; padding-inline-start: var(--s-4h); }
 .fail-list code { font-size: var(--fs-xs); }

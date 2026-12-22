@@ -9,7 +9,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { KindPicker, type AddKind } from './KindPicker';
 import type { Entry, EntrySource } from '../lib/db';
 import { assetCost, assetQty, costOf, roundQty, sellLegs, unitPrice } from '../lib/assets';
-import { loadFee, newFee, type FeeState } from '../lib/bank-fees';
+import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { formatMoney, unitLabel } from '../lib/format';
 import { accountTotals, isUnlinkedInvestment } from '../lib/ledger';
 import { fromRials, parseDecimal, toRials } from '../lib/money';
@@ -116,7 +116,10 @@ export function InvestSheet({ state, onClose, onKind }: { state: InvestState; on
   const have = asset ? held(asset.id) : 0;
   const cost = asset ? assetCost(asset, totals) : 0;
   const q = parseDecimal(qty);
-  const rials = toRials(amount, unit);
+  // The money paid and its fee (0.11.4): the amount typed may already hold the fee.
+  const feeUsed = mode === 'buy' && fee.on;
+  const plan = feePlan(feeUsed ? fee : newFee(), amount, unit, when.date);
+  const rials = toRials(plan.sent, unit);
   const price = asset ? unitPrice(asset, prices).rials : 0;
   const soldCost = mode === 'sell' && asset ? costOf(q, have, cost) : 0;
   const gain = mode === 'sell' && q > 0 && rials ? rials - soldCost : 0;
@@ -131,10 +134,10 @@ export function InvestSheet({ state, onClose, onKind }: { state: InvestState; on
     if (!asset) return setError(t('as.needAsset'));
     if (!(q > 0)) return setError(t('as.needQty'));
     if (mode === 'sell' && q > have + 1e-9) return setError(t('as.tooMuch').replace('{q}', qtyText(have, asset.asset!.unit, t, lang)));
+    if (amount > 0 && plan.sent <= 0) return setError(t('fee.tooBig'));
     if (!rials) return setError(mode === 'buy' ? t('as.needPaid') : t('as.needReceived'));
     if (!walletId) return setError(t('as.needAccount'));
-    const feeUsed = mode === 'buy' && fee.on;
-    if (feeUsed && !fee.value) return setError(t('fee.need'));
+    if (feeUsed && !plan.fee) return setError(t('fee.need'));
     const { date, time } = when.commit();
     // An entry from a bank SMS: saving the form means its details are added.
     let src: EntrySource | undefined = edit?.src;
@@ -148,7 +151,7 @@ export function InvestSheet({ state, onClose, onKind }: { state: InvestState; on
         ? await saveEntry({
             ...base,
             kind: 'transfer',
-            meta: { form: 'simple', amount: rials, walletId, toWalletId: asset.id, fee: feeUsed ? toRials(fee.value, unit) : undefined, feeType: feeUsed ? fee.type : undefined },
+            meta: { form: 'simple', amount: rials, walletId, toWalletId: asset.id, fee: feeUsed ? toRials(plan.fee, unit) : undefined, feeType: feeUsed ? fee.type : undefined },
             aq: { w: asset.id, q: roundQty(q), price: Math.round(rials / q) },
           })
         : await saveEntry({

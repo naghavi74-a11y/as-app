@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-22 · Ali · 0.11.4 — The right fee when the amount already holds the fee; Android app on Releases
+- **Ali's case:** 20,000,000 rials card-to-card must be 14,500, the app said 18,000. The tariff was right; the amount in the
+  form was the sum the bank took, **20,014,500** (sent + fee). The fee was worked out on that total: a fee on the fee, and
+  one card-to-card step too high. Only 20,000,001 – 30,000,000 gives 18,000.
+- **"The fee is already inside this amount"**: a new tick in the bank-fee box of every form (expense, transfer, person,
+  investment, each source of a combined transaction). It ticks itself when the amount is clearly "round amount + its fee"
+  (also for a bank that takes up to 30% less); the user can tick or untick it. A small sum shows the amount without the fee,
+  the fee, and what leaves the account. Saved as before: `amount` = the money sent, `fee` apart. No data change.
+- An old entry saved with the wrong fee: open it, tap "Use the default fee … (inside the amount)", save.
+- **One calculation for all forms**: `feePlan()` in `lib/bank-fees.ts`; the fee is no longer copied into the form's state by
+  an effect, so what is shown is what is saved. `insideFee()` / `typeLimit()` in `lib/fee-rules.ts`.
+- 1405 tariff starts 1405/05/24 (the day the banks got the circular), not 05/25. Hints: two accounts in one bank (usually
+  no fee), card-to-card above 15M Toman and Satna below 200M Toman (another type is likely). Hints never stop saving.
+- **Fee guessing from SMS is off** (Ali: later, with the banks' full SMS formats): `lib/sms.ts`, `sms-record.ts` and their
+  tests are back to 0.11.2. A fee the SMS itself writes ("کارمزد: …") is still read, as in 0.11.0.
+- **Android app on GitHub Releases**: every push to `main` puts the newest APK at
+  https://github.com/naghavi74-a11y/as-app/releases/download/android-latest/A-and-S.apk (job `release` in `android.yml`).
+- Tests: `tests/bank-fees.test.mts` (every round amount in both tariffs as amount and as total, 20,000 random amounts).
+
 ## 2026-12-22 · Ali · 0.11.3 — No zoom, no keyboard by itself, precise bank fees, the fee inside an SMS total
 - **The screen never zooms**: no double-tap zoom (`touch-action: manipulation` on everything), no pinch (viewport
   `maximum-scale=1, user-scalable=no`; on iPhone, which ignores that for pinching, `gesturestart` / two-finger

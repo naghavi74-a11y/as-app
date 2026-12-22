@@ -142,8 +142,6 @@ export async function recordSms(p: ParsedSms, walletId?: string): Promise<SmsRes
   const date = p.date ?? todayISO();
   const time = p.time ?? nowHM();
   const src = { kind: 'sms' as const, id: key, text: p.raw };
-  // The same money seen by both banks: equal amounts, or the sender's amount still holding its fee (0.11.3).
-  const same = (a: number, b: number, fee = 0) => a === b || (fee > 0 && Math.abs(a - b) === fee);
   const other = otherOwnWallet(p, wallets, wallet);
   // What the SMS says: the shop / person / label as the note, and the bank fee (0.11.0).
   const note = p.note?.slice(0, 80);
@@ -154,36 +152,25 @@ export async function recordSms(p: ParsedSms, walletId?: string): Promise<SmsRes
   if (other && p.dir === 'in') {
     // Money from another of the user's own accounts (this SMS is the "money in" one). Its "money out" SMS may
     // already be here as an expense waiting for details: fold it in; or as the transfer itself: skip.
-    const sameTransfer = entries.find((e) => e.kind === 'transfer' && e.meta.form === 'simple' && e.meta.walletId === other.id && e.meta.toWalletId === wallet!.id && same(e.meta.amount, p.amount, e.meta.fee) && e.src?.kind === 'sms' && near(e.date, date));
-    if (sameTransfer) {
-      // This bank got the whole total: the fee taken out of the sender's SMS was not a fee — the transfer is the total.
-      if (sameTransfer.meta.form === 'simple' && sameTransfer.meta.amount !== p.amount) {
-        const { fee: _f, feeType: _t, ...rest } = sameTransfer.meta;
-        await saveEntry({ ...sameTransfer, meta: { ...rest, amount: p.amount } });
-      }
-      return { status: 'duplicate', id: sameTransfer.id };
-    }
-    const outgoing = entries.find((e) => e.kind === 'expense' && e.src?.kind === 'sms' && e.src.act === 'todo' && e.meta.form === 'simple' && e.meta.walletId === other.id && same(e.meta.amount, p.amount, e.meta.fee) && near(e.date, date));
+    const sameTransfer = entries.find((e) => e.kind === 'transfer' && e.meta.form === 'simple' && e.meta.walletId === other.id && e.meta.toWalletId === wallet!.id && e.meta.amount === p.amount && e.src?.kind === 'sms' && near(e.date, date));
+    if (sameTransfer) return { status: 'duplicate', id: sameTransfer.id };
+    const outgoing = entries.find((e) => e.kind === 'expense' && e.src?.kind === 'sms' && e.src.act === 'todo' && e.meta.form === 'simple' && e.meta.walletId === other.id && e.meta.amount === p.amount && near(e.date, date));
     if (outgoing) await db.entries.delete(outgoing.id);
     kind = 'transfer';
-    // The fee stays only when both banks show the same amount (else the fee taken out of the sender's total was wrong).
-    const of = outgoing?.meta.form === 'simple' && outgoing.meta.fee && outgoing.meta.amount === p.amount ? { fee: outgoing.meta.fee, feeType: outgoing.meta.feeType } : {};
+    const of = outgoing?.meta.form === 'simple' && outgoing.meta.fee ? { fee: outgoing.meta.fee, feeType: outgoing.meta.feeType } : {};
     res = await saveEntry({ kind, date, time, note, meta: { form: 'simple', amount: p.amount, walletId: other.id, toWalletId: wallet.id, ...of }, src });
   } else if (other) {
     // Money to another of the user's own accounts. Its "money in" SMS may already be here as an income: fold it in.
-    const sameTransfer = entries.find((e) => e.kind === 'transfer' && e.meta.form === 'simple' && e.meta.walletId === wallet!.id && e.meta.toWalletId === other.id && same(e.meta.amount, p.amount, p.fee) && e.src?.kind === 'sms' && near(e.date, date));
+    const sameTransfer = entries.find((e) => e.kind === 'transfer' && e.meta.form === 'simple' && e.meta.walletId === wallet!.id && e.meta.toWalletId === other.id && e.meta.amount === p.amount && e.src?.kind === 'sms' && near(e.date, date));
     if (sameTransfer) return { status: 'duplicate', id: sameTransfer.id };
-    const incoming = entries.find((e) => e.kind === 'income' && e.src?.kind === 'sms' && e.src.act === 'todo' && e.meta.form === 'simple' && e.meta.walletId === other.id && same(e.meta.amount, p.amount, p.fee) && near(e.date, date));
+    const incoming = entries.find((e) => e.kind === 'income' && e.src?.kind === 'sms' && e.src.act === 'todo' && e.meta.form === 'simple' && e.meta.walletId === other.id && e.meta.amount === p.amount && near(e.date, date));
     if (incoming) await db.entries.delete(incoming.id);
     kind = 'transfer';
-    // The other bank got the whole total: the fee taken out of this SMS was not a fee.
-    const got = incoming?.meta.form === 'simple' ? incoming.meta.amount : p.amount;
-    const feeOk = got === p.amount ? fee : {};
-    res = await saveEntry({ kind, date, time, note, meta: { form: 'simple', amount: got, walletId: wallet.id, toWalletId: other.id, ...feeOk }, src });
+    res = await saveEntry({ kind, date, time, note, meta: { form: 'simple', amount: p.amount, walletId: wallet.id, toWalletId: other.id, ...fee }, src });
   } else {
     if (p.dir === 'in') {
       // Already recorded as a transfer from another of the user's accounts (that account's SMS came first).
-      const transfer = entries.find((e) => e.kind === 'transfer' && e.meta.form === 'simple' && e.meta.toWalletId === wallet!.id && same(e.meta.amount, p.amount, e.meta.fee) && e.src?.kind === 'sms' && near(e.date, date));
+      const transfer = entries.find((e) => e.kind === 'transfer' && e.meta.form === 'simple' && e.meta.toWalletId === wallet!.id && e.meta.amount === p.amount && e.src?.kind === 'sms' && near(e.date, date));
       if (transfer) return { status: 'duplicate', id: transfer.id };
     }
     // A loan's money arriving, or one of its instalments / fees leaving: the plan's own entry, never a second one.

@@ -9,7 +9,7 @@ import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, WalletChips } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
-import { loadFee, newFee, type FeeState } from '../lib/bank-fees';
+import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { TagFields } from './TagFields';
 import { KindPicker, type AddKind } from './KindPicker';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
@@ -107,6 +107,10 @@ export function TxSheet({
   // Bank fees belong to money going out; income has none (an old income that had one still shows it, to remove).
   const feeShown = kind !== 'income' || (state.edit?.meta.form === 'simple' && !!state.edit.meta.fee);
   const feeUsed = feeShown && fee.on;
+  // The money sent and its fee (0.11.4): the amount typed may already hold the fee.
+  const plan = feePlan(feeUsed ? fee : newFee(), amount, unit, when.date, kind !== 'income');
+  const bankOf = (id: string) => money.find((w) => w.id === id)?.bankCode;
+  const sameBank = kind === 'transfer' && !!toWalletId && !!bankOf(walletId) && bankOf(walletId) === bankOf(toWalletId);
 
   const submit = async () => {
     if (!amount) return setError(t('tx.needAmount'));
@@ -117,7 +121,8 @@ export function TxSheet({
       if (!toWalletId) return setError(t('tx.needToWallet'));
       if (toWalletId === walletId) return setError(t('tx.sameWallet'));
     }
-    if (feeUsed && !fee.value) return setError(t('fee.need'));
+    if (feeUsed && !plan.fee) return setError(t('fee.need'));
+    if (plan.sent <= 0) return setError(t('fee.tooBig'));
     const { date, time } = when.commit();
     // "Repeat this": the entry is the first time; the repeating item starts from the next date.
     let src: Entry['src'];
@@ -125,7 +130,7 @@ export function TxSheet({
       const rep: Repeat = { unit: repeat.unit, n: repeat.n || 1, day: repeat.unit === 'month' || repeat.unit === 'year' ? isoToJalali(date)[2] : undefined };
       const id = newId();
       await db.recurring.put({
-        id, kind, amount: toRials(amount, unit), walletId, toWalletId: kind === 'transfer' ? toWalletId : undefined, categoryId: kind === 'transfer' ? undefined : categoryId,
+        id, kind, amount: toRials(plan.sent, unit), walletId, toWalletId: kind === 'transfer' ? toWalletId : undefined, categoryId: kind === 'transfer' ? undefined : categoryId,
         repeat: rep, next: addRepeat(date, rep), auto, remind: 1, note: note.trim() || undefined, createdAt: Date.now(),
       });
       src = { kind: 'rec', id, due: date };
@@ -145,12 +150,12 @@ export function TxSheet({
       tags,
       meta: {
         form: 'simple',
-        amount: toRials(amount, unit),
+        amount: toRials(plan.sent, unit),
         walletId,
         toWalletId: kind === 'transfer' ? toWalletId : undefined,
         categoryId: kind === 'transfer' ? undefined : categoryId,
-        fee: feeUsed && fee.value ? toRials(fee.value, unit) : undefined,
-        feeType: feeUsed && fee.value ? fee.type : undefined,
+        fee: feeUsed ? toRials(plan.fee, unit) : undefined,
+        feeType: feeUsed ? fee.type : undefined,
       },
     });
     savedToast(res, state.edit ? t('tx.updated') : t('tx.saved'));
@@ -240,7 +245,7 @@ export function TxSheet({
         </>
       )}
 
-      {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} />}
+      {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} incoming={kind === 'income'} sameBank={sameBank} />}
 
       {!state.edit && (
         <div className="repeat-box">

@@ -77,7 +77,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `act: 'todo'` until details are added); `i18n-sms.ts`. UI: `screens/Sms.tsx`. Real SMS samples contain names and
   account numbers: tests use made-up ones. Android app: `app/android/` (Capacitor 8; our native code in
   `app/src/main/java/ir/asapp/money/`), `capacitor.config.ts`, `lib/sms-native.ts`; APK built by
-  `.github/workflows/android.yml` (Actions → Artifacts). No Android SDK in Claude's container: build there.
+  `.github/workflows/android.yml` (newest from `main` on Releases, tag `android-latest`; every run in Actions → Artifacts). No Android SDK in Claude's container: build there.
 - Part 5: `lib/lock.ts` (PIN hash, 2-minute rule, fingerprint), `components/Lock.tsx` (lock screen, PIN pad),
   `lib/backup.ts` (encrypted backup file), `lib/account.ts` (which Google account the data belongs to),
   `components/GoogleSignIn.tsx` + `components/Onboarding.tsx` (first-launch Google sign-in, "Not now"), `lib/google-drive.ts` + `google-config.ts` (Drive backup; setup in
@@ -109,6 +109,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
+- **Amount and fee come only from `feePlan()`** (Ali, 0.11.4): any form with a bank fee shows and saves `plan.sent` / `plan.fee`,
+  never the typed number or `fee.value`: the amount typed may already hold the fee. An entry's `amount` is without the fee.
+- **No guessing of fees from SMS** (Ali, 0.11.4) until he gives the banks' full SMS formats; a fee line in the SMS is read.
 - **Never focus a field by code** (Ali, 0.11.3): no `autoFocus` / `data-autofocus` / `.focus()` on inputs; the keyboard
   opens only when the user taps a field. Sheets focus themselves. Every box the user types into is at least
   `var(--fs-field)` (16px) and the page never zooms (index.html viewport, `touch-action`, `main.tsx`).
@@ -157,5 +160,5 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   touching `lib/sms.ts` or `sms-record.ts`. A new real SMS layout = a new `check(...)` line (made-up names and numbers).
 - `npx tsx tests/assets.test.mts` — assets: quantity, cost, buy/sell with profit/loss, prices from tgju/tsetmc answers.
 - `npx tsx tests/bank-fees.test.mts` — default bank fees by transfer type and date (`lib/fee-rules.ts`: the Central Bank's
-  tariffs, newest first in `FEE_TARIFFS`; `splitFee()` finds amount + fee inside a total), and `lib/bank-fees.ts` helpers.
+  tariffs, newest first in `FEE_TARIFFS`; `insideFee()` finds amount + fee inside a total), and `feePlan()` in `lib/bank-fees.ts`.
 - Never ask for or store seed phrases / private keys; `recognize()` refuses them — keep it that way.

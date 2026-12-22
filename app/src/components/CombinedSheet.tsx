@@ -12,7 +12,7 @@ import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useEntries, usePeople, useWallets, walletName } from '../lib/store';
 import { AmountInput, CategoryField, PersonField, WalletSelect } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
-import { loadFee, newFee, type FeeState } from '../lib/bank-fees';
+import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { TagFields } from './TagFields';
 import { KindPicker, type AddKind } from './KindPicker';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
@@ -101,17 +101,27 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
     return w ? { qty: assetQty(w, others), cost: assetCost(w, totals), unit: w.asset!.unit } : { qty: 0, cost: 0, unit: 'unit' };
   };
 
-  const sum = (side: Leg['side']) => rows.filter((r) => r.side === side).reduce((s, r) => s + (r.value || 0), 0);
+  // A source account's amount may already hold its bank fee (0.11.4): the two sides add up by the money sent.
+  const planOf = (r: Row) => feePlan(canFee(r) ? r.fee : newFee(), r.value || 0, unit, when.date);
+  const sum = (side: Leg['side']) => rows.filter((r) => r.side === side).reduce((s, r) => s + planOf(r).sent, 0);
   const totalFrom = sum('from');
   const totalTo = sum('to');
   const diff = totalFrom - totalTo;
+
+  /** One destination, and it is an account in the same bank as this source. */
+  const sameBank = (r: Row) => {
+    const to = rows.filter((x) => x.side === 'to');
+    const bank = (id: string) => wallets.find((w) => w.id === id)?.bankCode;
+    return to.length === 1 && to[0].type === 'wallet' && !!bank(r.ref) && bank(r.ref) === bank(to[0].ref);
+  };
 
   const update = (id: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const updateFee = (id: string, patch: Partial<FeeState>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, fee: { ...r.fee, ...patch } } : r)));
   const remove = (id: string) => setRows((rs) => rs.filter((r) => r.id !== id));
   const fillRest = (r: Row) => {
-    const other = r.side === 'from' ? totalTo - (totalFrom - r.value) : totalFrom - (totalTo - r.value);
-    if (other > 0) update(r.id, { value: other });
+    const other = r.side === 'from' ? totalTo - (totalFrom - planOf(r).sent) : totalFrom - (totalTo - r.value);
+    // The rest is the money itself: a fee goes on top of it.
+    if (other > 0) update(r.id, { value: other, ...(r.fee.on ? { fee: { ...r.fee, inside: false } } : {}) });
   };
 
   const submit = async () => {
@@ -119,7 +129,8 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
     if (!used.some((r) => r.side === 'from') || !used.some((r) => r.side === 'to')) return setError(t('cmb.needLegs'));
     if (used.some((r) => !r.ref)) return setError(t('cmb.needRef'));
     if (diff !== 0) return setError(t('cmb.needBalance'));
-    if (used.some((r) => canFee(r) && r.fee.on && !r.fee.value)) return setError(t('fee.need'));
+    if (used.some((r) => canFee(r) && r.fee.on && !planOf(r).fee)) return setError(t('fee.need'));
+    if (used.some((r) => planOf(r).sent <= 0)) return setError(t('fee.tooBig'));
     // Asset rows: a quantity; a sale no more than is held, at the average cost (several sales of one asset in turn).
     const left = new Map<string, { qty: number; cost: number }>();
     const sold = new Map<string, number>();
@@ -134,11 +145,13 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
         left.set(r.ref, { qty: h.qty - q, cost: h.cost - c });
       }
     }
-    const legs: Leg[] = used.map(({ value, fee: rf, qty, type, ...r }) => {
+    const legs: Leg[] = used.map((row) => {
+      const { value: _v, fee: rf, qty, type, ...r } = row;
+      const plan = planOf(row);
       const forCategory = type === 'person' ? r.forCategory : undefined;
-      const fee = canFee({ type, side: r.side }) && rf.on && rf.value ? toRials(rf.value, unit) : undefined;
+      const fee = canFee({ type, side: r.side }) && rf.on ? toRials(plan.fee, unit) : undefined;
       const asset = type === 'asset' ? { q: roundQty(parseDecimal(qty ?? '')), ...(r.side === 'from' ? { cost: sold.get(r.id) ?? 0 } : {}) } : {};
-      const leg: Leg = { ...r, type: type === 'asset' ? 'wallet' : type, ...asset, amount: toRials(value, unit), forCategory, fee, feeType: fee ? rf.type : undefined };
+      const leg: Leg = { ...r, type: type === 'asset' ? 'wallet' : type, ...asset, amount: toRials(plan.sent, unit), forCategory, fee, feeType: fee ? rf.type : undefined };
       leg.tags = canTag({ type, side: r.side, forCategory }) && r.tags?.length ? r.tags : undefined;
       leg.note = r.note?.trim() || undefined;
       return leg;
@@ -236,7 +249,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
             {diff !== 0 && (
               <button type="button" className="link-btn is-tiny" onClick={() => fillRest(r)}>{t('cmb.fill')}</button>
             )}
-            {canFee(r) && <FeeField fee={r.fee} setFee={(p) => updateFee(r.id, p)} amount={r.value} date={when.date} />}
+            {canFee(r) && <FeeField fee={r.fee} setFee={(p) => updateFee(r.id, p)} amount={r.value} date={when.date} sameBank={sameBank(r)} />}
             {side === 'to' && r.type === 'person' && (
               <div className="field">
                 <span className="field-label">{t('cmb.forCategory')}</span>

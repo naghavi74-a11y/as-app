@@ -6,7 +6,7 @@ import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, PersonField, WalletChips } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
-import { loadFee, newFee, type FeeState } from '../lib/bank-fees';
+import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 import { KindPicker, type AddKind } from './KindPicker';
 
@@ -75,6 +75,9 @@ export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetSt
   }, [state.open, state.edit, state.personId, state.op]);
 
   const useVia = via;
+  // The money and its fee (0.11.4): an amount paid out may already hold the fee.
+  const withFee = fee.on && useVia === 'wallet';
+  const plan = feePlan(withFee ? fee : newFee(), amount, unit, when.date, op !== 'receive');
 
   const submit = async () => {
     if (!personId) return setError(t('op.needPerson'));
@@ -82,8 +85,8 @@ export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetSt
     if (!amount) return setError(t('tx.needAmount'));
     const counter = useVia === 'opening' ? OPENING_ACCOUNT : useVia === 'wallet' ? (walletId ? 'w:' + walletId : '') : categoryId ? 'c:' + categoryId : '';
     if (!counter) return setError(t('op.needCounter'));
-    const withFee = fee.on && useVia === 'wallet';
-    if (withFee && !fee.value) return setError(t('fee.need'));
+    if (withFee && !plan.fee) return setError(t('fee.need'));
+    if (plan.sent <= 0) return setError(t('fee.tooBig'));
     const { date, time } = when.commit();
     const res = await saveEntry({
       id: state.edit?.id,
@@ -92,7 +95,7 @@ export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetSt
       time,
       note: note.trim(),
       tags,
-      meta: { form: 'person', op, personId, amount: toRials(amount, unit), counter, fee: withFee && fee.value ? toRials(fee.value, unit) : undefined, feeType: withFee && fee.value ? fee.type : undefined },
+      meta: { form: 'person', op, personId, amount: toRials(plan.sent, unit), counter, fee: withFee ? toRials(plan.fee, unit) : undefined, feeType: withFee ? fee.type : undefined },
     });
     savedToast(res, state.edit ? t('tx.updated') : t('tx.saved'));
     onClose();
@@ -172,7 +175,7 @@ export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetSt
         </div>
       )}
 
-      {useVia === 'wallet' && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} />}
+      {useVia === 'wallet' && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} incoming={op === 'receive'} />}
 
 
       <label className="field">

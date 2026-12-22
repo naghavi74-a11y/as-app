@@ -20,8 +20,8 @@
  */
 import { BANKS, bankByCard } from '../data/banks';
 import { isoToJalali, jalaliMonthLength, jalaliToISO, todayISO } from './jalali';
-import { splitFee, trailingZeros, type TransferType } from './fee-rules';
-export type { TransferType };
+/** Same as TransferType in bank-fees.ts; kept here so the server (which reuses this file) needs no app settings. */
+export type TransferType = 'card' | 'paya' | 'satna' | 'pol';
 
 export type SmsTxKind =
   | 'purchase' | 'card' | 'paya' | 'satna' | 'pol' | 'atm' | 'transfer' | 'salary' | 'interest' | 'fee' | 'refund'
@@ -32,14 +32,8 @@ export interface ParsedSms {
   dir: 'out' | 'in';
   /** Amount in rials (without the fee). */
   amount: number;
-  /** Bank fee in rials (کارمزد), when the SMS gives it or it was found inside the total (`feeIncluded`). */
+  /** Bank fee in rials (کارمزد), when the SMS gives it. */
   fee?: number;
-  /**
-   * 0.11.3 (Ali): the SMS gave one total — the amount sent plus its fee — and the engine split it: `amount` is what
-   * was sent, `fee` the fee. Found by the bank's words ("مبلغ کل", "با احتساب کارمزد") or because the total is exactly a
-   * round amount plus the Central Bank's fee for it.
-   */
-  feeIncluded?: boolean;
   /** Balance after the transaction, in rials (when the SMS gives it; can be negative). */
   balance?: number;
   /** Gregorian 'YYYY-MM-DD' and 'HH:MM', when the SMS gives them. */
@@ -383,12 +377,7 @@ function findIds(s: string): IdHit[] {
 // Money
 // =====================================================================================================
 type Role = 'amount' | 'balance' | 'fee' | 'plain';
-interface Money extends Found { value: number; sign?: '+' | '-'; role: Role; dirWord?: 'in' | 'out'; unit?: 'rial' | 'toman'; strong: boolean; total?: boolean }
-
-/** A number labelled as a total (مبلغ کل, جمع, مجموع…): may hold the fee too (0.11.3). */
-const TOTAL_LABEL = /(مبلغ\s*کل|کل\s*مبلغ|جمع\s*(?:کل|مبلغ)?|مجموع(?:\s*(?:مبلغ|برداشت|کسر))?|total)\s*(?:برداشت|کسر\s*شده|کسر|پرداختی)?\s*[:：=]?\s*$/i;
-/** Words saying the amount has the fee in it. */
-const TOTAL_CUE = /(با\s*احتساب|شامل|به\s*همراه|همراه\s*با|بعلاوه|به\s*علاوه)\s*(?:ی\s*)?(?:کارمزد|هزینه)|کارمزد\s*(?:لحاظ|منظور|محاسبه)\s*(?:شده|گردیده)|مبلغ\s*کل|کل\s*مبلغ|جمع\s*کل|incl(?:uding|\.)?\s*fees?/i;
+interface Money extends Found { value: number; sign?: '+' | '-'; role: Role; dirWord?: 'in' | 'out'; unit?: 'rial' | 'toman'; strong: boolean }
 
 const OUT_WORD = 'برداشت|خرید|کسر|پرداخت|انتقال\\s*از|انتقال|حواله|بدهکار|debit|withdraw\\w*|purchase|payment';
 const IN_WORD = 'واریز|دریافت|بستانکار|سود|نشست|انتقال\\s*به\\s*(?:حساب|کارت)\\s*شما|credit|deposit';
@@ -432,7 +421,7 @@ function findMoney(scan: string, lines: string[]): Money[] {
     let dirWord: 'in' | 'out' | undefined;
     if (BAL_LABEL.test(b30)) role = 'balance';
     else if (FEE_LABEL.test(b30)) role = 'fee';
-    else if (AMT_LABEL.test(b30) || TOTAL_LABEL.test(b30)) role = 'amount';
+    else if (AMT_LABEL.test(b30)) role = 'amount';
     else {
       const d = DIR_LABEL.exec(b30);
       if (d) {
@@ -444,7 +433,7 @@ function findMoney(scan: string, lines: string[]): Money[] {
     const grouped = /,|\.\d{3}\./.test(raw);
     if (role === 'plain' && !unit && !sign && !grouped && !m[4]) continue;
     if (role === 'plain' && !unit && !grouped && raw.replace(/\D/g, '').length < 4) continue;
-    out.push({ start: at, end: at + raw.length, value, sign, role, dirWord, unit, strong: !!unit || role !== 'plain', total: role === 'amount' && TOTAL_LABEL.test(b30) });
+    out.push({ start: at, end: at + raw.length, value, sign, role, dirWord, unit, strong: !!unit || role !== 'plain' });
   }
   return out;
 }
@@ -539,8 +528,6 @@ export function parseSms(raw: string, opts: { today?: string } = {}): ParsedSms 
   const unitAll: 'rial' | 'toman' = /تومان|تومن|IRT|toman/i.test(s) && !/ریال|ريال|IRR|rial/i.test(s) ? 'toman' : 'rial';
   const rials = (x: Money) => ((x.unit ?? unitAll) === 'toman' ? x.value * 10 : x.value);
   const amountM =
-    money.find((x) => x.role === 'amount' && !x.dirWord && !x.total) ??
-    money.find((x) => x.role === 'amount' && !x.total) ??
     money.find((x) => x.role === 'amount' && !x.dirWord) ??
     money.find((x) => x.role === 'amount') ??
     money.find((x) => x.role === 'plain' && !!x.sign) ??
@@ -598,51 +585,11 @@ export function parseSms(raw: string, opts: { today?: string } = {}): ParsedSms 
   if (!bank) bank = bankOfSheba(sheba?.value);
   if (bank && !BANKS.some((b) => b.code === bank)) bank = undefined;
 
-  let amount = feeOnly ? rials(feeOnly) : rials(main);
-  let fee = feeM ? rials(feeM) : undefined;
-  let feeIncluded: true | undefined;
-  // 0.11.3 (Ali): some banks write one total — the amount sent plus its fee. Split it into the two.
-  if (dir === 'out' && !feeOnly) {
-    const on = dateIso ?? today;
-    const totalM = money.find((x) => x.total && x !== main && x.role === 'amount');
-    const roundTo = (net: number, gross: number) => net > 0 && net % 10_000 === 0 && trailingZeros(net) >= trailingZeros(gross) + 2;
-    if (totalM && rials(totalM) > amount) {
-      // "مبلغ: 5,000,000 … مبلغ کل: 5,011,000": the amount is already without the fee; the fee is the difference.
-      const d = rials(totalM) - amount;
-      if (fee === undefined && d <= Math.max(amount * 0.01, 1_000_000)) fee = d;
-    } else if (main.total || TOTAL_CUE.test(s)) {
-      // The bank says the number is the total: take the fee out (the fee it gives, else the tariff's).
-      if (fee !== undefined && fee < amount) {
-        amount -= fee;
-        feeIncluded = true;
-      } else if (fee === undefined && transferType) {
-        // The exact tariff, or a fee up to 30% below it (banks may take less): the rounder amount wins.
-        const sp = [splitFee(transferType, amount, on), splitFee(transferType, amount, on, { loose: true })]
-          .filter((x) => !!x)
-          .sort((x, y) => trailingZeros(y.amount) - trailingZeros(x.amount))[0];
-        if (sp) {
-          ({ amount, fee } = sp);
-          feeIncluded = true;
-        }
-      }
-    } else if (fee !== undefined && fee < amount && roundTo(amount - fee, amount)) {
-      // "مبلغ: 5,011,000 کارمزد: 11,000": the amount line is the total (5,000,000 is what was sent).
-      amount -= fee;
-      feeIncluded = true;
-    } else if (fee === undefined && transferType) {
-      // No fee in the SMS and an odd amount that is exactly a round amount plus its tariff fee.
-      const sp = splitFee(transferType, amount, on);
-      if (sp && roundTo(sp.amount, amount)) {
-        ({ amount, fee } = sp);
-        feeIncluded = true;
-      }
-    }
-  }
+  const amount = feeOnly ? rials(feeOnly) : rials(main);
   const out: ParsedSms = {
     dir,
     amount,
-    fee,
-    feeIncluded,
+    fee: feeM ? rials(feeM) : undefined,
     balance: balM ? (balM.sign === '-' ? -rials(balM) : rials(balM)) : undefined,
     date: dateIso,
     time: time?.hm,

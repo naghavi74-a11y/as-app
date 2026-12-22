@@ -1,6 +1,8 @@
 # Builds the Android test app (APK) — Part 4: the app that reads bank SMS by itself.
 # Runs on pushes that change the app (main and Claude's work branches) and by hand from the Actions tab.
-# The APK is in the run's "Artifacts" (A-and-S-android): download, unzip, install on an Android phone.
+# From main, the newest APK is put on the repo's Releases page (0.11.4, Ali), always at the same address:
+#   https://github.com/naghavi74-a11y/as-app/releases/download/android-latest/A-and-S.apk
+# Every run also keeps its APKs (with the "check" one) in "Artifacts" (A-and-S-android) for 30 days.
 # Test builds share one fixed test key (app/android/app/test-signing.keystore), so each installs over the last.
 name: Android test app (APK)
 
@@ -68,3 +70,43 @@ jobs:
           path: app/apk-out/*.apk
           if-no-files-found: error
           retention-days: 30
+
+  # The one place testers download from: a single release, "android-latest", whose APK is replaced each time.
+  release:
+    needs: apk
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: A-and-S-android
+          path: apk
+      - name: Put the newest APK on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_number }}
+          TAG: android-latest
+        run: |
+          version=$(grep -oE "Version [0-9]+(\.[0-9]+)+" app/src/lib/i18n.ts | head -1 | cut -d' ' -f2)
+          test -n "$version"
+          cp "apk/A-and-S-$RUN.apk" A-and-S.apk
+          title="A&S for Android - $version (build $RUN)"
+          {
+            echo "Android test app, version **$version**, build $RUN."
+            echo
+            echo "1. On the Android phone, tap **A-and-S.apk** below and download it."
+            echo "2. Open the file and allow installing from the browser if the phone asks."
+            echo "3. It installs over the older test app; your data stays."
+            echo
+            echo "This page always has the newest build."
+          } > notes.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            gh release upload "$TAG" A-and-S.apk --clobber
+            gh release edit "$TAG" --title "$title" --notes-file notes.md --latest
+          else
+            gh release create "$TAG" A-and-S.apk --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --latest
+          fi

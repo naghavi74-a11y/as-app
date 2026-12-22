@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { CalendarDays, Clock, RotateCcw } from 'lucide-react';
-import type { Wallet } from '../lib/db';
 import { addDaysISO, todayISO } from '../lib/jalali';
-import { defaultFeeShown, feeRule, TRANSFER_TYPES, type FeeState, type TransferType } from '../lib/bank-fees';
+import { feePlan, feeRule, TRANSFER_TYPES, typeLimit, type FeeState, type TransferType } from '../lib/bank-fees';
 import { formatNumber, fromRials, localDigits, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { defaultWhen, isOtherThanNow, nowTime, rememberWhen } from '../lib/when';
-import { AmountInput, formatJalali, JalaliCalendar, WalletSelect } from './Inputs';
+import { AmountInput, formatJalali, JalaliCalendar } from './Inputs';
 import { Segmented, Sheet } from './ui';
 
 /** Date + time state of an entry form. While untouched on a new entry, it saves the exact moment of saving. */
@@ -158,43 +157,47 @@ function TimeSheet({ value, onClose, onPick }: { value?: string; onClose: () => 
 /**
  * "Bank fee" tick box. When ticked: how the money is sent (card-to-card, Paya, Satna, Pol), which fills in the
  * default fee for this amount (`lib/bank-fees.ts`), and the fee amount, which the user can change.
- * `amount`: the money sent, in the display unit. `wallets`: in combined entries, which account pays the fee.
+ * 0.11.4 (Ali): the fee may already be inside the amount typed (the sum the bank took); the box says so, can be ticked
+ * or unticked, and shows what is sent, the fee, and what leaves the account.
  */
 export function FeeField({
   fee,
   setFee,
   amount,
   date,
-  wallets,
-  walletId,
-  setWalletId,
+  incoming,
+  sameBank,
 }: {
   fee: FeeState;
   setFee: (patch: Partial<FeeState>) => void;
+  /** The amount as typed (it may already hold the fee: feePlan() in bank-fees.ts sorts that out). */
   amount: number;
   /** The entry's date: the Central Bank's tariff of that day is used (0.11.3). */
   date?: string;
-  wallets?: Wallet[];
-  walletId?: string;
-  setWalletId?: (v: string) => void;
+  /** Money coming in: the fee is never inside the amount. */
+  incoming?: boolean;
+  /** Both accounts are in the same bank. */
+  sameBank?: boolean;
 }) {
   const { t, lang, unit } = useSettings();
-  const suggested = defaultFeeShown(fee.type, toRials(amount, unit), unit, date);
-  // Until the user types their own fee, it follows the amount and the transfer type.
-  useEffect(() => {
-    if (fee.on && fee.auto && fee.value !== suggested) setFee({ value: suggested });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fee.on, fee.auto, fee.value, suggested]);
+  const plan = feePlan(fee, amount, unit, date, !incoming);
+  // What the app would work out by itself, to go back to after typing another fee.
+  const own = feePlan({ ...fee, auto: true, inside: undefined }, amount, unit, date, !incoming);
   const typeOptions = TRANSFER_TYPES.map((v) => ({ value: v, label: t(('fee.type.' + v) as 'fee.type.card') }));
+  const unitName = t(unit === 'toman' ? 'unit.toman' : 'unit.rial');
+  const n = (v: number) => formatNumber(v, lang);
   // The rule behind the default, in the user's unit: so the number can be checked against the bank's.
-  const money = (rials: number) => formatNumber(Math.round(fromRials(rials, unit)), lang) + ' ' + t(unit === 'toman' ? 'unit.toman' : 'unit.rial');
+  const money = (rials: number) => n(Math.round(fromRials(rials, unit))) + ' ' + unitName;
   const rule = feeRule(fee.type, date);
   const ruleName = localDigits(rule.name, lang);
   const ruleText =
     fee.type === 'card'
       ? t('fee.ruleCard').replace('{name}', ruleName).replace('{base}', money(rule.baseFee!)).replaceAll('{limit}', money(rule.base!)).replace('{step}', money(rule.stepFee!))
-      : t('fee.rulePct').replace('{name}', ruleName).replace('{pct}', formatNumber(rule.pct!, lang, 3)).replace('{min}', money(rule.min ?? 0)) +
+      : t('fee.rulePct').replace('{name}', ruleName).replace('{pct}', formatNumber(rule.pct!, lang, 3)) +
+        (rule.min ? t('fee.ruleMin').replace('{min}', money(rule.min)) : '') +
         (rule.max !== undefined ? t('fee.ruleMax').replace('{max}', money(rule.max)) : t('fee.ruleNoMax'));
+  // Two accounts of one bank: usually free, and the limits between banks do not apply.
+  const limit = sameBank ? undefined : typeLimit(fee.type, toRials(plan.sent, unit), date);
   return (
     <div className="field fee-field">
       <label className="check is-strong">
@@ -208,20 +211,30 @@ export function FeeField({
             {/* Choosing a type always puts its default fee back. */}
             <Segmented<TransferType> label={t('fee.type')} value={fee.type} onChange={(v) => setFee({ type: v, auto: true })} options={typeOptions} />
           </div>
-          <AmountInput value={fee.value} onChange={(v) => setFee({ value: v, auto: false })} tone="expense" label={t('fee.amount')} big={false} />
-          {!fee.auto && fee.value !== suggested && (
-            <button type="button" className="link-btn is-tiny fee-default" onClick={() => setFee({ auto: true })}>
-              {t('fee.useDefault')} {formatNumber(suggested, lang)} {t(unit === 'toman' ? 'unit.toman' : 'unit.rial')}
+          {/* A typed fee keeps where it sits (inside the amount or on top). */}
+          <AmountInput value={plan.fee} onChange={(v) => setFee({ value: v, auto: false, inside: plan.inside || fee.inside })} tone="expense" label={t('fee.amount')} big={false} />
+          {!fee.auto && amount > 0 && (plan.fee !== own.fee || plan.inside !== own.inside) && (
+            <button type="button" className="link-btn is-tiny fee-default" onClick={() => setFee({ auto: true, inside: undefined })}>
+              {t('fee.useDefault')} {n(own.fee)} {unitName}{own.inside ? ' ' + t('fee.insideShort') : ''}
             </button>
           )}
-          {wallets && setWalletId && (
-            <div className="field">
-              <span className="field-label">{t('fee.wallet')}</span>
-              <WalletSelect wallets={wallets} value={walletId ?? ''} onChange={setWalletId} />
-            </div>
+          {!incoming && (
+            <label className="check fee-inside">
+              <input type="checkbox" checked={plan.inside} onChange={(e) => setFee({ inside: e.target.checked })} />
+              <span>{t('fee.inside')}</span>
+            </label>
           )}
+          {!incoming && amount > 0 && plan.fee > 0 && (
+            <dl className="fee-sum">
+              <div><dt>{t('fee.sent')}</dt><dd className="num">{n(plan.sent)}</dd></div>
+              <div><dt>{t('tx.fee')}</dt><dd className="num is-out">{n(plan.fee)}</dd></div>
+              <div className="is-total"><dt>{t('fee.leaves')}</dt><dd><span className="num">{n(plan.total)}</span> <small>{unitName}</small></dd></div>
+            </dl>
+          )}
+          {sameBank && <p className="hint">{t('fee.sameBank')}</p>}
+          {limit && <p className="hint">{t(limit.kind === 'max' ? 'fee.cardMax' : 'fee.satnaMin').replace('{v}', money(limit.rials))}</p>}
           <p className="hint fee-rule">{ruleText}</p>
-          <p className="hint">{t('fee.typeHint')} {wallets ? t('fee.hintPick') : t('fee.hint')}</p>
+          <p className="hint">{t('fee.typeHint')}</p>
         </>
       )}
     </div>
