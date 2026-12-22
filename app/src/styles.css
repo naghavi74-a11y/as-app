@@ -1,4 +1,4 @@
-* { box-sizing: border-box; min-width: 0; }
+* { box-sizing: border-box; min-width: 0; touch-action: manipulation; } /* no double-tap zoom anywhere (Ali, 22 Dec) */
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
@@ -576,7 +576,7 @@ select.input { appearance: auto; }
 .dw-alt .link-btn { display: inline-flex; align-items: center; gap: var(--s-1h); padding-inline: 0; }
 .qr-box { display: grid; gap: var(--s-2); justify-items: center; margin: var(--s-2h) 0; }
 .qr-video { width: 100%; max-width: 320px; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-md); background: #000; }
-textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--fs-sm); line-height: 1.5; overflow-wrap: anywhere; }
+textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--fs-field); line-height: 1.5; overflow-wrap: anywhere; }
 .coin-pick { display: flex; flex-wrap: wrap; gap: var(--s-1h); max-height: 196px; overflow-y: auto; margin-top: var(--s-2); padding: var(--s-0h); }
 .coin-pick .chip small { color: var(--muted); font-weight: 400; }
 .price-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1h) var(--s-2h); padding: var(--s-2h) 0; border-block: 1px solid var(--line); margin: var(--s-2h) 0; }
@@ -730,7 +730,7 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 
 /* ---------- Part 4: bank SMS (0.7.0) ---------- */
 .sms-card { display: flex; align-items: center; gap: var(--s-2h); width: 100%; text-align: start; color: var(--purple); font: inherit; font-weight: 600; cursor: pointer; }
-.sms-input { resize: vertical; min-height: 120px; line-height: 1.6; font-size: var(--fs-sm); }
+.sms-input { resize: vertical; min-height: 120px; line-height: 1.6; font-size: var(--fs-field); }
 .sms-results { display: grid; gap: var(--s-3); }
 .sms-result + .sms-result { border-top: 1px solid var(--line); padding-top: var(--s-3); }
 .sms-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
@@ -1335,3 +1335,8 @@ button.ms-row { cursor: pointer; }
 /* Account form: why to fill every number (0.11.2) */
 .sms-fill-hint { display: flex; gap: var(--s-1h); align-items: flex-start; padding: var(--s-2) var(--s-2h); border-radius: var(--r-sm); background: var(--lapis-soft); color: var(--ink); }
 .sms-fill-hint svg { flex: none; color: var(--lapis); margin-top: var(--s-0h); }
+
+/* 0.11.3 (Ali): the screen never zooms. Every box the user types into is at least 16px (iPhone zooms on smaller ones),
+   and the dialog itself takes focus when a sheet opens, so it shows no ring. */
+input, textarea, select { font-size: max(var(--fs-field), 1em); }
+.sheet:focus { outline: none; }

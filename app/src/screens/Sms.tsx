@@ -174,7 +174,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
     [
       p.kind ? t(`sms.kind.${p.kind}` as Key) : '',
       p.date ? formatJalali(p.date, lang) + (p.time ? ` · ${localDigits(p.time, lang)}` : '') : '',
-      p.fee ? `${t('tx.fee')} ${formatMoney(p.fee, unit, lang)}` : '',
+      p.fee ? `${t('tx.fee')} ${formatMoney(p.fee, unit, lang)}` + (p.feeIncluded ? ` ${t('sms.feeSplit')}` : '') : '',
       p.note ?? '',
     ].filter(Boolean).join(' · ');
 

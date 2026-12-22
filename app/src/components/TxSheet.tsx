@@ -240,7 +240,7 @@ export function TxSheet({
         </>
       )}
 
-      {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} />}
+      {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} />}
 
       {!state.edit && (
         <div className="repeat-box">

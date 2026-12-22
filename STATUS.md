@@ -4,8 +4,6 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-22] 0.11.3 No zoom on double tap and no keyboard until a field is tapped; precise bank fees (Central
-  Bank tariffs by date); SMS where the fee is inside the amount — fee split out.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
@@ -14,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Ali, 2026-12-22] 0.11.3 Screen never zooms; keyboard only when a field is tapped; bank fees by the Central Bank
+  tariff of the entry's date (1405: Paya 4,000–120,000, Pol no cap…); SMS whose amount holds the fee are split.
 - [Ali, 2026-12-21] 0.11.0 New bank SMS reading engine (lib/sms.ts rewritten, account matching in sms-record.ts): all
   date/time forms, signs, units, masked cards/accounts, Sheba, fee, shop / person, kind; one pasted SMS opens its form
   with only the category left. **Shahab:** Ali agreed this replaces the SMS reader part of your Part 4 task; senders,

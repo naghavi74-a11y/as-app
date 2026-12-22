@@ -146,7 +146,6 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
             <div className="card-input">
               {bank ? <BankBadge code={bank.code} size={40} /> : <span className="bank-badge is-empty" style={{ width: 40, height: 40 }} />}
               <input
-                data-autofocus
                 className={'input num-input card-number' + (cardComplete && !cardValid ? ' is-bad' : '')}
                 inputMode="numeric"
                 autoComplete="off"

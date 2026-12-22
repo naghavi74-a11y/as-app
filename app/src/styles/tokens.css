@@ -5,6 +5,8 @@
   --font: 'Vazirmatn', system-ui, sans-serif;
   --fs-2xs: 11.5px; --fs-xs: 12.5px; --fs-sm: 13.5px; --fs-md: 15px; --fs-lg: 16.5px; --fs-xl: 19px;
   --fs-2xl: 24px; --fs-3xl: 30px; --fs-4xl: 40px;
+  /* Smallest text in a box the user types into: iPhone zooms the page on any field below 16px (0.11.3). */
+  --fs-field: 16px;
   /* spacing: a 4px grid (h = the half step between two steps) */
   --s-0h: 2px; --s-1: 4px; --s-1h: 6px; --s-2: 8px; --s-2h: 10px; --s-3: 12px; --s-3h: 14px; --s-4: 16px;
   --s-4h: 18px; --s-5: 20px; --s-5h: 22px; --s-6: 24px; --s-7: 28px; --s-8: 32px; --s-10: 40px;

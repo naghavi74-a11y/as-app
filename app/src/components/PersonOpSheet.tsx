@@ -172,7 +172,7 @@ export function PersonOpSheet({ state, onClose, onKind }: { state: PersonSheetSt
         </div>
       )}
 
-      {useVia === 'wallet' && <FeeField fee={fee} setFee={setFee} amount={amount} />}
+      {useVia === 'wallet' && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} />}
 
 
       <label className="field">

@@ -218,7 +218,7 @@ export function InvestSheet({ state, onClose, onKind }: { state: InvestState; on
         <span className="field-label">{t(mode === 'buy' ? 'as.payFrom' : 'as.payInto')}</span>
         <WalletChips wallets={wallets} value={walletId} onChange={setWalletId} label={t('as.payFrom')} />
       </div>
-      {mode === 'buy' && <FeeField fee={fee} setFee={setFee} amount={amount} />}
+      {mode === 'buy' && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} />}
       <WhenField when={when} />
       {mode === 'sell' && asset && q > 0 && rials > 0 && q <= have + 1e-9 && (
         <p className={'hint ' + (gain > 0 ? 'is-in' : gain < 0 ? 'is-out' : '')}>

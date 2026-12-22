@@ -26,6 +26,7 @@ Text on saffron is `--saffron-ink`, never white (contrast).
 - **Lalezar** (`--display`), the Tehran cinema-poster face, only for screen titles, sheet titles, the date on Home,
   big amounts (the vault, hero cards, the amount being typed) and empty-state headings. It is bundled from npm, so it works offline.
 - Scale: `--fs-2xs` 11.5 · `xs` 12.5 · `sm` 13.5 · `md` 15 · `lg` 16.5 · `xl` 19 · `2xl` 24 · `3xl` 30 · `4xl` 40 (px).
+- `--fs-field` 16: the smallest text in any box the user types into (iPhone zooms the page below 16px).
 
 ## Space, radius, elevation
 - Spacing on a 4px grid: `--s-1` 4 … `--s-10` 40, with half steps (`--s-2h` = 10).

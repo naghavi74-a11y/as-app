@@ -114,7 +114,7 @@ function PersonForm({ person, onClose, onSaved }: { person: Partial<Person> | nu
     <Sheet open={open} onClose={onClose} title={person?.id ? t('edit') : t('people.add')} footer={<button type="button" className="btn-primary is-block" disabled={!name.trim()} onClick={save}>{t('save')}</button>}>
       <label className="field">
         <span className="field-label">{t('people.name')}</span>
-        <input data-autofocus className="input" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <div className="field">
         <span className="field-label">{t('people.role')}</span>

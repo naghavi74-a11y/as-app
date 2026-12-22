@@ -211,6 +211,57 @@ ok(!fitsMask('610433********3334', '6104330000003333'), 'a different tail does n
 ok(fitsMask('0103*****001', '0103456789001'), 'masked account fits');
 ok(!fitsMask('**', '1234'), 'a mask with no digits fits nothing');
 
+// ---- 0.11.3 (Ali): the fee inside the amount — split out. Fees of the 1405 tariff (SMS dated 1405/09). ----
+check('Pol: one total = 2,000,000,000 + 400,000 fee, no fee line', `بانک ملی
+انتقال پل
+از حساب 0101234567001
+به شبا IR120170000000123456789001
+مبلغ: 2,000,400,000 ریال
+1405/09/25 10:30`, { dir: 'out', amount: 2_000_000_000, fee: 400_000, feeIncluded: true, transferType: 'pol' });
+check('Paya: total with the bank saying "با احتساب کارمزد"', `بانک تجارت
+ارسال پایا
+حساب 1234567890
+مبلغ 520,052,000 ریال با احتساب کارمزد
+1405/09/24 09:00`, { dir: 'out', amount: 520_000_000, fee: 52_000, feeIncluded: true, transferType: 'paya' });
+check('Card-to-card: "مبلغ کل" and the fee given', `بانک ملت
+کارت به کارت
+کارت 6104-33**-****-1111
+مبلغ کل: 5,011,000 ریال
+کارمزد: 11,000 ریال
+1405/09/24 12:00`, { dir: 'out', amount: 5_000_000, fee: 11_000, feeIncluded: true });
+check('Card-to-card: amount line is the total, fee line given (round amount comes out)', `بانک سامان
+انتقال کارت به کارت
+حساب 84980012345671
+مبلغ: 30,018,000 ریال
+کارمزد: 18,000 ریال
+1405/09/24 13:00`, { dir: 'out', amount: 30_000_000, fee: 18_000, feeIncluded: true });
+check('Amount and total both given: the fee is the difference', `بانک پاسارگاد
+پایا
+مبلغ: 100,000,000 ریال
+جمع برداشت: 100,010,000 ریال
+1405/09/24 14:00`, { dir: 'out', amount: 100_000_000, fee: 10_000, feeIncluded: undefined });
+check('Bank took 30% less, said "شامل کارمزد"', `بانک رسالت
+انتقال کارت به کارت شامل کارمزد
+برداشت: 50,017,500 ریال
+1405/09/24 15:00`, { dir: 'out', amount: 50_000_000, fee: 17_500, feeIncluded: true });
+check('Not split: a round amount stays as it is', `بانک ملی
+انتقال پل
+مبلغ: 2,000,000,000 ریال
+1405/09/25 10:30`, { amount: 2_000_000_000, fee: undefined, feeIncluded: undefined });
+check('Not split: a fee already beside a round amount', `بانک سامان
+انتقال کارت به کارت
+مبلغ: 2,000,000 ریال
+کارمزد: 11,000 ریال
+1405/09/24 13:00`, { amount: 2_000_000, fee: 11_000, feeIncluded: undefined });
+check('Not split: an odd purchase amount (no transfer, no fee)', `بانک ملت
+خرید
+مبلغ 452,000 ریال
+1405/09/24 18:00`, { amount: 452_000, fee: undefined, feeIncluded: undefined });
+check('Not split: money in', `بانک ملی
+واریز پایا
+مبلغ: 520,052,000 ریال
+1405/09/24 09:00`, { dir: 'in', amount: 520_052_000, fee: undefined });
+
 // ---------------- choosing the account and recording (sms-record.ts) ----------------
 await import('fake-indexeddb/auto');
 (globalThis as { window?: unknown }).window = { isSecureContext: true, dispatchEvent: () => true, addEventListener: () => undefined };
@@ -269,6 +320,17 @@ e = r.status === 'saved' ? await db.entries.get(r.id) : undefined;
 ok(r.status === 'saved' && r.kind === 'transfer' && e?.meta.form === 'simple' && e.meta.walletId === 'mellatA' && e.meta.toWalletId === 'blu', 'money in from another own card: a transfer between them', { r, m: e?.meta });
 r = await recordSms(P(`بانک ملت\nانتقال کارت به کارت\nکارت 6104-33**-****-1111\nبه کارت: 6219861800001111\nمبلغ: 5,000,000 ریال\n1405/09/16 10:00`));
 ok(r.status === 'duplicate', 'the matching "out" SMS is not counted again', r);
+
+// 0.11.3: the sender's SMS held its fee (split out), and the other bank shows the same total arriving: the split was
+// wrong, so the transfer is the whole total and no fee.
+r = await recordSms(P(`بانک ملت\nانتقال کارت به کارت\nکارت 6104-33**-****-1111\nبه کارت: 6219861800001111\nمبلغ: 7,011,000 ریال\n1405/09/18 10:00`));
+ok(r.status === 'saved' && r.kind === 'transfer', 'to own Blu card: a transfer, fee taken out of the total', r);
+let fe = r.status === 'saved' ? await db.entries.get(r.id) : undefined;
+ok(fe?.meta.form === 'simple' && fe.meta.amount === 7_000_000 && fe.meta.fee === 11_000, 'sender SMS: 7,000,000 + fee 11,000', fe?.meta);
+r = await recordSms(P(`بلوبانک\nواریز کارت به کارت\nبه کارت شما 6219-86**-****-1111\nاز کارت 6104-33**-****-1111\nمبلغ: 7,011,000 ریال\n1405/09/18 10:00`));
+fe = r.status === 'saved' ? await db.entries.get(r.id) : undefined;
+fe = r.status === 'duplicate' ? await db.entries.get(r.id) : fe;
+ok(r.status === 'duplicate' && fe?.meta.form === 'simple' && fe.meta.amount === 7_011_000 && !fe.meta.fee, 'other bank shows the total: the transfer becomes the total, no fee', { r, m: fe?.meta });
 
 console.log(fail ? `\n${fail} FAILED` : '\nall engine tests passed');
 process.exit(fail ? 1 : 0);

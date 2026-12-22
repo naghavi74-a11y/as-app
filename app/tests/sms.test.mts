@@ -52,7 +52,7 @@ ok(p.label === 'برداشت پول', 'Blu: label', p.label);
 
 p = parseSms(MELLI_OUT)!;
 ok(!!p, 'Melli card transfer is read');
-ok(p.dir === 'out' && p.amount === 95_042_500, 'Melli: 95,042,500- = out', p);
+ok(p.dir === 'out' && p.amount === 95_000_000 && p.fee === 42_500 && p.feeIncluded === true, 'Melli: 95,042,500- = out: 95,000,000 sent + 42,500 card-to-card fee (0.11.3)', p);
 ok(p.balance === 649_515, 'Melli: balance', p.balance);
 ok(p.date === '2026-12-03' && p.time === '17:28', 'Melli: 1405/09/12 17:28', [p.date, p.time]);
 ok(p.bank === 'melli', 'Melli: bank (with ّ)', p.bank);
@@ -103,7 +103,7 @@ ok(matchWallet(parseSms(BLU_OUT)!, wallets)?.id === 'blu1', 'Blu SMS → the onl
 ok(matchWallet(parseSms(MELLAT_OUT)!, wallets) === undefined, 'Mellat SMS with two Mellat accounts → ask the user');
 
 // Blu deposit arrives first, then the Melli transfer to the Blu card: the deposit becomes part of the transfer.
-const BLU_IN = `بلو\nواریز پول\nعلی عزیز، 95,042,500ریال به حساب شما نشست.\nموجودی: 95,042,500 ریال\n17:29\n1405.09.12`;
+const BLU_IN = `بلو\nواریز پول\nعلی عزیز، 95,000,000ریال به حساب شما نشست.\nموجودی: 95,000,000 ریال\n17:29\n1405.09.12`;
 let r = await recordSms(parseSms(BLU_IN)!);
 ok(r.status === 'saved' && r.kind === 'income', 'Blu deposit saved as income waiting for details', r);
 r = await recordSms(parseSms(MELLI_OUT)!);
@@ -111,6 +111,7 @@ ok(r.status === 'saved' && r.kind === 'transfer', 'Melli → own Blu card saved 
 let all = await db.entries.toArray();
 ok(all.length === 1 && all[0].kind === 'transfer' && all[0].meta.form === 'simple' && all[0].meta.toWalletId === 'blu1', 'the earlier Blu income was folded into the transfer', all.map((e) => e.kind));
 ok(!(await smsTodo()).length, 'a transfer between own accounts needs no details');
+ok(all[0].meta.form === 'simple' && all[0].meta.amount === 95_000_000 && all[0].meta.fee === 42_500, 'the transfer: 95,000,000 arrived, 42,500 fee', all[0].meta);
 ok(r.balanceDiff === 100_000_000 - 95_042_500 - 649_515, 'balance check: app vs bank difference reported', r.balanceDiff);
 
 r = await recordSms(parseSms(MELLI_OUT)!);

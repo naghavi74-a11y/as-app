@@ -167,7 +167,7 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
     >
       <label className="field">
         <span className="field-label">{t('tag.name')}</span>
-        <input className="input" data-autofocus value={name} placeholder={t(kind === 'project' ? 'tag.namePhProject' : kind === 'event' ? 'tag.namePhEvent' : 'tag.namePhMember')} onChange={(e) => { setName(e.target.value); setError(''); }} />
+        <input className="input" value={name} placeholder={t(kind === 'project' ? 'tag.namePhProject' : kind === 'event' ? 'tag.namePhEvent' : 'tag.namePhMember')} onChange={(e) => { setName(e.target.value); setError(''); }} />
       </label>
       <div className="field">
         <span className="field-label">{t('tag.look')} <small>({t('optional')})</small></span>

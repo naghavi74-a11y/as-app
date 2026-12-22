@@ -13,6 +13,13 @@ import { ToastProvider } from './components/ui';
 import { SettingsProvider } from './lib/settings';
 import { startSync } from './lib/sync';
 
+// The screen never zooms (Ali, 22 Dec). Android follows the page's "no zoom" setting (index.html) and the CSS stops
+// double-tap zoom; iPhone Safari ignores "no zoom" for pinching, so a two-finger pinch is stopped here.
+const noZoom = (e: Event) => e.preventDefault();
+document.addEventListener('gesturestart', noZoom, { passive: false });
+document.addEventListener('gesturechange', noZoom, { passive: false });
+document.addEventListener('touchmove', (e) => e.touches.length > 1 && e.preventDefault(), { passive: false });
+
 // Ask the browser to keep our database even when the device is low on space.
 navigator.storage?.persist?.().catch(() => {});
 // Part 6: note every change from now on and sync with the account when logged in.

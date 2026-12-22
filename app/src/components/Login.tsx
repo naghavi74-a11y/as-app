@@ -131,7 +131,7 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
         {step?.kind === 'phone' && (
           <label className="field">
             <span className="field-label">{t('lg.phoneLabel')}</span>
-            <input className="input" dir="ltr" type="tel" inputMode="tel" autoComplete="tel" placeholder={fmt('09121234567')} value={step.phone} autoFocus
+            <input className="input" dir="ltr" type="tel" inputMode="tel" autoComplete="tel" placeholder={fmt('09121234567')} value={step.phone}
               onChange={(e) => setStep({ kind: 'phone', phone: e.target.value })}
               onKeyDown={(e) => e.key === 'Enter' && digits(step.phone).length >= 10 && sendCode(digits(step.phone))} />
             {step.err && <p className="form-error" role="alert">{step.err}</p>}
@@ -142,7 +142,7 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
             <p className="small">{t('lg.codeSent').replace('{p}', fmt(step.phone))}</p>
             <label className="field">
               <span className="field-label">{t('lg.codeLabel')}</span>
-              <input className="input code-input" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={5} value={fmt(step.code)} autoFocus
+              <input className="input code-input" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={5} value={fmt(step.code)}
                 onChange={(e) => {
                   const code = digits(e.target.value).slice(0, 5);
                   setStep({ ...step, code, err: undefined });

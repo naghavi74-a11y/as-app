@@ -385,7 +385,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
             <>
               <div className="search-row">
                 <Search size={18} className="muted" />
-                <input className="input" value={query} autoFocus placeholder={t(group === 'stock' ? 'as.symbolPhStock' : group === 'bond' ? 'as.symbolPhBond' : (`as.fund.${sub}Ph` as Key))} onChange={(e) => setQuery(e.target.value)} />
+                <input className="input" value={query} placeholder={t(group === 'stock' ? 'as.symbolPhStock' : group === 'bond' ? 'as.symbolPhBond' : (`as.fund.${sub}Ph` as Key))} onChange={(e) => setQuery(e.target.value)} />
                 {searching && <RefreshCw size={16} className="spin muted" />}
               </div>
               {searchNote && <p className={'hint' + (found?.why ? ' is-warn' : '')}>{searchNote}</p>}

@@ -2,6 +2,32 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-22 · Ali · 0.11.3 — No zoom, no keyboard by itself, precise bank fees, the fee inside an SMS total
+- **The screen never zooms**: no double-tap zoom (`touch-action: manipulation` on everything), no pinch (viewport
+  `maximum-scale=1, user-scalable=no`; on iPhone, which ignores that for pinching, `gesturestart` / two-finger
+  `touchmove` are stopped in `main.tsx`), and every box you type into is at least 16px (`--fs-field`; iPhone zooms on
+  smaller ones — the SMS paste box and the wallet-address box were 13.5px).
+- **The keyboard opens only when you tap a field.** A sheet now focuses itself, never its first field; every
+  `data-autofocus` / `autoFocus` is gone (amount, card number, names, tags, symbol search, combined-row note, login).
+  Closing a sheet no longer puts focus back into a text field. **Rule for both sides: never focus a field by code.**
+- **Bank fees by the Central Bank's tariff of the entry's date** (`lib/fee-rules.ts`, pure, also used by the SMS reader;
+  `bank-fees.ts` keeps the form helpers). 1405 tariff (from 1405/05/25): card-to-card 11,000 rials up to 10M + 3,500 per
+  started 10M; Paya 0.01%, 4,000 – 120,000; Satna 0.02%, up to 500,000; Pol 0.02%, at least 8,000, **no upper limit**.
+  1404 tariff for earlier dates: card 9,000 + 3,200; Paya 3,000 – 75,000; Satna up to 350,000; Pol 4,000 – 40,000.
+  Ali's real transfers now come out right: Pol 2,000,000,000 → 400,000 (was 100,000), Paya 520,000,000 → 52,000 (was
+  30,000). The old table mixed 1403 values. Under the fee the form shows the rule used ("تعرفهٔ ۱۴۰۵: ۰٫۰۱٪ مبلغ،
+  کمترین… بیشترین…"). These are the highest fees allowed; banks may take up to 30% less, so the user can still type
+  the bank's number.
+- **SMS with the fee inside the amount** (`ParsedSms.feeIncluded`): the reader splits "amount + fee" into the two when
+  the bank says so ("مبلغ کل", "جمع", "با احتساب / شامل کارمزد" — then a fee up to 30% under the tariff is accepted
+  too), when the amount line minus the given fee is a much rounder number, or when an odd total is exactly a round
+  amount plus its tariff fee (e.g. Melli's card-to-card "95,042,500-" = 95,000,000 + 42,500). Never for money in or
+  purchases. The SMS screen shows "کارمزد … (از جمع مبلغ پیامک جدا شد)". Between own accounts, both banks' SMS still
+  meet (`same()` in sms-record.ts allows the fee as the difference); if the other bank shows the whole total arriving,
+  the split was wrong and the transfer becomes the total without a fee.
+- Tests: `tests/bank-fees.test.mts` (both tariffs, Ali's cases, splitting), `tests/sms-engine.test.mts` (10 new SMS +
+  recording), `tests/sms.test.mts` (Melli sample now 95,000,000 + 42,500).
+
 ## 2026-12-22 · Ali · 0.11.2 — The SMS account by its account number and Sheba
 - A Sheba holds the account number (IR + 2 + bank 3 + account padded to 19). So now an SMS that gives the **account
   number** finds an account saved with only its **Sheba**, and an SMS that gives the **Sheba** finds an account saved with

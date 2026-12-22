@@ -109,6 +109,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
+- **Never focus a field by code** (Ali, 0.11.3): no `autoFocus` / `data-autofocus` / `.focus()` on inputs; the keyboard
+  opens only when the user taps a field. Sheets focus themselves. Every box the user types into is at least
+  `var(--fs-field)` (16px) and the page never zooms (index.html viewport, `touch-action`, `main.tsx`).
 - **A new entry starts with nothing chosen** (Ali, 0.10.4): no default account, category, person, pay/receive or asset in
   any add form (also combined rows); the user picks each, and saving without one says which is missing.
 - **Every new feature must also work in combined transactions** (Ali, 20 Dec): a new kind of row, field or check that
@@ -153,5 +156,6 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - `npx tsx tests/sms-engine.test.mts` — 0.11.0 reading engine on 30+ bank layouts and the account choice; run after
   touching `lib/sms.ts` or `sms-record.ts`. A new real SMS layout = a new `check(...)` line (made-up names and numbers).
 - `npx tsx tests/assets.test.mts` — assets: quantity, cost, buy/sell with profit/loss, prices from tgju/tsetmc answers.
-- `npx tsx tests/bank-fees.test.mts` — default bank fees by transfer type (`lib/bank-fees.ts`, Shahab's fee file).
+- `npx tsx tests/bank-fees.test.mts` — default bank fees by transfer type and date (`lib/fee-rules.ts`: the Central Bank's
+  tariffs, newest first in `FEE_TARIFFS`; `splitFee()` finds amount + fee inside a total), and `lib/bank-fees.ts` helpers.
 - Never ask for or store seed phrases / private keys; `recognize()` refuses them — keep it that way.

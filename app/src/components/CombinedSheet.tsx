@@ -236,7 +236,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
             {diff !== 0 && (
               <button type="button" className="link-btn is-tiny" onClick={() => fillRest(r)}>{t('cmb.fill')}</button>
             )}
-            {canFee(r) && <FeeField fee={r.fee} setFee={(p) => updateFee(r.id, p)} amount={r.value} />}
+            {canFee(r) && <FeeField fee={r.fee} setFee={(p) => updateFee(r.id, p)} amount={r.value} date={when.date} />}
             {side === 'to' && r.type === 'person' && (
               <div className="field">
                 <span className="field-label">{t('cmb.forCategory')}</span>
@@ -257,7 +257,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
               <label className="field">
                 <span className="field-label">{t('cmb.rowNote')}</span>
                 <span className="select-row">
-                  <input className="input" value={r.note} autoFocus={!r.note} onChange={(e) => update(r.id, { note: e.target.value })} />
+                  <input className="input" value={r.note} onChange={(e) => update(r.id, { note: e.target.value })} />
                   <button type="button" className="icon-btn is-quiet" onClick={() => update(r.id, { note: undefined })} aria-label={t('delete')} title={t('delete')}><X size={16} /></button>
                 </span>
               </label>

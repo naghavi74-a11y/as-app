@@ -40,7 +40,6 @@ export function AmountInput({
       <label className="amount-row">
         <span className="sr-only">{label}</span>
         <input
-          data-autofocus={big ? '' : undefined}
           className="amount-input num"
           inputMode="numeric"
           autoComplete="off"

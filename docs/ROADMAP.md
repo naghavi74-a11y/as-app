@@ -49,6 +49,7 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 - Picker: date = Today / Yesterday / 2 days ago chips + Jalali calendar; time = tap an hour (00–23 grid), tap minutes (5-minute steps), "Now" button.
 - Every entry has a "Bank fee" tick box; when ticked, the fee amount is entered and taken from the same account (combined entries: pick which account, default the first source). Fees are recorded as the expense "Bank fees › Transfer fees" and shown under the amount in red in the lists.
 - 0.9.2 (Shahab, 17 Dec): with the fee ticked, the user picks the transfer type (Card-to-Card, Paya, Satna, Pol); it fills in the default fee from Shahab's fee file (`lib/bank-fees.ts`), which the user can change.
+- 0.11.3 (Ali, 22 Dec): the default fee follows the **Central Bank's tariff of the entry's date** (`lib/fee-rules.ts`: 1405 tariff from 1405/05/25, 1404 before). A new tariff = one new item at the top of `FEE_TARIFFS`. The default is the highest fee allowed (banks may take up to 30% less); the form shows the rule used. SMS whose amount holds the fee are split into amount + fee.
 
 ## Technology
 - React 19 + TypeScript 5.9 + Vite 7 web app (PWA). lucide-react icons. Dexie (IndexedDB) offline database. Sheets render via portal.

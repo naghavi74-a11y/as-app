@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { CalendarDays, Clock, RotateCcw } from 'lucide-react';
 import type { Wallet } from '../lib/db';
 import { addDaysISO, todayISO } from '../lib/jalali';
-import { defaultFeeShown, TRANSFER_TYPES, type FeeState, type TransferType } from '../lib/bank-fees';
-import { formatNumber, localDigits, toRials } from '../lib/money';
+import { defaultFeeShown, feeRule, TRANSFER_TYPES, type FeeState, type TransferType } from '../lib/bank-fees';
+import { formatNumber, fromRials, localDigits, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { defaultWhen, isOtherThanNow, nowTime, rememberWhen } from '../lib/when';
 import { AmountInput, formatJalali, JalaliCalendar, WalletSelect } from './Inputs';
@@ -164,6 +164,7 @@ export function FeeField({
   fee,
   setFee,
   amount,
+  date,
   wallets,
   walletId,
   setWalletId,
@@ -171,18 +172,29 @@ export function FeeField({
   fee: FeeState;
   setFee: (patch: Partial<FeeState>) => void;
   amount: number;
+  /** The entry's date: the Central Bank's tariff of that day is used (0.11.3). */
+  date?: string;
   wallets?: Wallet[];
   walletId?: string;
   setWalletId?: (v: string) => void;
 }) {
   const { t, lang, unit } = useSettings();
-  const suggested = defaultFeeShown(fee.type, toRials(amount, unit), unit);
+  const suggested = defaultFeeShown(fee.type, toRials(amount, unit), unit, date);
   // Until the user types their own fee, it follows the amount and the transfer type.
   useEffect(() => {
     if (fee.on && fee.auto && fee.value !== suggested) setFee({ value: suggested });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fee.on, fee.auto, fee.value, suggested]);
   const typeOptions = TRANSFER_TYPES.map((v) => ({ value: v, label: t(('fee.type.' + v) as 'fee.type.card') }));
+  // The rule behind the default, in the user's unit: so the number can be checked against the bank's.
+  const money = (rials: number) => formatNumber(Math.round(fromRials(rials, unit)), lang) + ' ' + t(unit === 'toman' ? 'unit.toman' : 'unit.rial');
+  const rule = feeRule(fee.type, date);
+  const ruleName = localDigits(rule.name, lang);
+  const ruleText =
+    fee.type === 'card'
+      ? t('fee.ruleCard').replace('{name}', ruleName).replace('{base}', money(rule.baseFee!)).replaceAll('{limit}', money(rule.base!)).replace('{step}', money(rule.stepFee!))
+      : t('fee.rulePct').replace('{name}', ruleName).replace('{pct}', formatNumber(rule.pct!, lang, 3)).replace('{min}', money(rule.min ?? 0)) +
+        (rule.max !== undefined ? t('fee.ruleMax').replace('{max}', money(rule.max)) : t('fee.ruleNoMax'));
   return (
     <div className="field fee-field">
       <label className="check is-strong">
@@ -208,6 +220,7 @@ export function FeeField({
               <WalletSelect wallets={wallets} value={walletId ?? ''} onChange={setWalletId} />
             </div>
           )}
+          <p className="hint fee-rule">{ruleText}</p>
           <p className="hint">{t('fee.typeHint')} {wallets ? t('fee.hintPick') : t('fee.hint')}</p>
         </>
       )}

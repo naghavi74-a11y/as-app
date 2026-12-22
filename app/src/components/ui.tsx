@@ -45,6 +45,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 // ---------------- Sheet / dialog ----------------
+/** A box the keyboard types into (focusing it opens the phone keyboard). */
+const isTextField = (el: Element) =>
+  el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range', 'file'].includes(el.type));
+
 /** Bottom sheet on phones, centred dialog on wide screens. Traps focus and closes with Escape. */
 export function Sheet({
   open,
@@ -69,8 +73,8 @@ export function Sheet({
   useEffect(() => {
     if (!open) return;
     const returnTo = document.activeElement as HTMLElement | null;
-    const first = ref.current?.querySelector<HTMLElement>('[data-autofocus]') ?? ref.current?.querySelector<HTMLElement>('button, input, textarea, select');
-    first?.focus();
+    // Focus goes to the sheet itself, never to a field: the keyboard opens only when the user taps a field (Ali, 22 Dec).
+    ref.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       const sheets = document.querySelectorAll('.sheet');
       if (sheets[sheets.length - 1] !== ref.current) return;
@@ -97,7 +101,8 @@ export function Sheet({
     return () => {
       document.removeEventListener('keydown', onKey, true);
       document.body.style.overflow = '';
-      returnTo?.focus?.();
+      // Back to what opened the sheet, unless it is a text field (that would open the keyboard by itself).
+      if (returnTo && !isTextField(returnTo)) returnTo.focus?.({ preventScroll: true });
     };
   }, [open]);
 
@@ -132,6 +137,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sheet-head">
@@ -186,7 +192,6 @@ export function PromptSheet({
       <label className="field">
         <span className="field-label">{label}</span>
         <input
-          data-autofocus
           className="input"
           value={value}
           onChange={(e) => setValue(e.target.value)}

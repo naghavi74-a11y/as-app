@@ -455,7 +455,6 @@ function AddSheet({
       <label className="field">
         <span className="field-label">{t('dwa.field')}</span>
         <textarea
-          data-autofocus
           className="input addr-input"
           dir="ltr"
           rows={2}
