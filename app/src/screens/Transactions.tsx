@@ -9,15 +9,16 @@ import type { Entry, EntryKind } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
 import { periodTotals, sortKey, walletNet } from '../lib/ledger';
+import { useKept } from '../lib/back';
 import { useSettings } from '../lib/settings';
 import { categoryPath, useCategories, useEntriesBetween, usePeople, useWallets, walletName, useTags } from '../lib/store';
 
 export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e: Entry) => void }) {
   const { t, lang, unit, dir } = useSettings();
   const [ty, tm] = finMonthOf(todayISO());
-  const [ym, setYm] = useState<[number, number]>([ty, tm]);
+  const [ym, setYm] = useKept<[number, number]>('tx.month', [ty, tm]);
   const [q, setQ] = useState('');
-  const [kind, setKind] = useState<'all' | 'expense' | 'income' | 'transfer' | 'other'>('all');
+  const [kind, setKind] = useKept<'all' | 'expense' | 'income' | 'transfer' | 'other'>('tx.kind', 'all');
   const [from, to] = finMonthRange(ym[0], ym[1]);
   const txs = useEntriesBetween(from, to);
   const cats = useCategories();

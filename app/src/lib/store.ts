@@ -199,6 +199,23 @@ export async function restoreCategories(removed: { cats: Category[]; budgets: Bu
 }
 export const setCategoryHidden = (id: string, archived: boolean) => db.categories.update(id, { archived });
 
+/**
+ * The user's own order (Shahab, 0.14.1): `ids` = the categories of one level as they are shown now. Hidden ones that are
+ * not on the screen keep their place. Every list to pick a category from uses this order (`childrenOf`).
+ */
+export async function orderCategories(ids: string[]) {
+  await db.transaction('rw', db.categories, async () => {
+    const all = await db.categories.toArray();
+    const first = all.find((c) => c.id === ids[0]);
+    if (!first) return;
+    const moved = new Set(ids);
+    let k = 0;
+    const next = childrenOf(all, first.parentId, first.kind, true).map((c) => (moved.has(c.id) ? ids[k++] : c.id));
+    const was = new Map(all.map((c) => [c.id, c.order]));
+    for (let i = 0; i < next.length; i++) if (was.get(next[i]) !== i) await db.categories.update(next[i], { order: i });
+  });
+}
+
 // ---------------- wallets ----------------
 export async function saveWallet(w: Partial<Wallet> & Pick<Wallet, 'type'>) {
   if (w.id) {

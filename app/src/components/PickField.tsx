@@ -6,6 +6,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { isMoney, type Wallet } from '../lib/db';
+import { useBackClose } from '../lib/back';
 import { useSettings } from '../lib/settings';
 import { walletName } from '../lib/store';
 import { CardTail, WalletMark } from './Bank';
@@ -34,11 +35,12 @@ export function PickField({ options, value, onChange, label, placeholder, action
   const id = useId();
   const picked = options.find((o) => o.id === value);
   const count = options.length + (action ? 1 : 0);
+  useBackClose(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    // On the window, before the sheet's own Escape (also the Android Back button): the first one only closes this list.
+    // On the window, before the sheet's own Escape: the first one only closes this list.
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopImmediatePropagation();

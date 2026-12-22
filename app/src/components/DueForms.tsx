@@ -10,7 +10,7 @@ import { addRepeat, buildSchedule, changeRow, firstFromNext, openPlan, paidRows,
 import { instalmentLabel } from '../lib/due-text';
 import { isoToJalali, todayISO } from '../lib/jalali';
 import { digitsOnly, formatNumber, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
-import { formatMoney, unitLabel } from '../lib/format';
+import { exactMoney, unitLabel } from '../lib/format';
 import { useSettings, type Unit } from '../lib/settings';
 import { categoryPath, savePerson, useCategories, useEntries, usePeople, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from './Inputs';
@@ -275,7 +275,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const people = usePeople();
   const entries = useEntries();
   const u = unitLabel(unit, lang);
-  const fmt = (r: number) => formatMoney(r, unit, lang);
+  const fmt = (r: number) => exactMoney(r, unit, lang);
   const edit = state.edit;
 
   const [kind, setKind] = useState<Plan['kind']>('loan');
@@ -659,7 +659,7 @@ export function ScheduleTable({ rows, status, onRow, canOpen = () => true }: { r
           return (
             <tr key={r.n} className={open ? 'is-link' : undefined} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={open ? (e) => e.key === 'Enter' && open() : undefined}>
               <td className="rt-date"><small className="muted">{formatNumber(r.n, lang)}</small> {formatJalali(r.due, lang)}</td>
-              <td className="num is-out">{formatMoney(rowAmount(r), unit, lang)}</td>
+              <td className="num is-out">{exactMoney(rowAmount(r), unit, lang)}</td>
               <td className={s.cls}>{s.text}</td>
             </tr>
           );

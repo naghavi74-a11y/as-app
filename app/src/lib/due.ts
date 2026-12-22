@@ -61,15 +61,15 @@ export const daysBetween = (from: string, to: string) => Math.round((Date.parse(
 // =====================================================================================
 // Instalment schedules
 // =====================================================================================
-const r10 = (v: number) => Math.round(v / 10) * 10; // whole Toman
 
 /**
  * Builds the instalments.
  * - With an annual rate: equal instalments (the usual bank formula), interest on the remaining debt each month.
  * - Without a rate: `amount` per instalment (or principal ÷ count); anything above the principal is the
  *   markup/fee, spread evenly over the instalments.
- * Every instalment but the last is in whole Toman; the last one is never rounded: it takes whatever is left,
- * down to the last rial, so the principal parts add up exactly to the loan (0.6.2).
+ * Nothing is rounded to a toman (0.14.1, Shahab): with a rate every instalment is the bank formula's amount to the
+ * rial (200,000,000 toman, 23%, 18 months = 132,428,759 rials each, the last one too). The principal parts always
+ * add up exactly to the loan; without a rate the rials that can't be divided are on the last one.
  */
 export function buildSchedule(o: { principal: number; count: number; first: string; rate?: number; amount?: number; repeat?: Repeat }): PlanRow[] {
   const n = Math.max(1, Math.floor(o.count));
@@ -81,11 +81,11 @@ export function buildSchedule(o: { principal: number; count: number; first: stri
   if (o.rate && o.rate > 0) {
     const perYear = rep.unit === 'month' ? 12 / rep.n : rep.unit === 'week' ? 52 / rep.n : rep.unit === 'year' ? 1 / rep.n : 365 / rep.n;
     const r = o.rate / 100 / perYear;
-    const A = r10((P * r * (1 + r) ** n) / ((1 + r) ** n - 1));
+    const A = Math.round((P * r * (1 + r) ** n) / ((1 + r) ** n - 1));
     let bal = P;
     for (let i = 0; i < n; i++) {
       const last = i === n - 1;
-      const interest = last ? Math.round(bal * r) : r10(bal * r);
+      const interest = last ? Math.max(0, A - bal) : Math.round(bal * r);
       const principal = last ? bal : Math.min(bal, Math.max(0, A - interest));
       rows.push({ n: i + 1, due: dates[i], principal, interest });
       bal -= principal;
@@ -93,14 +93,14 @@ export function buildSchedule(o: { principal: number; count: number; first: stri
     return rows;
   }
   if (!(o.amount && o.amount > 0)) {
-    // Principal ÷ count, no markup: whole Toman each, the rest (to the rial) on the last one.
-    const each = Math.floor(P / n / 10) * 10;
+    // Principal ÷ count, no markup: the same each, the rials left over on the last one.
+    const each = Math.floor(P / n);
     for (let i = 0; i < n; i++) rows.push({ n: i + 1, due: dates[i], principal: i === n - 1 ? P - each * (n - 1) : each, interest: 0 });
     return rows;
   }
   const A = Math.round(o.amount);
   const extra = Math.max(0, A * n - P);
-  const each = Math.floor(extra / n / 10) * 10;
+  const each = Math.floor(extra / n);
   let paid = 0;
   for (let i = 0; i < n; i++) {
     const last = i === n - 1;
@@ -277,11 +277,12 @@ export async function payInstalment(p: Plan, row: PlanRow, o: { amount?: number;
 export const SMS_WEEK = 7;
 /**
  * Is `paid` (money that left the account) this instalment? Returns the bank fee inside it (0 = the exact amount), or
- * undefined. A little more than the instalment (at most 1%, at most 100,000 toman) is the bank's fee.
+ * undefined. A little more than the instalment (at most 1%, at most 100,000 toman) is the bank's fee; less than one toman
+ * is the bank's own rounding, not a fee.
  */
 export function instalmentFee(paid: number, amount: number): number | undefined {
   const more = paid - amount;
-  return more === 0 ? 0 : more > 0 && more <= Math.min(1_000_000, amount * 0.01) ? more : undefined;
+  return Math.abs(more) < 10 ? 0 : more > 0 && more <= Math.min(1_000_000, amount * 0.01) ? more : undefined;
 }
 /** A withdrawal SMS already recorded, still waiting for its kind, that is this instalment. */
 const waitingSms = (row: PlanRow, entries: Entry[]) =>
@@ -295,7 +296,7 @@ async function adoptSms(p: Plan, row: PlanRow, e: Entry, noteLabel: string) {
   const fee = inside || e.meta.fee || 0;
   await saveEntry({
     id: e.id, kind: 'expense', date: e.date, time: e.time, note: `${p.name} — ${noteLabel}`, tags: e.tags,
-    meta: { form: 'simple', amount: rowAmount(row), walletId: e.meta.walletId, categoryId: instalmentCategory(p), ...(fee ? { fee, feeType: e.meta.feeType ?? 'card' } : {}) },
+    meta: { form: 'simple', amount: e.meta.amount - inside, walletId: e.meta.walletId, categoryId: instalmentCategory(p), ...(fee ? { fee, feeType: e.meta.feeType ?? 'card' } : {}) },
     src: { kind: 'plan', id: p.id, n: row.n, due: row.due, sms: e.src!.id },
   });
 }

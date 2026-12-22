@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { openWindows, useBackClose } from '../lib/back';
 import { useSettings } from '../lib/settings';
 
 // ---------------- Toast with optional action (e.g. Undo) ----------------
@@ -56,19 +57,28 @@ export function Sheet({
   title,
   children,
   full = false,
+  popup = false,
   footer,
+  action,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** The whole screen, with a back arrow (a report, a list to pick from). */
   full?: boolean;
+  /** A small box in the middle of the screen (picking a time). */
+  popup?: boolean;
   footer?: ReactNode;
+  /** A small button in the header, across from the title. */
+  action?: ReactNode;
 }) {
-  const { t } = useSettings();
+  const { t, dir } = useSettings();
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  // The phone's or browser's Back closes the sheet, never the screen under it (Shahab, 0.14.1).
+  useBackClose(open, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -100,7 +110,8 @@ export function Sheet({
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey, true);
-      document.body.style.overflow = '';
+      // Another sheet may still be open under this one.
+      if (!openWindows()) document.body.style.overflow = '';
       // Back to what opened the sheet, unless it is a text field (that would open the keyboard by itself).
       if (returnTo && !isTextField(returnTo)) returnTo.focus?.({ preventScroll: true });
     };
@@ -130,22 +141,33 @@ export function Sheet({
   if (!open) return null;
   // Rendered at the top of the page so a sheet opened from inside another sheet always sits on top of it.
   return createPortal(
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className={'sheet-backdrop' + (popup ? ' is-popup' : '')} onClick={onClose}>
       <div
         ref={ref}
-        className={'sheet' + (full ? ' is-full' : '')}
+        className={'sheet' + (full ? ' is-full' : '') + (popup ? ' is-popup' : '')}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sheet-head">
-          <h2>{title}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('close')} title={t('close')}>
-            <X size={20} />
-          </button>
-        </div>
+        {full ? (
+          <div className="sheet-head is-screen">
+            <button type="button" className="icon-btn" onClick={onClose} aria-label={t('back')} title={t('back')}>
+              {dir === 'rtl' ? <ChevronRight size={22} /> : <ChevronLeft size={22} />}
+            </button>
+            <h2>{title}</h2>
+            {action}
+          </div>
+        ) : (
+          <div className="sheet-head">
+            <h2>{title}</h2>
+            {action}
+            <button type="button" className="icon-btn" onClick={onClose} aria-label={t('close')} title={t('close')}>
+              <X size={20} />
+            </button>
+          </div>
+        )}
         <div className="sheet-body">{children}</div>
         {footer && <div className="sheet-foot">{footer}</div>}
       </div>

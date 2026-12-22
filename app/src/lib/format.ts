@@ -12,6 +12,15 @@ export function formatMoney(rials: number, unit: Unit, lang: Lang): string {
   return new Intl.NumberFormat(locale(lang), { maximumFractionDigits: 0 }).format(Math.abs(value));
 }
 
+/**
+ * An amount that was agreed to the rial (an instalment, a payment): in Toman the last rial is shown too
+ * (132,428,759 rials = 13,242,875.9), never rounded (0.14.1, Shahab). Whole amounts look as always.
+ */
+export function exactMoney(rials: number, unit: Unit, lang: Lang): string {
+  if (unit !== 'toman' || !Number.isInteger(rials) || rials % 10 === 0) return formatMoney(rials, unit, lang);
+  return new Intl.NumberFormat(locale(lang), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(rials) / 10);
+}
+
 /** Price of one unit: small prices (cheap crypto coins) keep their decimals. */
 export function formatUnitPrice(rials: number, unit: Unit, lang: Lang): string {
   const v = unit === 'toman' ? rials / 10 : rials;

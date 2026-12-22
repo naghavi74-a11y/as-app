@@ -20,6 +20,7 @@ import {
   categoryTotals, dailyExpense, daysBetween, debtSummary, descendants, income_expense, monthlySeries,
   prevPeriod, rangeOf, rollup, stepPeriod, topExpenses, walletFlows, type Period,
 } from '../lib/reports';
+import { useKept } from '../lib/back';
 import { useSettings } from '../lib/settings';
 import { catName, useCategories, useEntries, usePeople, useWallets, walletName, useTags } from '../lib/store';
 
@@ -35,11 +36,11 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
   const people = usePeople();
   const tags = useTags();
   const [ty, tm] = finMonthOf(todayISO());
-  const [period, setPeriod] = useState<Period>({ kind: 'month', y: ty, m: tm });
-  const [rangeFrom, setRangeFrom] = useState(todayISO());
-  const [rangeTo, setRangeTo] = useState(todayISO());
+  const [period, setPeriod] = useKept<Period>('rep.period', { kind: 'month', y: ty, m: tm });
+  const [rangeFrom, setRangeFrom] = useKept('rep.from', todayISO());
+  const [rangeTo, setRangeTo] = useKept('rep.to', todayISO());
   const [detail, setDetail] = useState<{ id: string; kind: 'expense' | 'income' } | null>(null);
-  const [tab, setTab] = useState<'overview' | 'reports' | 'analysis'>('overview');
+  const [tab, setTab] = useKept<'overview' | 'reports' | 'analysis'>('rep.tab', 'overview');
   const [report, setReport] = useState<{ id: ReportId; params?: ReportParams } | null>(null);
   const [exporting, setExporting] = useState(false);
   const rctx = useReportCtx();
@@ -276,7 +277,7 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
           look={look}
           entries={entries}
           onDrill={(id) => setDetail({ id, kind: detail.kind })}
-          onExport={() => { setReport({ id: 'category', params: { categoryId: detail.id } }); setDetail(null); }}
+          onExport={() => { setReport({ id: 'category', params: { categoryId: detail.id } }); }}
         />
       )}
     </div>
@@ -335,7 +336,7 @@ function CategoryDetail({
       </div>
       <div className="field">
         <span className="field-label">{t('rep.txs')}</span>
-        <ul className="tx-list">{list.map((e) => <TxRow key={e.id} entry={e} look={look} onOpen={(x) => { onClose(); onOpen(x); }} showDate />)}</ul>
+        <ul className="tx-list">{list.map((e) => <TxRow key={e.id} entry={e} look={look} onOpen={onOpen} showDate />)}</ul>
       </div>
     </Sheet>
   );

@@ -667,7 +667,7 @@ export function ReportScreen({
   }, [f, ctx, lang, unit, t]);
   const doc = useMemo(() => buildReport(ctx, id, period, params, filterText), [ctx, id, period, params, filterText]);
   const title = doc?.title || t((CATALOG.flatMap((g) => g.items).find((x) => x.id === id)?.name ?? 'reports.title') as Key);
-  const openEntry = onOpenEntry ? (eid: string) => { const e = ctx.entries.find((x) => x.id === eid); if (e) { onClose(); onOpenEntry(e); } } : undefined;
+  const openEntry = onOpenEntry ? (eid: string) => { const e = ctx.entries.find((x) => x.id === eid); if (e) onOpenEntry(e); } : undefined;
   const setFilter = (patch: Partial<TxFilter>) => setParams({ ...params, filter: { ...f, ...patch } });
 
   return (

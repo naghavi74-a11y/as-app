@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { CalendarClock, FolderKanban, Gauge, Gem, ListTree, MessageSquareText, ShieldCheck, Sparkles, Users, Wallet } from 'lucide-react';
+import { CalendarClock, Tags, Gauge, Gem, ListTree, MessageSquareText, ShieldCheck, Sparkles, Users, Wallet } from 'lucide-react';
 import { Segmented, useToast } from '../components/ui';
 import { PickField } from '../components/PickField';
 import type { Lang } from '../lib/i18n';
@@ -22,7 +22,7 @@ export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onD
     { title: t('ui.groupPlan'), items: [
       { label: t('due.title'), icon: <CalendarClock size={21} />, go: onDue },
       { label: t('bud.title'), icon: <Gauge size={21} />, go: onBudgets },
-      { label: t('tag.title'), icon: <FolderKanban size={21} />, go: onTags },
+      { label: t('tag.title'), icon: <Tags size={21} />, go: onTags },
     ] },
     { title: t('ui.groupPhone'), items: [
       { label: t('cats.title'), icon: <ListTree size={21} />, go: onCategories },

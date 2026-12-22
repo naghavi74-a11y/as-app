@@ -35,7 +35,7 @@ old.close();
 
 const { db } = await import('../src/lib/db.ts');
 await db.open();
-ok(db.verno === 14, 'database opens at v14', db.verno);
+ok(db.verno >= 14, 'database opens at v14 or later', db.verno);
 const cats = await db.categories.toArray();
 const get = (id: string) => cats.find((c) => c.id === id);
 ok(!get('investing.gold') && !get('investing.stock') && !get('investing.bond') && !get('investing.other'), 'unused Investment categories deleted');

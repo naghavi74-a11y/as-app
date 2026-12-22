@@ -9,6 +9,7 @@ import { todayISO } from '../lib/jalali';
 import { fromRials, toRials } from '../lib/money';
 import { tagBudgetUse, tagTotals } from '../lib/report/build';
 import { jalaliText, pctText } from '../lib/report/doc';
+import { useKept } from '../lib/back';
 import { useSettings } from '../lib/settings';
 import { deleteTag, restoreTag, saveTag, useTags } from '../lib/store';
 import { DocView, ExportSheet, PeriodPicker, spanOf, buildReport, useReportCtx, type PeriodSel } from './ReportCenter';
@@ -23,7 +24,7 @@ export function TagsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id
   const { t, lang, unit } = useSettings();
   const tags = useTags();
   const ctx = useReportCtx();
-  const [kind, setKind] = useState<TagKind>('project');
+  const [kind, setKind] = useKept<TagKind>('tag.kind', 'project');
   const [editing, setEditing] = useState<Partial<Tag> | null>(null);
   const list = tags.filter((x) => x.kind === kind);
   const open = list.filter((x) => !x.done);
@@ -223,7 +224,7 @@ export function TagDetail({ id, onBack, onOpenEntry }: { id: string; onBack: () 
   const { t, lang, unit } = useSettings();
   const ctx = useReportCtx();
   const tag = ctx.tags.find((x) => x.id === id);
-  const [period, setPeriod] = useState<PeriodSel>({ kind: 'all' });
+  const [period, setPeriod] = useKept<PeriodSel>(`tag.period.${id}`, { kind: 'all' });
   const [editing, setEditing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const doc = useMemo(() => (tag ? buildReport(ctx, 'tag', period, { tagId: id }) : null), [ctx, period, id, tag]);

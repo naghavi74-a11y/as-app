@@ -29,7 +29,7 @@ export function chequesReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
     { key: 'who', label: t('rp.person'), type: 'text', wide: true },
     { key: 'info', label: t('rp.detail'), type: 'text' },
     { key: 'status', label: t('due.status'), type: 'text' },
-    { key: 'amount', label: t('rp.amount'), type: 'money' },
+    { key: 'amount', label: t('rp.amount'), type: 'money', exact: true },
   ];
   const sum = { outW: 0, inW: 0, outDone: 0, inDone: 0, bounced: 0 };
   const rowsOf = (dir: Cheque['dir']): Row[] =>
@@ -53,8 +53,8 @@ export function chequesReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
     title: t('rp.due.chq.title'),
     subtitle: `${t('due.chqDue')}: ${span.kind === 'all' ? t('rp.all') : spanLabel(span, ctx)}`,
     summary: [
-      { label: t('due.chqOutWaiting'), value: sum.outW, type: 'money', tone: 'out' },
-      { label: t('due.chqInWaiting'), value: sum.inW, type: 'money', tone: 'in' },
+      { label: t('due.chqOutWaiting'), value: sum.outW, type: 'money', exact: true, tone: 'out' },
+      { label: t('due.chqInWaiting'), value: sum.inW, type: 'money', exact: true, tone: 'in' },
       { label: t('rp.due.chq.bounced'), value: sum.bounced, type: 'num', tone: sum.bounced ? 'out' : undefined },
     ],
     tables: [
@@ -114,9 +114,9 @@ export function plansReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
     title: t('rp.due.plans.title'),
     subtitle: `${t('rp.due.plans.inPeriod')}: ${span.kind === 'all' ? t('rp.all') : spanLabel(span, ctx)}`,
     summary: [
-      { label: t('due.leftToPay'), value: left, type: 'money', tone: 'out' },
-      { label: t('due.leftPrincipal'), value: leftPrincipal, type: 'money' },
-      { label: t('due.totalInterest'), value: interest, type: 'money', tone: 'out' },
+      { label: t('due.leftToPay'), value: left, type: 'money', exact: true, tone: 'out' },
+      { label: t('due.leftPrincipal'), value: leftPrincipal, type: 'money', exact: true },
+      { label: t('due.totalInterest'), value: interest, type: 'money', exact: true, tone: 'out' },
     ],
     tables: [
       {
@@ -127,9 +127,9 @@ export function plansReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
           { key: 'kind', label: t('rp.type'), type: 'text' },
           { key: 'paid', label: t('due.progress'), type: 'text' },
           { key: 'next', label: t('due.nextOne'), type: 'date' },
-          { key: 'principal', label: t('due.principalPart'), type: 'money' },
-          { key: 'interest', label: t('due.totalInterest'), type: 'money' },
-          { key: 'left', label: t('due.leftToPay'), type: 'money' },
+          { key: 'principal', label: t('due.principalPart'), type: 'money', exact: true },
+          { key: 'interest', label: t('due.totalInterest'), type: 'money', exact: true },
+          { key: 'left', label: t('due.leftToPay'), type: 'money', exact: true },
         ],
         rows,
         total: { bold: true, cells: { name: t('rp.total'), interest, left } },
@@ -140,9 +140,9 @@ export function plansReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
         cols: [
           { key: 'date', label: t('rp.date'), type: 'date' },
           { key: 'name', label: t('due.inst'), type: 'text', wide: true },
-          { key: 'principal', label: t('due.principalPart'), type: 'money' },
-          { key: 'interest', label: t('due.interestPart'), type: 'money' },
-          { key: 'amount', label: t('rp.amount'), type: 'money' },
+          { key: 'principal', label: t('due.principalPart'), type: 'money', exact: true },
+          { key: 'interest', label: t('due.interestPart'), type: 'money', exact: true },
+          { key: 'amount', label: t('rp.amount'), type: 'money', exact: true },
           { key: 'status', label: t('due.status'), type: 'text' },
         ],
         rows: inPeriod,
@@ -179,8 +179,8 @@ export function upcomingReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
     title: t('rp.due.list.title'),
     subtitle: `${jalaliText(from, ctx.lang)} – ${jalaliText(to, ctx.lang)}`,
     summary: [
-      { label: t('rp.due.list.pay'), value: pay, type: 'money', tone: 'out' },
-      { label: t('rp.due.list.get'), value: get, type: 'money', tone: 'in' },
+      { label: t('rp.due.list.pay'), value: pay, type: 'money', exact: true, tone: 'out' },
+      { label: t('rp.due.list.get'), value: get, type: 'money', exact: true, tone: 'in' },
       { label: t('rp.due.list.count'), value: rows.length, type: 'num' },
     ],
     tables: [{
@@ -189,7 +189,7 @@ export function upcomingReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
         { key: 'title', label: t('rp.detail'), type: 'text', wide: true },
         { key: 'type', label: t('rp.type'), type: 'text' },
         { key: 'status', label: t('due.status'), type: 'text' },
-        { key: 'amount', label: t('rp.amount'), type: 'money' },
+        { key: 'amount', label: t('rp.amount'), type: 'money', exact: true },
       ],
       rows,
       empty: t('due.nothing60'),
