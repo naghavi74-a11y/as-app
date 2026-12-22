@@ -1293,7 +1293,7 @@ button.ms-row { cursor: pointer; }
 input, textarea, select { font-size: max(var(--fs-field), 1em); }
 .sheet:focus { outline: none; }
 
-/* =====================================================================================================================
+/* ==============================================================================================================
    0.12.0 (Shahab, 22 Dec): the app lock, switches, every phone shape, nothing wider than the screen.
    ===================================================================================================================== */
 /* ---------- the lock: one full screen, keys under the thumb ---------- */
@@ -1396,3 +1396,33 @@ input, textarea, select { font-size: max(var(--fs-field), 1em); }
   .lock-disc svg { width: 40px; height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .lock-disc { animation: none !important; } }
+=======
+/* 0.13.0 (Ali): "What was this?", the first step of every bank SMS */
+.sms-ask { display: grid; gap: var(--s-1); }
+.sms-ask-amount { margin: 0; font-family: var(--display); font-size: var(--fs-3xl); line-height: 1.3; }
+.sms-ask-amount small { font-family: inherit; font-size: var(--fs-md); }
+.sms-ask-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.sms-ask-line b { color: var(--ink); }
+.sms-ask-match .list { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.sms-ask-match .tx-list { margin: 0; }
+.sms-ask-match h3 { margin: 0; font-size: var(--fs-md); }
+.sms-ask-due { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-1); }
+.sms-ask-due small { display: block; }
+.sms-ask-more { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-2); }
+.sms-ask-more .link-btn { display: inline-flex; align-items: center; gap: var(--s-1); }
+.sms-ask-more .is-danger { color: var(--red); }
+.sms-kind { width: 100%; cursor: pointer; color: var(--ink); font: inherit; }
+.sms-kind.is-expense .choice-icon { background: var(--red-soft); color: var(--red); }
+.sms-kind.is-invest .choice-icon { background: var(--invest-soft); color: var(--invest); }
+.sms-kind.is-person .choice-icon { background: var(--people-soft); color: var(--people); }
+.sms-kind.is-combined .choice-icon { background: var(--brand-soft); color: var(--brand); }
+/* 0.13.0 (Ali): crypto coins as assets */
+.coin-places-title { margin: var(--s-3) 0 0; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+.coin-place .list-row { min-height: 48px; padding-block: var(--s-2); }
+.coin-acts { flex-wrap: wrap; }
+.dw-trade { margin-bottom: var(--s-2); }
+.dw-add { margin-top: var(--s-2); }
+.chip .coin-mark, .wallet-tile .coin-mark { flex: none; }
+.chip small.num { font-weight: 400; }
+.hint.is-in { color: var(--mint); }
+.hint.is-out { color: var(--red); }

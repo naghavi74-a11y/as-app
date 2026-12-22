@@ -5,10 +5,11 @@
 import { TRANSFER_FEE_CATEGORY } from '../../data/categories';
 import type { Budget, Category, Cheque, Entry, Line, Person, Plan, Recurring, Tag, TagKind, Wallet } from '../db';
 import { isMoney } from '../db';
+import { coinKeyOf, qtyText } from '../assets';
 import type { Key, Lang } from '../i18n';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliMonthRange, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
 import { assetMoves, entryAmount, entryFee, feeFrom, personParts, sortKey, walletNet, type AssetMove } from '../ledger';
-import { formatNumber, localDigits } from '../money';
+import { localDigits } from '../money';
 import { descendants } from '../reports';
 import type { Unit } from '../settings';
 import { catName, walletName } from '../store';
@@ -28,6 +29,8 @@ export interface RCtx {
   today: string;
   /** Current value of a digital wallet in rials (for the balance sheet). */
   digitalValue?: (w: Wallet) => number;
+  /** Crypto coins over all digital wallets, today (0.13.0). */
+  coins?: () => import('../crypto/holdings').CoinRow[];
   /** Today's value of an asset wallet (0.9.7); without it, assets count at cost. */
   assetValue?: (w: Wallet) => number;
   /** Today's price of one unit of an asset in rials, 0 = unknown (0.10.2, investment reports). */
@@ -93,7 +96,7 @@ const tagNames = (ctx: RCtx, e: Entry) =>
 export function moveLabel(ctx: RCtx, mv: AssetMove): string {
   const a = ctx.wallets.find((w) => w.id === mv.w);
   if (!a?.asset) return '';
-  return `${ctx.t(mv.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(a, ctx.lang)} · ${formatNumber(Math.abs(mv.q), ctx.lang, 4)} ${ctx.t(`as.unit.${a.asset.unit}` as Key)}`;
+  return `${ctx.t(mv.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(a, ctx.lang)} · ${qtyText(Math.abs(mv.q), a.asset.unit, ctx.t, ctx.lang)}`;
 }
 
 export function describeEntry(ctx: RCtx, e: Entry): { title: string; detail: string; kind: string; tone: Tone; amount: number; account: string } {
@@ -110,7 +113,7 @@ export function describeEntry(ctx: RCtx, e: Entry): { title: string; detail: str
     // A buy or sale of an asset (0.10.1): the investment category, then the asset and quantity.
     const mv = assetMoves(e)[0];
     title = `${t(mv.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(asset, lang)}`;
-    detail = [`${t('inv.title')} · ${formatNumber(Math.abs(mv.q), lang, 4)} ${t(`as.unit.${asset.asset.unit}` as Key)}`, e.note ?? ''].filter(Boolean).join(' · ');
+    detail = [`${t('inv.title')} · ${qtyText(Math.abs(mv.q), asset.asset.unit, t, lang)}`, e.note ?? ''].filter(Boolean).join(' · ');
     tone = 'move';
     const money = m.form === 'simple' ? m.walletId : m.form === 'combined' ? m.legs.find((l) => l.type === 'wallet' && l.ref !== asset.id)?.ref : undefined;
     account = walletName(ctx.wallets.find((w) => w.id === money), lang);
@@ -653,6 +656,8 @@ export function balanceSheet(ctx: RCtx, span: Span): ReportDoc {
   let L = 0;
   for (const w of ctx.wallets.filter((x) => !x.archived || totals.get('w:' + x.id))) {
     if (w.type === 'digital') continue;
+    // Coins are counted at today's value in their digital wallets; on a past date, at cost like other assets (0.13.0).
+    if (coinKeyOf(w) && to >= ctx.today && ctx.digitalValue) continue;
     const cost = (w.initialBalance || 0) + (totals.get('w:' + w.id) ?? 0);
     // Assets at today's price when the sheet is for today (like digital wallets), else at cost.
     const b = w.type === 'asset' && to >= ctx.today && ctx.assetValue ? ctx.assetValue(w) : cost;

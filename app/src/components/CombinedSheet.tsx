@@ -3,24 +3,24 @@ import { Plus, Trash2, X } from 'lucide-react';
 import type { Entry, Leg } from '../lib/db';
 import { newId } from '../lib/db';
 import { formatNumber, fromRials, parseDecimal, toRials } from '../lib/money';
-import { assetCost, assetQty, costOf, roundQty } from '../lib/assets';
+import { costOf, qtyText, roundQty } from '../lib/assets';
+import { coinSale, coinSideOf, isCoinId } from '../lib/crypto/holdings';
 import { formatMoney } from '../lib/format';
-import { accountTotals } from '../lib/ledger';
-import { AddAssetSheet, QtyInput, qtyText } from '../screens/Assets';
-import { WalletMark } from './Bank';
+import { AssetField, readyAsset, useInvestables } from './AssetField';
 import { useSettings } from '../lib/settings';
-import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useEntries, usePeople, useWallets, walletName } from '../lib/store';
+import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useEntries, usePeople, useWallets } from '../lib/store';
 import { AmountInput, CategoryField, PersonField, WalletSelect } from './Inputs';
 import { FeeField, useWhen, WhenField } from './When';
 import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { TagFields } from './TagFields';
 import { KindPicker, type AddKind } from './KindPicker';
+import { SmsKindRow, SmsSource } from './SmsKindSheet';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 /** A leg as edited on screen: amount (and a source account's bank fee) in the display unit (Toman or Rial). */
 /** 'asset' (0.10.2, Ali): an asset bought (destination) or sold (source); saved as a wallet leg with a quantity. */
 type RowType = Leg['type'] | 'asset';
-type Row = Omit<Leg, 'amount' | 'fee' | 'feeType' | 'type' | 'q' | 'cost'> & { type: RowType; value: number; fee: FeeState; qty?: string };
+type Row = Omit<Leg, 'amount' | 'fee' | 'feeType' | 'type' | 'q' | 'cost' | 'open' | 'openQ' | 'read'> & { type: RowType; value: number; fee: FeeState; qty?: string };
 
 const blank = (side: Leg['side'], type: RowType = 'wallet', ref = ''): Row => ({ id: newId(), side, type, ref, value: 0, fee: newFee(), ...(type === 'asset' ? { qty: '' } : {}) });
 /** Rows that are income or expense can carry their own project / event / member. */
@@ -35,7 +35,7 @@ const canFee = (l: { type: RowType; side: Leg['side'] }) => l.type === 'wallet' 
 /** Opened from the Investment form: start with money → asset (buy) or asset → money (sell). */
 export interface CombinedStart { mode: 'buy' | 'sell'; assetId?: string }
 
-export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: boolean; edit?: Entry; start?: CombinedStart; onClose: () => void; onKind: (k: AddKind) => void }) {
+export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }: { open: boolean; edit?: Entry; start?: CombinedStart; onClose: () => void; onKind: (k: AddKind) => void; onSmsKind: (id: string, k: AddKind) => void }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   const savedToast = useSavedToast();
@@ -44,7 +44,6 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
   const people = usePeople();
   const entries = useEntries();
   const [rows, setRows] = useState<Row[]>([]);
-  const [addingFor, setAddingFor] = useState<string | null>(null);
   /** A fee from before 0.6.2 that was paid from an account that is not one of the sources: kept as it was. */
   const [legacyFee, setLegacyFee] = useState<{ fee: number; walletId: string } | undefined>();
   const when = useWhen();
@@ -57,7 +56,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
     if (edit && edit.meta.form === 'combined') {
       // Entries from 0.5.0 had labels for the whole entry: give them to each row that can carry one.
       const old = !edit.meta.legs.some((l) => l.tags?.length) ? edit.tags : undefined;
-      const loaded: Row[] = edit.meta.legs.map(({ amount, fee: lf, feeType, q, cost: _c, ...l }) => ({
+      const loaded: Row[] = edit.meta.legs.map(({ amount, fee: lf, feeType, q, cost: _c, open: _o, openQ: _oq, read: _r, ...l }) => ({
         ...l,
         ...(q ? { type: 'asset' as const, qty: String(q) } : {}),
         tags: l.tags ?? (old && canTag(l) ? old : undefined),
@@ -94,12 +93,13 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
 
   // Assets (0.10.2): what is held and its cost, leaving out the entry being edited.
   const others = useMemo(() => (edit ? entries.filter((e) => e.id !== edit.id) : entries), [entries, edit]);
-  const totals = useMemo(() => accountTotals(others), [others]);
-  const assets = wallets.filter((w) => w.type === 'asset' && w.asset);
-  const holding = (id: string) => {
-    const w = assets.find((x) => x.id === id);
-    return w ? { qty: assetQty(w, others), cost: assetCost(w, totals), unit: w.asset!.unit } : { qty: 0, cost: 0, unit: 'unit' };
+  const inv = useInvestables(others);
+  /** What an edited entry already says about a coin row's place (0.13.0). */
+  const wasOf = (r: Row) => {
+    const l = edit?.meta.form === 'combined' ? edit.meta.legs.find((x) => x.id === r.id && x.q) : undefined;
+    return l ? { w: l.ref, at: l.at, read: l.read } : undefined;
   };
+  const placeOf = (r: Row) => (isCoinId(r.ref) ? inv.modeAt(r.ref, r.at ?? '', wasOf(r)) : 'hand');
 
   // A source account's amount may already hold its bank fee (0.11.4): the two sides add up by the money sent.
   const planOf = (r: Row) => feePlan(canFee(r) ? r.fee : newFee(), r.value || 0, unit, when.date);
@@ -132,25 +132,32 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
     if (used.some((r) => canFee(r) && r.fee.on && !planOf(r).fee)) return setError(t('fee.need'));
     if (used.some((r) => planOf(r).sent <= 0)) return setError(t('fee.tooBig'));
     // Asset rows: a quantity; a sale no more than is held, at the average cost (several sales of one asset in turn).
-    const left = new Map<string, { qty: number; cost: number }>();
-    const sold = new Map<string, number>();
+    const left = new Map<string, { qty: number; book: number; cost: number }>();
+    const taken = new Map<string, number>();
+    const sold = new Map<string, { cost: number; open: number; openQ: number }>();
     for (const r of used.filter((x) => x.type === 'asset')) {
       const q = parseDecimal(r.qty ?? '');
+      const x = inv.get(r.ref)!;
       if (!(q > 0)) return setError(t('as.needQty'));
-      if (r.side === 'from') {
-        const h = left.get(r.ref) ?? holding(r.ref);
-        if (q > h.qty + 1e-9) return setError(t('as.tooMuch').replace('{q}', qtyText(h.qty, holding(r.ref).unit, t, lang)));
-        const c = costOf(q, h.qty, h.cost);
-        sold.set(r.id, c);
-        left.set(r.ref, { qty: h.qty - q, cost: h.cost - c });
-      }
+      if (isCoinId(r.ref) && !r.at) return setError(t(r.side === 'to' ? 'coin.needKeep' : 'coin.needFrom'));
+      if (r.side !== 'from') continue;
+      const spot = `${r.ref} ${r.at ?? ''}`;
+      const have = inv.have(r.ref, r.at ?? '', placeOf(r));
+      const rest = have === undefined ? undefined : have - (taken.get(spot) ?? 0);
+      if (rest !== undefined && q > rest + 1e-9) return setError(t('as.tooMuch').replace('{q}', qtyText(Math.max(0, rest), x.unit, t, lang)));
+      const h = left.get(r.ref) ?? { qty: x.qty, book: x.coin?.book ?? 0, cost: x.cost };
+      const s = isCoinId(r.ref) ? coinSale({ book: h.book, cost: h.cost, held: h.qty }, q, toRials(r.value, unit), placeOf(r)) : { cost: costOf(q, h.qty, h.cost), open: 0, openQ: 0 };
+      sold.set(r.id, s);
+      taken.set(spot, (taken.get(spot) ?? 0) + q);
+      left.set(r.ref, { qty: h.qty - q, book: Math.max(0, h.book - q + s.openQ), cost: h.cost - s.cost });
     }
     const legs: Leg[] = used.map((row) => {
       const { value: _v, fee: rf, qty, type, ...r } = row;
       const plan = planOf(row);
       const forCategory = type === 'person' ? r.forCategory : undefined;
       const fee = canFee({ type, side: r.side }) && rf.on ? toRials(plan.fee, unit) : undefined;
-      const asset = type === 'asset' ? { q: roundQty(parseDecimal(qty ?? '')), ...(r.side === 'from' ? { cost: sold.get(r.id) ?? 0 } : {}) } : {};
+      const s = sold.get(r.id);
+      const asset = type === 'asset' ? { q: roundQty(parseDecimal(qty ?? '')), ...(s ? { cost: s.cost, ...(s.open ? { open: s.open } : {}) } : {}), at: undefined, ...(isCoinId(r.ref) ? coinSideOf(r.at!, placeOf(row), s?.openQ) : {}) } : { at: undefined };
       const leg: Leg = { ...r, type: type === 'asset' ? 'wallet' : type, ...asset, amount: toRials(plan.sent, unit), forCategory, fee, feeType: fee ? rf.type : undefined };
       leg.tags = canTag({ type, side: r.side, forCategory }) && r.tags?.length ? r.tags : undefined;
       leg.note = r.note?.trim() || undefined;
@@ -158,6 +165,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
     });
     const tags = [...new Set(legs.flatMap((l) => l.tags ?? []))];
     const { date, time } = when.commit();
+    for (const r of used) if (r.type === 'asset') await readyAsset(r.ref);
     const res = await saveEntry({
       id: edit?.id,
       kind: 'combined',
@@ -206,7 +214,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
         {list.map((r) => (
           <div key={r.id} className="cmb-row">
             <div className="cmb-row-top">
-              <Segmented<RowType> label={t('cmb.typeWallet')} value={r.type} onChange={(v) => update(r.id, { type: v, ref: '', forCategory: undefined, tags: undefined, fee: newFee(), qty: v === 'asset' ? '' : undefined })} options={typeOptions} />
+              <Segmented<RowType> label={t('cmb.typeWallet')} value={r.type} onChange={(v) => update(r.id, { type: v, ref: '', at: undefined, forCategory: undefined, tags: undefined, fee: newFee(), qty: v === 'asset' ? '' : undefined })} options={typeOptions} />
               {list.length > 1 && (
                 <button type="button" className="icon-btn is-quiet" onClick={() => remove(r.id)} aria-label={t('cmb.remove')} title={t('cmb.remove')}>
                   <X size={18} />
@@ -219,29 +227,32 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
               <CategoryField cats={cats} kind={side === 'from' ? 'income' : 'expense'} value={r.ref || undefined} onChange={(v) => update(r.id, { ref: v })} path={categoryPath(cats, r.ref, lang)} />
             )}
             {r.type === 'asset' && (() => {
-              const h = holding(r.ref);
-              const pick = side === 'from' ? assets.filter((w) => holding(w.id).qty > 0 || w.id === r.ref) : assets;
+              const x = r.ref ? inv.get(r.ref) : undefined;
               const q = parseDecimal(r.qty ?? '');
-              const c = side === 'from' && r.ref && q > 0 && q <= h.qty + 1e-9 ? costOf(q, h.qty, h.cost) : 0;
-              const g = c && r.value ? toRials(r.value, unit) - c : 0;
+              const have = x ? inv.have(r.ref, r.at ?? '', placeOf(r)) : 0;
+              const s = side === 'from' && x && q > 0 && r.value > 0 && (have === undefined || q <= have + 1e-9) ? inv.sale(x, q, toRials(r.value, unit), placeOf(r)) : undefined;
+              const g = s ? toRials(r.value, unit) - s.cost - s.open : 0;
               return (
                 <>
-                  <div className="chips" role="radiogroup" aria-label={t('as.whichAsset')}>
-                    {pick.map((w) => (
-                      <button key={w.id} type="button" role="radio" aria-checked={r.ref === w.id} className={'chip is-select has-mark' + (r.ref === w.id ? ' is-on' : '')} onClick={() => update(r.id, { ref: w.id })}>
-                        <WalletMark w={w} size={22} />
-                        {walletName(w, lang)}
-                      </button>
-                    ))}
-                    {side === 'to' && <button type="button" className="chip" onClick={() => setAddingFor(r.id)}><Plus size={16} /> {t('as.newAsset')}</button>}
-                  </div>
-                  {!pick.length && <p className="hint">{t(side === 'from' ? 'inv.nothingToSell' : 'inv.noAssets')}</p>}
-                  {r.ref && <QtyInput value={r.qty ?? ''} onChange={(v) => update(r.id, { qty: v })} label={t('as.qty')} unit={h.unit} max={side === 'from' ? h.qty : undefined} />}
-                  {c > 0 && r.value > 0 && (
+                  <AssetField
+                    inv={inv}
+                    entries={others}
+                    side={side === 'to' ? 'buy' : 'sell'}
+                    value={r.ref}
+                    onChange={(id) => update(r.id, { ref: id, at: undefined })}
+                    at={r.at ?? ''}
+                    onAt={(id) => update(r.id, { at: id })}
+                    qty={r.qty ?? ''}
+                    onQty={(v) => update(r.id, { qty: v })}
+                    was={wasOf(r)}
+                    size={22}
+                  />
+                  {s && (
                     <p className={'hint ' + (g > 0 ? 'is-in' : g < 0 ? 'is-out' : '')}>
-                      {t('as.costOfSold').replace('{v}', formatMoney(c, unit, lang))} · {g >= 0 ? t('as.profit') : t('as.loss')}: {formatMoney(Math.abs(g), unit, lang)}
+                      {t('as.costOfSold').replace('{v}', formatMoney(s.cost, unit, lang))} · {g >= 0 ? t('as.profit') : t('as.loss')}: {formatMoney(Math.abs(g), unit, lang)}
                     </p>
                   )}
+                  {s && s.open > 0 && <p className="hint">{t('coin.costUnknown').replace('{q}', qtyText(s.openQ, x!.unit, t, lang))}</p>}
                 </>
               );
             })()}
@@ -307,6 +318,8 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
       }
     >
       {!edit && <KindPicker value="combined" onPick={onKind} />}
+      <SmsKindRow entry={edit} onKind={onSmsKind} />
+      <SmsSource entry={edit} />
       <WhenField when={when} />
       {section('from')}
       {section('to')}
@@ -316,7 +329,6 @@ export function CombinedSheet({ open, edit, start, onClose, onKind }: { open: bo
         <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />
       </label>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <AddAssetSheet open={addingFor !== null} onClose={() => setAddingFor(null)} onAdded={(id) => { if (addingFor) update(addingFor, { ref: id }); setError(''); }} pickOnly />
     </Sheet>
   );
 }

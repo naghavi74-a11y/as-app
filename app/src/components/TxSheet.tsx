@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MessageSquareText, TrendingUp, Trash2 } from 'lucide-react';
+import { TrendingUp, Trash2 } from 'lucide-react';
 import { db, newId, type Entry, type EntryKind, type Repeat, isMoney } from '../lib/db';
 import { addRepeat } from '../lib/due';
 import { isoToJalali } from '../lib/jalali';
@@ -12,6 +12,8 @@ import { FeeField, useWhen, WhenField } from './When';
 import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { TagFields } from './TagFields';
 import { KindPicker, type AddKind } from './KindPicker';
+import { SmsKindRow, SmsSource } from './SmsKindSheet';
+import { foldTwin, smsCore } from '../lib/sms-kind';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 
 type SimpleKind = 'expense' | 'income' | 'transfer';
@@ -28,6 +30,7 @@ export function TxSheet({
   onClose,
   onKind,
   onInvest,
+  onSmsKind,
 }: {
   state: TxSheetState;
   onClose: () => void;
@@ -35,6 +38,8 @@ export function TxSheet({
   onKind: (k: AddKind) => void;
   /** Investment is its own section (0.10.2, Ali): reachable from "+"; an expense being edited (e.g. from a bank SMS) can become a buy. */
   onInvest: (convert?: Entry) => void;
+  /** An entry from a bank SMS becomes another kind (0.13.0). */
+  onSmsKind: (id: string, k: AddKind) => void;
 }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
@@ -135,11 +140,6 @@ export function TxSheet({
       });
       src = { kind: 'rec', id, due: date };
     }
-    // An entry from a bank SMS: saving the form means its details are added.
-    if (state.edit?.src?.kind === 'sms') {
-      const { act: _done, ...rest } = state.edit.src;
-      src = rest;
-    }
     const res = await saveEntry({
       src,
       id: state.edit?.id,
@@ -158,6 +158,8 @@ export function TxSheet({
         feeType: feeUsed ? fee.type : undefined,
       },
     });
+    // From an SMS, between two own accounts: the other bank's waiting SMS is the same money (0.13.0).
+    if (kind === 'transfer') await foldTwin(res.id);
     savedToast(res, state.edit ? t('tx.updated') : t('tx.saved'));
     onClose();
   };
@@ -188,7 +190,9 @@ export function TxSheet({
         </div>
       }
     >
-      {state.edit ? (
+      {state.edit && smsCore(state.edit) ? (
+        <SmsKindRow entry={state.edit} onKind={onSmsKind} />
+      ) : state.edit ? (
         <Segmented<SimpleKind>
           label={t('tx.title')}
           value={kind}
@@ -205,17 +209,12 @@ export function TxSheet({
         <KindPicker value={kind} onPick={(k) => (k === 'expense' || k === 'income' || k === 'transfer' ? switchKind(k) : onKind(k))} />
       )}
 
-      {state.edit && state.edit.meta.form === 'simple' && kind === 'expense' && (
+      {state.edit && !smsCore(state.edit) && state.edit.meta.form === 'simple' && kind === 'expense' && (
         <div className="chips">
           <button type="button" className="chip" onClick={() => onInvest(state.edit)}><TrendingUp size={16} /> {t('inv.convert')}</button>
         </div>
       )}
-      {state.edit?.src?.kind === 'sms' && (
-        <details className="sms-source">
-          <summary><MessageSquareText size={16} /> {t('sms.fromSms')}{state.edit.src.act === 'todo' ? ` · ${t('sms.needDetails')}` : ''}</summary>
-          <pre dir="rtl">{state.edit.src.text}</pre>
-        </details>
-      )}
+      <SmsSource entry={state.edit} />
 
       <AmountInput value={amount} onChange={setAmount} tone={kind} label={t('tx.amount')} />
 

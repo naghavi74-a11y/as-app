@@ -10,7 +10,9 @@ import { InvestSheet, isUnlinkedInvestment, type InvestMode, type InvestState } 
 import { PersonOpSheet, type PersonSheetState } from './components/PersonOpSheet';
 import { TxSheet, type TxSheetState } from './components/TxSheet';
 import type { AddKind } from './components/KindPicker';
-import type { Entry } from './lib/db';
+import { SmsKindSheet } from './components/SmsKindSheet';
+import { db, type Entry } from './lib/db';
+import { smsDraft, smsWaiting } from './lib/sms-kind';
 import { refreshDigitalWallets } from './lib/crypto/portfolio';
 import { CategoriesScreen } from './screens/Categories';
 import { Home } from './screens/Home';
@@ -102,6 +104,8 @@ export function App() {
   const [combined, setCombined] = useState<{ open: boolean; edit?: Entry; start?: CombinedStart }>({ open: false });
   const [invest, setInvest] = useState<InvestState>({ open: false });
   const [personSheet, setPersonSheet] = useState<PersonSheetState>({ open: false });
+  /** A bank SMS waiting to be told what it was (0.13.0). */
+  const [asking, setAsking] = useState<Entry | undefined>();
   const [dueCount, setDueCount] = useState(0);
   // Part 7: the short guide, once, the first time the app opens after the welcome screen.
   const [guide, setGuide] = useState(() => !guideDone());
@@ -139,13 +143,16 @@ export function App() {
   const back = () => (history.length > 1 ? history.back() : go('home'));
 
   const openNew = () => setTxSheet({ open: true, kind: 'expense' });
-  /** Part 7 quick add on Home. */
-  /** The six kinds of "+" (0.10.3, Ali): opens the form of one kind and closes the others. */
-  const addKind = (k: AddKind) => {
+  const closeForms = () => {
     setTxSheet((s) => ({ ...s, open: false, edit: undefined }));
     setCombined({ open: false });
     setInvest({ open: false });
     setPersonSheet({ open: false });
+    setAsking(undefined);
+  };
+  /** The six kinds of "+" (0.10.3, Ali): opens the form of one kind and closes the others. */
+  const addKind = (k: AddKind) => {
+    closeForms();
     if (k === 'combined') setCombined({ open: true });
     else if (k === 'invest') setInvest({ open: true });
     else if (k === 'person') setPersonSheet({ open: true });
@@ -153,9 +160,21 @@ export function App() {
   };
   const quick = addKind;
   /** Investment (0.10.2): its own form, from "+", Home and Assets. */
-  const openInvest = (mode?: InvestMode, assetId?: string) => setInvest({ open: true, mode, assetId });
-  /** Opens the right form for any entry. */
-  const openEntry = (e: Entry) => {
+  const openInvest = (mode?: InvestMode, assetId?: string, at?: string) => setInvest({ open: true, mode, assetId, at });
+  /** Opens the right form for any entry; a bank SMS still waiting is asked what it was first (0.13.0, Ali). */
+  const openEntry = (e: Entry) => (smsWaiting(e) ? setAsking(e) : openForm(e));
+  /** An SMS entry as the kind the user picked: that kind's form, filled in from the SMS. */
+  const openSmsAs = (e: Entry, k: AddKind) => {
+    const d = smsDraft(e, k);
+    closeForms();
+    if (k === 'invest') setInvest({ open: true, edit: d });
+    else openForm(d);
+  };
+  const changeSmsKind = async (id: string, k: AddKind) => {
+    const e = await db.entries.get(id);
+    if (e) openSmsAs(e, k);
+  };
+  const openForm = (e: Entry) => {
     // A buy or sale (0.9.7) opens the Investment form; an old "Investment" expense opens it to be linked (0.10.2).
     if (e.aq || isUnlinkedInvestment(e)) return setInvest({ open: true, edit: e });
     if (e.meta.form === 'combined') setCombined({ open: true, edit: e });
@@ -183,14 +202,14 @@ export function App() {
         {route === 'reports' && <Reports onOpen={openEntry} onPeople={() => go('people')} />}
         {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} onDue={() => go('due')} onSms={() => go('sms')} onSecurity={() => go('security')} onAssets={() => go('assets')} onGuide={() => setGuide(true)} />}
         {route === 'assets' && <AssetsScreen onBack={back} onOpenWallet={(id) => go(`wallet:${id}`)} onOpenAsset={(id) => go(`asset:${id}`)} onInvest={openInvest} onOpenEntry={openEntry} />}
-        {route.startsWith('asset:') && <AssetDetail id={route.slice(6)} onBack={back} onInvest={openInvest} onOpenEntry={openEntry} />}
+        {route.startsWith('asset:') && <AssetDetail id={route.slice(6)} onBack={back} onInvest={openInvest} onOpenEntry={openEntry} onOpenWallet={(id) => go(`wallet:${id}`)} />}
         {route === 'tags' && <TagsScreen onBack={back} onOpen={(id) => go(`tag:${id}`)} />}
         {route.startsWith('tag:') && <TagDetail id={route.slice(4)} onBack={back} onOpenEntry={openEntry} />}
         {route === 'budgets' && <BudgetsScreen onBack={back} />}
         {route === 'wallets' && <WalletsScreen onBack={back} onOpen={(id) => go(`wallet:${id}`)} />}
         {route === 'categories' && <CategoriesScreen onBack={back} />}
         {route === 'people' && <PeopleScreen onBack={back} onOpen={(id) => go(`person:${id}`)} />}
-        {route.startsWith('wallet:') && <WalletDetail id={route.slice(7)} onBack={back} onOpenEntry={openEntry} />}
+        {route.startsWith('wallet:') && <WalletDetail id={route.slice(7)} onBack={back} onOpenEntry={openEntry} onInvest={openInvest} onOpenAsset={(id) => go(`asset:${id}`)} />}
         {route.startsWith('person:') && (
           <PersonDetail id={route.slice(7)} onBack={back} onRecord={(s) => setPersonSheet({ open: true, ...s })} onOpenEntry={openEntry} />
         )}
@@ -201,11 +220,13 @@ export function App() {
         state={txSheet}
         onClose={closeTx}
         onKind={addKind}
+        onSmsKind={changeSmsKind}
         onInvest={(convert) => { closeTx(); setInvest({ open: true, edit: convert }); }}
       />
-      <CombinedSheet open={combined.open} edit={combined.edit} start={combined.start} onClose={() => setCombined({ open: false })} onKind={addKind} />
-      <InvestSheet state={invest} onClose={() => setInvest((s) => ({ ...s, open: false, edit: undefined }))} onKind={addKind} />
-      <PersonOpSheet state={personSheet} onClose={() => setPersonSheet({ open: false })} onKind={addKind} />
+      <CombinedSheet open={combined.open} edit={combined.edit} start={combined.start} onClose={() => setCombined({ open: false })} onKind={addKind} onSmsKind={changeSmsKind} />
+      <InvestSheet state={invest} onClose={() => setInvest((s) => ({ ...s, open: false, edit: undefined }))} onKind={addKind} onSmsKind={changeSmsKind} />
+      <PersonOpSheet state={personSheet} onClose={() => setPersonSheet({ open: false })} onKind={addKind} onSmsKind={changeSmsKind} />
+      <SmsKindSheet entry={asking} onClose={() => setAsking(undefined)} onPick={openSmsAs} onFlipped={setAsking} />
       {guide && <Guide onClose={() => setGuide(false)} />}
     </div>
   );

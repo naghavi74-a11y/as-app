@@ -1,6 +1,7 @@
 import { Banknote, ChartLine, Coins, FileText, Gem, Layers, Shapes, Wallet as WalletIcon } from 'lucide-react';
 import { presetById } from '../data/assets';
 import { bankByCode } from '../data/banks';
+import { coinSym } from '../lib/crypto/coins';
 import type { Wallet } from '../lib/db';
 import { localDigits } from '../lib/money';
 import { useSettings } from '../lib/settings';
@@ -25,11 +26,16 @@ export function BankBadge({ code, size = 36 }: { code?: string; size?: number })
   );
 }
 
-const ASSET_ICON = { metal: Gem, coin: Coins, stock: ChartLine, fund: Layers, bond: FileText, other: Shapes, currency: Banknote };
+const ASSET_ICON = { metal: Gem, coin: Coins, crypto: Coins, stock: ChartLine, fund: Layers, bond: FileText, other: Shapes, currency: Banknote };
 
 /** Icon for an asset (0.9.7): the currency sign, or the group's icon, on a gold badge. */
 export function AssetMark({ w, size = 36 }: { w: Wallet; size?: number }) {
   const g = w.asset?.group ?? 'other';
+  if (w.asset?.src.kind === 'coin') {
+    // A crypto coin: its symbol, like in the digital wallet.
+    const s = coinSym(w.asset.src.key).replace(/[^A-Za-z0-9₮]/g, '').slice(0, 4) || '?';
+    return <span className="coin-mark" style={{ width: size, height: size, fontSize: Math.max(8, size * (s.length > 3 ? 0.26 : 0.3)) }} aria-hidden="true">{s}</span>;
+  }
   const sign = g === 'currency' ? presetById(w.asset?.preset ?? '')?.badge : undefined;
   const Icon = ASSET_ICON[g];
   return (

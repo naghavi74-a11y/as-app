@@ -3,6 +3,7 @@ import type { Key } from '../lib/i18n';
 import type { Category, Entry, Person, Tag, Wallet } from '../lib/db';
 import { formatMoney } from '../lib/format';
 import { assetMoves, entryAmount, entryFee, walletNet, type AssetMove } from '../lib/ledger';
+import { qtyText } from '../lib/assets';
 import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { catName, walletName } from '../lib/store';
@@ -36,13 +37,13 @@ export function entryText(entry: Entry, look: Lookups, t: (k: Key) => string, la
   const asset = entry.aq ? look.wallets.get(entry.aq.w) : undefined;
   const moveText = (mv: AssetMove) => {
     const a = look.wallets.get(mv.w);
-    return a?.asset ? `${t(mv.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(a, lang)} · ${formatNumber(Math.abs(mv.q), lang, 4)} ${t(`as.unit.${a.asset.unit}` as Key)}` : '';
+    return a?.asset ? `${t(mv.q > 0 ? 'as.bought' : 'as.sold')} ${walletName(a, lang)} · ${qtyText(Math.abs(mv.q), a.asset.unit, t, lang)}` : '';
   };
   const assetName = (mv: AssetMove) => walletName(look.wallets.get(mv.w), lang);
   if (entry.aq && asset?.asset) {
     // A buy or sale of an asset (Investment, 0.10.3: not an expense category): "Bought Gold 18k", quantity under it.
     title = `${t(moves[0].q > 0 ? 'as.bought' : 'as.sold')} ${walletName(asset, lang)}`;
-    sub = [`${t('inv.title')} · ${formatNumber(Math.abs(moves[0].q), lang, 4)} ${t(`as.unit.${asset.asset.unit}` as Key)}`, entry.note ?? ''];
+    sub = [`${t('inv.title')} · ${qtyText(Math.abs(moves[0].q), asset.asset.unit, t, lang)}`, entry.note ?? ''];
     tone = 'move';
     icon = <TrendingUp size={20} />;
     iconCls = 'kind-invest';

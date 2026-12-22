@@ -10,7 +10,8 @@
 import type { Entry, Wallet } from '../db';
 import type { Key } from '../i18n';
 import { assetMoves, isUnlinkedInvestment, sortKey, type AssetMove } from '../ledger';
-import { formatNumber, localDigits } from '../money';
+import { coinKeyOf, qtyText as qtyWords } from '../assets';
+import { localDigits } from '../money';
 import { walletName } from '../store';
 import { descendants } from '../reports';
 import { ALL_FROM, catPath, describeEntry, monthsOf, spanLabel, type RCtx, type Span } from './build';
@@ -23,8 +24,7 @@ const INVEST_INCOME = 'investment';
 
 const assetsOf = (ctx: RCtx) => ctx.wallets.filter((w) => w.type === 'asset' && w.asset);
 const sorted = (list: Entry[]) => [...list].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
-const unitWord = (ctx: RCtx, w: Wallet) => ctx.t(`as.unit.${w.asset!.unit}` as Key);
-const qtyText = (ctx: RCtx, w: Wallet, q: number) => `${formatNumber(q, ctx.lang, 4)} ${unitWord(ctx, w)}`;
+const qtyText = (ctx: RCtx, w: Wallet, q: number) => qtyWords(q, w.asset!.unit, ctx.t, ctx.lang);
 const kindName = (ctx: RCtx, w: Wallet) => ctx.t(`as.g.${w.asset!.group}` as Key);
 
 /** Every asset move up to a date, with its entry. */
@@ -56,28 +56,35 @@ export function portfolioReport(ctx: RCtx, span: Span): ReportDoc {
   let tGain = 0;
   let realized = 0;
   const priced = new Set<string>();
-  for (const w of assetsOf(ctx)) {
+  // Crypto coins (0.13.0): what is really in the digital wallets today, bought in the app or not; on a past date, what
+  // had been bought by then.
+  const coins = atToday ? new Map(ctx.coins?.().map((c) => [c.w.id, c]) ?? []) : undefined;
+  const list = assetsOf(ctx);
+  for (const c of coins?.values() ?? []) if (!c.saved) list.push(c.w);
+  for (const w of list) {
     let q = w.asset!.qty0;
     let cost = w.initialBalance || 0;
     let real = 0;
     for (const e of ctx.entries) {
       if (e.date > to) continue;
-      for (const mv of assetMoves(e)) if (mv.w === w.id) { q += mv.q; real += mv.gain ?? 0; }
+      for (const mv of assetMoves(e)) if (mv.w === w.id) { q += mv.q + (mv.openQ ?? 0); real += mv.gain ?? 0; }
       for (const l of e.lines) if (l.a === 'w:' + w.id) cost += l.dr - l.cr;
     }
     q = Math.round(q * 1e8) / 1e8;
     realized += real;
+    const coin = coinKeyOf(w) ? coins?.get(w.id) : undefined;
+    if (coin) { q = coin.qty; cost = coin.trackedCost; }
     if (q <= 0 && !real) continue;
-    const price = ctx.assetPrice?.(w) ?? 0;
+    const price = coin ? coin.price : ctx.assetPrice?.(w) ?? 0;
     const value = price ? Math.round(price * q) : cost;
-    const gain = price ? value - cost : 0;
+    const gain = coin ? coin.gain : price ? value - cost : 0;
     if (price) priced.add(w.id);
     tCost += cost;
     tValue += value;
     tGain += gain;
     rows.push({
       cells: {
-        name: walletName(w, ctx.lang), kind: kindName(ctx, w), qty: qtyText(ctx, w, q), avg: q > 0 ? Math.round(cost / q) : undefined,
+        name: walletName(w, ctx.lang), kind: kindName(ctx, w), qty: qtyText(ctx, w, q), avg: q > 0 && cost ? Math.round(cost / (coin ? coin.tracked || q : q)) : undefined,
         cost, price: price || undefined, value, gain: price ? gain : undefined, pct: price && cost > 0 ? (gain / cost) * 100 : undefined, realized: real || undefined,
       },
       tones: { gain: gain > 0 ? 'in' : gain < 0 ? 'out' : undefined, pct: gain > 0 ? 'in' : gain < 0 ? 'out' : undefined, realized: real > 0 ? 'in' : real < 0 ? 'out' : undefined },

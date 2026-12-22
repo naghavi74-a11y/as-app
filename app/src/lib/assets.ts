@@ -12,11 +12,14 @@
  *   stocks, exchange-traded funds and bonds. Called through our server's /x/ (the test server, or Liara in the phone
  *   versions), kept in the `prices` table. A price typed by the user is used when there is no live price.
  */
-import { ASSET_GAIN_CATEGORY, ASSET_LOSS_CATEGORY, db, newId, type AssetInfo, type AssetSource, type Entry, type Leg, type Price, type Wallet } from './db';
+import { ASSET_GAIN_CATEGORY, ASSET_LOSS_CATEGORY, db, newId, type AssetInfo, type AssetSource, type CoinSide, type Entry, type Leg, type Price, type Wallet } from './db';
+import type { Key } from './i18n';
+import { formatNumber } from './money';
+import { unitPrice as coinPrice } from './prices';
 import { NO_PROXY, px } from './crypto/net';
 import { serverUrl } from './server';
 import { saveEntry } from './store';
-import { assetMoves } from './ledger';
+import { assetMoves, pricePer } from './ledger';
 import { presetById, type AssetPreset } from '../data/assets';
 
 export type PriceMap = Map<string, Price>;
@@ -27,6 +30,16 @@ export type PriceMap = Map<string, Price>;
 const EPS = 1e-9;
 /** Rounds a quantity to 8 decimals (no 0.30000000000000004). */
 export const roundQty = (q: number) => Math.round(q * 1e8) / 1e8;
+
+/** The word for an asset's unit; a coin's is its symbol. */
+export const unitWord = (unit: string, t: (k: Key) => string) => (unit.startsWith('sym:') ? unit.slice(4) : t(`as.unit.${unit}` as Key));
+/** "2.5 grams", "0.00125 BTC". */
+export const qtyText = (q: number, unit: string, t: (k: Key) => string, lang: 'fa' | 'en') => `${formatNumber(q, lang, unit.startsWith('sym:') ? 8 : 4)} ${unitWord(unit, t)}`;
+
+/** A coin's key, for the asset wallets that hold a coin's cost (0.13.0). Their value is counted in the digital wallets. */
+export const coinKeyOf = (w?: Wallet): string | undefined => (w?.type === 'asset' && w.asset?.src.kind === 'coin' ? w.asset.src.key : undefined);
+/** Assets valued by themselves: everything but coins (those are valued where they are kept, in digital wallets). */
+export const isOwnAsset = (w: Wallet) => w.type === 'asset' && !!w.asset && !coinKeyOf(w);
 
 export function assetQty(w: Wallet, entries: Entry[]): number {
   let q = w.asset?.qty0 ?? 0;
@@ -56,6 +69,10 @@ export interface UnitPrice {
 export function unitPrice(w: Wallet, prices: PriceMap): UnitPrice {
   const a = w.asset;
   if (!a) return { rials: 0, from: 'none' };
+  if (a.src.kind === 'coin') {
+    const c = coinPrice(a.src.key, prices);
+    return { rials: c.rials ?? 0, from: !c.rials ? 'none' : c.manual ? 'typed' : 'live', approx: c.approx || undefined, at: prices.get(a.src.key)?.at, change24: c.change24 };
+  }
   const k = priceKey(a.src);
   const p = k ? prices.get(k) : undefined;
   if (p?.rials) return { rials: p.rials, from: 'live', approx: p.src === 'approx', at: p.at, change24: p.change24 };
@@ -99,6 +116,8 @@ export interface Trade {
   date: string;
   time?: string;
   note?: string;
+  /** Coins: where they went / came from. */
+  coin?: CoinSide;
 }
 
 export async function buyAsset(w: Wallet, t: Trade) {
@@ -108,7 +127,7 @@ export async function buyAsset(w: Wallet, t: Trade) {
     time: t.time,
     note: t.note,
     meta: { form: 'simple', amount: t.amount, walletId: t.walletId, toWalletId: w.id },
-    aq: { w: w.id, q: roundQty(t.qty), price: Math.round(t.amount / t.qty) },
+    aq: { w: w.id, q: roundQty(t.qty), price: pricePer(t.amount, t.qty), ...(t.coin ?? {}) },
   });
 }
 
@@ -119,13 +138,13 @@ export function costOf(qty: number, held: number, cost: number): number {
   return Math.round((cost * qty) / held);
 }
 
-/** The legs of a sale: asset cost (+ gain) → money (+ loss). Always balanced. */
-export function sellLegs(assetId: string, walletId: string, amount: number, cost: number): Leg[] {
-  const gain = amount - cost;
+/** The legs of a sale: asset cost (+ gain) → money (+ loss). Always balanced. `open`: see CoinSide. */
+export function sellLegs(assetId: string, walletId: string, amount: number, cost: number, open = 0): Leg[] {
+  const gain = amount - cost - open;
   const legs: Leg[] = [];
   if (cost > 0) legs.push({ id: 'a', side: 'from', type: 'wallet', ref: assetId, amount: cost });
   if (gain > 0) legs.push({ id: 'g', side: 'from', type: 'category', ref: ASSET_GAIN_CATEGORY, amount: gain });
-  legs.push({ id: 'm', side: 'to', type: 'wallet', ref: walletId, amount });
+  legs.push({ id: 'm', side: 'to', type: 'wallet', ref: walletId, amount, ...(open ? { open } : {}) });
   if (gain < 0) legs.push({ id: 'l', side: 'to', type: 'category', ref: ASSET_LOSS_CATEGORY.id, amount: -gain });
   return legs;
 }

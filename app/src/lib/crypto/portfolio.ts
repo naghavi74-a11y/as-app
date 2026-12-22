@@ -1,7 +1,8 @@
 /**
  * Reading a digital wallet's addresses, and adding everything up into one portfolio.
  */
-import { db, newId, type CryptoCache, type CryptoSource, type Holding, type Wallet } from '../db';
+import { db, newId, type CryptoCache, type CryptoSource, type Entry, type Holding, type Wallet } from '../db';
+import { assetMoves } from '../ledger';
 import { refreshPrices, unitPrice, type PriceMap } from '../prices';
 import { coinName, coinSym } from './coins';
 import { netById } from './networks';
@@ -145,8 +146,31 @@ export function readWallet(walletId: string, opts: { full?: boolean } = {}): Pro
 // =====================================================================================
 // Portfolio: everything added up by coin
 // =====================================================================================
+/** Asset wallets that hold a coin's cost (0.13.0): 'coin.usdt'. */
+export const COIN_ID = 'coin.';
+const handCache = new WeakMap<Entry[], Map<string, Map<string, number>>>();
+/**
+ * Coins bought (+) and sold (−) in the app, by the digital wallet they are kept in (0.13.0). Trades at a wallet whose
+ * address is read are left out: the address shows them by itself, so nothing counts twice.
+ */
+export function tradedCoins(entries: Entry[]): Map<string, Map<string, number>> {
+  const known = handCache.get(entries);
+  if (known) return known;
+  const out = new Map<string, Map<string, number>>();
+  for (const e of entries)
+    for (const mv of assetMoves(e)) {
+      if (!mv.at || mv.read || !mv.w.startsWith(COIN_ID)) continue;
+      const m = out.get(mv.at) ?? new Map<string, number>();
+      const k = mv.w.slice(COIN_ID.length);
+      m.set(k, Math.round(((m.get(k) ?? 0) + mv.q) * 1e8) / 1e8);
+      out.set(mv.at, m);
+    }
+  handCache.set(entries, out);
+  return out;
+}
+
 export interface AssetPart {
-  /** Source id, or "manual:<holding id>". */
+  /** Source id, "manual:<holding id>", or "trades" (bought / sold in the app). */
   src: string;
   net?: string;
   amount: number;
@@ -178,7 +202,7 @@ export interface Portfolio {
   missing: string[];
 }
 
-export function walletPortfolio(w: Wallet, prices: PriceMap, lang: 'fa' | 'en'): Portfolio {
+export function walletPortfolio(w: Wallet, prices: PriceMap, lang: 'fa' | 'en', entries: Entry[]): Portfolio {
   const by = new Map<string, AssetLine>();
   const hidden = new Set(w.hiddenTokens ?? []);
   const add = (coin: string, sym: string, name: string | undefined, part: AssetPart, unknown: boolean) => {
@@ -198,6 +222,12 @@ export function walletPortfolio(w: Wallet, prices: PriceMap, lang: 'fa' | 'en'):
   }
   for (const h of w.holdings ?? []) {
     add(h.asset, h.asset.toUpperCase(), undefined, { src: 'manual:' + h.id, net: h.net, amount: Number(h.amount) || 0, sym: coinSym(h.asset) }, false);
+  }
+  for (const [coin, q] of tradedCoins(entries).get(w.id) ?? []) if (q) add(coin, coin.toUpperCase(), undefined, { src: 'trades', amount: q, sym: coinSym(coin) }, false);
+  // Coins typed, bought or moved here and all gone again: nothing to show.
+  for (const [k, l] of by) {
+    l.amount = Math.round(l.amount * 1e12) / 1e12;
+    if (l.amount <= 1e-9 && l.parts.some((p) => p.src === 'trades' || p.src.startsWith('manual:'))) by.delete(k);
   }
   let total = 0;
   let change24Rials = 0;
@@ -225,8 +255,8 @@ export function walletPortfolio(w: Wallet, prices: PriceMap, lang: 'fa' | 'en'):
 }
 
 /** Total value of a digital wallet in rials (for lists and Home). */
-export function digitalTotal(w: Wallet, prices: PriceMap): { rials: number; missing: string[] } {
-  const p = walletPortfolio(w, prices, 'en');
+export function digitalTotal(w: Wallet, prices: PriceMap, entries: Entry[]): { rials: number; missing: string[] } {
+  const p = walletPortfolio(w, prices, 'en', entries);
   return { rials: p.total, missing: p.missing };
 }
 

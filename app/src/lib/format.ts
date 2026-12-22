@@ -12,6 +12,12 @@ export function formatMoney(rials: number, unit: Unit, lang: Lang): string {
   return new Intl.NumberFormat(locale(lang), { maximumFractionDigits: 0 }).format(Math.abs(value));
 }
 
+/** Price of one unit: small prices (cheap crypto coins) keep their decimals. */
+export function formatUnitPrice(rials: number, unit: Unit, lang: Lang): string {
+  const v = unit === 'toman' ? rials / 10 : rials;
+  return v >= 100 || !v ? formatMoney(rials, unit, lang) : new Intl.NumberFormat(locale(lang), { maximumSignificantDigits: 4 }).format(v);
+}
+
 export function unitLabel(unit: Unit, lang: Lang): string {
   if (lang === 'fa') return unit === 'toman' ? 'تومان' : 'ریال';
   return unit === 'toman' ? 'Toman' : 'Rial';

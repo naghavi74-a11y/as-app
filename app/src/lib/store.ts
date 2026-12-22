@@ -7,6 +7,7 @@ import type { Lang } from './i18n';
 import { acctsOf, isBalanced, linesFor } from './ledger';
 import type { PriceMap } from './prices';
 import { digitalTotal } from './crypto/portfolio';
+import { coinName } from './crypto/coins';
 
 // ---------------- names ----------------
 export function catName(c: Category | undefined, lang: Lang): string {
@@ -21,6 +22,7 @@ export function walletName(w: Wallet | undefined, lang: Lang): string {
     const p = presetById(w.asset.preset);
     if (p) return lang === 'fa' ? p.fa : p.en;
   }
+  if (w.type === 'asset' && w.asset?.src.kind === 'coin') return coinName(w.asset.src.key, lang);
   if (w.name) return w.name;
   if (w.builtin === 'cash') return lang === 'fa' ? 'نقد' : 'Cash';
   return '';
@@ -51,9 +53,9 @@ export const useEntries = () => useLiveQuery(() => db.entries.toArray(), []) ?? 
 export const useEntriesBetween = (from: string, to: string) =>
   useLiveQuery(() => db.entries.where('date').between(from, to, true, true).toArray(), [from, to]) ?? [];
 
-/** Value of a digital wallet in rials (addresses read from the networks plus amounts typed by hand). */
-export function digitalValue(w: Wallet, prices: PriceMap): { rials: number; missing: string[] } {
-  return digitalTotal(w, prices);
+/** Value of a digital wallet in rials (addresses read from the networks, amounts typed by hand, coins bought in the app). */
+export function digitalValue(w: Wallet, prices: PriceMap, entries: Entry[]): { rials: number; missing: string[] } {
+  return digitalTotal(w, prices, entries);
 }
 
 // ---------------- category tree helpers ----------------
@@ -105,8 +107,15 @@ async function writeEntry(input: EntryInput) {
   const now = Date.now();
   const base = { kind: input.kind, date: input.date, time: input.time || undefined, note: input.note || undefined, meta: input.meta, lines, accts: acctsOf(lines), tags: input.tags?.length ? input.tags : undefined, ...(input.src ? { src: input.src } : {}), ...(input.aq ? { aq: input.aq } : {}) };
   if (input.id) {
-    const old = await db.entries.get(input.id);
-    await db.entries.put({ ...old!, ...base, id: input.id, updatedAt: now });
+    // The form is the whole entry: an asset trade that became something else keeps no quantity (0.13.0).
+    const { aq: _aq, ...old } = (await db.entries.get(input.id)) ?? ({ createdAt: now } as Entry);
+    const next: Entry = { ...old, ...base, id: input.id, updatedAt: now };
+    // An entry from a bank SMS: saving any form means the user said what it was (0.13.0), so it waits no more.
+    if (!input.src && next.src?.kind === 'sms' && next.src.act) {
+      const { act: _done, ...src } = next.src;
+      next.src = src;
+    }
+    await db.entries.put(next);
     return input.id;
   }
   const id = newId();

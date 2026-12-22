@@ -52,16 +52,24 @@ async function heldCoins(): Promise<{ keys: Set<string>; usdHints: Map<string, n
     }
     for (const h of w.holdings ?? []) keys.add(h.asset);
   }
+  // Coins bought in the app (0.13.0).
+  for (const w of await db.wallets.where('type').equals('asset').toArray()) if (w.asset?.src.kind === 'coin') keys.add(w.asset.src.key);
   return { keys, usdHints };
 }
 
 const MULTS: [string, number][] = [['', 1], ['1k_', 1e3], ['100k_', 1e5], ['1m_', 1e6], ['1b_', 1e9]];
 
-export async function refreshPrices(force = false): Promise<{ ok: boolean; error?: string }> {
-  if (running) return running;
+/** `extra`: a coin not held yet, whose price is wanted (the buy form). */
+export async function refreshPrices(force = false, extra?: string): Promise<{ ok: boolean; error?: string }> {
+  if (running) {
+    const r = await running.catch(() => ({ ok: false }));
+    if (!extra || (await db.prices.get(extra))?.at) return r;
+    if (running) return running;
+  }
   running = (async () => {
     const existing = await db.prices.toArray();
     const { keys, usdHints } = await heldCoins();
+    if (extra) keys.add(extra);
     const newest = Math.max(0, ...existing.filter((p) => p.src === 'nobitex').map((p) => p.at ?? 0));
     // Fresh enough, and every coin held already has a price try: nothing to do.
     const tried = new Set(existing.filter((p) => p.at && Date.now() - p.at < STALE_MS).map((p) => p.asset));

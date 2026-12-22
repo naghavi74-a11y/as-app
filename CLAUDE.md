@@ -106,9 +106,19 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.10.3 (Ali): Home total = money accounts only (assets + crypto in their own box); `components/KindPicker.tsx`: the
   six kinds of "+" (expense, income, transfer, invest, person, combined), App `addKind()`; Investment categories
   removed by db v14 (`v14Categories`, also in backup.ts); "loss on selling assets" is top-level. Test `tests/v14.test.mts`.
+- 0.13.0 (Ali): **SMS kind** `lib/sms-kind.ts` + `components/SmsKindSheet.tsx`: an SMS entry with `src.act = 'todo'` is asked "What was
+  this?", then `smsDraft(e, kind)` opens that form; any save through `saveEntry()` ends the 'todo'. **Coins**
+  `lib/crypto/holdings.ts`: asset wallet `coin.<key>` = cost only, digital wallets = where and how many (`tradedCoins()`,
+  `placeMode()` 'read' / 'hand', `coinRows()`, `coinSale()`); value assets with `isOwnAsset(w)` so coins never count twice;
+  units through `qtyText()` / `unitWord()` (assets.ts). `components/AssetField.tsx` = the asset picker of both forms.
+  Tests `tests/sms-kind.test.mts`, `tests/coins.test.mts`.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
+- **Every bank SMS asks its kind** (Ali, 0.13.0), only the kinds its direction allows; a new kind of transaction must also be
+  added to `smsKinds()` / `smsDraft()`. The entry itself is recorded at once (Shahab).
+- **A coin counts once** (Ali, 0.13.0): its value only in digital wallets, its cost only in `coin.<key>`; quantities shown by an
+  address are never added again.
 - **Amount and fee come only from `feePlan()`** (Ali, 0.11.4): any form with a bank fee shows and saves `plan.sent` / `plan.fee`,
   never the typed number or `fee.value`: the amount typed may already hold the fee. An entry's `amount` is without the fee.
 - **No guessing of fees from SMS** (Ali, 0.11.4) until he gives the banks' full SMS formats; a fee line in the SMS is read.

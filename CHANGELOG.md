@@ -2,6 +2,36 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-22 · Ali · 0.13.0 — Every bank SMS asks what it was; crypto coins are assets
+**1. "What was this?" (every bank SMS, pasted or read by the Android app)**
+- The SMS is still recorded at once (balances stay right), then the user picks its kind: money out = expense, to my own
+  account, gave it to someone, bought an asset, combined; money in = income, from my own account, got it from someone, sold
+  an asset, combined. That form opens filled in from the SMS (account, amount, fee, date, note). Five kinds, not six: money
+  out is never an income and money in never an expense. "This was money in, not out" turns a wrong reading over.
+- The kind can be changed later too: an SMS entry shows the kinds on top of its form.
+- **Not counted twice**: what the SMS may already be is offered first (typed by hand, also without the bank's fee; a waiting
+  cheque; a repeating payment). Said to be a transfer between own accounts → the other bank's waiting SMS is folded in.
+- Still recorded without asking, because the app knows: transfers between two own accounts it recognises, loan instalments.
+- Code: `lib/sms-kind.ts` (`smsKinds`, `smsDraft`, `smsMatches`, `acceptMatch`, `foldTwin`, `flipSms`),
+  `components/SmsKindSheet.tsx`; App `openEntry()` asks when `src.act === 'todo'`. `writeEntry()` (store.ts) now takes the
+  'todo' mark off on any save, and drops `aq` when a trade becomes something else.
+**2. Crypto coins as assets**
+- Coins are bought and sold in Investment and in combined transactions, from / into any account, with cost, average price and
+  profit; also from the digital wallet screen and from a bank SMS. Swapping coins = a combined transaction.
+- **Where** a coin is (digital wallet or exchange; "New exchange or wallet" needs only a name) is apart from **what it cost**
+  (one asset wallet per coin, id `coin.<key>`, group 'crypto'). A coin's value is counted only in its digital wallet, never
+  twice. If the wallet's address already shows the coin, a buy records only the cost (`aq.read` / `leg.read`).
+- "Move to another wallet" (exchange → own wallet): only the place changes. "Cost and profit" page per coin
+  (`screens/Coin.tsx`). Coins owned before have no profit until the user writes their cost; selling them makes no made-up
+  profit (`open`, `openQ`: that part is opening capital). Bought coins that no wallet shows are pointed out.
+- Assets screen: one Crypto section (coins, then wallets and exchanges). Portfolio, trades and balance sheet include coins.
+- Code: `lib/crypto/holdings.ts`, `components/AssetField.tsx` (one asset picker for Investment and combined rows),
+  `components/CoinPlace.tsx`, `components/CoinPicker.tsx`. `digitalValue()` / `walletPortfolio()` now need the entries.
+- No database version: only new optional fields. Tests: `tests/sms-kind.test.mts`, `tests/coins.test.mts`.
+**Merged with Shahab's 0.12.0** (both were written at the same time): his colours, layout and lock are untouched, and the new screens
+follow his rules (checked at 320px and 360px, nothing scrolls sideways; no explaining lines, except the ones about money: a coin
+whose cost is not known, a wallet read from its address, a bought coin that no wallet shows).
+
 ## 2026-12-22 · Shahab · 0.12.0 — New colours, fits every phone, no sideways scrolling, new app lock setup, less text
 - **Colours**: blue and yellow are gone. "Graphite & Turquoise": dark stone cards and menu, one turquoise accent. The app icon, splash
   screen, Coin and exported reports match. Money colours keep their meaning (red out, green in, violet transfer). See `docs/DESIGN.md`.
