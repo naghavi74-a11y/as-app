@@ -24,9 +24,7 @@ interface SmsReaderPlugin {
   readInbox(o: { since: number; limit?: number }): Promise<{ messages: NativeSms[] }>;
   takePending(): Promise<{ messages: NativeSms[] }>;
   setAuto(o: { on: boolean }): Promise<void>;
-  openedFrom(): Promise<{ sms: boolean }>;
   addListener(event: 'sms', fn: () => void): Promise<PluginListenerHandle>;
-  addListener(event: 'open', fn: (e: { target: string }) => void): Promise<PluginListenerHandle>;
 }
 
 const SmsReader = registerPlugin<SmsReaderPlugin>('SmsReader');
@@ -108,19 +106,16 @@ export async function turnOn(): Promise<boolean> {
 /** Records the bank SMS of the last `days` days too (they may be recorded already: duplicates are skipped). */
 export const importRecent = (days = 30) => checkInbox(Date.now() - days * 86400000);
 
-/** Started once by the app: checks at start, when the app comes back on screen, and on each new SMS. */
+/** Started once by the app: checks at start, when the app comes back on screen, and on each new SMS (`onNew`: some were recorded). */
 let watching = false;
-export function startSmsWatch(openSms?: () => void) {
+export function startSmsWatch(onNew?: () => void) {
   if (!isAndroidApp() || watching) return;
   watching = true;
   // The receiver only keeps SMS while reading is on (also for apps updated from before 0.9.1).
   if (localStorage.getItem(SEEN_KEY)) SmsReader.setAuto({ on: true }).catch(() => undefined);
   checkInbox();
-  // Opened from the bank SMS notification: show the SMS screen (where that SMS is).
-  SmsReader.openedFrom().then((r) => r.sms && openSms?.()).catch(() => undefined);
-  SmsReader.addListener('open', () => openSms?.()).catch(() => undefined);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkInbox();
   });
-  SmsReader.addListener('sms', () => checkInbox()).catch(() => undefined);
+  SmsReader.addListener('sms', () => checkInbox().then((n) => { if (n) onNew?.(); })).catch(() => undefined);
 }

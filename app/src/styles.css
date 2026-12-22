@@ -1463,7 +1463,6 @@ input, textarea, select { font-size: max(var(--fs-field), 1em); }
   .lock-disc svg { width: 40px; height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .lock-disc { animation: none !important; } }
-=======
 /* 0.13.0 (Ali): "What was this?", the first step of every bank SMS */
 .sms-ask { display: grid; gap: var(--s-1); }
 .sms-ask-amount { margin: 0; font-family: var(--display); font-size: var(--fs-3xl); line-height: 1.3; }

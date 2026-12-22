@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon';
 import { AmountInput, CategoryPicker } from '../components/Inputs';
@@ -34,7 +34,7 @@ export function BudgetBar({ s, name, icon }: { s: BudgetStatus; name: string; ic
   );
 }
 
-export function BudgetsScreen({ onBack }: { onBack: () => void }) {
+export function BudgetsScreen({ onBack, add, onAddOpened }: { onBack: () => void; /** Opened to add a budget (long press on the app's icon). */ add?: boolean; onAddOpened?: () => void }) {
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   const budgets = useBudgets();
@@ -46,6 +46,12 @@ export function BudgetsScreen({ onBack }: { onBack: () => void }) {
   const perCat = status.filter((s) => s.budget.id !== 'total').sort((a, b) => b.spent / b.budget.amount - a.spent / a.budget.amount);
   const [edit, setEdit] = useState<{ id: string; amount: number } | null>(null);
   const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    if (!add) return;
+    setPicking(true);
+    onAddOpened?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [add]);
 
   const nameOf = (id: string) => (id === 'total' ? t('bud.total') : categoryPath(cats, id.slice(2), lang));
 

@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Guide, guideDone } from './components/Guide';
-import { reducedMotion } from './components/ui';
+import { reducedMotion, useToast } from './components/ui';
 import { BottomNav, type Tab } from './components/BottomNav';
 import { CombinedSheet, type CombinedStart } from './components/CombinedSheet';
 import { InvestSheet, isUnlinkedInvestment, type InvestMode, type InvestState } from './components/InvestSheet';
@@ -20,10 +20,13 @@ import { More } from './screens/More';
 import { PeopleScreen, PersonDetail } from './screens/People';
 import { BudgetsScreen } from './screens/Budgets';
 import { DueScreen, DueWatcher } from './screens/Due';
-import { SmsScreen } from './screens/Sms';
+import { SmsScreen, useSmsTodo } from './screens/Sms';
 import { SecurityScreen } from './screens/Security';
 import { startAutoBackup } from './lib/auto-backup';
-import { startSmsWatch } from './lib/sms-native';
+import { checkInbox, isAndroidApp, startSmsWatch } from './lib/sms-native';
+import { askOnce, tellPhone, watchTargets, type OpenTarget } from './lib/phone';
+import { useSettings } from './lib/settings';
+import { smsTodo } from './lib/sms-record';
 import { Reports } from './screens/Reports';
 import { Transactions } from './screens/Transactions';
 import { TagDetail, TagsScreen } from './screens/Tags';
@@ -110,6 +113,10 @@ export function App() {
   // Part 7: the short guide, once, the first time the app opens after the welcome screen.
   const [guide, setGuide] = useState(() => !guideDone());
   const current = useRef(route);
+  const { t, lang } = useSettings();
+  const toast = useToast();
+  /** The budgets screen opened to add one. */
+  const [newBudget, setNewBudget] = useState(false);
 
   useEffect(() => {
     const onHash = () => {
@@ -129,12 +136,16 @@ export function App() {
     window.addEventListener('hashchange', onHash);
     const offBack = listenBackButton();
     refreshDigitalWallets();
-    startSmsWatch(() => { if (window.location.hash !== '#sms') window.location.hash = 'sms'; });
+    // A bank SMS while the app is open: offer to record it at once (0.14.0).
+    startSmsWatch(() => toast({ text: text.current('ph.newTx'), action: { label: text.current('ph.record'), run: () => target.current('sms') } }));
+    const offTargets = watchTargets((x) => target.current(x));
     startAutoBackup();
     return () => {
       window.removeEventListener('hashchange', onHash);
       offBack();
+      offTargets();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const go = (r: Route) => {
@@ -180,6 +191,30 @@ export function App() {
     else if (e.meta.form === 'person') setPersonSheet({ open: true, edit: e });
     else setTxSheet({ open: true, kind: e.kind as TxSheetState['kind'], edit: e });
   };
+  /** What a notification, or the menu on a long press of the icon, asked for (0.14.0, Shahab). */
+  const openTarget = async (x: OpenTarget) => {
+    closeForms();
+    if (x === 'add:budget') {
+      go('budgets');
+      return setNewBudget(true);
+    }
+    if (x !== 'sms') return addKind(x === 'add:invest' ? 'invest' : 'expense');
+    go('sms');
+    if (isAndroidApp()) await checkInbox().catch(() => 0);
+    // Straight to the newest one that waits for "what was this?".
+    const [newest] = await smsTodo();
+    if (newest) openEntry(newest);
+  };
+  const text = useRef(t);
+  text.current = t;
+  const target = useRef(openTarget);
+  target.current = openTarget;
+
+  // Android keeps the menu's names, the user's language and the number still waiting for the evening reminder.
+  const waiting = useSmsTodo().length;
+  useEffect(() => { tellPhone(lang, t); }, [lang, waiting]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!guide) askOnce(); }, [guide]);
+
   const closeTx = useCallback(() => setTxSheet((s) => ({ ...s, open: false, edit: undefined })), []);
 
   const tab: Tab = TABS.includes(route as Tab)
@@ -204,7 +239,7 @@ export function App() {
         {route.startsWith('asset:') && <AssetDetail id={route.slice(6)} onBack={back} onInvest={openInvest} onOpenEntry={openEntry} onOpenWallet={(id) => go(`wallet:${id}`)} />}
         {route === 'tags' && <TagsScreen onBack={back} onOpen={(id) => go(`tag:${id}`)} />}
         {route.startsWith('tag:') && <TagDetail id={route.slice(4)} onBack={back} onOpenEntry={openEntry} />}
-        {route === 'budgets' && <BudgetsScreen onBack={back} />}
+        {route === 'budgets' && <BudgetsScreen onBack={back} add={newBudget} onAddOpened={() => setNewBudget(false)} />}
         {route === 'wallets' && <WalletsScreen onBack={back} onOpen={(id) => go(`wallet:${id}`)} />}
         {route === 'categories' && <CategoriesScreen onBack={back} />}
         {route === 'people' && <PeopleScreen onBack={back} onOpen={(id) => go(`person:${id}`)} />}

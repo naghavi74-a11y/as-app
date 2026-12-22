@@ -34,6 +34,9 @@
             </intent-filter>
         </receiver>
 
+        <!-- 0.14.0: the evening reminder (its own alarm only). -->
+        <receiver android:name=".Reminder" android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

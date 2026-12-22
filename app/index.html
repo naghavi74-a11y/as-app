@@ -9,8 +9,38 @@
     <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <title>A&amp;S</title>
+    <!-- The start-up motion (0.14.0, Shahab): his logo draws itself, first the M, then the check. It is here, not in the
+         app's code, so it plays from the first moment; lib/intro.ts takes it away when it is done. Once per visit. -->
+    <style>
+      #intro { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #171c1f; transition: opacity .32s ease-out; }
+      #intro svg { width: 30vmin; height: 30vmin; overflow: visible; transition: transform .32s ease-in; }
+      #intro.is-out { opacity: 0; pointer-events: none; }
+      #intro.is-out svg { transform: scale(1.18); }
+      #intro .s { fill: none; stroke: #0b2035; stroke-width: 40; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+      #intro .m { animation: in-draw .72s .12s cubic-bezier(.5,.05,.25,1) forwards; }
+      #intro .c { animation: in-draw .42s .74s cubic-bezier(.3,.6,.3,1) forwards; }
+      #intro .t { transform-origin: 511.5px 511.5px; animation: in-pop .34s 1.08s ease-out; }
+      /* A round end shows as a dot before its line starts: hidden until then. */
+      #intro .m, #intro .c { opacity: 0; }
+      @keyframes in-draw { 0% { opacity: 1; stroke-dashoffset: 1; } 100% { opacity: 1; stroke-dashoffset: 0; } }
+      @keyframes in-pop { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.06); } }
+      @media (prefers-reduced-motion: reduce) { #intro .s { animation: none; stroke-dashoffset: 0; opacity: 1; } #intro .t { animation: none; } }
+    </style>
   </head>
   <body>
+    <div id="intro" aria-hidden="true">
+      <svg viewBox="102 102 819 819">
+        <defs><mask id="in-gap" maskUnits="userSpaceOnUse" x="102" y="102" width="819" height="819"><path fill="#fff" d="M102 102h819v819H102z"/><path d="M807.3 257.8L592.8 619" stroke="#000" stroke-width="80"/></mask></defs>
+        <g class="t">
+          <rect x="102" y="102" width="819" height="819" rx="143" fill="#4892ab"/>
+          <g mask="url(#in-gap)"><path class="s m" pathLength="1" d="M320 701V415A54 54 0 0 1 420.4 387.4L512 541.7L603.6 387.4A54 54 0 0 1 704 415V701"/></g>
+          <path class="s c" pathLength="1" d="M387 543L464.7 674A55 55 0 0 0 559.3 674L746 361"/>
+        </g>
+      </svg>
+    </div>
+    <script>
+      try { if (sessionStorage.getItem('as.intro')) document.getElementById('intro').remove(); else sessionStorage.setItem('as.intro', '1'); } catch (e) {}
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

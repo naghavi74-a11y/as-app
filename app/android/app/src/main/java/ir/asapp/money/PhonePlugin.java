@@ -1,0 +1,107 @@
+package ir.asapp.money;
+
+import android.content.Intent;
+import android.os.Build;
+import androidx.core.content.pm.ShortcutInfoCompat;
+import androidx.core.content.pm.ShortcutManagerCompat;
+import androidx.core.graphics.drawable.IconCompat;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The app outside its own screen (0.14.0, Shahab; web part: src/lib/phone.ts): the menu on a long press of its icon, the
+ * evening reminder, and what a tap on a notification or a menu item should open.
+ */
+@CapacitorPlugin(name = "Phone", permissions = { @Permission(alias = "notify", strings = { "android.permission.POST_NOTIFICATIONS" }) })
+public class PhonePlugin extends Plugin {
+
+    @Override
+    public void load() {
+        Reminder.schedule(getContext());
+    }
+
+    private static String target(Intent i) {
+        // Opened again from the recent apps: Android hands over the old intent; it was already dealt with.
+        if (i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null;
+        String t = i.getStringExtra(Notes.OPEN_EXTRA);
+        i.removeExtra(Notes.OPEN_EXTRA);
+        return t;
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        String t = target(intent);
+        if (t == null) return;
+        JSObject o = new JSObject();
+        o.put("target", t);
+        notifyListeners("open", o, true);
+    }
+
+    /** What the app was started for (asked once at start). */
+    @PluginMethod
+    public void openedFor(PluginCall call) {
+        JSObject r = new JSObject();
+        String t = getActivity() != null ? target(getActivity().getIntent()) : null;
+        if (t != null) r.put("target", t);
+        call.resolve(r);
+    }
+
+    /** The user's choice for the evening reminder, the language, and how many transactions wait for details now. */
+    @PluginMethod
+    public void setState(PluginCall call) {
+        Reminder.prefs(getContext()).edit()
+            .putBoolean("remind", Boolean.TRUE.equals(call.getBoolean("remind", true)))
+            .putString("lang", call.getString("lang", "fa"))
+            .putInt("todo", call.getInt("todo", 0))
+            .putInt("fresh", 0)
+            .apply();
+        Reminder.schedule(getContext());
+        shortcuts(call.getString("addTx", ""), call.getString("addInvest", ""), call.getString("addBudget", ""));
+        call.resolve();
+    }
+
+    private void shortcuts(String tx, String invest, String budget) {
+        List<ShortcutInfoCompat> list = new ArrayList<>();
+        add(list, "add:expense", tx, R.drawable.ic_sc_add);
+        add(list, "add:invest", invest, R.drawable.ic_sc_invest);
+        add(list, "add:budget", budget, R.drawable.ic_sc_budget);
+        if (!list.isEmpty()) ShortcutManagerCompat.setDynamicShortcuts(getContext(), list);
+    }
+
+    private void add(List<ShortcutInfoCompat> list, String target, String label, int icon) {
+        if (label == null || label.isEmpty()) return;
+        list.add(new ShortcutInfoCompat.Builder(getContext(), target)
+            .setShortLabel(label)
+            .setIcon(IconCompat.createWithResource(getContext(), icon))
+            .setRank(list.size())
+            .setIntent(Notes.open(getContext(), target))
+            .build());
+    }
+
+    @PluginMethod
+    public void notifyStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("on", Build.VERSION.SDK_INT < 33 || getPermissionState("notify") == PermissionState.GRANTED);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void askNotify(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("notify") == PermissionState.GRANTED) notifyStatus(call);
+        else requestPermissionForAlias("notify", call, "asked");
+    }
+
+    @PermissionCallback
+    private void asked(PluginCall call) {
+        notifyStatus(call);
+    }
+}
