@@ -1,3 +1,4 @@
+import { FitTable } from './FitTable';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useSettings } from '../lib/settings';
 
@@ -309,12 +310,16 @@ export function DataTable({ head, rows }: { head: string[]; rows: (string | numb
   return (
     <details className="chart-table">
       <summary>{t('rep.table')}</summary>
-      <div className="scroll">
-        <table className="stmt">
-          <thead><tr>{head.map((h, i) => <th key={i} className={i ? 'n' : ''}>{h}</th>)}</tr></thead>
-          <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={j ? 'n num' : ''}>{c}</td>)}</tr>)}</tbody>
-        </table>
-      </div>
+      <FitTable
+        watch={rows}
+        rows={() => rows.map((r, i) => ({ key: i, title: r[0], cells: r.slice(1).map((c, j) => ({ label: head[j + 1], value: c, className: 'num' })) }))}
+        table={
+          <table className="stmt">
+            <thead><tr>{head.map((h, i) => <th key={i} className={i ? 'n' : ''}>{h}</th>)}</tr></thead>
+            <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={j ? 'n num' : ''}>{c}</td>)}</tr>)}</tbody>
+          </table>
+        }
+      />
     </details>
   );
 }

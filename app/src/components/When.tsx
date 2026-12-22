@@ -234,7 +234,6 @@ export function FeeField({
           {sameBank && <p className="hint">{t('fee.sameBank')}</p>}
           {limit && <p className="hint">{t(limit.kind === 'max' ? 'fee.cardMax' : 'fee.satnaMin').replace('{v}', money(limit.rials))}</p>}
           <p className="hint fee-rule">{ruleText}</p>
-          <p className="hint">{t('fee.typeHint')}</p>
         </>
       )}
     </div>

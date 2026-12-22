@@ -60,7 +60,7 @@ export function BudgetsScreen({ onBack }: { onBack: () => void }) {
             {total ? <Pencil size={18} /> : <Plus size={18} />}
           </button>
         </div>
-        {total ? <BudgetBar s={total} name={t('bud.totalName')} /> : <p className="muted small">{t('bud.totalHint')}</p>}
+        {total ? <BudgetBar s={total} name={t('bud.totalName')} /> : <p className="muted small">{t('bud.none')}</p>}
       </section>
 
       <section className="card">

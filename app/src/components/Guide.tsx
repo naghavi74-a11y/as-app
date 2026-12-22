@@ -47,7 +47,7 @@ export function Guide({ onClose }: { onClose: () => void }) {
       text: t('ui.guide2Text'),
       art: (
         <div className="guide-chips">
-          <span className="guide-chip"><MessageSquareText size={26} color="var(--lapis)" /></span>
+          <span className="guide-chip"><MessageSquareText size={26} color="var(--brand)" /></span>
           <span className="guide-chip"><CheckCheck size={26} color="var(--mint)" /></span>
         </div>
       ),
@@ -58,7 +58,7 @@ export function Guide({ onClose }: { onClose: () => void }) {
       art: (
         <div className="guide-chips">
           <Mascot size={92} mood="wink" />
-          <span className="guide-chip"><ChartPie size={26} color="var(--lapis)" /></span>
+          <span className="guide-chip"><ChartPie size={26} color="var(--brand)" /></span>
         </div>
       ),
     },

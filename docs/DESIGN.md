@@ -1,25 +1,37 @@
-# A&S design system: "Lapis & Saffron" (Part 7, 0.10.0)
+# A&S design system: "Graphite & Turquoise" (0.12.0)
 
 The look of the app on the web and in the Android app. Everything here is in code:
 the tokens are in `app/src/styles/tokens.css` and the components are in `app/src/styles.css`. Change the token, not the screens.
+(0.10.0 was "Lapis & Saffron"; Shahab asked for no blue and no yellow.)
 
 ## Direction
-Persian tilework: deep lapis-lazuli blue with gold flecks, and saffron yellow. The app is for young Iranians,
-so it should feel warm and a little playful (the Coin mascot, the poster-style titles) but still be calm enough to trust with money.
+Persian turquoise (firoozeh) set in dark stone. Calm enough to trust with money, with one bright colour.
 **The one bold thing is the Home "vault" card.** Everything around it stays quiet: flat surfaces, hairline borders.
 
 ## Colour, 60-30-10
 | Share | Role | Token | Light | Dark |
 |---|---|---|---|---|
-| 60% | Background and surfaces | `--bg`, `--surface`, `--surface-2`, `--line` | #eef1f9 / #fff / #e8ecf7 / #dce1f0 | #0b0e2a / #151a40 / #1e2452 / #272e60 |
-| 30% | Brand lapis: the vault, the menu dock, titles, links, picked items, hero cards | `--lapis-deep`, `--lapis`, `--lapis-soft` | #161d63 / #2b3bb8 / #e3e7fb | #1b2276 / #8f9cff / #232a63 |
-| 10% | Saffron accent: **only** the add button, main buttons, the active-tab marker, the toast tick | `--saffron`, `--saffron-ink`, `--saffron-soft` | #ffb21e / #2a1a00 / #fff1d1 | #ffc23d |
-| meaning | Money (outside 60-30-10, never used for decoration) | `--red` expense, `--mint` income, `--transfer` violet | #e03131 / #0f9f74 / #7357f0 | #ff6b6b / #34d39e / #a993ff |
-| meaning | The two other kinds of "+" (0.10.3) | `--invest` ochre (investment), `--people` teal (receivables & payables) | #a25f00 / #0b7489 | #f0b453 / #4cc3dc |
-| state | Warning, focus | `--warn`, `--focus` | #a15c00 / lapis | #f0b34a / saffron |
+| 60% | Background and surfaces | `--bg`, `--surface`, `--surface-2`, `--line` | #f3f5f4 / #fff / #eaeeed / #dde3e2 | #0d1011 / #161b1d / #212829 / #293133 |
+| 30% | Graphite: the vault, the lock, the menu dock, titles, main buttons | `--stone`, `--brand-deep`, `--title`, `--btn` | #171c1f | #1b2224 (main buttons turn turquoise) |
+| 10% | Turquoise: the add button, the active-tab marker, links and picked items (`--brand`, its dark shade) | `--accent`, `--accent-ink`, `--brand`, `--brand-soft` | #2fdccc / #04211f / #0a7672 / #daf3f0 | #2fdccc / #04211f / #4fdccd / #143735 |
+| meaning | Money (outside 60-30-10, never used for decoration) | `--red` expense, `--mint` income, `--transfer` violet | #cb2323 / #0f7a38 / #7447da | #ff7070 / #58d98a / #b49cff |
+| meaning | The two other kinds of "+" | `--invest` bronze (investment), `--people` rose (receivables & payables) | #8a5527 / #b02f78 | #dcae80 / #f08cc0 |
+| state | Warning, focus | `--warn`, `--focus` | #a8480f / turquoise | #f5a672 / turquoise |
 
 The rules: every expense, withdrawal or debt increase is red. Income and money owed to you are green. Transfers are violet, never the brand colours.
-Text on saffron is `--saffron-ink`, never white (contrast).
+Turquoise is never the colour of an amount of money. Text on turquoise is `--accent-ink`, never white (contrast).
+Every text colour has at least 4.5:1 contrast on its background, in both themes.
+
+## Fits every phone (0.12.0)
+- `--u` is one pixel of the 390px-wide design. It grows and shrinks with the phone's width (0.9 to 1.1), and type and spacing are made from it.
+- Heights follow the phone's height (`dvh`): the dock (`--nav-h`), sheets, the lock's number pad. A phone on its side gets a side dock.
+- `--sa-t/r/b/l` keep everything clear of the notch, the status bar and the gesture bar, in the browser and in the Android app.
+- **Nothing scrolls sideways.** Wide tables use `components/FitTable.tsx`: a table when it fits, a stacked list when it doesn't.
+  Account and asset tiles wrap (`TileGrid` in `ui.tsx`: more than 6 shows 4 and a "more" button). Long amounts shrink to fit (container units).
+
+## Text
+Say it once. A card has its title and its data, with no line explaining what the card is for. Text under a control is only for an error, a state,
+or something about money or safety that the user can't see from the screen.
 
 ## Type
 - **Vazirmatn** (`--font`) for all reading text and numbers in lists.
@@ -35,18 +47,24 @@ Text on saffron is `--saffron-ink`, never white (contrast).
 - Flat by default. Only floating things are lifted (`--lift`): the dock, sheets, toasts, the vault and the main button.
 
 ## Card language (not every card is the same box)
-- **Vault** (`.vault`): the Home total only. Lapis stone, khatam tile pattern, gold flecks, white text.
-- **Hero** (`.hero`): the summary at the top of a detail screen (an account, a person, assets). It has a tinted lapis background and a Lalezar amount.
+- **Vault** (`.vault`): the Home total only. Graphite with a turquoise glow and coin rings, white text.
+- **Hero** (`.hero`): the summary at the top of a detail screen (an account, a person, assets). It has a tinted turquoise background and a Lalezar amount.
 - **Card** (`.card`): white surface, hairline border, for content lists.
 - **Tile** (`.quick-btn`, `.more-tile`, `.wallet-tile`, `.cat-tile`): a small, tappable square with an icon on a tinted disc.
 - **Alert** (`.budget-alert`): a red edge fading into the card.
-- **Empty** (`.empty`): a dashed border and the icon on a lapis disc. It says what to do next.
+- **Empty** (`.empty`): a dashed border and the icon on a turquoise disc. It says what to do next.
 - Inside a sheet, cards turn quiet (`--surface-2`, no border).
 
 ## Navigation
-- Phones and tablets: a floating lapis dock at the bottom. It has the saffron add button in the middle, and a saffron marker slides to the active tab.
+- Phones and tablets: a floating graphite dock at the bottom. It has the turquoise add button in the middle, and a turquoise marker slides to the active tab.
 - 900px and wider: the dock becomes a side rail with the logo, and the content gets wider.
 - 1180px and wider: Home has two columns. The money is on one side, and what needs attention (due, alerts, recent) is on the other.
+
+## App lock (0.12.0)
+- Setting it up is one full screen (`LockFlow` in `components/Lock.tsx`), one question at a time: choose a PIN, type it again, turn on the fingerprint
+  (only when the phone has one), done. The same screen changes the PIN or turns the lock off.
+- The number pad sits in the lower part of the screen, under the thumb. On a phone on its side it goes beside the dots.
+- The Security screen shows the state, one button to turn the lock on, and then three rows: fingerprint switch, change PIN, turn off.
 
 ## Motion
 Motion answers the user, with one moment on load (the vault's sheen and the total counting up).
@@ -55,11 +73,11 @@ Motion answers the user, with one moment on load (the vault's sheen and the tota
 - Open: sheets spring up over a blurred backdrop. `details` sections open smoothly to their height.
 - Arrive: a new screen's parts settle in from top to bottom, 40ms apart. Screens slide forward or back (View Transitions).
 - Data: chart columns rise one after another, lines draw themselves, and bars grow to their value. Numbers being read show a shimmer (`.skeleton`).
-- Confirm: toasts spring in. A successful save shows the saffron tick (`tone: 'ok'`).
+- Confirm: toasts spring in. A successful save shows the turquoise tick (`tone: 'ok'`).
 - All of it is off under `prefers-reduced-motion`. No animation blocks a tap.
 
 ## Brand
-The mark is the **"&" coin**: a saffron coin with a minted dotted rim and a lapis "&". The "&" is the "and" in A&S (Ali & Shahab).
+The mark is the **"&" coin**: a turquoise coin with a minted dotted rim and a graphite "&". The "&" is the "and" in A&S (Ali & Shahab).
 The coin ties it to money and to Coin, the mascot. Files are in `app/public/brand`, made by `docs/brand/make_brand.py`, and the PNGs come from `docs/brand/render.cjs`.
 | File | Use |
 |---|---|
@@ -68,11 +86,11 @@ The coin ties it to money and to Coin, the mascot. Files are in `app/public/bran
 | `logo-horizontal-mono.svg`, `mark-mono-dark.svg`, `mark-mono-light.svg` | One colour, for print and stamps |
 | `app-icon.svg` (= `public/icon.svg`), `favicon.svg` | App icon, and the browser tab icon (simpler, no rim) |
 | `public/icon-192/512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` | PWA and iPhone home screen |
-| Android `mipmap-*/ic_launcher*.png`, `drawable-v24/ic_launcher_foreground.xml`, `drawable/ic_launcher_monochrome.xml`, `drawable*/splash.png` | Launcher icon, adaptive icon (lapis background, coin foreground, themed-icon layer) and splash screens |
+| Android `mipmap-*/ic_launcher*.png`, `drawable-v24/ic_launcher_foreground.xml`, `drawable/ic_launcher_monochrome.xml`, `drawable*/splash.png` | Launcher icon, adaptive icon (graphite background, coin foreground, themed-icon layer) and splash screens |
 
 ## Accessibility
-- Text contrast is AA or better in both themes. Saffron always carries dark text.
-- Focus is always visible (`--focus`: lapis in light, saffron in dark).
+- Text contrast is AA or better in both themes. Turquoise always carries dark text.
+- Focus is always visible (`--focus`: turquoise).
 - Touch targets are at least 40px, and main actions are 48px.
 - Colour is never the only signal: amounts carry + and −, and tabs carry labels.
 - Every motion respects reduced-motion.

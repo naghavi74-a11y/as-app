@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Cloud, CloudUpload, Download, Fingerprint, KeyRound, Lock, LogOut, RefreshCw, RotateCcw, Upload, UserRound } from 'lucide-react';
-import { PinPad } from '../components/Lock';
+import { Cloud, CloudUpload, Download, KeyRound, LogOut, RefreshCw, RotateCcw, Upload, UserRound } from 'lucide-react';
+import { LockCard } from '../components/Lock';
 import { Sheet, SubScreen, useToast } from '../components/ui';
 import { checkPassword, hasPassword, info, makeBackup, open as openBackup, restoreTables, setInfo, setPassword, type OpenError } from '../lib/backup';
 import { GoogleG } from '../components/GoogleSignIn';
@@ -10,7 +10,6 @@ import { logout, pendingCount, syncNow, syncState } from '../lib/sync';
 import { dataOwner, sameAccount } from '../lib/account';
 import { disconnectDrive, downloadBackup, driveAccount, driveAvailable, driveConnected, listBackups, uploadBackup, type DriveFile } from '../lib/google-drive';
 import { formatJalali } from '../components/Inputs';
-import { bioAvailable, bioOn, checkPin, disableBio, enableBio, lockOn, removeLock, setPin } from '../lib/lock';
 import { shareText } from '../lib/save-file';
 import { useSettings } from '../lib/settings';
 import { localDigits } from '../lib/money';
@@ -40,16 +39,10 @@ const when = (ms: number, lang: 'fa' | 'en') => {
   return `${formatJalali(iso, lang, true, false)} ${d.toLocaleTimeString(lang === 'fa' ? 'fa-IR' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 };
 
-type PinFlow = null | { step: 'new' | 'again' | 'old' | 'off'; first?: string; then?: 'change' | 'off' };
-
 export function SecurityScreen({ onBack }: { onBack: () => void }) {
   const { t, lang } = useSettings();
   const toast = useToast();
   useTick();
-  const [pin, setPinFlow] = useState<PinFlow>(null);
-  const [pinErr, setPinErr] = useState('');
-  const [pinTick, setPinTick] = useState(0);
-  const [canBio, setCanBio] = useState(false);
   const [pw, setPw] = useState<null | { a: string; b: string; old: string }>(null);
   const [restore, setRestore] = useState<null | { text: string; password: string; error?: OpenError; ok?: boolean; other?: string }>(null);
   const [driveList, setDriveList] = useState<DriveFile[] | null>(null);
@@ -66,45 +59,6 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
     toast(t('acc2.loggedOut'));
   };
   const b = info();
-
-  useEffect(() => {
-    bioAvailable().then(setCanBio);
-  }, []);
-
-  // ---------------- lock ----------------
-  const pinDone = (p: string) => {
-    if (!pin) return;
-    const wrong = () => {
-      setPinErr(t('sec.wrongPin'));
-      setPinTick((n) => n + 1);
-    };
-    if (pin.step === 'new') return setPinFlow({ ...pin, step: 'again', first: p }), setPinErr('');
-    if (pin.step === 'again') {
-      if (p !== pin.first) {
-        setPinErr(t('sec.pinMismatch'));
-        setPinTick((n) => n + 1);
-        return setPinFlow({ step: 'new', then: pin.then });
-      }
-      setPin(p);
-      setPinFlow(null);
-      return toast({ text: t('sec.pinSaved'), tone: 'ok' });
-    }
-    // 'old': the current PIN first (change or turn off)
-    if (!checkPin(p)) return wrong();
-    setPinErr('');
-    if (pin.then === 'off') {
-      removeLock();
-      setPinFlow(null);
-      return toast(t('sec.lockOff'));
-    }
-    setPinFlow({ step: 'new', then: 'change' });
-  };
-  const pinTitle: Record<string, Key> = { new: 'sec.newPin', again: 'sec.againPin', old: 'sec.oldPin' };
-
-  const toggleBio = async (on: boolean) => {
-    if (!on) return disableBio();
-    if (!(await enableBio({ title: t('sec.bioTitle'), cancel: t('cancel') }))) toast(t('sec.bioFailed'));
-  };
 
   // ---------------- backup ----------------
   const savePw = () => {
@@ -206,32 +160,13 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
           </>
         ) : (
           <>
-            <p className="muted small">{t('lg.text')}</p>
             <button type="button" className="btn-primary is-block" onClick={login.openPhone}><PhoneIcon /> {t('lg.phone')}</button>
             <button type="button" className="btn-google is-block" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc.signIn')}</button>
           </>
         )}
       </section>
 
-      {/* ---------- lock ---------- */}
-      <section className="card">
-        <h2><Lock size={18} /> {t('sec.lockTitle')}</h2>
-        <label className="check-row">
-          <input type="checkbox" checked={lockOn()} onChange={(e) => setPinFlow(e.target.checked ? { step: 'new' } : { step: 'old', then: 'off' })} />
-          <span>{t('sec.lockOn')}</span>
-        </label>
-        {lockOn() && (
-          <>
-            {canBio && (
-              <label className="check-row">
-                <input type="checkbox" checked={bioOn()} onChange={(e) => toggleBio(e.target.checked)} />
-                <span><Fingerprint size={16} /> {t('sec.bioOn')}</span>
-              </label>
-            )}
-            <button type="button" className="link-btn" onClick={() => setPinFlow({ step: 'old', then: 'change' })}><KeyRound size={16} /> {t('sec.changePin')}</button>
-          </>
-        )}
-      </section>
+      <LockCard />
 
       {/* ---------- backup (Shahab, Part 6: only for a logged-in user) ---------- */}
       <section className="card">
@@ -239,7 +174,6 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
         {!canBackup ? (
           <p className="muted small">{t('bk.needLogin')}</p>
         ) : (<>
-        <p className="muted small">{t('bk.text')}</p>
         <p className="small">{b.last ? t('bk.last').replace('{d}', when(b.last, lang)) : t('bk.never')}</p>
 
         <div className="bk-actions">
@@ -260,7 +194,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
             <button type="button" className="link-btn" onClick={disconnectDrive}><LogOut size={16} /> {t('acc.signOut')}</button>
             <label className="check-row">
               <input type="checkbox" checked={b.auto} disabled={!autoReady && !b.auto} onChange={(e) => setInfo({ auto: e.target.checked })} />
-              <span>{t('bk.auto')}<small className="muted"> — {t('bk.autoText')}</small></span>
+              <span>{t('bk.auto')}</span>
             </label>
             {!hasPassword() && <p className="muted small">{t('bk.autoNeedsPw')}</p>}
             {b.lastAuto && <p className="muted small">{t('bk.lastDrive').replace('{d}', when(b.lastAuto, lang))}</p>}
@@ -272,7 +206,6 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
           </>
         ) : (
           <>
-            <p className="muted small">{t('bk.driveText')}</p>
             <button type="button" className="btn-google is-block" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc.signIn')}</button>
           </>
         )}
@@ -290,11 +223,6 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
           </div>
         }>
         <p>{t('acc2.logoutText')}</p>
-      </Sheet>
-
-      {/* PIN steps */}
-      <Sheet open={!!pin} onClose={() => { setPinFlow(null); setPinErr(''); }} title={t('sec.lockTitle')}>
-        {pin && <PinPad key={pin.step} title={t(pinTitle[pin.step === 'off' ? 'old' : pin.step])} error={pinErr} tick={pinTick} onDone={pinDone} />}
       </Sheet>
 
       {/* backup password */}

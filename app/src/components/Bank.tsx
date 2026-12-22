@@ -44,7 +44,7 @@ export function WalletMark({ w, size = 36 }: { w: Wallet; size?: number }) {
   if (w.type === 'bank') return <BankBadge code={w.bankCode} size={size} />;
   if (w.type === 'asset') return <AssetMark w={w} size={size} />;
   return (
-    <span className="bank-badge" style={{ width: size, height: size, background: w.type === 'digital' ? 'var(--purple)' : 'var(--mint)' }} aria-hidden="true">
+    <span className="bank-badge" style={{ width: size, height: size, background: w.type === 'digital' ? 'var(--brand)' : 'var(--mint)' }} aria-hidden="true">
       {w.type === 'digital' ? <WalletIcon size={size * 0.5} /> : <Banknote size={size * 0.5} />}
     </span>
   );

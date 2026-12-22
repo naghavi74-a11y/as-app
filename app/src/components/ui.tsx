@@ -1,12 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Children, createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 
 // ---------------- Toast with optional action (e.g. Undo) ----------------
 interface ToastMsg {
   text: string;
-  /** 'ok' shows the saffron tick (a save worked); 'warn' is red. */
+  /** 'ok' shows the turquoise tick (a save worked); 'warn' is red. */
   tone?: 'warn' | 'ok';
   action?: { label: string; run: () => void };
 }
@@ -235,6 +236,32 @@ export function Segmented<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+/** On/off, saved at once (settings). `label` is read out; the text next to it is part of the row. */
+export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} className={'switch' + (on ? ' is-on' : '')} disabled={disabled} onClick={() => onChange(!on)}><span /></button>;
+}
+
+/**
+ * Home's account and asset cards (0.12.0, Shahab: nothing scrolls sideways): a grid of two (more on wider screens). When
+ * there are more than five, the first four show and a button opens the rest in place.
+ */
+export function TileGrid({ children }: { children: ReactNode }) {
+  const { t, lang } = useSettings();
+  const [open, setOpen] = useState(false);
+  const all = Children.toArray(children);
+  const cut = all.length > 6 && !open;
+  return (
+    <>
+      <div className="wallet-strip">{cut ? all.slice(0, 4) : all}</div>
+      {all.length > 6 && (
+        <button type="button" className="tiles-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? t('ui.showLess') : t('ui.showMore').replace('{n}', formatNumber(all.length - 4, lang))} <ChevronDown size={16} aria-hidden="true" />
+        </button>
+      )}
+    </>
   );
 }
 

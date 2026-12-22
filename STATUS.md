@@ -15,6 +15,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-22] 0.12.0 New colours (graphite and turquoise), fits every phone shape, no sideways scrolling, new app lock and
+  fingerprint setup, less text under cards, Coin's message on top. In a pull request until Shahab approves the look.
 - [Ali, 2026-12-22] 0.11.4 Fee when the amount already holds the fee (20,014,500 = 20,000,000 + 14,500) in every form; fee
   guessing from SMS off until the banks' full SMS formats are here; newest APK always on the repo's Releases page
   (`android-latest`). **Shahab:** share that link with Android testers instead of Actions → Artifacts.

@@ -43,7 +43,6 @@ export function Onboarding({ children }: { children: ReactNode }) {
           <button type="button" className="btn-primary is-block" onClick={login.openPhone}><PhoneIcon /> {t('lg.phone')}</button>
           <button type="button" className="btn-google is-block" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc.signIn')}</button>
           <button type="button" className="btn-ghost is-block" onClick={() => finish(true)}>{t('onb.notNow')}</button>
-          <p className="muted small">{t('onb.later')}</p>
         </section>
       </div>
       {login.ui}

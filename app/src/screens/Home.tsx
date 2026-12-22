@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react';
 import { ADD_KINDS, type AddKind } from '../components/KindPicker';
-import { useCountUp } from '../components/ui';
+import { TileGrid, useCountUp } from '../components/ui';
 import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
@@ -54,17 +54,6 @@ export function Home({
   const money = (r: number) => formatMoney(r, unit, lang);
   const u = unitLabel(unit, lang);
   const { dir } = useSettings();
-  const strip = useRef<HTMLDivElement>(null);
-  // Show the first account card when the list of accounts changes (the browser would keep the last snapped card).
-  useEffect(() => {
-    strip.current?.scrollTo({ left: 0 });
-  }, [wallets.length]);
-  /** Account cards: one screen-width of cards forward (1, towards the reading direction's end) or back (−1). */
-  const slide = (step: 1 | -1) => {
-    const el = strip.current;
-    if (!el) return;
-    el.scrollBy({ left: step * el.clientWidth * 0.9 * (dir === 'rtl' ? -1 : 1), behavior: 'smooth' });
-  };
 
   const totals = useMemo(() => accountTotals(entries), [entries]);
   const balances = useMemo(() => walletBalances(wallets, totals), [wallets, totals]);
@@ -115,10 +104,10 @@ export function Home({
             {hideBalances ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
         </div>
-        <p className={'balance-value' + (total < 0 && !hideBalances ? ' is-out' : '')}>
+        {/* --n: how many characters, so the amount and its unit always share one line (styles.css) */}
+        <p className={'balance-value' + (total < 0 && !hideBalances ? ' is-out' : '')} style={{ '--n': hideBalances ? 10 : money(total).length + u.length + 2 } as CSSProperties}>
           {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{rolled < 0 ? '−' : ''}{money(rolled)}</span> <span className="unit">{u}</span></>}
         </p>
-        <p className="muted small">{t('home.moneyOnly')}</p>
         <div className="balance-split">
           <div className="stat is-in">
             <span className="stat-icon"><ArrowDown size={16} /></span>
@@ -138,7 +127,7 @@ export function Home({
         <button type="button" className="card holdings-box" onClick={onAssets}>
           <span className="holdings-main">
             <small className="muted">{t('home.holdings')}</small>
-            <b className="num">{hideBalances ? HIDDEN : <>≈ {money(holdings)} <span className="unit">{u}</span></>}</b>
+            <b>{hideBalances ? HIDDEN : <>≈ <span className="num">{money(holdings)}</span> <span className="unit">{u}</span></>}</b>
             <small className="muted">{t('home.holdingsHint')}</small>
           </span>
           {dir === 'rtl' ? <ChevronLeft size={18} className="muted" /> : <ChevronRight size={18} className="muted" />}
@@ -155,13 +144,9 @@ export function Home({
       <section className="home-wallets">
         <div className="section-head">
           <h2>{t('home.wallets')}</h2>
-          <span className="carousel-nav">
-            <button type="button" className="icon-btn is-quiet" onClick={() => slide(-1)} aria-label={t('home.prev')} title={t('home.prev')}>{dir === 'rtl' ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}</button>
-            <button type="button" className="icon-btn is-quiet" onClick={() => slide(1)} aria-label={t('home.next')} title={t('home.next')}>{dir === 'rtl' ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}</button>
-            <button type="button" className="link-btn" onClick={onWallets}>{t('home.seeAll')}</button>
-          </span>
+          <button type="button" className="link-btn" onClick={onWallets}>{t('home.seeAll')}</button>
         </div>
-        <div className="wallet-strip" ref={strip}>
+        <TileGrid>
           {shownWallets.map((w) => {
             const v = w.type === 'digital' ? digital.find((d) => d.w.id === w.id)!.v.rials : balances.get(w.id) ?? 0;
             return (
@@ -176,7 +161,7 @@ export function Home({
             <Plus size={18} />
             <span className="wallet-tile-name">{t('home.addWallet')}</span>
           </button>
-        </div>
+        </TileGrid>
       </section>
 
       <HomeAssets onOpen={onAsset} onAll={onAssets} />

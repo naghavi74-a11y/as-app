@@ -23,6 +23,7 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 ## Ali's design rules (standing)
 - Every expense / withdrawal / debt increase is RED everywhere. Income and money owed to you green; transfers neutral/purple.
 - Design style: minimalism (flat surfaces, hairline borders, one accent). Other styles' components may be added in some cases.
+- Look since 0.12.0 (Shahab, 22 Dec: no blue, no yellow): "Graphite & Turquoise", in `docs/DESIGN.md`. No sideways scrolling anywhere, no explaining text under cards. Replaces the colours in the next line.
 - Part 7 look (Shahab, 19 Dec, asked for a fun, modern redesign with the 60-30-10 colour rule): "Lapis & Saffron". 60% light mist surfaces, 30% lapis blue (Home total card, menu dock, titles, links, picked items), 10% saffron yellow (add button, main buttons, active-tab marker). Titles and big amounts in Lalezar; text in Vazirmatn. Money colours (red / green / violet) stay as they were.
 
 ## Decisions so far

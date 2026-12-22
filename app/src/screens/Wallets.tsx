@@ -73,18 +73,18 @@ function AddWalletSheet({ open, onClose, onCreated }: { open: boolean; onClose: 
     if (open) setType(null);
   }, [open]);
   if (type) return <WalletForm open={open} type={type} onClose={onClose} onSaved={(id) => { onClose(); onCreated(id); }} />;
-  const opt = (k: WalletType, icon: ReactNode, title: string, hint: string, cls: string) => (
+  const opt = (k: WalletType, icon: ReactNode, title: string, cls: string) => (
     <button type="button" className={'choice ' + cls} onClick={() => setType(k)}>
       <span className="choice-icon">{icon}</span>
-      <span className="choice-text"><strong>{title}</strong><small>{hint}</small></span>
+      <span className="choice-text"><strong>{title}</strong></span>
     </button>
   );
   return (
     <Sheet open={open} onClose={onClose} title={t('wallets.add')}>
       <div className="choices">
-        {opt('bank', <Landmark size={22} />, t('wallets.typeBank'), t('wallets.typeBankHint'), 'is-income')}
-        {opt('digital', <WalletIcon size={22} />, t('wallets.typeDigital'), t('wallets.typeDigitalHint'), 'is-transfer')}
-        {opt('cash', <Banknote size={22} />, t('wallets.typeCash'), t('wallets.typeCashHint'), 'is-neutral')}
+        {opt('bank', <Landmark size={22} />, t('wallets.typeBank'), 'is-income')}
+        {opt('digital', <WalletIcon size={22} />, t('wallets.typeDigital'), 'is-transfer')}
+        {opt('cash', <Banknote size={22} />, t('wallets.typeCash'), 'is-neutral')}
       </div>
     </Sheet>
   );
@@ -213,7 +213,6 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
         <div className="field">
           <span className="field-label">{t('wallets.opening')}</span>
           <AmountInput value={opening} onChange={setOpening} label={t('wallets.opening')} big={false} />
-          <p className="hint">{t('wallets.openingHint')}</p>
         </div>
       )}
       {type === 'digital' && <p className="hint">{t('wallets.readOnlyNote')}</p>}

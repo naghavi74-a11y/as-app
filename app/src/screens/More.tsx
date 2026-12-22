@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { CalendarClock, FolderKanban, Gauge, Gem, ListTree, MessageSquareText, ShieldCheck, Sparkles, Users, Wallet } from 'lucide-react';
 import { Segmented } from '../components/ui';
-import { formatMoney, unitLabel } from '../lib/format';
 import type { Lang } from '../lib/i18n';
 import { useSettings, type Theme, type Unit } from '../lib/settings';
 
@@ -63,10 +62,6 @@ export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onD
             onChange={(v) => set({ unit: v })}
             options={[{ value: 'toman', label: t('unit.toman') }, { value: 'rial', label: t('unit.rial') }]}
           />
-          <p className="setting-hint">
-            {t('more.unitHint')} {t('more.preview')}:{' '}
-            <b><span className="num">{formatMoney(1_250_000, unit, lang)}</span> {unitLabel(unit, lang)}</b>
-          </p>
         </div>
         <div className="setting">
           <span className="setting-label">{t('more.theme')}</span>

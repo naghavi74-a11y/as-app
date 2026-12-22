@@ -244,7 +244,7 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
               </li>
             ))}
           </ul>
-          <div className="scroll stmt-wide">
+          <div className="stmt-wide">
             <table className="stmt">
               <thead>
                 <tr>
@@ -270,7 +270,7 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
           </div>
           </>
         )}
-        <p className="hint">{t('people.dr')}: {t('people.receivable')} ↑ · {t('people.cr')}: {t('people.payable')} ↑</p>
+        <p className="hint stmt-wide">{t('people.dr')}: {t('people.receivable')} ↑ · {t('people.cr')}: {t('people.payable')} ↑</p>
       </section>
       <PersonForm person={editing} onClose={() => setEditing(null)} onSaved={() => setEditing(null)} />
       {report && <ReportScreen id="person" initial={{ personId: id }} initialPeriod={{ kind: 'all' }} onClose={() => setReport(false)} onOpenEntry={onOpenEntry} />}

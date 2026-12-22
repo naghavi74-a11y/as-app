@@ -289,7 +289,6 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
       </div>
       <span className="mini-bar is-big" aria-hidden="true"><span style={{ width: `${(st.done / total) * 100}%` }} /></span>
       {st.finished && <p className="hint is-in">{t('due.planDone')}</p>}
-      <p className="hint">{t('due.planTapHint')}</p>
       <ScheduleTable rows={p.rows} status={status} onRow={onRow} />
     </Sheet>
   );
@@ -717,7 +716,6 @@ function RecurringList({ list, look, act }: { list: Recurring[]; look: DueLook; 
   const sorted = [...list].sort((a, b) => Number(!!a.paused) - Number(!!b.paused) || a.next.localeCompare(b.next));
   return (
     <>
-      <p className="hint">{t('due.recHint')}</p>
       {sorted.length ? (
         <ul className="card tx-list">
           {sorted.map((r) => {
@@ -751,7 +749,6 @@ function PlanList({ list, entries, look, act }: { list: Plan[]; entries: Entry[]
   const rows = list.map((p) => ({ p, st: planStatus(p, entries) })).sort((a, b) => Number(a.st.finished) - Number(b.st.finished) || (a.st.next?.due ?? '').localeCompare(b.st.next?.due ?? ''));
   return (
     <>
-      <p className="hint">{t('due.planHint')}</p>
       {rows.length ? (
         <ul className="card tx-list">
           {rows.map(({ p, st }) => (

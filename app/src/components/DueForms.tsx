@@ -98,7 +98,6 @@ export function AutoField({ value, onChange }: { value: boolean; onChange: (v: b
         onChange={(v) => onChange(v === 'auto')}
         options={[{ value: 'ask', label: t('due.modeAsk') }, { value: 'auto', label: t('due.modeAuto') }]}
       />
-      <p className="hint">{value ? t('due.modeAutoHint') : t('due.modeAskHint')}</p>
     </div>
   );
 }
@@ -212,7 +211,6 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
         ]}
       />
       <AmountInput value={amount} onChange={setAmount} tone={kind} label={t('tx.amount')} />
-      <p className="hint">{t('due.amountHint')}</p>
       {kind !== 'transfer' ? (
         <>
           <div className="field">
@@ -520,7 +518,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
             <div className="field">
               <span className="field-label">{t('due.instAmount')}</span>
               <AmountInput value={inst} onChange={setInst} tone="expense" label={t('due.instAmount')} big={false} />
-              <small className="hint">{t('due.instAmountHint')}</small>
             </div>
           )}
           {rows.length > 0 && (
@@ -711,7 +708,6 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
       <label className="field">
         <span className="field-label">{t('due.sayad')} <small>({t('optional')})</small></span>
         <input className="input num-input" inputMode="numeric" dir="ltr" value={localDigits(sayad, lang)} placeholder={localDigits('0000000000000000', lang)} onChange={(e) => setSayad(digitsOnly(e.target.value).slice(0, 16))} />
-        <small className={'hint' + (sayad && !validSayad(sayad) ? ' is-bad' : '')}>{t('due.sayadHint')}</small>
       </label>
       <label className="check-row">
         <input type="checkbox" checked={registered} onChange={(e) => setRegistered(e.target.checked)} />

@@ -1,93 +1,121 @@
-/* A&S design tokens (Part 7, 0.10.0) — the one place for colour, type, spacing, radius, elevation and motion.
+/* A&S design tokens (0.12.0) — the one place for colour, type, spacing, radius, elevation and motion.
    styles.css uses only these names; documented in docs/DESIGN.md. */
 :root {
+  /* The phone's own size (Shahab, 22 Dec). --u is "one pixel of the 390px design": it grows and shrinks with the width of
+     the screen, so every size below keeps the same proportions on a small, normal or large phone. Tablets and computers
+     use the plain size. --nav-h follows the height, so the dock takes the same share of a short and of a tall phone. */
+  --u: clamp(0.9px, 0.25641vw, 1.1px);
+  --nav-h: clamp(62px, 8.6dvh, 80px);
+  /* The parts of the screen the phone keeps for itself (camera, rounded corners, gesture bar). Our Android app gets the
+     exact numbers from Capacitor (--safe-area-inset-*); browsers give them through env(). */
+  --sa-t: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sa-r: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --sa-b: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sa-l: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  /* Space between the content and the sides of the screen. */
+  --gutter: calc(16 * var(--u));
+
   /* type: Vazirmatn for reading, Lalezar (--display) for titles and big amounts only */
   --font: 'Vazirmatn', system-ui, sans-serif;
-  --fs-2xs: 11.5px; --fs-xs: 12.5px; --fs-sm: 13.5px; --fs-md: 15px; --fs-lg: 16.5px; --fs-xl: 19px;
-  --fs-2xl: 24px; --fs-3xl: 30px; --fs-4xl: 40px;
+  --fs-2xs: max(11px, calc(11.5 * var(--u))); --fs-xs: max(11.5px, calc(12.5 * var(--u))); --fs-sm: calc(13.5 * var(--u));
+  --fs-md: calc(15 * var(--u)); --fs-lg: calc(16.5 * var(--u)); --fs-xl: calc(19 * var(--u));
+  --fs-2xl: calc(24 * var(--u)); --fs-3xl: calc(30 * var(--u)); --fs-4xl: calc(40 * var(--u));
   /* Smallest text in a box the user types into: iPhone zooms the page on any field below 16px (0.11.3). */
   --fs-field: 16px;
   /* spacing: a 4px grid (h = the half step between two steps) */
-  --s-0h: 2px; --s-1: 4px; --s-1h: 6px; --s-2: 8px; --s-2h: 10px; --s-3: 12px; --s-3h: 14px; --s-4: 16px;
-  --s-4h: 18px; --s-5: 20px; --s-5h: 22px; --s-6: 24px; --s-7: 28px; --s-8: 32px; --s-10: 40px;
+  --s-0h: calc(2 * var(--u)); --s-1: calc(4 * var(--u)); --s-1h: calc(6 * var(--u)); --s-2: calc(8 * var(--u));
+  --s-2h: calc(10 * var(--u)); --s-3: calc(12 * var(--u)); --s-3h: calc(14 * var(--u)); --s-4: calc(16 * var(--u));
+  --s-4h: calc(18 * var(--u)); --s-5: calc(20 * var(--u)); --s-5h: calc(22 * var(--u)); --s-6: calc(24 * var(--u));
+  --s-7: calc(28 * var(--u)); --s-8: calc(32 * var(--u)); --s-10: calc(40 * var(--u));
   /* radius: grows with the size of the thing — chips < controls < tiles < cards < hero, sheets, dock */
   --r-xs: 6px; --r-sm: 10px; --r-md: 14px; --r-lg: 18px; --r-xl: 22px; --r-2xl: 28px; --r-pill: 999px;
   /* elevation: flat by default; only floating things (dock, sheets, toasts, the vault) are lifted */
-  --e-1: 0 1px 2px rgb(22 29 99 / 0.08);
-  --e-2: 0 6px 18px -8px rgb(22 29 99 / 0.3);
+  --shadow: 16 24 27;
+  --e-1: 0 1px 2px rgb(var(--shadow) / 0.08);
+  --e-2: 0 6px 18px -8px rgb(var(--shadow) / 0.28);
   /* motion */
   --d-fast: 160ms; --d-base: 260ms; --d-slow: 420ms;
 }
+@media (min-width: 700px) { :root { --u: 1px; } }
 
-/* A&S — "Lapis & Saffron" (Part 7, 0.10.0). Named after lapis-lazuli tilework: deep blue stone with gold flecks.
-   60-30-10: 60% calm mist surfaces (--bg, --surface), 30% lapis (hero, dock, headings, links, selected states),
-   10% saffron (the add button, main buttons, the active-tab marker).
+/* A&S — "Graphite & Turquoise" (0.12.0, Shahab: no blue, no yellow). Persian turquoise (firoozeh) on graphite.
+   60-30-10: 60% quiet neutral surfaces (--bg, --surface), 30% graphite (the vault, the dock, titles, main buttons),
+   10% turquoise (the add button, picked things, links).
    Money colours carry meaning and sit outside the 60-30-10: red = every expense / withdrawal / debt increase,
-   green = income and money owed to you, violet = transfers. */
-/* Chart colours (validated for colour-blind separation): light #0f9f74 / #e03131, dark #20b08a / #ee4b4b */
+   green = income and money owed to you, violet = transfers. Turquoise is never used for an amount of money. */
+/* --chart-in / --chart-out: chart colours, told apart by colour-blind people too. */
 :root {
-  --chart-in: #0f9f74;
+  --chart-in: #16a34a;
   --chart-out: #e03131;
   color-scheme: light;
-  --bg: #eef1f9;
+  --bg: #f3f5f4;
   --surface: #ffffff;
-  --surface-2: #e8ecf7;
-  --ink: #141a4a;
-  --muted: #5d6590;
-  --line: #dce1f0;
-  --mint: #0f9f74;
-  --mint-soft: #e1f5ed;
-  --red: #e03131;
+  --surface-2: #eaeeed;
+  --ink: #14191b;
+  --muted: #59656a;
+  --line: #dde3e2;
+  --mint: #0f7a38;
+  --mint-soft: #e3f5e8;
+  --red: #cb2323;
   --red-soft: #fdeaea;
-  --lapis: #2b3bb8;
-  --lapis-soft: #e3e7fb;
-  --lapis-deep: #161d63;
-  --saffron: #ffb21e;
-  --saffron-ink: #2a1a00;
-  --saffron-soft: #fff1d1;
-  --transfer: #7357f0;
-  --transfer-soft: #eeeaff;
-  /* The six kinds of "+" (0.10.3): investment = ochre (gold), receivables & payables = teal. Not brand colours. */
-  --invest: #a25f00;
-  --invest-soft: #fbeed8;
-  --people: #0b7489;
-  --people-soft: #dcf1f5;
-  /* "purple" was the old single accent: every action that used it now takes the lapis brand colour. */
-  --purple: var(--lapis);
-  --purple-soft: var(--lapis-soft);
-  --focus: var(--lapis);
-  --warn: #a15c00;
+  --brand: #0a7672;
+  --on-brand: #ffffff;
+  --brand-soft: #daf3f0;
+  --brand-deep: #171c1f;
+  --title: #14191b;
+  --accent: #2fdccc;
+  --accent-ink: #04211f;
+  --accent-soft: #d3f7f2;
+  --glow: 47 220 204;
+  /* The main button: graphite on light, turquoise on dark. */
+  --btn: #171c1f;
+  --btn-ink: #ffffff;
+  --transfer: #7447da;
+  --transfer-soft: #f0eafd;
+  /* The other two kinds of "+" (0.10.3): investment = bronze, receivables & payables = rose. Not brand colours. */
+  --invest: #8a5527;
+  --invest-soft: #f6ebe1;
+  --people: #b02f78;
+  --people-soft: #fbe6f1;
+  --focus: var(--brand);
+  --warn: #a8480f;
+  /* The dark stone of the vault, the lock and the welcome screen (always dark, in both themes). */
+  --stone: #171c1f;
+  --stone-2: #22292d;
+  --on-stone: #ffffff;
+  --on-stone-2: rgb(255 255 255 / 0.72);
+  --stone-in: #6ee7a0;
+  --stone-out: #ff9d9d;
+  --scrim: rgb(10 14 16 / 0.5);
   --radius: 22px;
-  --nav-h: 76px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --spring: cubic-bezier(0.34, 1.4, 0.5, 1);
   --display: 'Lalezar', 'Vazirmatn', system-ui, sans-serif;
-  --lift: 0 10px 30px -12px rgb(22 29 99 / 0.35);
+  --lift: 0 12px 30px -14px rgb(var(--shadow) / 0.45);
 }
 :root[data-theme='dark'] {
-  --chart-in: #20b08a;
+  --chart-in: #2fae5f;
   --chart-out: #ee4b4b;
   color-scheme: dark;
-  --bg: #0b0e2a; --surface: #151a40; --surface-2: #1e2452; --ink: #eceeff; --muted: #a3a9d2; --line: #272e60;
-  --mint: #34d39e; --mint-soft: #11322e; --red: #ff6b6b; --red-soft: #3a1c2c;
-  --lapis: #8f9cff; --lapis-soft: #232a63; --lapis-deep: #1b2276;
-  --saffron: #ffc23d; --saffron-soft: #3a2f17; --transfer: #a993ff; --transfer-soft: #2a2462;
-  --invest: #f0b453; --invest-soft: #3a2c14; --people: #4cc3dc; --people-soft: #133740;
-  --focus: var(--saffron); --warn: #f0b34a;
-  --lift: 0 14px 34px -12px rgb(0 0 0 / 0.6);
+  --bg: #0d1011; --surface: #161b1d; --surface-2: #212829; --ink: #edf2f1; --muted: #9ba8aa; --line: #293133; --title: #edf2f1;
+  --mint: #58d98a; --mint-soft: #14301f; --red: #ff7070; --red-soft: #3a1c1e;
+  --brand: #4fdccd; --on-brand: #04211f; --brand-soft: #143735; --brand-deep: #1b2224;
+  --accent-soft: #12332f; --btn: #2fdccc; --btn-ink: #04211f;
+  --transfer: #b49cff; --transfer-soft: #2b2446;
+  --invest: #dcae80; --invest-soft: #33271b; --people: #f08cc0; --people-soft: #3a1d2d;
+  --warn: #f5a672; --stone: #1b2224; --stone-2: #283133; --scrim: rgb(0 0 0 / 0.6); --shadow: 0 0 0;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --chart-in: #20b08a;
+    --chart-in: #2fae5f;
     --chart-out: #ee4b4b;
     color-scheme: dark;
-    --bg: #0b0e2a; --surface: #151a40; --surface-2: #1e2452; --ink: #eceeff; --muted: #a3a9d2; --line: #272e60;
-    --mint: #34d39e; --mint-soft: #11322e; --red: #ff6b6b; --red-soft: #3a1c2c;
-    --lapis: #8f9cff; --lapis-soft: #232a63; --lapis-deep: #1b2276;
-    --saffron: #ffc23d; --saffron-soft: #3a2f17; --transfer: #a993ff; --transfer-soft: #2a2462;
-    --invest: #f0b453; --invest-soft: #3a2c14; --people: #4cc3dc; --people-soft: #133740;
-    --focus: var(--saffron); --warn: #f0b34a;
-    --lift: 0 14px 34px -12px rgb(0 0 0 / 0.6);
+    --bg: #0d1011; --surface: #161b1d; --surface-2: #212829; --ink: #edf2f1; --muted: #9ba8aa; --line: #293133; --title: #edf2f1;
+    --mint: #58d98a; --mint-soft: #14301f; --red: #ff7070; --red-soft: #3a1c1e;
+    --brand: #4fdccd; --on-brand: #04211f; --brand-soft: #143735; --brand-deep: #1b2224;
+    --accent-soft: #12332f; --btn: #2fdccc; --btn-ink: #04211f;
+    --transfer: #b49cff; --transfer-soft: #2b2446;
+    --invest: #dcae80; --invest-soft: #33271b; --people: #f08cc0; --people-soft: #3a1d2d;
+    --warn: #f5a672; --stone: #1b2224; --stone-2: #283133; --scrim: rgb(0 0 0 / 0.6); --shadow: 0 0 0;
   }
 }
-
