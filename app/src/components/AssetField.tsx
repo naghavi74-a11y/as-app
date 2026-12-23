@@ -13,6 +13,7 @@ import { usePrices, useWallets, walletName } from '../lib/store';
 import { AddAssetSheet, QtyInput } from '../screens/Assets';
 import { WalletMark } from './Bank';
 import { CoinPlaceField } from './CoinPlace';
+import { FieldError } from './Form';
 import { PickField } from './PickField';
 
 export interface Investable {
@@ -80,7 +81,7 @@ export const readyAsset = async (id: string) => {
   if (isCoinId(id)) await ensureCoinWallet(keyOfId(id));
 };
 
-export function AssetField({ inv, entries, side, value, onChange, at, onAt, qty, onQty, was, size = 26 }: {
+export function AssetField({ inv, entries, side, value, onChange, at, onAt, qty, onQty, was, size = 26, err }: {
   inv: Investables;
   entries: Entry[];
   side: 'buy' | 'sell';
@@ -92,6 +93,8 @@ export function AssetField({ inv, entries, side, value, onChange, at, onAt, qty,
   onQty: (v: string) => void;
   was?: { w: string; at?: string; read?: boolean };
   size?: number;
+  /** The form's messages for 'asset', 'at' and 'qty'. */
+  err?: (at: string) => string | undefined;
 }) {
   const { t, lang } = useSettings();
   const [adding, setAdding] = useState(false);
@@ -112,10 +115,11 @@ export function AssetField({ inv, entries, side, value, onChange, at, onAt, qty,
           options={choices.map((c) => ({ id: c.id, name: walletName(c.w, lang), mark: <WalletMark w={c.w} size={size} />, end: c.qty > EPS ? <small className="num muted">{qtyText(c.qty, c.unit, t, lang)}</small> : undefined }))}
           action={side === 'buy' ? { label: t('as.newAsset'), icon: <Plus size={18} />, run: () => setAdding(true) } : undefined}
         />
-        {!choices.length && <p className="hint">{t(side === 'sell' ? 'inv.nothingToSell' : 'inv.noAssets')}</p>}
+        <FieldError text={err?.('asset')} />
+        {!choices.length && !err?.('asset') && <p className="hint">{t(side === 'sell' ? 'inv.nothingToSell' : 'inv.noAssets')}</p>}
       </div>
-      {x && coin && <CoinPlaceField coinKey={keyOfId(x.id)} row={x.coin} side={side} value={at} onChange={onAt} entries={entries} />}
-      {x && <QtyInput value={qty} onChange={onQty} label={t('as.qty')} unit={x.unit} max={max} />}
+      {x && coin && <CoinPlaceField coinKey={keyOfId(x.id)} row={x.coin} side={side} value={at} onChange={onAt} entries={entries} error={err?.('at')} />}
+      {x && <QtyInput value={qty} onChange={onQty} label={t('as.qty')} unit={x.unit} max={max} error={err?.('qty')} />}
       <AddAssetSheet open={adding} onClose={() => setAdding(false)} onAdded={onChange} pickOnly />
     </>
   );

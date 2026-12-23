@@ -9,6 +9,7 @@ import { formatMoney } from '../lib/format';
 import { AssetField, readyAsset, useInvestables } from './AssetField';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useEntries, usePeople, useWallets } from '../lib/store';
+import { FieldError, need, useForm } from './Form';
 import { AmountInput, CategoryField, PersonField } from './Inputs';
 import { WalletField } from './PickField';
 import { FeeField, useWhen, WhenField } from './When';
@@ -50,11 +51,9 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
   const [legacyFee, setLegacyFee] = useState<{ fee: number; walletId: string } | undefined>();
   const when = useWhen();
   const [note, setNote] = useState('');
-  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!open) return;
-    setError('');
     if (edit && edit.meta.form === 'combined') {
       // Entries from 0.5.0 had labels for the whole entry: give them to each row that can carry one.
       const old = !edit.meta.legs.some((l) => l.tags?.length) ? edit.tags : undefined;
@@ -105,10 +104,12 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
 
   // A source account's amount may already hold its bank fee (0.11.4): the two sides add up by the money sent.
   const planOf = (r: Row) => feePlan(canFee(r) ? r.fee : newFee(), r.value || 0, unit, when.date);
-  const sum = (side: Leg['side']) => rows.filter((r) => r.side === side).reduce((s, r) => s + planOf(r).sent, 0);
+  // One decimal of a toman is a rial: added up without the computer's own rounding (0.1 + 0.2).
+  const tidy = (v: number) => Math.round(v * 10) / 10;
+  const sum = (side: Leg['side']) => tidy(rows.filter((r) => r.side === side).reduce((s, r) => s + planOf(r).sent, 0));
   const totalFrom = sum('from');
   const totalTo = sum('to');
-  const diff = totalFrom - totalTo;
+  const diff = tidy(totalFrom - totalTo);
 
   /** One destination, and it is an account in the same bank as this source. */
   const sameBank = (r: Row) => {
@@ -121,36 +122,64 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
   const updateFee = (id: string, patch: Partial<FeeState>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, fee: { ...r.fee, ...patch } } : r)));
   const remove = (id: string) => setRows((rs) => rs.filter((r) => r.id !== id));
   const fillRest = (r: Row) => {
-    const other = r.side === 'from' ? totalTo - (totalFrom - planOf(r).sent) : totalFrom - (totalTo - r.value);
+    const other = tidy(r.side === 'from' ? totalTo - (totalFrom - planOf(r).sent) : totalFrom - (totalTo - r.value));
     // The rest is the money itself: a fee goes on top of it.
     if (other > 0) update(r.id, { value: other, ...(r.fee.on ? { fee: { ...r.fee, inside: false } } : {}) });
   };
 
-  const submit = async () => {
-    const used = rows.filter((r) => r.value > 0);
-    if (!used.some((r) => r.side === 'from') || !used.some((r) => r.side === 'to')) return setError(t('cmb.needLegs'));
-    if (used.some((r) => !r.ref)) return setError(t('cmb.needRef'));
-    if (diff !== 0) return setError(t('cmb.needBalance'));
-    if (used.some((r) => canFee(r) && r.fee.on && !planOf(r).fee)) return setError(t('fee.need'));
-    if (used.some((r) => planOf(r).sent <= 0)) return setError(t('fee.tooBig'));
-    // Asset rows: a quantity; a sale no more than is held, at the average cost (several sales of one asset in turn).
+  const n = (v: number) => formatNumber(v, lang, unit === 'toman' ? 1 : 0);
+  const unitName = t(unit === 'toman' ? 'unit.toman' : 'unit.rial');
+
+  // Rows that count (0.15.0, Ali): every row with something in it, so a half-filled row is asked for and never dropped
+  // in silence. A side with nothing yet is asked for in its first row; other empty rows are left out.
+  const touched = (r: Row) => r.value > 0 || !!r.ref || !!r.qty || !!r.forCategory || !!r.note?.trim() || !!r.tags?.length;
+  const used = (['from', 'to'] as const).flatMap((side) => {
+    const mine = rows.filter((r) => r.side === side);
+    const some = mine.filter(touched);
+    return some.length ? some : mine.slice(0, 1);
+  });
+  const spotOf = (r: Row) => `${r.ref} ${r.at ?? ''}`;
+  /** Selling: how many are left for this row after the rows above it (undefined: an address, no limit). */
+  const restFor = (r: Row) => {
+    const have = inv.have(r.ref, r.at ?? '', placeOf(r));
+    const above = used.slice(0, used.indexOf(r)).filter((x) => x.type === 'asset' && x.side === 'from' && spotOf(x) === spotOf(r));
+    return have === undefined ? undefined : Math.max(0, have - above.reduce((n, x) => n + (parseDecimal(x.qty ?? '') || 0), 0));
+  };
+  const problemsOf = (r: Row) => {
+    const x = r.type === 'asset' && r.ref ? inv.get(r.ref) : undefined;
+    const q = parseDecimal(r.qty ?? '');
+    const rest = x && r.side === 'from' ? restFor(r) : undefined;
+    const pick: Record<RowType, string> = {
+      wallet: t(r.side === 'from' ? 'tx.needWallet' : 'tx.needToWalletIn'),
+      person: t('op.needPerson'),
+      category: t('tx.needCategory'),
+      asset: t(r.side === 'to' ? 'as.needAsset' : inv.options('sell', '').length ? 'inv.needSold' : 'inv.nothingToSell'),
+    };
+    return [
+      need(!r.ref, r.id + '.ref', pick[r.type]),
+      need(x && isCoinId(r.ref) && !r.at, r.id + '.at', t(r.side === 'to' ? 'coin.needKeep' : 'coin.needFrom')),
+      need(x && !(q > 0), r.id + '.qty', t('as.needQty')),
+      need(x && rest !== undefined && q > rest + 1e-9, r.id + '.qty', x ? t('as.tooMuch').replace('{q}', qtyText(rest ?? 0, x.unit, t, lang)) : ''),
+      need(!r.value, r.id + '.value', t(rows.filter((o) => o.side === r.side).length > 1 ? 'form.needRow' : 'form.needSide')),
+      need(r.value && canFee(r) && r.fee.on && !planOf(r).fee, r.id + '.fee', t('fee.need')),
+      need(r.value && planOf(r).sent <= 0, r.id + '.fee', t('fee.tooBig')),
+    ];
+  };
+  const form = useForm([open, edit, start], () => [
+    ...used.flatMap(problemsOf),
+    need(diff !== 0 && used.every((r) => r.value > 0), 'balance', t('form.balance').replace('{v}', `${n(Math.abs(diff))} ${unitName}`)),
+  ]);
+
+  const submit = form.save(async () => {
+    // Asset rows: a sale at the average cost (several sales of one asset in turn).
     const left = new Map<string, { qty: number; book: number; cost: number }>();
-    const taken = new Map<string, number>();
     const sold = new Map<string, { cost: number; open: number; openQ: number }>();
-    for (const r of used.filter((x) => x.type === 'asset')) {
+    for (const r of used.filter((x) => x.type === 'asset' && x.side === 'from')) {
       const q = parseDecimal(r.qty ?? '');
       const x = inv.get(r.ref)!;
-      if (!(q > 0)) return setError(t('as.needQty'));
-      if (isCoinId(r.ref) && !r.at) return setError(t(r.side === 'to' ? 'coin.needKeep' : 'coin.needFrom'));
-      if (r.side !== 'from') continue;
-      const spot = `${r.ref} ${r.at ?? ''}`;
-      const have = inv.have(r.ref, r.at ?? '', placeOf(r));
-      const rest = have === undefined ? undefined : have - (taken.get(spot) ?? 0);
-      if (rest !== undefined && q > rest + 1e-9) return setError(t('as.tooMuch').replace('{q}', qtyText(Math.max(0, rest), x.unit, t, lang)));
       const h = left.get(r.ref) ?? { qty: x.qty, book: x.coin?.book ?? 0, cost: x.cost };
       const s = isCoinId(r.ref) ? coinSale({ book: h.book, cost: h.cost, held: h.qty }, q, toRials(r.value, unit), placeOf(r)) : { cost: costOf(q, h.qty, h.cost), open: 0, openQ: 0 };
       sold.set(r.id, s);
-      taken.set(spot, (taken.get(spot) ?? 0) + q);
       left.set(r.ref, { qty: h.qty - q, book: Math.max(0, h.book - q + s.openQ), cost: h.cost - s.cost });
     }
     const legs: Leg[] = used.map((row) => {
@@ -179,7 +208,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
     });
     savedToast(res, edit ? t('tx.updated') : t('tx.saved'));
     onClose();
-  };
+  });
 
   const del = async () => {
     if (!edit) return;
@@ -187,9 +216,6 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
     onClose();
     if (old) toast({ text: t('tx.deleted'), action: { label: t('undo'), run: () => restoreEntry(old) } });
   };
-
-  const n = (v: number) => formatNumber(v, lang);
-  const unitName = t(unit === 'toman' ? 'unit.toman' : 'unit.rial');
 
   const section = (side: Leg['side']) => {
     const list = rows.filter((r) => r.side === side);
@@ -228,6 +254,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
             {r.type === 'category' && (
               <CategoryField cats={cats} kind={side === 'from' ? 'income' : 'expense'} value={r.ref || undefined} onChange={(v) => update(r.id, { ref: v })} path={categoryPath(cats, r.ref, lang)} />
             )}
+            {r.type !== 'asset' && <FieldError text={form.err(r.id + '.ref')} />}
             {r.type === 'asset' && (() => {
               const x = r.ref ? inv.get(r.ref) : undefined;
               const q = parseDecimal(r.qty ?? '');
@@ -248,6 +275,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
                     onQty={(v) => update(r.id, { qty: v })}
                     was={wasOf(r)}
                     size={22}
+                    err={(k) => form.err(`${r.id}.${k === 'asset' ? 'ref' : k}`)}
                   />
                   {s && (
                     <p className={'hint ' + (g > 0 ? 'is-in' : g < 0 ? 'is-out' : '')}>
@@ -258,11 +286,11 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
                 </>
               );
             })()}
-            <AmountInput value={r.value} onChange={(v) => update(r.id, { value: v })} tone={side === 'from' && r.type !== 'asset' ? 'expense' : undefined} label={r.type === 'asset' ? t(side === 'to' ? 'as.paid' : 'as.received') : t('tx.amount')} big={false} />
+            <AmountInput value={r.value} onChange={(v) => update(r.id, { value: v })} tone={side === 'from' && r.type !== 'asset' ? 'expense' : undefined} label={r.type === 'asset' ? t(side === 'to' ? 'as.paid' : 'as.received') : t('tx.amount')} big={false} error={form.err(r.id + '.value')} />
             {diff !== 0 && (
               <button type="button" className="link-btn is-tiny" onClick={() => fillRest(r)}>{t('cmb.fill')}</button>
             )}
-            {canFee(r) && <FeeField fee={r.fee} setFee={(p) => updateFee(r.id, p)} amount={r.value} date={when.date} sameBank={sameBank(r)} />}
+            {canFee(r) && <FeeField fee={r.fee} setFee={(p) => updateFee(r.id, p)} amount={r.value} date={when.date} sameBank={sameBank(r)} error={form.err(r.id + '.fee')} />}
             {side === 'to' && r.type === 'person' && (
               <div className="field">
                 <span className="field-label">{t('cmb.forCategory')}</span>
@@ -302,6 +330,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
       onClose={onClose}
       title={t('cmb.title')}
       full
+      form={form}
       footer={
         <div className="cmb-foot">
           <div className={'cmb-balance is-' + balanceState}>
@@ -313,7 +342,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
             {edit && (
               <button type="button" className="btn-ghost is-danger" onClick={del} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
             )}
-            <button type="button" className="btn-primary is-block" onClick={submit} disabled={balanceState !== 'ok'}>{t('save')}</button>
+            <button type="button" className="btn-primary is-block" onClick={submit}>{t('save')}</button>
           </div>
         </div>
       }
@@ -329,7 +358,6 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
         <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
         <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />
       </label>
-      {error && <p className="form-error" role="alert">{error}</p>}
     </Sheet>
   );
 }

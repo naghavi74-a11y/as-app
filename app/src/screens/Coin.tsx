@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { Minus, Pencil, Plus } from 'lucide-react';
 import { WalletMark } from '../components/Bank';
 import { AmountInput } from '../components/Inputs';
+import { need, useForm } from '../components/Form';
 import { Sheet, SubScreen, useToast } from '../components/ui';
 import { qtyText } from '../lib/assets';
 import { coinName, coinSym } from '../lib/crypto/coins';
@@ -48,14 +49,16 @@ export function CoinDetail({ id, onBack, onInvest, onOpenEntry, onOpenWallet }: 
   const before = c?.w.asset?.qty0 ?? 0;
   const names = new Map(wallets.map((w) => [w.id, walletName(w, lang)]));
 
-  const saveCost = async () => {
+  // Nothing typed is fine only to take back a cost given before.
+  const form = useForm([costing], () => [need(!cost && !c?.w.initialBalance, 'cost', t('as.needPaid'))]);
+  const saveCost = form.save(async () => {
     const v = toRials(cost, unit);
     const n = before + unknown;
     // Nothing typed = the cost given before is taken back.
     await setCoinCost(key, n, v);
     setCosting(false);
     toast(t('tx.saved'));
-  };
+  });
 
   return (
     <SubScreen title={`${coinName(key, lang)} (${sym})`} onBack={onBack}>
@@ -120,8 +123,8 @@ export function CoinDetail({ id, onBack, onInvest, onOpenEntry, onOpenWallet }: 
       </section>
 
       <PriceSheet asset={pricing ? key : null} onClose={() => setPricing(false)} />
-      <Sheet open={costing} onClose={() => setCosting(false)} title={t('coin.setCost')} footer={<button type="button" className="btn-primary is-block" onClick={saveCost}>{t('save')}</button>}>
-        <AmountInput value={cost} onChange={setCost} tone="transfer" label={t('coin.paidFor').replace('{q}', qtyText(before + unknown, unitKey, t, lang))} big={false} />
+      <Sheet open={costing} onClose={() => setCosting(false)} title={t('coin.setCost')} form={form} footer={<button type="button" className="btn-primary is-block" onClick={saveCost}>{t('save')}</button>}>
+        <AmountInput value={cost} onChange={setCost} tone="transfer" label={t('coin.paidFor').replace('{q}', qtyText(before + unknown, unitKey, t, lang))} big={false} error={form.err('cost')} />
       </Sheet>
     </SubScreen>
   );

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon';
 import { AmountInput, CategoryPicker } from '../components/Inputs';
+import { need, useForm } from '../components/Form';
 import { Sheet, SubScreen, useToast } from '../components/ui';
 import { formatMoney, unitLabel } from '../lib/format';
 import { MonthName } from '../components/MonthName';
@@ -46,6 +47,7 @@ export function BudgetsScreen({ onBack, add, onAddOpened }: { onBack: () => void
   const perCat = status.filter((s) => s.budget.id !== 'total').sort((a, b) => b.spent / b.budget.amount - a.spent / a.budget.amount);
   const [edit, setEdit] = useState<{ id: string; amount: number } | null>(null);
   const [picking, setPicking] = useState(false);
+  const form = useForm([edit?.id], () => [need(!edit?.amount, 'amount', t('tx.needAmount'))]);
   useEffect(() => {
     if (!add) return;
     setPicking(true);
@@ -106,6 +108,7 @@ export function BudgetsScreen({ onBack, add, onAddOpened }: { onBack: () => void
         open={!!edit}
         onClose={() => setEdit(null)}
         title={edit ? nameOf(edit.id) : ''}
+        form={form}
         footer={
           <div className="foot-row">
             {edit && budgets.some((b) => b.id === edit.id) && (
@@ -114,13 +117,12 @@ export function BudgetsScreen({ onBack, add, onAddOpened }: { onBack: () => void
             <button
               type="button"
               className="btn-primary is-block"
-              disabled={!edit?.amount}
-              onClick={async () => {
-                if (!edit?.amount) return;
+              onClick={form.save(async () => {
+                if (!edit) return;
                 await setBudget(edit.id, toRials(edit.amount, unit));
                 setEdit(null);
                 toast({ text: t('bud.saved'), tone: 'ok' });
-              }}
+              })}
             >
               {t('save')}
             </button>
@@ -130,7 +132,7 @@ export function BudgetsScreen({ onBack, add, onAddOpened }: { onBack: () => void
         {edit && (
           <div className="field">
             <span className="field-label">{t('bud.limit')}</span>
-            <AmountInput value={edit.amount} onChange={(v) => setEdit({ ...edit, amount: v })} label={t('bud.limit')} />
+            <AmountInput value={edit.amount} onChange={(v) => setEdit({ ...edit, amount: v })} label={t('bud.limit')} error={form.err('amount')} />
           </div>
         )}
       </Sheet>

@@ -1,5 +1,6 @@
 /** Words for the due list: names of items, how often things repeat, "in 3 days". Used by the screens and the reports. */
 import type { Category, Cheque, ChequeStatus, Person, Plan, Recurring, Repeat, Wallet } from './db';
+import { BANKS, bankByCode, defaultBankName } from '../data/banks';
 import type { DueItem } from './due';
 import type { Key, Lang } from './i18n';
 import { isoToJalali } from './jalali';
@@ -29,6 +30,18 @@ export function recurringName(r: Recurring, L: Pick<DueLook, 'cats' | 'wallets' 
 export function chequeName(c: Cheque, L: Pick<DueLook, 't' | 'cats' | 'people' | 'lang'>): string {
   const who = L.people.get(c.personId ?? '')?.name ?? catName(L.cats.get(c.categoryId ?? ''), L.lang);
   return fill(L.t(c.dir === 'out' ? 'due.chqTo' : 'due.chqFrom'), { name: who }, L.lang);
+}
+
+/** Who gave the loan or sold the thing: a bank, a typed name, or (before 0.15.0) a person. '' when not said. */
+export function lenderName(p: Pick<Plan, 'bank' | 'lender' | 'personId'>, L: Pick<DueLook, 'people' | 'lang'>): string {
+  const bank = bankByCode(p.bank);
+  return bank ? defaultBankName(bank, L.lang) : p.lender ?? L.people.get(p.personId ?? '')?.name ?? '';
+}
+/** The bank a typed name means ("بانک ملی ایران" → Melli): only a full match of the name. */
+export function bankNamed(name: string): string | undefined {
+  const bare = (s: string) => s.toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/بانک|ایران|bank|[\s\u200c]/g, '');
+  const x = bare(name);
+  return x ? BANKS.find((b) => [b.fa, b.short, b.en].some((n) => bare(n) === x))?.code : undefined;
 }
 
 export const instalmentLabel = (n: number, of: number, t: (k: Key) => string, lang: Lang) => fill(t('due.instN'), { n, of }, lang);

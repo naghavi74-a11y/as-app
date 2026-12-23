@@ -4,13 +4,14 @@
  * Each item has an eye: it decides whether the item shows on Home under the accounts.
  * Buying moves money from an account into the asset; selling moves it back with the profit or loss (lib/assets.ts).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Eye, EyeOff, FileDown, Minus, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { ReportScreen, type ReportId } from './ReportCenter';
 import { WalletMark } from '../components/Bank';
 import { AmountInput, formatJalali } from '../components/Inputs';
 import { WalletField } from '../components/PickField';
-import { Segmented, Sheet, SubScreen, useToast, SwipeRow } from '../components/ui';
+import { FieldError, FormAlert, need, useForm } from '../components/Form';
+import { PromptSheet, Segmented, Sheet, SubScreen, useToast, SwipeRow } from '../components/ui';
 import { useWhen, WhenField } from '../components/When';
 import { ASSET_GROUPS, ASSET_PRESETS, EXCHANGE_GROUPS, FUND_KINDS, GROUP_UNIT, OFFICIAL_NAME_GROUPS, presetById, type FundKind } from '../data/assets';
 import {
@@ -229,14 +230,15 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
 type How = 'buy' | 'own';
 
 /** A quantity box. With `max` (selling): what the user has, an "All" button, and a red line at once when more is typed. */
-export function QtyInput({ value, onChange, label, unit, max }: { value: string; onChange: (v: string) => void; label: string; unit: string; max?: number }) {
+export function QtyInput({ value, onChange, label, unit, max, error }: { value: string; onChange: (v: string) => void; label: string; unit: string; max?: number; error?: string }) {
   const { t, lang } = useSettings();
+  const id = useId();
   const over = max !== undefined && parseDecimal(value) > max + 1e-9;
   return (
     <div className="field">
-      <label className="field-label" htmlFor="qty-in">{label}</label>
+      <label className="field-label" htmlFor={id}>{label}</label>
       <span className="qty-row">
-        <input id="qty-in" className={'input num-input' + (over ? ' is-bad' : '')} inputMode="decimal" value={localDigits(value, lang)} placeholder={localDigits('0', lang)} aria-invalid={over}
+        <input id={id} className="input num-input" inputMode="decimal" value={localDigits(value, lang)} placeholder={localDigits('0', lang)}
           onChange={(e) => onChange(e.target.value.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٫,]/g, '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 18))} />
         <span className="muted">{unitWord(unit, t)}</span>
       </span>
@@ -246,7 +248,7 @@ export function QtyInput({ value, onChange, label, unit, max }: { value: string;
           <button type="button" className="link-btn" onClick={() => onChange(String(roundQty(max)))}>{t('as.sellAll')}</button>
         </span>
       )}
-      {over && <small className="is-out" role="alert">{t('as.tooMuch').replace('{q}', qtyText(max!, unit, t, lang))}</small>}
+      <FieldError text={error ?? (over ? t('as.tooMuch').replace('{q}', qtyText(max!, unit, t, lang)) : undefined)} />
     </div>
   );
 }
@@ -278,7 +280,6 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
   /** The exchange gave no price for the picked symbol: the user may type one. */
   const [noQuote, setNoQuote] = useState(false);
   const [quoteNow, setQuoteNow] = useState<Quote | null>(null);
-  const [error, setError] = useState('');
   /** Crypto (0.13.0): which coin, and the wallet or exchange it is kept in. */
   const [coin, setCoin] = useState('');
   const [at, setAt] = useState('');
@@ -288,7 +289,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     setCoin(''); setAt('');
     const g0 = only?.[0] ?? 'metal';
     setGroup(g0); setPreset(ASSET_PRESETS.find((x) => x.group === g0)?.id ?? ''); setSub('fixed'); setName(''); setHit(null); setQuery(''); setFound(null); setQty(''); setHow('buy');
-    setPaid(0); setTyped(0); setError(''); setUnitKey('unit'); setQuoteNow(null);
+    setPaid(0); setTyped(0); setUnitKey('unit'); setQuoteNow(null);
     setWalletId(''); // Ali (0.10.4): no account chosen by default
     when.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -360,20 +361,15 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     setGroup(g);
     const first = ASSET_PRESETS.find((x) => x.group === g);
     setPreset(first?.id ?? '');
-    setHit(null); setFound(null); setQuery(''); setError(''); setName(''); setCoin(''); setAt('');
+    setHit(null); setFound(null); setQuery(''); form.reset(); setName(''); setCoin(''); setAt('');
   };
 
   /** A coin: bought now, or owned before (then it is only added to its wallet, with a cost for its profit). */
   const submitCoin = async () => {
-    if (!coin) return setError(t('coin.needCoin'));
     if (pickOnly) {
       onClose();
       return onAdded(coinWalletId(coin));
     }
-    if (!(q > 0)) return setError(t('as.needQty'));
-    if (!at) return setError(t('coin.needKeep'));
-    if (how === 'buy' && !paid) return setError(t('as.needPaid'));
-    if (how === 'buy' && !walletId) return setError(t('as.needAccount'));
     const place = wallets.find((w) => w.id === at)!;
     const w = await ensureCoinWallet(coin);
     const mode = placeMode(place, coin, entries);
@@ -392,15 +388,19 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     onAdded(w.id);
   };
 
-  const submit = async () => {
+  // The quantity and money boxes are on screen (a coin is chosen first).
+  const more = !pickOnly && (!crypto || !!coin);
+  const form = useForm([open], () => [
+    need(crypto && !coin, 'coin', t('coin.needCoin')),
+    need(exchange && !hit, 'symbol', t('as.needSymbol')),
+    need(!crypto && !exchange && !finalName, 'name', t('form.needName')),
+    need(more && crypto && !at, 'at', t('coin.needKeep')),
+    need(more && !(q > 0), 'qty', t('as.needQty')),
+    need(more && how === 'buy' && !paid, 'paid', t('as.needPaid')),
+    need(more && how === 'buy' && !walletId, 'wallet', t('tx.needWallet')),
+  ]);
+  const submit = form.save(async () => {
     if (crypto) return submitCoin();
-    if (exchange && !hit) return setError(t('as.needSymbol'));
-    if (!finalName) return setError(t('as.needName'));
-    if (!pickOnly) {
-      if (!(q > 0)) return setError(t('as.needQty'));
-      if (how === 'buy' && !paid) return setError(t('as.needPaid'));
-      if (how === 'buy' && !walletId) return setError(t('as.needAccount'));
-    }
     const info: Omit<AssetInfo, 'qty0'> = {
       group, preset: p?.id ?? 'custom', unit: unitOf, src,
       ...(group === 'fund' ? { sub } : {}),
@@ -421,12 +421,12 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     toast(t('as.added'));
     onClose();
     onAdded(w.id);
-  };
+  });
 
   const searchNote = found?.why ? t(`as.fail.${found.why}` as Key) : found && !found.hits.length ? t('as.noHits') : '';
 
   return (
-    <Sheet open={open} onClose={onClose} title={t('as.add')} full footer={<button type="button" className="btn-primary is-block" onClick={submit}>{t('save')}</button>}>
+    <Sheet open={open} onClose={onClose} title={t('as.add')} full form={form} footer={<button type="button" className="btn-primary is-block" onClick={submit}>{t('save')}</button>}>
       <div className="field">
         <span className="field-label">{t('as.kind')}</span>
         <div className="chips" role="radiogroup" aria-label={t('as.kind')}>
@@ -446,7 +446,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
           </div>
         </div>
       )}
-      {crypto && <CoinPicker coinsOnly value={coin} onChange={(k) => { setCoin(k); setError(''); }} />}
+      {crypto && <CoinPicker coinsOnly value={coin} onChange={setCoin} error={form.err('coin')} />}
 
       {presets.length > 0 && (
         <div className="field">
@@ -477,10 +477,11 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
               {found && (
                 <ul className="hit-list">
                   {[...found.hits, ...(found.hits.some((h) => h.symbol === query.trim()) ? [] : [{ insCode: '', symbol: faLetters(query), name: t('as.addTyped') }])].map((h) => (
-                    <li key={h.insCode || h.symbol}><button type="button" className="list-row" onClick={() => { setHit(h.name === t('as.addTyped') ? { ...h, name: '' } : h); setError(''); }}><span className="list-main"><b>{h.symbol}</b><small>{h.name}</small></span></button></li>
+                    <li key={h.insCode || h.symbol}><button type="button" className="list-row" onClick={() => { setHit(h.name === t('as.addTyped') ? { ...h, name: '' } : h); }}><span className="list-main"><b>{h.symbol}</b><small>{h.name}</small></span></button></li>
                   ))}
                 </ul>
               )}
+              <FieldError text={form.err('symbol')} />
               {searchNote && <p className={'hint' + (found?.why ? ' is-warn' : '')}>{searchNote}</p>}
             </>
           )}
@@ -502,6 +503,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
         <label className="field">
           <span className="field-label">{t('as.name')}{p && <small> ({t('optional')})</small>}</span>
           <input className="input" value={name} placeholder={p ? (lang === 'fa' ? p.fa : p.en) : t('as.namePh')} onChange={(e) => setName(e.target.value)} />
+          <FieldError text={form.err('name')} />
         </label>
       )}
 
@@ -513,8 +515,8 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
       )}
 
       {!pickOnly && (!crypto || coin) && <>
-      {crypto && <CoinPlaceField coinKey={coin} side="buy" value={at} onChange={(id) => { setAt(id); setError(''); }} entries={entries} />}
-      <QtyInput value={qty} onChange={setQty} label={t('as.qty')} unit={unitOf} />
+      {crypto && <CoinPlaceField coinKey={coin} side="buy" value={at} onChange={setAt} entries={entries} error={form.err('at')} />}
+      <QtyInput value={qty} onChange={setQty} label={t('as.qty')} unit={unitOf} error={form.err('qty')} />
 
       <div className="field">
         <span className="field-label">{t('as.how')}</span>
@@ -524,12 +526,13 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
         <>
           <div className="field">
             <span className="field-label">{t('as.paid')}</span>
-            <AmountInput value={paid} onChange={setPaid} tone="transfer" label={t('as.paid')} big={false} />
+            <AmountInput value={paid} onChange={setPaid} tone="transfer" label={t('as.paid')} big={false} error={form.err('paid')} />
           </div>
           {live > 0 && q > 0 && <button type="button" className="link-btn" onClick={() => setPaid(Math.round(fromRials(live * q, unit)))}>{t('as.useLive').replace('{v}', formatMoney(Math.round(live * q), unit, lang))}</button>}
           <div className="field">
             <span className="field-label">{t('as.payFrom')}</span>
             <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('as.payFrom')} />
+            <FieldError text={form.err('wallet')} />
           </div>
           <WhenField when={when} />
         </>
@@ -548,7 +551,6 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
             <AmountInput value={typed} onChange={setTyped} label={t('as.typedPrice')} big={false} />
           </div>
       )}
-      {error && <p className="form-error" role="alert">{error}</p>}
     </Sheet>
   );
 }
@@ -567,7 +569,7 @@ function OneAsset({ id, onBack, onInvest, onOpenEntry }: DetailProps) {
   const d = useAssetData();
   const a = d.assets.find((x) => x.w.id === id);
   const [priceOpen, setPriceOpen] = useState(false);
-  const [rename, setRename] = useState<string | null>(null);
+  const [rename, setRename] = useState(false);
   const [asking, setAsking] = useState(false);
   useEffect(() => {
     refreshAssetPrices(false);
@@ -649,7 +651,7 @@ function OneAsset({ id, onBack, onInvest, onOpenEntry }: DetailProps) {
         ) : (
           <>
             <button type="button" className="btn-ghost is-danger" onClick={() => setAsking(true)} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
-            {canRename && <button type="button" className="btn-ghost" onClick={() => setRename(w.name)}>{t('as.rename')}</button>}
+            {canRename && <button type="button" className="btn-ghost" onClick={() => setRename(true)}>{t('as.rename')}</button>}
           </>
         )}
       </div>
@@ -657,9 +659,7 @@ function OneAsset({ id, onBack, onInvest, onOpenEntry }: DetailProps) {
       <Sheet open={priceOpen} onClose={() => setPriceOpen(false)} title={t('as.setPrice')}>
         <PriceForm a={a} onDone={() => setPriceOpen(false)} />
       </Sheet>
-      <Sheet open={rename !== null} onClose={() => setRename(null)} title={t('as.rename')} footer={<button type="button" className="btn-primary is-block" onClick={async () => { if (rename?.trim()) await db.wallets.update(w.id, { name: rename.trim() }); setRename(null); }}>{t('save')}</button>}>
-        <input className="input" value={rename ?? ''} onChange={(e) => setRename(e.target.value)} aria-label={t('as.name')} />
-      </Sheet>
+      <PromptSheet open={rename} onClose={() => setRename(false)} title={t('as.rename')} label={t('as.name')} initial={w.name} onSubmit={async (v) => { await db.wallets.update(w.id, { name: v }); setRename(false); }} />
     </SubScreen>
   );
 }
@@ -700,12 +700,14 @@ export function TradeList({ trades, unitKey, onOpen, places }: { trades: TradeLi
 function PriceForm({ a, onDone }: { a: AssetRow; onDone: () => void }) {
   const { t, unit } = useSettings();
   const [v, setV] = useState(a.w.asset!.price ? fromRials(a.w.asset!.price, unit) : 0);
+  const form = useForm([], () => [need(!v, 'price', t('form.needPrice'))]);
   return (
     <>
-      <AmountInput value={v} onChange={setV} label={t('as.typedPrice')} big={false} />
+      <AmountInput value={v} onChange={setV} label={t('as.typedPrice')} big={false} error={form.err('price')} />
+      <FormAlert form={form} inline />
       <div className="foot-row">
         {a.w.asset!.price && <button type="button" className="btn-ghost" onClick={async () => { await setTypedPrice(a.w, 0); onDone(); }}>{t('as.clearPrice')}</button>}
-        <button type="button" className="btn-primary is-block" onClick={async () => { await setTypedPrice(a.w, toRials(v, unit)); onDone(); }}>{t('save')}</button>
+        <button type="button" className="btn-primary is-block" onClick={form.save(async () => { await setTypedPrice(a.w, toRials(v, unit)); onDone(); })}>{t('save')}</button>
       </div>
     </>
   );

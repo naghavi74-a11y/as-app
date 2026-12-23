@@ -9,6 +9,7 @@ import { useSettings } from '../lib/settings';
 import { addCategory, catName, childrenOf, savePerson } from '../lib/store';
 import { notPickable } from '../data/categories';
 import { CatIcon, PICKABLE_ICONS } from './CatIcon';
+import { FieldError } from './Form';
 import { PickField } from './PickField';
 import { PromptSheet, Sheet, useToast } from './ui';
 
@@ -20,12 +21,14 @@ export function AmountInput({
   tone,
   label,
   big = true,
+  error,
 }: {
   value: number;
   onChange: (v: number) => void;
   tone?: 'expense' | 'income' | 'transfer';
   label: string;
   big?: boolean;
+  error?: string;
 }) {
   const { t, lang, unit } = useSettings();
   // In Toman one decimal is a rial: an exact amount (an instalment) is shown and kept whole (0.14.1).
@@ -55,6 +58,7 @@ export function AmountInput({
         />
         <span className="amount-unit">{t(unit === 'toman' ? 'unit.toman' : 'unit.rial')}</span>
       </label>
+      <FieldError text={error} />
       <div className="amount-tools">
         <button type="button" className="chip" onClick={() => times(1000)}>
           {t('tx.thousand')}

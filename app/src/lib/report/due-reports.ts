@@ -1,7 +1,7 @@
 /** Reports of Part 3: cheques, loans & instalments, and everything due in a period. */
 import type { Cheque, Plan, Recurring } from '../db';
 import { chequeStatus, dueItems, planStatus, rowAmount } from '../due';
-import { chequeName, chequeStatusKey, itemTitle, lookMaps, type DueLook } from '../due-text';
+import { chequeName, chequeStatusKey, itemTitle, lenderName, lookMaps, type DueLook } from '../due-text';
 import { bankByCode, defaultBankName } from '../../data/banks';
 import { ALL_FROM, ALL_TO, spanLabel, type RCtx, type Span } from './build';
 import { localDigits } from '../money';
@@ -83,7 +83,7 @@ export function plansReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
     return {
       cells: {
         name: p.name,
-        who: look.people.get(p.personId)?.name ?? '',
+        who: lenderName(p, look),
         kind: t(p.kind === 'loan' ? 'due.kindLoan' : 'due.kindPurchase'),
         paid: `${st.done}/${p.rows.length}`,
         next: st.next?.due,
@@ -124,7 +124,7 @@ export function plansReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
         title: t('rp.due.plans.list'),
         cols: [
           { key: 'name', label: t('due.planName'), type: 'text', wide: true },
-          { key: 'who', label: t('rp.person'), type: 'text' },
+          { key: 'who', label: t('due.lenderSeller'), type: 'text' },
           { key: 'kind', label: t('rp.type'), type: 'text' },
           { key: 'paid', label: t('due.progress'), type: 'text' },
           { key: 'next', label: t('due.nextOne'), type: 'date' },

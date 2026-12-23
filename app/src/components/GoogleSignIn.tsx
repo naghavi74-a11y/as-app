@@ -23,7 +23,7 @@ export function useGoogleSignIn(onDone?: (email: string) => void): { signIn: () 
     setBusy(false);
     if (email === null) {
       const why = googleError();
-      if (why !== 'cancelled') toast(t(why === 'setup' ? 'acc.notSetUp' : 'acc.failed'));
+      if (why !== 'cancelled') toast({ text: t(why === 'setup' ? 'acc.notSetUp' : 'acc.failed'), tone: 'warn' });
       return;
     }
     const owner = dataOwner();

@@ -19,6 +19,7 @@ import { fromRials, parseDecimal, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { deleteEntry, restoreEntry, saveEntry, useEntries, useWallets } from '../lib/store';
 import { AssetField, readyAsset, useInvestables } from './AssetField';
+import { FieldError, need, useForm } from './Form';
 import { AmountInput } from './Inputs';
 import { WalletField } from './PickField';
 import { TagFields } from './TagFields';
@@ -56,7 +57,6 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
   const setFee = (patch: Partial<FeeState>) => setFeeState((f) => ({ ...f, ...patch }));
   const [note, setNote] = useState('');
   const [tags, setTags] = useState<string[]>([]);
-  const [error, setError] = useState('');
 
   const edit = state.edit;
   // Linking: an old "Investment" expense, or any expense the user turns into a buy; money in from a bank SMS becomes a
@@ -65,7 +65,6 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
 
   useEffect(() => {
     if (!state.open) return;
-    setError('');
     if (edit) {
       const m = edit.meta;
       when.reset(edit);
@@ -135,20 +134,24 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
 
   const switchMode = (m: InvestMode) => {
     setMode(m);
-    setError('');
+    form.reset();
     if (m === 'sell' && asset && asset.qty <= 0) setAssetId('');
     setAt('');
   };
 
-  const submit = async () => {
-    if (!asset) return setError(t('as.needAsset'));
-    if (!(q > 0)) return setError(t('as.needQty'));
-    if (coin && !at) return setError(t(mode === 'buy' ? 'coin.needKeep' : 'coin.needFrom'));
-    if (over) return setError(t('as.tooMuch').replace('{q}', qtyText(have!, asset.unit, t, lang)));
-    if (amount > 0 && plan.sent <= 0) return setError(t('fee.tooBig'));
-    if (!rials) return setError(mode === 'buy' ? t('as.needPaid') : t('as.needReceived'));
-    if (!walletId) return setError(t('as.needAccount'));
-    if (feeUsed && !plan.fee) return setError(t('fee.need'));
+  const form = useForm([state.open, edit, state.mode, state.assetId, state.at], () => [
+    need(!asset, 'asset', t(mode === 'buy' ? 'as.needAsset' : inv.options('sell', '').length ? 'inv.needSold' : 'inv.nothingToSell')),
+    need(coin && !at, 'at', t(mode === 'buy' ? 'coin.needKeep' : 'coin.needFrom')),
+    need(asset && !(q > 0), 'qty', t('as.needQty')),
+    need(asset && over, 'qty', t('as.tooMuch').replace('{q}', asset ? qtyText(have ?? 0, asset.unit, t, lang) : '')),
+    need(!amount, 'amount', t(mode === 'buy' ? 'as.needPaid' : 'as.needReceived')),
+    need(!walletId, 'wallet', t(mode === 'buy' ? 'tx.needWallet' : 'tx.needToWalletIn')),
+    need(amount && feeUsed && !plan.fee, 'fee', t('fee.need')),
+    need(amount && plan.sent <= 0, 'fee', t('fee.tooBig')),
+  ]);
+
+  const submit = form.save(async () => {
+    if (!asset) return;
     const { date, time } = when.commit();
     const base = { id: edit?.id, date, time, note: note.trim(), tags };
     await readyAsset(asset.id);
@@ -169,7 +172,7 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
           });
     savedToast(res, edit ? t('tx.updated') : t('tx.saved'));
     onClose();
-  };
+  });
 
   const remove = async () => {
     if (!edit) return;
@@ -185,6 +188,7 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
       onClose={onClose}
       title={title}
       full
+      form={form}
       footer={
         <div className="foot-row">
           {edit && (
@@ -208,16 +212,17 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
         entries={others}
         side={mode}
         value={assetId}
-        onChange={(id) => { setAssetId(id); if (id !== assetId && !state.at) setAt(''); setError(''); }}
+        onChange={(id) => { setAssetId(id); if (id !== assetId && !state.at) setAt(''); }}
         at={at}
-        onAt={(id) => { setAt(id); setError(''); }}
+        onAt={setAt}
         qty={qty}
-        onQty={(v) => { setQty(v); setError(''); }}
+        onQty={setQty}
         was={was}
+        err={form.err}
       />
       <div className="field">
         <span className="field-label">{t(mode === 'buy' ? 'as.paid' : 'as.received')}</span>
-        <AmountInput value={amount} onChange={(v) => { setAmount(v); setError(''); }} tone={mode === 'buy' ? 'transfer' : 'income'} label={t(mode === 'buy' ? 'as.paid' : 'as.received')} big={false} />
+        <AmountInput value={amount} onChange={setAmount} tone={mode === 'buy' ? 'transfer' : 'income'} label={t(mode === 'buy' ? 'as.paid' : 'as.received')} big={false} error={form.err('amount')} />
       </div>
       {price > 0 && q > 0 && (
         <button type="button" className="link-btn" onClick={() => setAmount(Math.round(fromRials(price * q, unit)))}>{t('as.useLive').replace('{v}', formatMoney(Math.round(price * q), unit, lang))}</button>
@@ -225,8 +230,9 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
       <div className="field">
         <span className="field-label">{t(mode === 'buy' ? 'as.payFrom' : 'as.payInto')}</span>
         <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('as.payFrom')} />
+        <FieldError text={form.err('wallet')} />
       </div>
-      {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} />}
+      {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} error={form.err('fee')} />}
       <WhenField when={when} />
       {sale && (
         <p className={'hint ' + (gain > 0 ? 'is-in' : gain < 0 ? 'is-out' : '')}>
@@ -239,7 +245,6 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
         <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
         <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
-      {error && <p className="form-error" role="alert">{error}</p>}
     </Sheet>
   );
 }

@@ -14,6 +14,7 @@ import { ApiError, call, deviceName, saveSession, session, type AccountUser } fr
 import { finishLogin, loginKind, syncNow } from '../lib/sync';
 import { useSettings } from '../lib/settings';
 import { useGoogleSignIn } from './GoogleSignIn';
+import { FieldError } from './Form';
 import { Sheet, useToast } from './ui';
 import type { Key } from '../lib/i18n';
 
@@ -104,13 +105,19 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
       await done(await call<Login>('POST', '/api/auth/google', { accessToken: token, device: deviceName() }));
     } catch (e) {
       // No server yet: Google Drive backup still works (as in Part 5); other errors are shown.
-      if (!(e instanceof ApiError && (e.status === 0 || !e.data.error))) toast(t(loginErrorKey(e)));
+      if (!(e instanceof ApiError && (e.status === 0 || !e.data.error))) toast({ text: t(loginErrorKey(e)), tone: 'warn' });
     } finally {
       setBusy(false);
     }
   });
 
   const digits = (s: string) => s.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/\D/g, '');
+  const trySend = () => {
+    if (step?.kind !== 'phone') return;
+    const phone = digits(step.phone);
+    if (phone.length < 10) setStep({ ...step, err: t('lg.err.bad-phone') });
+    else sendCode(phone);
+  };
   const left = step?.kind === 'code' ? Math.max(0, Math.ceil((step.wait - now) / 1000)) : 0;
   const fmt = (n: number | string) => (lang === 'fa' ? String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]) : String(n));
 
@@ -122,9 +129,9 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
         title={t('lg.phone')}
         footer={
           step?.kind === 'phone' ? (
-            <button type="button" className="btn-primary is-block" disabled={busy || digits(step.phone).length < 10} onClick={() => sendCode(digits(step.phone))}>{t('lg.sendCode')}</button>
+            <button type="button" className="btn-primary is-block" disabled={busy} onClick={trySend}>{t('lg.sendCode')}</button>
           ) : step?.kind === 'code' ? (
-            <button type="button" className="btn-primary is-block" disabled={busy || step.code.length !== 5} onClick={() => checkCode(step.code)}>{t('lg.enter')}</button>
+            <button type="button" className="btn-primary is-block" disabled={busy} onClick={() => (step.code.length === 5 ? checkCode(step.code) : setStep({ ...step, err: t('lg.err.bad-code') }))}>{t('lg.enter')}</button>
           ) : undefined
         }
       >
@@ -133,8 +140,8 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
             <span className="field-label">{t('lg.phoneLabel')}</span>
             <input className="input" dir="ltr" type="tel" inputMode="tel" autoComplete="tel" placeholder={fmt('09121234567')} value={step.phone}
               onChange={(e) => setStep({ kind: 'phone', phone: e.target.value })}
-              onKeyDown={(e) => e.key === 'Enter' && digits(step.phone).length >= 10 && sendCode(digits(step.phone))} />
-            {step.err && <p className="form-error" role="alert">{step.err}</p>}
+              onKeyDown={(e) => e.key === 'Enter' && trySend()} />
+            <FieldError text={step.err} />
           </label>
         )}
         {step?.kind === 'code' && (
@@ -148,9 +155,9 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
                   setStep({ ...step, code, err: undefined });
                   if (code.length === 5) checkCode(code);
                 }} />
+              <FieldError text={step.err} />
             </label>
             {step.test && <p className="muted small">{t('lg.testCode').replace('{c}', fmt(step.test))}</p>}
-            {step.err && <p className="form-error" role="alert">{step.err}</p>}
             <div className="bk-actions">
               {/* No timer on screen (Ali, 18 Dec): "send again" just appears once the server allows a new code. */}
               {left <= 0 && <button type="button" className="link-btn" disabled={busy} onClick={() => sendCode(step.phone)}>{t('lg.resend')}</button>}

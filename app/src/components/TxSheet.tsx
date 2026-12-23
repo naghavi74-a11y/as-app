@@ -7,6 +7,7 @@ import { AutoField, RepeatField } from './DueForms';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useWallets } from '../lib/store';
+import { FieldError, need, useForm } from './Form';
 import { AmountInput, CategoryField } from './Inputs';
 import { WalletField } from './PickField';
 import { FeeField, useWhen, WhenField } from './When';
@@ -59,14 +60,12 @@ export function TxSheet({
   const when = useWhen();
   const [note, setNote] = useState('');
   const [tags, setTags] = useState<string[]>([]);
-  const [error, setError] = useState('');
   const [repeatOn, setRepeatOn] = useState(false);
   const [repeat, setRepeat] = useState<Repeat>({ unit: 'month', n: 1 });
   const [auto, setAuto] = useState(false);
 
   useEffect(() => {
     if (!state.open) return;
-    setError('');
     setRepeatOn(false);
     setRepeat({ unit: 'month', n: 1 });
     setAuto(false);
@@ -105,7 +104,7 @@ export function TxSheet({
 
   const switchKind = (k: SimpleKind) => {
     setKind(k);
-    setError('');
+    form.reset();
     if (!state.edit) applyDefaults(k);
     else setCategoryId(undefined);
   };
@@ -120,17 +119,18 @@ export function TxSheet({
   const bankOf = (id: string) => money.find((w) => w.id === id)?.bankCode;
   const sameBank = kind === 'transfer' && !!toWalletId && !!bankOf(walletId) && bankOf(walletId) === bankOf(toWalletId);
 
-  const submit = async () => {
-    if (!amount) return setError(t('tx.needAmount'));
-    if (kind !== 'transfer' && !categoryId) return setError(t('tx.needCategory'));
-    if (!walletId) return setError(t(kind === 'transfer' ? 'tx.needFromWallet' : kind === 'income' ? 'tx.needToWalletIn' : 'tx.needWallet'));
-    if (kind === 'transfer') {
-      if (money.length < 2) return setError(t('tx.needTwoWallets'));
-      if (!toWalletId) return setError(t('tx.needToWallet'));
-      if (toWalletId === walletId) return setError(t('tx.sameWallet'));
-    }
-    if (feeUsed && !plan.fee) return setError(t('fee.need'));
-    if (plan.sent <= 0) return setError(t('fee.tooBig'));
+  const move = kind === 'transfer';
+  const form = useForm([state.open, state.edit, state.kind], () => [
+    need(!amount, 'amount', t('tx.needAmount')),
+    need(!move && !categoryId, 'category', t('tx.needCategory')),
+    need(!walletId, 'wallet', t(move ? 'tx.needFromWallet' : kind === 'income' ? 'tx.needToWalletIn' : 'tx.needWallet')),
+    need(move && !toWalletId, 'to', t(money.length < 2 ? 'tx.needTwoWallets' : 'tx.needToWallet')),
+    need(move && !!toWalletId && toWalletId === walletId, 'to', t('tx.sameWallet')),
+    need(amount && feeUsed && !plan.fee, 'fee', t('fee.need')),
+    need(amount && plan.sent <= 0, 'fee', t('fee.tooBig')),
+  ]);
+
+  const submit = form.save(async () => {
     const { date, time } = when.commit();
     // "Repeat this": the entry is the first time; the repeating item starts from the next date.
     let src: Entry['src'];
@@ -165,7 +165,7 @@ export function TxSheet({
     if (kind === 'transfer') await foldTwin(res.id);
     savedToast(res, state.edit ? t('tx.updated') : t('tx.saved'));
     onClose();
-  };
+  });
 
   const remove = async () => {
     if (!state.edit) return;
@@ -180,6 +180,7 @@ export function TxSheet({
       onClose={onClose}
       title={state.edit ? t('tx.editTitle') : t(`tx.new.${kind}`)}
       full
+      form={form}
       footer={
         <div className="foot-row">
           {state.edit && (
@@ -219,7 +220,7 @@ export function TxSheet({
       )}
       <SmsSource entry={state.edit} />
 
-      <AmountInput value={amount} onChange={setAmount} tone={kind} label={t('tx.amount')} />
+      <AmountInput value={amount} onChange={setAmount} tone={kind} label={t('tx.amount')} error={form.err('amount')} />
 
       <WhenField when={when} />
 
@@ -227,11 +228,13 @@ export function TxSheet({
         <>
           <div className="field">
             <span className="field-label">{t('tx.category')}</span>
-            <CategoryField cats={cats} kind={kind} value={categoryId} onChange={(id) => { setCategoryId(id); setError(''); }} path={categoryPath(cats, categoryId, lang)} />
+            <CategoryField cats={cats} kind={kind} value={categoryId} onChange={setCategoryId} path={categoryPath(cats, categoryId, lang)} />
+            <FieldError text={form.err('category')} />
           </div>
           <div className="field">
             <span className="field-label">{kind === 'expense' ? t('tx.walletExpense') : t('tx.walletIncome')}</span>
             <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
+            <FieldError text={form.err('wallet')} />
           </div>
         </>
       ) : (
@@ -239,15 +242,17 @@ export function TxSheet({
           <div className="field">
             <span className="field-label">{t('tx.from')}</span>
             <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.from')} />
+            <FieldError text={form.err('wallet')} />
           </div>
           <div className="field">
             <span className="field-label">{t('tx.to')}</span>
             <WalletField wallets={wallets} value={toWalletId} onChange={setToWalletId} label={t('tx.to')} exclude={walletId} />
+            <FieldError text={form.err('to')} />
           </div>
         </>
       )}
 
-      {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} incoming={kind === 'income'} sameBank={sameBank} />}
+      {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} incoming={kind === 'income'} sameBank={sameBank} error={form.err('fee')} />}
 
       {!state.edit && (
         <div className="repeat-box">
@@ -268,7 +273,6 @@ export function TxSheet({
         <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />
       </label>
 
-      {error && <p className="form-error" role="alert">{error}</p>}
     </Sheet>
   );
 }

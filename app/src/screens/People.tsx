@@ -4,6 +4,7 @@ import { FileDown } from 'lucide-react';
 import { ReportScreen } from './ReportCenter';
 import { formatJalali } from '../components/Inputs';
 import type { PersonSheetState } from '../components/PersonOpSheet';
+import { FieldError, need, useForm } from '../components/Form';
 import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import type { Entry, Person, PersonOp } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
@@ -104,17 +105,18 @@ function PersonForm({ person, onClose, onSaved }: { person: Partial<Person> | nu
   }
   if (!open && lastKey !== null) setLastKey(null);
 
-  const save = async () => {
-    if (!name.trim()) return;
+  const form = useForm([key, open], () => [need(!name.trim(), 'name', t('form.needName'))]);
+  const save = form.save(async () => {
     const id = await savePerson({ id: person?.id, name: name.trim(), phone: digitsOnly(phone) || undefined, role });
     toast({ text: t('people.saved'), tone: 'ok' });
     onSaved(id);
-  };
+  });
   return (
-    <Sheet open={open} onClose={onClose} title={person?.id ? t('edit') : t('people.add')} footer={<button type="button" className="btn-primary is-block" disabled={!name.trim()} onClick={save}>{t('save')}</button>}>
+    <Sheet open={open} onClose={onClose} title={person?.id ? t('edit') : t('people.add')} form={form} footer={<button type="button" className="btn-primary is-block" onClick={save}>{t('save')}</button>}>
       <label className="field">
         <span className="field-label">{t('people.name')}</span>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+        <FieldError text={form.err('name')} />
       </label>
       <div className="field">
         <span className="field-label">{t('people.role')}</span>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CircleCheck, Download, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { AmountInput, DateField, IconChooser } from '../components/Inputs';
 import { TagMark, TAG_COLORS, TAG_DEFAULT_ICON, tagColor } from '../components/TagFields';
+import { FieldError, need, useForm } from '../components/Form';
 import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import type { Entry, Tag, TagKind } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
@@ -108,7 +109,6 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
   const [budget, setBudget] = useState(0);
   const [done, setDone] = useState(false);
   const [showIcons, setShowIcons] = useState(false);
-  const [error, setError] = useState('');
   const kind = tag?.kind ?? 'project';
   useEffect(() => {
     if (!tag) return;
@@ -121,13 +121,11 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
     setBudget(tag.budget ? fromRials(tag.budget, unit) : 0);
     setDone(!!tag.done);
     setShowIcons(false);
-    setError('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tag?.id, tag?.kind, !!tag]);
+  const form = useForm([tag?.id, tag?.kind, !!tag], () => [need(!name.trim(), 'name', t('tag.needName')), need(from && to && from > to, 'dates', t('tag.badDates'))]);
   if (!tag) return null;
-  const save = async () => {
-    if (!name.trim()) return setError(t('tag.needName'));
-    if (from && to && from > to) return setError(t('tag.badDates'));
+  const save = form.save(async () => {
     await saveTag({
       id: tag.id,
       kind,
@@ -142,7 +140,7 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
     });
     onClose();
     toast({ text: t('tx.saved'), tone: 'ok' });
-  };
+  });
   const remove = async () => {
     if (!tag.id) return;
     const r = await deleteTag(tag.id);
@@ -157,6 +155,7 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
       onClose={onClose}
       title={tag.id ? `${t('edit')}: ${tag.name}` : t(k.add)}
       full
+      form={form}
       footer={
         <div className="foot-row">
           {tag.id && (
@@ -168,7 +167,8 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
     >
       <label className="field">
         <span className="field-label">{t('tag.name')}</span>
-        <input className="input" value={name} placeholder={t(kind === 'project' ? 'tag.namePhProject' : kind === 'event' ? 'tag.namePhEvent' : 'tag.namePhMember')} onChange={(e) => { setName(e.target.value); setError(''); }} />
+        <input className="input" value={name} placeholder={t(kind === 'project' ? 'tag.namePhProject' : kind === 'event' ? 'tag.namePhEvent' : 'tag.namePhMember')} onChange={(e) => setName(e.target.value)} />
+        <FieldError text={form.err('name')} />
       </label>
       <div className="field">
         <span className="field-label">{t('tag.look')} <small>({t('optional')})</small></span>
@@ -199,6 +199,7 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
               {to && <button type="button" className="link-btn is-tiny" onClick={() => setTo(undefined)}>{t('tag.clear')}</button>}
             </div>
           </div>
+          <FieldError text={form.err('dates')} />
         </div>
       )}
       <div className="field">
@@ -215,7 +216,6 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
           <span>{t('tag.markDone')}</span>
         </label>
       )}
-      {error && <p className="form-error" role="alert">{error}</p>}
     </Sheet>
   );
 }

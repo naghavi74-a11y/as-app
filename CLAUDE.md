@@ -98,7 +98,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `ledger.ts` `feeFrom(e, walletId)` and `personParts(e, personId)` (goods / money / from before, always = the balance);
   `Leg.note` (a note per combined row). Investment categories `investing.gold|fx|stock|bond|other` = asset buys
   (`CATEGORY_GROUPS` / `GROUP_CATEGORY` in `data/assets.ts`; TxSheet records a transfer with `aq`). db v13; test
-  `npx tsx tests/v13.test.mts`. Sheets scroll a `.form-error` into view by themselves.
+  `npx tsx tests/v13.test.mts`.
 - 0.10.2 Investment (Ali): `components/InvestSheet.tsx` (buy / sell / edit / link an old expense), asset rows in
   `CombinedSheet` (`Leg.q`, `Leg.cost`; gain/loss lines in `ledger.ts` `combinedLines`), `ledger.ts` `assetMoves()` /
   `isUnlinkedInvestment()`, reports `lib/report/invest.ts` (portfolio, trades, summary; `RCtx.assetPrice`). Test:
@@ -106,6 +106,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.10.3 (Ali): Home total = money accounts only (assets + crypto in their own box); `components/KindPicker.tsx`: the
   six kinds of "+" (expense, income, transfer, invest, person, combined), App `addKind()`; Investment categories
   removed by db v14 (`v14Categories`, also in backup.ts); "loss on selling assets" is top-level. Test `tests/v14.test.mts`.
+- 0.15.0 (Ali): `components/Form.tsx` = errors of every form (see the rules); `CrashGuard` around the app; texts `lib/i18n-form.ts`. A plan's
+  lender / seller = `Plan.bank` / `Plan.lender` (only to show, `lenderName()` in `due-text.ts`), never a person any more.
 - 0.13.0 (Ali): **SMS kind** `lib/sms-kind.ts` + `components/SmsKindSheet.tsx`: an SMS entry with `src.act = 'todo'` is asked "What was
   this?", then `smsDraft(e, kind)` opens that form; any save through `saveEntry()` ends the 'todo'. **Coins**
   `lib/crypto/holdings.ts`: asset wallet `coin.<key>` = cost only, digital wallets = where and how many (`tradedCoins()`,
@@ -127,6 +129,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
+- **No form stays silent** (Ali, 0.15.0): every form uses `useForm()` (`components/Form.tsx`): Save is never `disabled` because something is
+  missing; each `need(...)` has a `FieldError` at its field; `<Sheet form={form}>` (or `<FormAlert>`) shows the line above the button;
+  the save runs inside `form.save()`, so a failure is shown too. Messages say what to do, never blame. Test: `npx tsx tests/forms.test.mts`.
 - **Every bank SMS asks its kind** (Ali, 0.13.0), only the kinds its direction allows; a new kind of transaction must also be
   added to `smsKinds()` / `smsDraft()`. The entry itself is recorded at once (Shahab).
 - **A coin counts once** (Ali, 0.13.0): its value only in digital wallets, its cost only in `coin.<key>`; quantities shown by an

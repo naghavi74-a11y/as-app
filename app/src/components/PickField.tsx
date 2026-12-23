@@ -131,13 +131,13 @@ export function WalletField({ wallets, value, onChange, label, exclude }: { wall
   );
 }
 
-/** An Iranian bank, by its logo and name. `first` = the row for "none" or "don't know". */
-export function BankField({ value, onChange, label, placeholder, first }: { value: string; onChange: (code: string) => void; label: string; placeholder?: string; first: PickOption }) {
+/** An Iranian bank, by its logo and name. `first` = the rows for "none", "don't know" or "not a bank". */
+export function BankField({ value, onChange, label, placeholder, first }: { value: string; onChange: (code: string) => void; label: string; placeholder?: string; first: PickOption | PickOption[] }) {
   const { lang } = useSettings();
   return (
     <PickField
       label={label} placeholder={placeholder ?? label} value={value} onChange={onChange}
-      options={[first, ...BANKS.map((b) => ({ id: b.code, name: defaultBankName(b, lang), mark: <BankBadge code={b.code} size={28} /> }))]}
+      options={[...(Array.isArray(first) ? first : [first]), ...BANKS.map((b) => ({ id: b.code, name: defaultBankName(b, lang), mark: <BankBadge code={b.code} size={28} /> }))]}
     />
   );
 }

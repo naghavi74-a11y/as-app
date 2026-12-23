@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import { COINS, FIAT, coinName, coinSym } from '../lib/crypto/coins';
 import { marketList } from '../lib/prices';
 import { useSettings } from '../lib/settings';
+import { FieldError } from './Form';
 
 /** Search and pick a coin. `coinsOnly`: no cash or gold (those are assets of their own). */
-export function CoinPicker({ value, onChange, coinsOnly = false }: { value: string; onChange: (k: string) => void; coinsOnly?: boolean }) {
+export function CoinPicker({ value, onChange, coinsOnly = false, error }: { value: string; onChange: (k: string) => void; coinsOnly?: boolean; error?: string }) {
   const { t, lang } = useSettings();
   const [q, setQ] = useState('');
   const options = useMemo(() => {
@@ -41,6 +42,7 @@ export function CoinPicker({ value, onChange, coinsOnly = false }: { value: stri
         ))}
         {!shown.length && <p className="hint">{t('dwa.noCoin')}</p>}
       </div>
+      <FieldError text={error} />
     </div>
   );
 }

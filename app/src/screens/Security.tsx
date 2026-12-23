@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Cloud, CloudUpload, Download, KeyRound, LogOut, RefreshCw, RotateCcw, Upload, UserRound } from 'lucide-react';
 import { LockCard } from '../components/Lock';
+import { FieldError, need, useForm } from '../components/Form';
 import { Sheet, SubScreen, useToast } from '../components/ui';
 import { checkPassword, hasPassword, info, makeBackup, open as openBackup, restoreTables, setInfo, setPassword, type OpenError } from '../lib/backup';
 import { GoogleG } from '../components/GoogleSignIn';
@@ -61,15 +62,19 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
   const b = info();
 
   // ---------------- backup ----------------
-  const savePw = () => {
+  const pwForm = useForm([!!pw], () => [
+    need(hasPassword() && !pw?.old, 'old', t('form.needPassword')),
+    need(hasPassword() && pw?.old && !checkPassword(pw.old), 'old', t('bk.wrongOld')),
+    need((pw?.a.length ?? 0) < 6, 'a', t('bk.pwShort')),
+    need(pw && pw.a.length >= 6 && pw.a !== pw.b, 'b', t('bk.pwMismatch')),
+  ]);
+  const savePw = pwForm.save(() => {
     if (!pw) return;
-    if (hasPassword() && !checkPassword(pw.old)) return toast(t('bk.wrongOld'));
-    if (pw.a.length < 6) return toast(t('bk.pwShort'));
-    if (pw.a !== pw.b) return toast(t('bk.pwMismatch'));
     setPassword(pw.a);
     setPw(null);
     toast({ text: t('bk.pwSaved'), tone: 'ok' });
-  };
+  });
+  const failed = (key: Key) => toast({ text: t(key), tone: 'warn' });
 
   const backupFile = async () => {
     if (!hasPassword()) return setPw({ a: '', b: '', old: '' });
@@ -77,6 +82,8 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
     try {
       const { text, name } = await makeBackup(t('more.version'));
       await shareText(text, name, t('bk.title'));
+    } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') failed('form.badShare'); // AbortError: the user closed the share window
     } finally {
       setBusy(false);
     }
@@ -91,7 +98,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
       setInfo({ lastAuto: Date.now(), lastAutoError: undefined });
       toast(t('bk.driveDone'));
     } catch {
-      toast(t('bk.driveFailed'));
+      failed('bk.driveFailed');
     } finally {
       setBusy(false);
     }
@@ -102,7 +109,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
     try {
       setDriveList(await listBackups(true));
     } catch {
-      toast(t('bk.driveFailed'));
+      failed('bk.driveFailed');
     } finally {
       setBusy(false);
     }
@@ -110,7 +117,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
 
   const pickFile = (file: File | undefined) => {
     if (!file) return;
-    file.text().then((text) => setRestore({ text, password: '' }));
+    file.text().then((text) => setRestore({ text, password: '' }), () => failed('form.badFile'));
   };
   const fromDrive = async (f: DriveFile) => {
     setBusy(true);
@@ -119,22 +126,23 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
       setDriveList(null);
       setRestore({ text, password: '' });
     } catch {
-      toast(t('bk.driveFailed'));
+      failed('bk.driveFailed');
     } finally {
       setBusy(false);
     }
   };
-  const doRestore = async () => {
+  const restoreForm = useForm([!!restore], () => [need(!restore?.password, 'pw', t('form.needPassword'))]);
+  const doRestore = restoreForm.save(async () => {
     if (!restore) return;
     const r = openBackup(restore.text, restore.password);
-    if ('error' in r) return setRestore({ ...restore, error: r.error });
+    if ('error' in r) return restoreForm.show('pw', t(`bk.err.${r.error}` as Key));
     // A backup of another Google account: say so once, restore on the second tap.
     const owner = dataOwner();
     if (r.account && owner && !sameAccount(r.account, owner) && restore.other !== r.account) return setRestore({ ...restore, other: r.account });
     await restoreTables(r.tables);
     setRestore(null);
     toast(t('bk.restored'));
-  };
+  });
 
   const autoReady = hasPassword() && driveConnected();
 
@@ -230,6 +238,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
         open={!!pw}
         onClose={() => setPw(null)}
         title={hasPassword() ? t('bk.changePw') : t('bk.setPw')}
+        form={pwForm}
         footer={<button type="button" className="btn-primary is-block" onClick={savePw}>{t('save')}</button>}
       >
         {pw && (
@@ -237,12 +246,15 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
             <p className="muted small">{t('bk.pwText')}</p>
             {hasPassword() && (
               <label className="field"><span className="field-label">{t('bk.oldPw')}</span>
-                <input className="input" type="password" autoComplete="current-password" value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></label>
+                <input className="input" type="password" autoComplete="current-password" value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} />
+                <FieldError text={pwForm.err('old')} /></label>
             )}
             <label className="field"><span className="field-label">{t('bk.newPw')}</span>
-              <input className="input" type="password" autoComplete="new-password" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} /></label>
+              <input className="input" type="password" autoComplete="new-password" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} />
+              <FieldError text={pwForm.err('a')} /></label>
             <label className="field"><span className="field-label">{t('bk.againPw')}</span>
-              <input className="input" type="password" autoComplete="new-password" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} /></label>
+              <input className="input" type="password" autoComplete="new-password" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} />
+              <FieldError text={pwForm.err('b')} /></label>
           </>
         )}
       </Sheet>
@@ -267,14 +279,15 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
         open={!!restore}
         onClose={() => setRestore(null)}
         title={t('bk.restoreTitle')}
-        footer={<button type="button" className="btn-primary is-block tone-expense" disabled={!restore?.password} onClick={doRestore}>{t('bk.restoreBtn')}</button>}
+        form={restoreForm}
+        footer={<button type="button" className="btn-primary is-block tone-expense" onClick={doRestore}>{t('bk.restoreBtn')}</button>}
       >
         {restore && (
           <>
             <p className="form-error">{t('bk.restoreWarn')}</p>
             <label className="field"><span className="field-label">{t('bk.filePw')}</span>
-              <input className="input" type="password" value={restore.password} onChange={(e) => setRestore({ ...restore, password: e.target.value, error: undefined, other: undefined })} /></label>
-            {restore.error && <p className="form-error" role="alert">{t(`bk.err.${restore.error}` as Key)}</p>}
+              <input className="input" type="password" value={restore.password} onChange={(e) => { setRestore({ ...restore, password: e.target.value, other: undefined }); restoreForm.clear(); }} />
+              <FieldError text={restoreForm.err('pw')} /></label>
             {restore.other && <p className="form-error" role="alert">{t('bk.restoreOther').replace('{a}', restore.other)}</p>}
           </>
         )}

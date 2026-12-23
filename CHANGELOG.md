@@ -2,6 +2,28 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-23 · Ali · 0.15.0 — Every form says what is missing; a loan asks for its bank, not a person
+**1. Clear messages in every form**
+- Save is never switched off. Tapping it checks everything: each field that needs something turns red with its own message under it, the
+  form moves to the first one, and one line above Save says what is missing (and how many more), on every tap. A message goes away by
+  itself as soon as its field is right. The keyboard still never opens by itself.
+- Before: only one message at the bottom of the form, shown once (a second tap did nothing), and 13 Save buttons were off with no reason.
+- **Combined transactions**: messages per row. A row with an account but no amount was left out in silence; now it is asked for. When the
+  two sides differ, the message says by how much. Amounts with a last rial (x.5 toman) could make equal sides look unequal: fixed.
+- **A save that fails says so** (phone storage full, database closed, anything else) with "Copy error details"; what was typed stays. A
+  delete or a switch that fails shows a red message. A screen that breaks shows "Something went wrong" and a button instead of a blank page.
+- New checks: an instalment paid with no account, "I know the instalment amount" left empty, a typed price left empty, the backup and
+  restore passwords, copying / pasting that the phone doesn't allow, a token check with no internet (it said "not found").
+- Code: `components/Form.tsx` (`useForm`, `need`, `FieldError`, `FormAlert`, `CrashGuard`), texts `lib/i18n-form.ts`; `Sheet` takes `form`.
+  **Shahab:** every new form must use it (rule in CLAUDE.md); `tests/forms.test.mts` fails when one doesn't.
+**2. Loans and instalment purchases: no person any more**
+- The required "lender (bank or person)" is gone. It was left from 0.6.0, when a loan was a debt in People; since 0.8.2 nothing used it
+  except its name. Loan: optional "Which bank gave the loan?" (list with logos; "not a bank" → a name). Purchase: optional seller name.
+- Loans saved before keep their lender's name; one that is a bank ("بانک ملی") opens as that bank. No amounts change. People are not
+  touched: a bank added there only for a loan stays in the list (the app has no way to remove a person yet).
+- Data: `Plan.bank`, `Plan.lender` (both optional), `Plan.personId` only on older plans; read them with `lenderName()` (due-text.ts). No
+  new database version. An empty account on a cheque is marked optional (it always was).
+
 ## 2026-12-22 · Shahab · 0.14.1 — Back button, new Reports, heat maps, exact instalments, category order, rolling time picker
 **Back and the bottom tab**
 - Back (phone button, browser, swipe, the arrow on the screen) goes one step back everywhere: it closes the newest open window (a report, a form,

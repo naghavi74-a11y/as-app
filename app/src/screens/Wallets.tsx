@@ -5,6 +5,7 @@ import { ReportScreen } from './ReportCenter';
 import { BankBadge, lastDigits, WalletMark } from '../components/Bank';
 import { formatJalali } from '../components/Inputs';
 import { AmountInput } from '../components/Inputs';
+import { FieldError, need, useForm } from '../components/Form';
 import { Sheet, SubScreen, useToast } from '../components/ui';
 import { BANKS, bankByCard, bankByCode, bankFamily, defaultBankName } from '../data/banks';
 import { cleanCard, cleanSheba, groupCard, luhnOk, maskCard, shebaOk } from '../lib/card';
@@ -99,7 +100,6 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
   const [accountNumber, setAccountNumber] = useState(wallet?.accountNumber ?? '');
   const [sheba, setSheba] = useState(wallet?.sheba ?? '');
   const [opening, setOpening] = useState(wallet ? fromRials(wallet.initialBalance, unit) : 0);
-  const [error, setError] = useState('');
 
   const detected = bankByCard(card);
   // A detected mother bank may really be one of its neo-banks (same card prefix): the user can pick it.
@@ -110,15 +110,17 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
   const cardComplete = card.length === 16;
   const cardValid = cardComplete && luhnOk(card);
 
-  const save = async () => {
-    if (type === 'bank') {
-      if (!cardComplete) return setError(t('wallets.cardNeed'));
-      if (!cardValid) return setError(t('wallets.cardInvalid'));
-      if (!bankCode) return setError(t('wallets.cardUnknown'));
-      if (sheba && !shebaOk(sheba)) return setError(t('wallets.shebaInvalid'));
-    }
-    const finalName = name.trim() || (type === 'bank' && bank ? defaultBankName(bank, lang) : '');
-    if (!finalName && !wallet?.builtin) return setError(t('wallets.needName'));
+  const isBank = type === 'bank';
+  const finalName = name.trim() || (isBank && bank ? defaultBankName(bank, lang) : '');
+  const form = useForm([open], () => [
+    need(isBank && !card, 'card', t('wallets.cardNeed')),
+    need(isBank && card && !cardComplete, 'card', t('form.cardShort').replace('{n}', localDigits(String(16 - card.length), lang))),
+    need(isBank && cardComplete && !cardValid, 'card', t('wallets.cardInvalid')),
+    need(isBank && cardValid && !bankCode, 'bank', t('wallets.cardUnknown')),
+    need(!isBank && !finalName && !wallet?.builtin, 'name', t('wallets.needName')),
+    need(isBank && sheba && !shebaOk(sheba), 'sheba', t('wallets.shebaInvalid')),
+  ]);
+  const save = form.save(async () => {
     const id = await saveWallet({
       id: wallet?.id,
       type,
@@ -132,11 +134,11 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
     });
     toast({ text: t('wallets.saved'), tone: 'ok' });
     onSaved(id);
-  };
+  });
 
   const title = type === 'bank' ? t('wallets.typeBank') : type === 'digital' ? t('wallets.typeDigital') : t('wallets.typeCash');
   return (
-    <Sheet open={open} onClose={onClose} title={title} full footer={<button type="button" className="btn-primary is-block" onClick={save}>{t('save')}</button>}>
+    <Sheet open={open} onClose={onClose} title={title} full form={form} footer={<button type="button" className="btn-primary is-block" onClick={save}>{t('save')}</button>}>
       {type === 'bank' && (
         <>
           {/* 0.11.2 (Ali): bank SMS name the account by its account number or Sheba far more often than by the card. */}
@@ -145,15 +147,16 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
             <div className="card-input">
               {bank ? <BankBadge code={bank.code} size={40} /> : <span className="bank-badge is-empty" style={{ width: 40, height: 40 }} />}
               <input
-                className={'input num-input card-number' + (cardComplete && !cardValid ? ' is-bad' : '')}
+                className="input num-input card-number"
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder="•••• •••• •••• ••••"
                 value={groupCard(card)}
-                onChange={(e) => { setCard(cleanCard(e.target.value)); setError(''); }}
+                onChange={(e) => setCard(cleanCard(e.target.value))}
                 aria-label={t('wallets.cardNumber')}
               />
             </div>
+            <FieldError text={form.err('card') ?? (cardComplete && !cardValid ? t('wallets.cardInvalid') : undefined)} />
             {bank && <p className="hint">{t('wallets.bank')}: <b>{lang === 'fa' ? bank.fa : bank.en}</b>{bank.parent && <> · {t('wallets.neoOf')} {lang === 'fa' ? bankByCode(bank.parent)?.fa : bankByCode(bank.parent)?.en}</>}</p>}
             {family.length > 1 && (
               <div className="field is-tight">
@@ -168,10 +171,9 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
                 </div>
               </div>
             )}
-            {cardComplete && !cardValid && <p className="hint is-bad">{t('wallets.cardInvalid')}</p>}
             {card.length >= 6 && !detected && (
               <>
-                <p className="hint is-warn">{t('wallets.cardUnknown')}</p>
+                {form.err('bank') ? <FieldError text={form.err('bank')} /> : <p className="hint is-warn">{t('wallets.cardUnknown')}</p>}
                 <div className="bank-grid">
                   {BANKS.map((b) => (
                     <button key={b.code} type="button" className={'bank-chip' + (manualBank === b.code ? ' is-on' : '')} onClick={() => setManualBank(b.code)}>
@@ -194,6 +196,7 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
           onChange={(e) => setName(e.target.value)}
           placeholder={type === 'bank' ? (bank ? defaultBankName(bank, lang) : t('wallets.bankNamePh')) : type === 'digital' ? t('wallets.digitalNamePh') : t('wallets.cashNamePh')}
         />
+        <FieldError text={form.err('name')} />
       </label>
       {type === 'bank' && (
         <>
@@ -204,7 +207,7 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
           <label className="field">
             <span className="field-label">{t('wallets.sheba')} <small>({t('optional')})</small></span>
             <input className="input num-input" inputMode="numeric" placeholder="IR" value={sheba} onChange={(e) => setSheba(cleanSheba(e.target.value))} />
-            {sheba.length === 26 && !shebaOk(sheba) && <p className="hint is-bad">{t('wallets.shebaInvalid')}</p>}
+            <FieldError text={form.err('sheba') ?? (sheba.length === 26 && !shebaOk(sheba) ? t('wallets.shebaInvalid') : undefined)} />
           </label>
         </>
       )}
@@ -215,7 +218,6 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
         </div>
       )}
       {type === 'digital' && <p className="hint">{t('wallets.readOnlyNote')}</p>}
-      {error && <p className="form-error" role="alert">{error}</p>}
     </Sheet>
   );
 }
@@ -322,7 +324,7 @@ function BankDetails({ w }: { w: Wallet }) {
       await navigator.clipboard.writeText(v);
       toast(t('wallets.copied'));
     } catch {
-      /* clipboard not available on this address */
+      toast({ text: t('form.noCopy'), tone: 'warn' });
     }
   };
   const row = (label: string, value: string, shown: string) => (

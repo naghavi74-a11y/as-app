@@ -7,8 +7,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, CheckCircle2, Bell, BellOff, BellRing, CalendarClock, CalendarPlus, Check, CircleDot, FileText, Landmark, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, Trash2, Undo2,
 } from 'lucide-react';
+import { BankBadge } from '../components/Bank';
 import { CatIcon } from '../components/CatIcon';
 import { ChequeSheet, PlanSheet, RecurringSheet, ScheduleTable, type ChequeSheetState, type PlanSheetState, type RecurringSheetState } from '../components/DueForms';
+import { FieldError, FormAlert, need, useForm } from '../components/Form';
 import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from '../components/Inputs';
 import { WalletField } from '../components/PickField';
 import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
@@ -18,7 +20,7 @@ import {
   advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, deletePlan, doneToday, dueItems, needsAttention, notifyDue, notifyOn, notifySupported, NOTIFY_ON_KEY,
   passCheque, payInstalment, planStatus, recordRecurring, rowAmount, runAuto, setChequeState, type DueItem,
 } from '../lib/due';
-import { chequeName, chequeStatusKey, instalmentLabel, itemTitle, lookMaps, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
+import { chequeName, chequeStatusKey, instalmentLabel, itemTitle, lenderName, lookMaps, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
 import { share } from '../lib/export/share';
 import { exactMoney, unitLabel } from '../lib/format';
 import { todayISO } from '../lib/jalali';
@@ -118,17 +120,20 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i?.key]);
 
+  const form = useForm([i?.key], () => [
+    need(!amount, 'amount', t('tx.needAmount')),
+    need(rec?.kind !== 'transfer' && !walletId, 'wallet', t(i?.tone === 'in' ? 'tx.needToWalletIn' : 'tx.needWallet')),
+  ]);
   if (!i || (!rec && !plan)) return null;
   const tone = i.tone === 'out' ? 'expense' : i.tone === 'in' ? 'income' : 'transfer';
   const rials = toRials(amount, unit);
 
-  const record = async () => {
-    if (!amount) return;
+  const record = form.save(async () => {
     if (rec) await recordRecurring(rec, i.date, { amount: rials, date, walletId });
     else if (plan && row) await payInstalment(plan, row, { amount: rials, date, walletId, noteLabel: instalmentLabel(row.n, plan.rows.length, t, lang) });
     toast({ text: t('tx.saved') });
     onClose();
-  };
+  });
   const skip = async () => {
     if (!rec) return;
     await advanceRecurring(rec, i.date);
@@ -142,6 +147,7 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
       open
       onClose={onClose}
       title={itemTitle(i, look)}
+      form={form}
       footer={
         <div className="foot-row">
           {rec && <button type="button" className="btn-ghost" onClick={skip}><SkipForward size={18} /> {t('due.skip')}</button>}
@@ -152,7 +158,7 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
       <p className="muted">
         {t('due.dueOn')} {formatJalali(i.date, lang, true)}{lang === 'fa' ? '، ' : ', '}<span className={i.days < 0 ? 'is-out' : undefined}>{relDays(i.days, t, lang)}</span>
       </p>
-      <AmountInput value={amount} onChange={setAmount} tone={tone} label={t('tx.amount')} />
+      <AmountInput value={amount} onChange={setAmount} tone={tone} label={t('tx.amount')} error={form.err('amount')} />
       {row && (
         <p className="hint">
           {t('due.principalPart')}: <span className="num">{exactMoney(principal, unit, lang)}</span> · {t('due.interestPart')}: <span className="num">{exactMoney(Math.max(0, rials - principal), unit, lang)}</span> {unitLabel(unit, lang)}
@@ -169,6 +175,7 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
         <div className="field">
           <span className="field-label">{i.tone === 'in' ? t('tx.walletIncome') : t('tx.walletExpense')}</span>
           <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
+          <FieldError text={form.err('wallet')} />
         </div>
       )}
       {rec?.kind === 'transfer' && <p className="muted">{recurringName({ ...rec, note: undefined }, look)}</p>}
@@ -229,7 +236,7 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
   const fmt = (r: number) => exactMoney(r, unit, lang);
   const u = unitLabel(unit, lang);
   const total = p.rows.length;
-  const person = look.people.get(p.personId);
+  const who = lenderName(p, look);
 
   const status = (r: PlanRow) => {
     if (r.pre) return { text: t('due.paidBefore'), cls: 'muted' };
@@ -281,7 +288,7 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
       }
     >
       <p className="muted">
-        {[t(p.kind === 'loan' ? 'due.kindLoan' : 'due.kindPurchase'), person?.name ?? '', p.rate ? `${t('due.rate')} ${localDigits(String(p.rate), lang)}٪` : '', p.auto ? t('due.modeAuto') : t('due.modeAsk')].filter(Boolean).join(lang === 'fa' ? '، ' : ', ')}
+        {[t(p.kind === 'loan' ? 'due.kindLoan' : 'due.kindPurchase'), who, p.rate ? `${t('due.rate')} ${localDigits(String(p.rate), lang)}٪` : '', p.auto ? t('due.modeAuto') : t('due.modeAsk')].filter(Boolean).join(lang === 'fa' ? '، ' : ', ')}
       </p>
       <div className="tiles">
         <div className="tile"><small>{t('due.leftToPay')}</small><b className="num is-out">{fmt(st.leftTotal)}</b><small>{u}</small></div>
@@ -314,11 +321,9 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
   const [toPerson, setToPerson] = useState('');
   const [toCat, setToCat] = useState<string | undefined>();
   const [pick, setPick] = useState(false);
-  const [error, setError] = useState('');
   const c = id ? look.cheques.get(id) : undefined;
   useEffect(() => {
     setAction(null);
-    setError('');
     if (!c) return;
     const today = todayISO();
     setDate(c.due < today ? c.due : today);
@@ -327,23 +332,26 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
     setToCat(undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+  const form = useForm([id, action], () =>
+    action === 'pass'
+      ? [need(!toPerson && !toCat, 'to', t('due.needPassTo'))]
+      : [need(!walletId, 'wallet', t(c?.dir === 'in' ? 'tx.needToWalletIn' : 'tx.needWallet'))],
+  );
   if (!id || !c) return null;
   const status = chequeStatus(c, entries);
   const fmt = (r: number) => exactMoney(r, unit, lang);
   const note = chequeName(c, look) + (c.sayad ? ` · ${t('due.sayadShort')} ${c.sayad.slice(-6)}` : '');
 
-  const doCash = async () => {
-    if (!walletId) return setError(t('op.needCounter'));
+  const doCash = form.save(async () => {
     await cashCheque(c, { date, walletId, note });
     toast({ text: t('due.chqCashedToast') });
     setAction(null);
-  };
-  const doPass = async () => {
-    if (!toPerson && !toCat) return setError(t('due.needPassTo'));
+  });
+  const doPass = form.save(async () => {
     await passCheque(c, { date, toPersonId: toPerson || undefined, toCategory: toCat, note: `${note} → ${people.find((p) => p.id === toPerson)?.name ?? catName(look.cats.get(toCat ?? ''), lang)}` });
     toast({ text: t('due.chqPassedToast') });
     setAction(null);
-  };
+  });
   const doState = async (s: 'bounced' | 'cancelled' | 'waiting') => {
     const before = { ...c };
     const gone = chequeEntries(c, entries);
@@ -407,8 +415,9 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
           <div className="field">
             <span className="field-label">{c.dir === 'out' ? t('due.chqAccount') : t('due.depositTo')}</span>
             <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('due.depositTo')} />
+            <FieldError text={form.err('wallet')} />
           </div>
-          {error && <p className="form-error" role="alert">{error}</p>}
+          <FormAlert form={form} inline />
           <div className="foot-row">
             <button type="button" className="btn-ghost" onClick={() => setAction(null)}>{t('cancel')}</button>
             <button type="button" className={'btn-primary is-block tone-' + (c.dir === 'out' ? 'expense' : 'income')} onClick={doCash}>{t('due.record')}</button>
@@ -421,13 +430,14 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
           {dateBtn}
           <div className="field">
             <span className="field-label">{t('due.passToPerson')}</span>
-            <PersonField people={people.filter((p) => p.id !== c.personId)} value={toPerson} onChange={(v) => { setToPerson(v); setError(''); }} />
+            <PersonField people={people.filter((p) => p.id !== c.personId)} value={toPerson} onChange={setToPerson} />
+            <FieldError text={form.err('to')} />
           </div>
           <div className="field">
             <span className="field-label">{toPerson ? t('due.passForCat') : t('due.passToCat')} <small>({t('optional')})</small></span>
-            <CategoryField cats={cats} kind="expense" value={toCat} onChange={(v) => { setToCat(v); setError(''); }} path={categoryPath(cats, toCat, lang)} />
+            <CategoryField cats={cats} kind="expense" value={toCat} onChange={setToCat} path={categoryPath(cats, toCat, lang)} />
           </div>
-          {error && <p className="form-error" role="alert">{error}</p>}
+          <FormAlert form={form} inline />
           <div className="foot-row">
             <button type="button" className="btn-ghost" onClick={() => setAction(null)}>{t('cancel')}</button>
             <button type="button" className="btn-primary is-block" onClick={doPass}>{t('due.passBtn')}</button>
@@ -439,8 +449,8 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
         <div className="chq-actions">
           {status === 'waiting' ? (
             <>
-              <button type="button" className={'btn-primary tone-' + (c.dir === 'out' ? 'expense' : 'income')} onClick={() => { setError(''); setAction('cash'); }}><Check size={18} /> {c.dir === 'out' ? t('due.cashOut') : t('due.cashIn')}</button>
-              {c.dir === 'in' && <button type="button" className="btn-ghost" onClick={() => { setError(''); setAction('pass'); }}><ArrowLeftRight size={18} /> {t('due.passBtn')}</button>}
+              <button type="button" className={'btn-primary tone-' + (c.dir === 'out' ? 'expense' : 'income')} onClick={() => setAction('cash')}><Check size={18} /> {c.dir === 'out' ? t('due.cashOut') : t('due.cashIn')}</button>
+              {c.dir === 'in' && <button type="button" className="btn-ghost" onClick={() => setAction('pass')}><ArrowLeftRight size={18} /> {t('due.passBtn')}</button>}
               <button type="button" className="btn-ghost is-danger" onClick={() => doState('bounced')}>{t('due.markBounced')}</button>
               <button type="button" className="btn-ghost" onClick={() => doState('cancelled')}>{c.dir === 'out' ? t('due.markCancelledOut') : t('due.markCancelledIn')}</button>
             </>
@@ -753,10 +763,10 @@ function PlanList({ list, entries, look, act }: { list: Plan[]; entries: Entry[]
           {rows.map(({ p, st }) => (
             <li key={p.id}>
               <button type="button" className={'tx-row' + (st.finished ? ' is-dim' : '')} onClick={() => act.openPlan(p.id)}>
-                <span className="tx-icon kind-expense">{p.kind === 'loan' ? <Landmark size={20} /> : <ShoppingBag size={20} />}</span>
+                {p.bank ? <BankBadge code={p.bank} size={40} /> : <span className="tx-icon kind-expense">{p.kind === 'loan' ? <Landmark size={20} /> : <ShoppingBag size={20} />}</span>}
                 <span className="tx-main">
                   <b>{p.name}</b>
-                  <small>{[look.people.get(p.personId)?.name ?? '', `${formatNumber(st.done, lang)}/${formatNumber(p.rows.length, lang)}`, st.next ? `${t('due.nextShort')} ${formatJalali(st.next.due, lang, false, false)}` : t('due.planDone')].filter(Boolean).join(' · ')}</small>
+                  <small>{[`${formatNumber(st.done, lang)}/${formatNumber(p.rows.length, lang)}`, st.next ? `${t('due.nextShort')} ${formatJalali(st.next.due, lang, false, false)}` : t('due.planDone'), lenderName(p, look)].filter(Boolean).join(' · ')}</small>
                   <span className="mini-bar" aria-hidden="true"><span style={{ width: `${(st.done / p.rows.length) * 100}%` }} /></span>
                 </span>
                 <span className="tx-amount is-out"><span className="num">{exactMoney(st.leftTotal, unit, lang)}</span><small>{t('due.left')}</small></span>

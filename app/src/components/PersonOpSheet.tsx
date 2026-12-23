@@ -4,6 +4,7 @@ import { isCash, OPENING_ACCOUNT, type Entry, type PersonOp } from '../lib/db';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, usePeople, useWallets } from '../lib/store';
+import { FieldError, need, useForm } from './Form';
 import { AmountInput, CategoryField, PersonField } from './Inputs';
 import { WalletField } from './PickField';
 import { FeeField, useWhen, WhenField } from './When';
@@ -41,11 +42,9 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
   const when = useWhen();
   const [note, setNote] = useState('');
   const [tags, setTags] = useState<string[]>([]);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!state.open) return;
-    setError('');
     const e = state.edit;
     if (e && e.meta.form === 'person') {
       const m = e.meta;
@@ -83,14 +82,18 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
   const withFee = fee.on && feeShown;
   const plan = feePlan(withFee ? fee : newFee(), amount, unit, when.date, op !== 'receive');
 
-  const submit = async () => {
-    if (!personId) return setError(t('op.needPerson'));
-    if (!op) return setError(t('op.needOp'));
-    if (!amount) return setError(t('tx.needAmount'));
-    const counter = useVia === 'opening' ? OPENING_ACCOUNT : useVia === 'wallet' ? (walletId ? 'w:' + walletId : '') : categoryId ? 'c:' + categoryId : '';
-    if (!counter) return setError(t('op.needCounter'));
-    if (withFee && !plan.fee) return setError(t('fee.need'));
-    if (plan.sent <= 0) return setError(t('fee.tooBig'));
+  const counter = useVia === 'opening' ? OPENING_ACCOUNT : useVia === 'wallet' ? (walletId ? 'w:' + walletId : '') : categoryId ? 'c:' + categoryId : '';
+  const form = useForm([state.open, state.edit, state.personId, state.op], () => [
+    need(!personId, 'person', t('op.needPerson')),
+    need(!op, 'op', t('op.needOp')),
+    need(!amount, 'amount', t('tx.needAmount')),
+    need(!counter, 'counter', t(useVia === 'category' ? 'tx.needCategory' : op === 'receive' ? 'tx.needToWalletIn' : 'tx.needWallet')),
+    need(amount && withFee && !plan.fee, 'fee', t('fee.need')),
+    need(amount && plan.sent <= 0, 'fee', t('fee.tooBig')),
+  ]);
+
+  const submit = form.save(async () => {
+    if (!op) return;
     const { date, time } = when.commit();
     const res = await saveEntry({
       id: state.edit?.id,
@@ -103,7 +106,7 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
     });
     savedToast(res, state.edit ? t('tx.updated') : t('tx.saved'));
     onClose();
-  };
+  });
 
   const del = async () => {
     if (!state.edit) return;
@@ -125,6 +128,7 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
       onClose={onClose}
       title={t('people.newOp')}
       full
+      form={form}
       footer={
         <div className="foot-row">
           {state.edit && (
@@ -140,19 +144,23 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
       <SmsSource entry={state.edit} />
       <div className="field">
         <span className="field-label">{t('people.pick')}</span>
-        <PersonField people={people} value={personId} onChange={(id) => { setPersonId(id); setError(''); }} />
+        <PersonField people={people} value={personId} onChange={setPersonId} />
+        <FieldError text={form.err('person')} />
       </div>
 
-      <div className="op-grid" role="radiogroup" aria-label={t('people.newOp')}>
-        {ops.map((o) => (
-          <button key={o.op} type="button" role="radio" aria-checked={op === o.op} className={'op-tile ' + o.cls + (op === o.op ? ' is-on' : '')} onClick={() => setOp(o.op)}>
-            <span className="choice-icon">{o.icon}</span>
-            <strong>{t(`op.${o.op}`)}</strong>
-          </button>
-        ))}
+      <div className="field">
+        <div className="op-grid" role="radiogroup" aria-label={t('people.newOp')}>
+          {ops.map((o) => (
+            <button key={o.op} type="button" role="radio" aria-checked={op === o.op} className={'op-tile ' + o.cls + (op === o.op ? ' is-on' : '')} onClick={() => setOp(o.op)}>
+              <span className="choice-icon">{o.icon}</span>
+              <strong>{t(`op.${o.op}`)}</strong>
+            </button>
+          ))}
+        </div>
+        <FieldError text={form.err('op')} />
       </div>
 
-      <AmountInput value={amount} onChange={setAmount} tone={tone} label={t('tx.amount')} />
+      <AmountInput value={amount} onChange={setAmount} tone={tone} label={t('tx.amount')} error={form.err('amount')} />
 
       <WhenField when={when} />
 
@@ -170,22 +178,22 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
         <div className="field">
           <span className="field-label">{op === 'pay' ? t('op.walletFrom') : t('op.walletTo')}</span>
           <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={op === 'pay' ? t('op.walletFrom') : t('op.walletTo')} />
+          <FieldError text={form.err('counter')} />
         </div>
       ) : (
         <div className="field">
           <span className="field-label">{op === 'pay' ? t('op.saleCategory') : t('op.buyCategory')}</span>
           <CategoryField cats={cats} kind={op === 'pay' ? 'income' : 'expense'} value={categoryId} onChange={setCategoryId} path={categoryPath(cats, categoryId, lang)} />
+          <FieldError text={form.err('counter')} />
         </div>
       )}
 
-      {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} incoming={op === 'receive'} />}
-
+      {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} incoming={op === 'receive'} error={form.err('fee')} />}
 
       <label className="field">
         <span className="field-label">{t('op.note')} <small>({t('optional')})</small></span>
         <input className="input" value={note} placeholder={op === 'pay' ? t('op.notePhPay') : t('op.notePhReceive')} onChange={(e) => setNote(e.target.value)} />
       </label>
-      {error && <p className="form-error" role="alert">{error}</p>}
     </Sheet>
   );
 }

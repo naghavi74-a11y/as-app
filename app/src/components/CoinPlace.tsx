@@ -13,10 +13,11 @@ import { assetMoves } from '../lib/ledger';
 import { useSettings } from '../lib/settings';
 import { saveWallet, useWallets, walletName } from '../lib/store';
 import { WalletMark } from './Bank';
+import { FieldError, need, useForm } from './Form';
 import { PickField } from './PickField';
 import { Sheet } from './ui';
 
-export function CoinPlaceField({ coinKey, row, side, value, onChange, entries, exclude }: { coinKey: string; row?: CoinRow; side: 'buy' | 'sell'; value: string; onChange: (id: string) => void; entries: Entry[]; exclude?: string }) {
+export function CoinPlaceField({ coinKey, row, side, value, onChange, entries, exclude, error }: { coinKey: string; row?: CoinRow; side: 'buy' | 'sell'; value: string; onChange: (id: string) => void; entries: Entry[]; exclude?: string; error?: string }) {
   const { t, lang } = useSettings();
   const wallets = useWallets().filter((w) => w.type === 'digital' && w.id !== exclude);
   const [adding, setAdding] = useState(false);
@@ -43,6 +44,7 @@ export function CoinPlaceField({ coinKey, row, side, value, onChange, entries, e
         options={list.map((w) => ({ id: w.id, name: walletName(w, lang), mark: <WalletMark w={w} size={28} />, end: qtyAt(w.id) > 0 ? <small className="num muted">{qtyText(qtyAt(w.id), `sym:${coinSym(coinKey)}`, t, lang)}</small> : undefined }))}
         action={side === 'buy' ? { label: t('coin.newPlace'), icon: <Plus size={18} />, run: () => setAdding(true) } : undefined}
       />
+      <FieldError text={error} />
       {/* About money: this buy won't add to the quantity. */}
       {side === 'buy' && picked && placeMode(picked, coinKey, entries) === 'read' && <p className="hint">{t('coin.readBuy')}</p>}
       <NewPlaceSheet open={adding} taken={wallets} onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); onChange(id); }} />
@@ -56,17 +58,17 @@ function NewPlaceSheet({ open, taken, onClose, onAdded }: { open: boolean; taken
   const [name, setName] = useState('');
   useEffect(() => setName(''), [open]);
   const names = CRYPTO_PLACES.map((p) => p[lang]).filter((n) => !taken.some((w) => w.name === n));
-  const save = async (n: string) => {
-    if (n.trim()) onAdded(await saveWallet({ type: 'digital', name: n.trim() }));
-  };
+  const add = async (n: string) => onAdded(await saveWallet({ type: 'digital', name: n.trim() }));
+  const form = useForm([open], () => [need(!name.trim(), 'name', t('form.needName'))]);
   return (
-    <Sheet open={open} onClose={onClose} title={t('coin.newPlace')} footer={<button type="button" className="btn-primary is-block" disabled={!name.trim()} onClick={() => save(name)}>{t('save')}</button>}>
+    <Sheet open={open} onClose={onClose} title={t('coin.newPlace')} form={form} footer={<button type="button" className="btn-primary is-block" onClick={form.save(() => add(name))}>{t('save')}</button>}>
       <div className="chips">
-        {names.map((n) => <button key={n} type="button" className="chip" onClick={() => save(n)}>{n}</button>)}
+        {names.map((n) => <button key={n} type="button" className="chip" onClick={() => add(n)}>{n}</button>)}
       </div>
       <label className="field">
         <span className="field-label">{t('coin.placeName')}</span>
         <input className="input" value={name} placeholder={t('coin.placePh')} onChange={(e) => setName(e.target.value)} />
+        <FieldError text={form.err('name')} />
       </label>
     </Sheet>
   );

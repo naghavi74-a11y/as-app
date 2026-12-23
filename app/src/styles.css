@@ -388,8 +388,6 @@ ul.list { padding: var(--s-1h) var(--s-4); }
 .wallet-tile-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s-1); }
 .card-input { display: flex; align-items: center; gap: var(--s-2h); }
 .card-number { font-size: var(--fs-xl); letter-spacing: 0.06em; font-weight: 700; }
-.input.is-bad { border-color: var(--red); }
-.hint.is-bad { color: var(--red); }
 .bank-details { display: grid; gap: var(--s-1); margin-top: var(--s-2h); border-top: 1px solid var(--line); padding-top: var(--s-2h); }
 .bank-row { display: flex; align-items: center; gap: var(--s-2h); min-height: 40px; }
 .bank-val { flex: 1; font-weight: 600; letter-spacing: 0.03em; overflow-wrap: anywhere; }
@@ -1317,9 +1315,8 @@ details[open] > summary::after { transform: rotate(-135deg); }
 .part-sum dd { margin: 0; }
 .part-sum .is-total { padding-top: var(--s-1); border-top: 1px solid var(--line); font-weight: 700; }
 .part-sum .is-total dt { color: inherit; }
-/* Selling: what you have + "All", and the red line when more is typed (0.10.1) */
+/* Selling: what you have + "All" (0.10.1) */
 .qty-have { display: flex; align-items: center; gap: var(--s-2); }
-.input.is-bad { border-color: var(--red); }
 .trade-gain { white-space: nowrap; }
 /* Home: assets in their own box, not in the total (0.10.3, Ali) */
 .holdings-box { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); width: 100%; text-align: start; color: inherit; font: inherit; cursor: pointer; }
@@ -1705,3 +1702,28 @@ ul.viz { list-style: none; margin: 0; padding: 0; user-select: auto; -webkit-use
 .sheet .doc > .card, .sheet .doc .insight { background: var(--surface); border-color: var(--line); }
 .period-pick:has(+ .rp-sub) { margin-bottom: 0; }
 .flow-two { display: flex; flex-wrap: wrap; gap: 0 var(--s-3); }
+
+/* ---------- errors in forms (0.15.0, Ali): components/Form.tsx ---------- */
+/* The message under its field. The shape next to it says "error" without the colour. */
+.field-error { display: flex; align-items: flex-start; gap: var(--s-1); margin: 0; color: var(--red); font-weight: 600; font-size: var(--fs-sm); line-height: 1.6; text-wrap: pretty; }
+.field-error svg { flex: none; margin-top: 0.22em; }
+.input[aria-invalid='true'], .picker-btn[aria-invalid='true'], .when-btn[aria-invalid='true'] { border-color: var(--red); border-style: solid; }
+.amount-row:has([aria-invalid='true']) { border-color: var(--red); }
+[role='radiogroup'][aria-invalid='true'] > * { border-color: var(--red); }
+/* The line above Save. */
+.form-alert {
+  display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-2h); padding: var(--s-1h) var(--s-3); min-height: calc(44 * var(--u)); border-radius: var(--r-md);
+  background: var(--red-soft); color: var(--red); font-weight: 700; font-size: var(--fs-sm); line-height: 1.6; animation: nudge 360ms var(--ease);
+}
+.form-alert > svg { flex: none; }
+.form-alert > span { flex: 1; }
+.form-alert button { border: 0; background: none; padding: 0; min-height: calc(32 * var(--u)); color: inherit; font: inherit; text-align: start; }
+.form-alert > button:not(.is-copy) { flex: 1; }
+.form-alert small { font-weight: 500; font-size: inherit; white-space: nowrap; }
+.form-alert .is-copy, .crash .is-copy { flex: none; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: var(--s-0h); min-height: calc(44 * var(--u)); }
+@keyframes nudge { 20%, 60% { transform: translateX(calc(-1 * var(--s-1))); } 40%, 80% { transform: translateX(var(--s-1)); } }
+@media (prefers-reduced-motion: reduce) { .form-alert { animation: none; } }
+/* A screen that broke. */
+.crash { min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: var(--s-3); padding: var(--s-6) var(--gutter); text-align: center; }
+.crash > svg { color: var(--red); }
+.crash h1 { font-family: var(--display); font-weight: 400; font-size: var(--fs-2xl); }

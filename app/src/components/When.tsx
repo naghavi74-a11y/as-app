@@ -120,6 +120,7 @@ export function FeeField({
   date,
   incoming,
   sameBank,
+  error,
 }: {
   fee: FeeState;
   setFee: (patch: Partial<FeeState>) => void;
@@ -131,6 +132,7 @@ export function FeeField({
   incoming?: boolean;
   /** Both accounts are in the same bank. */
   sameBank?: boolean;
+  error?: string;
 }) {
   const { t, lang, unit } = useSettings();
   const plan = feePlan(fee, amount, unit, date, !incoming);
@@ -157,7 +159,7 @@ export function FeeField({
             <Segmented<TransferType> label={t('fee.type')} value={fee.type} onChange={(v) => setFee({ type: v, auto: true })} options={typeOptions} />
           </div>
           {/* A typed fee keeps where it sits (inside the amount or on top). */}
-          <AmountInput value={plan.fee} onChange={(v) => setFee({ value: v, auto: false, inside: plan.inside || fee.inside })} tone="expense" label={t('fee.amount')} big={false} />
+          <AmountInput value={plan.fee} onChange={(v) => setFee({ value: v, auto: false, inside: plan.inside || fee.inside })} tone="expense" label={t('fee.amount')} big={false} error={error} />
           {!fee.auto && amount > 0 && (plan.fee !== own.fee || plan.inside !== own.inside) && (
             <button type="button" className="link-btn is-tiny fee-default" onClick={() => setFee({ auto: true, inside: undefined })}>
               {t('fee.useDefault')} {n(own.fee)} {unitName}{own.inside ? ' ' + t('fee.insideShort') : ''}

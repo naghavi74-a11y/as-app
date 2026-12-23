@@ -7,6 +7,7 @@ import { formatNumber, localDigits } from '../lib/money';
 import { useBackClose } from '../lib/back';
 import { useSettings } from '../lib/settings';
 import { awayTooLong, bioAvailable, bioOn, checkPin, clearAway, disableBio, enableBio, lockOn, markAway, PIN_LENGTH, removeLock, setPin as savePin, verifyBio, waitSeconds } from '../lib/lock';
+import { FieldError, FormAlert, need, useForm } from './Form';
 import { Sheet, Switch, useToast } from './ui';
 
 /**
@@ -125,6 +126,7 @@ function LockScreen({ onOpen }: { onOpen: () => void }) {
   const { t } = useSettings();
   const [forgot, setForgot] = useState(false);
   const [confirm, setConfirm] = useState('');
+  const erase = useForm([forgot], () => [need(confirm.trim() !== t('sec.forgotWord'), 'word', t('form.needErase').replace('{w}', t('sec.forgotWord')))]);
   const asking = useRef(false);
   const check = usePinCheck(onOpen);
   const withBio = bioOn();
@@ -158,8 +160,10 @@ function LockScreen({ onOpen }: { onOpen: () => void }) {
         <label className="field">
           <span className="field-label">{t('sec.forgotType')}</span>
           <input className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <FieldError text={erase.err('word')} />
         </label>
-        <button type="button" className="btn-primary is-block tone-expense" disabled={confirm.trim() !== t('sec.forgotWord')} onClick={eraseAll}>{t('sec.eraseAll')}</button>
+        <FormAlert form={erase} inline />
+        <button type="button" className="btn-primary is-block tone-expense" onClick={erase.save(eraseAll)}>{t('sec.eraseAll')}</button>
       </Sheet>
     </div>
   );

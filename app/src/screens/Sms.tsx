@@ -4,6 +4,7 @@ import { Ban, CheckCircle2, ClipboardPaste, Copy, MessageSquareText, Radio, Smar
 import { formatJalali } from '../components/Inputs';
 import { BankField, WalletField } from '../components/PickField';
 import { TxRow, type Lookups } from '../components/TxRow';
+import { FieldError, FormAlert, need, useForm } from '../components/Form';
 import { Segmented, SubScreen, useToast } from '../components/ui';
 import { db, type Entry } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
@@ -121,6 +122,8 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
     }
   };
 
+  const form = useForm([], () => [need(!text.trim(), 'text', t('form.needSms')), need(!banks.length, 'bank', t('sms.noBank'))]);
+
   // An SMS handed to the app by an automation (e.g. an iPhone Shortcut): record it at once (only once).
   useEffect(() => {
     if (!incoming || handledShare.has(incoming)) return;
@@ -146,7 +149,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
   const enableAuto = async () => {
     if (!(await turnOn())) {
       setDenied(true);
-      toast(t('sms.autoDenied'));
+      toast({ text: t('sms.autoDenied'), tone: 'warn' });
     }
   };
   const importOld = async () => {
@@ -165,7 +168,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
       const s = await navigator.clipboard.readText();
       if (s) setText((old) => (old.trim() ? old.trim() + '\n\n' : '') + s.trim());
     } catch {
-      /* not allowed: the user pastes by hand */
+      toast({ text: t('form.noPaste'), tone: 'warn' });
     }
   };
 
@@ -224,11 +227,13 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
         <label className="field">
           <span className="field-label">{t('sms.pasteLabel')}</span>
           <textarea className="input sms-input" dir="rtl" rows={6} value={text} placeholder={t('sms.pastePh')} onChange={(e) => setText(e.target.value)} />
+          <FieldError text={form.err('text')} />
         </label>
-        {!banks.length && <p className="form-error">{t('sms.noBank')}</p>}
+        {!banks.length && !form.err('bank') && <p className="form-error">{t('sms.noBank')}</p>}
+        <FormAlert form={form} inline own={['bank']} />
         <div className="foot-row">
           <button type="button" className="btn-ghost" onClick={pasteClipboard}><ClipboardPaste size={18} /> {t('sms.fromClipboard')}</button>
-          <button type="button" className="btn-primary is-block" disabled={!text.trim() || busy || !banks.length} onClick={() => run(text)}>{t('sms.record')}</button>
+          <button type="button" className="btn-primary is-block" disabled={busy} onClick={form.save(() => run(text))}>{t('sms.record')}</button>
         </div>
       </section>
 
@@ -300,20 +305,18 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
 /** One SMS under review: amount, in / out and account can be fixed, then recorded or rejected. */
 function ReviewItem({ r, banks, onRecorded }: { r: SmsRecord; banks: import('../lib/db').Wallet[]; onRecorded: (id: string) => void }) {
   const { t, lang, unit } = useSettings();
-  const toast = useToast();
   // Shown and typed in the user's unit (toman by default); stored in rials.
   const [amount, setAmount] = useState(r.parsed?.amount ? String(fromRials(r.parsed.amount, unit)) : '');
   const [dir, setDir] = useState<'out' | 'in'>(r.parsed?.dir ?? 'out');
   const [busy, setBusy] = useState(false);
-  const ok = Number(amount) > 0;
-  const save = async (walletId: string) => {
-    if (!ok) return toast(t('sms.amount'));
+  const form = useForm([r.id], () => [need(!(Number(amount) > 0), 'amount', t('sms.amount'))]);
+  const save = (walletId: string) => form.save(async () => {
     setBusy(true);
     const p: ParsedSms = { ...(r.parsed ?? { raw: r.body }), raw: r.body, amount: toRials(Number(amount), unit), dir } as ParsedSms;
     const id = await confirmReview(r.id, p, walletId);
     setBusy(false);
     if (id) onRecorded(id); // 0.13.0: straight to "What was this?"
-  };
+  })();
   const why = r.why === 'needWallet' ? t('sms.why.needWallet') : t('sms.why.unsure');
   return (
     <div className="sms-result sms-review">
@@ -329,6 +332,8 @@ function ReviewItem({ r, banks, onRecorded }: { r: SmsRecord; banks: import('../
           options={[{ value: 'out', label: t('sms.out'), tone: 'expense' }, { value: 'in', label: t('sms.in'), tone: 'income' }]}
         />
       </div>
+      <FieldError text={form.err('amount')} />
+      <FormAlert form={form} inline />
       <span className="field-label">{t('sms.pickWallet')}</span>
       <WalletField wallets={banks} value="" onChange={(id) => !busy && save(id)} label={t('sms.pickWallet')} />
       <button type="button" className="link-btn" onClick={() => setReview(r.id, false)}><Ban size={14} /> {t('sms.reject')}</button>

@@ -6,6 +6,7 @@ import { ASSETS_EN, ASSETS_FA } from './i18n-assets';
 import { SMS_EN, SMS_FA } from './i18n-sms';
 import { SEC_EN, SEC_FA } from './i18n-sec';
 import { UI_EN, UI_FA } from './i18n-ui';
+import { FORM_EN, FORM_FA } from './i18n-form';
 
 export type Lang = 'fa' | 'en';
 
@@ -94,7 +95,7 @@ const fa = {
   'fee.insideShort': '(داخل مبلغ)',
   'fee.sent': 'مبلغ بدون کارمزد',
   'fee.leaves': 'از حساب کم می‌شود',
-  'fee.tooBig': 'کارمزد از خود مبلغ بیشتر است.',
+  'fee.tooBig': 'کارمزد از خود مبلغ بیشتر است. یکی از این دو را درست کن.',
   'fee.sameBank': 'هر دو حساب در یک بانک‌اند؛ انتقال داخل یک بانک معمولاً کارمزد ندارد.',
   'fee.cardMax': 'کارت به کارت بین دو بانک معمولاً روزی تا {v} ممکن است؛ شاید انتقالت پایا، پل یا ساتنا بوده.',
   'fee.satnaMin': 'ساتنا معمولاً برای مبلغ‌های از {v} به بالاست؛ شاید انتقالت پایا یا پل بوده.',
@@ -217,7 +218,7 @@ const fa = {
   'more.themeLight': 'روشن',
   'more.themeDark': 'تیره',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۱۴.۱',
+  'more.version': 'نسخه ۰.۱۵.۰',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -297,7 +298,7 @@ const fa = {
   'wallets.cardUnknown': 'بانک از روی شماره کارت شناخته نشد؛ خودت انتخاب کن.',
   'wallets.accountNumber': 'شماره حساب',
   'wallets.sheba': 'شماره شبا',
-  'wallets.shebaInvalid': 'شماره شبا معتبر نیست',
+  'wallets.shebaInvalid': 'این شبا درست نیست. IR و ۲۴ رقم بعدش را دوباره نگاه کن.',
   'wallets.copy': 'کپی',
   'wallets.copied': 'کپی شد',
   'wallets.statement': 'گردش حساب',
@@ -375,6 +376,7 @@ const fa = {
   ...SMS_FA,
   ...SEC_FA,
   ...UI_FA,
+  ...FORM_FA,
 } as const;
 
 export type Key = keyof typeof fa;
@@ -464,7 +466,7 @@ const en: Record<Key, string> = {
   'fee.insideShort': '(inside the amount)',
   'fee.sent': 'Amount without the fee',
   'fee.leaves': 'Leaves the account',
-  'fee.tooBig': 'The fee is more than the amount itself.',
+  'fee.tooBig': 'The fee is more than the amount itself. Correct one of them.',
   'fee.sameBank': 'Both accounts are in the same bank; transfers inside one bank usually have no fee.',
   'fee.cardMax': 'Card-to-card between two banks is usually possible up to {v} a day; it may have been Paya, Pol or Satna.',
   'fee.satnaMin': 'Satna is usually for amounts from {v} up; it may have been Paya or Pol.',
@@ -587,7 +589,7 @@ const en: Record<Key, string> = {
   'more.themeLight': 'Light',
   'more.themeDark': 'Dark',
   'more.about': 'About',
-  'more.version': 'Version 0.14.1',
+  'more.version': 'Version 0.15.0',
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
@@ -667,7 +669,7 @@ const en: Record<Key, string> = {
   'wallets.cardUnknown': 'Bank not recognised from the card number; choose it.',
   'wallets.accountNumber': 'Account number',
   'wallets.sheba': 'Sheba (IBAN)',
-  'wallets.shebaInvalid': 'Sheba number is not valid',
+  'wallets.shebaInvalid': 'This Sheba is not right. Check IR and the 24 digits after it.',
   'wallets.copy': 'Copy',
   'wallets.copied': 'Copied',
   'wallets.statement': 'Account activity',
@@ -745,6 +747,7 @@ const en: Record<Key, string> = {
   ...SMS_EN,
   ...SEC_EN,
   ...UI_EN,
+  ...FORM_EN,
 };
 
 const dict: Record<Lang, Record<Key, string>> = { fa, en };

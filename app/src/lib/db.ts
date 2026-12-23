@@ -176,7 +176,7 @@ export interface Category {
 export interface Person {
   id: string;
   name: string;
-  /** 'lender' (0.6.0): a bank or anyone who lent you money / sold to you in instalments. */
+  /** 'lender' (0.6.0): someone who lent you money. A loan's bank is kept in the loan itself (0.15.0). */
   role: 'customer' | 'supplier' | 'lender' | 'other';
   phone?: string;
   note?: string;
@@ -354,12 +354,16 @@ export interface PlanRow {
   pre?: boolean;
 }
 
-/** A loan taken, or something bought in instalments. The lender/seller is a person (their balance = the debt). */
+/** A loan taken, or something bought in instalments. What is left lives in its own schedule, never in People. */
 export interface Plan {
   id: string;
   kind: 'loan' | 'purchase';
   name: string;
-  personId: string;
+  /** 0.15.0 (Ali), all optional, only to show: the bank that gave the loan (data/banks.ts), or another lender / the seller by name. */
+  bank?: string;
+  lender?: string;
+  /** Before 0.15.0 the lender / seller was a person; still shown for plans saved then (`lenderName()` in due-text.ts). */
+  personId?: string;
   /** Account the instalments are usually paid from. */
   walletId: string;
   /** Amount borrowed / financed (after the down payment). */

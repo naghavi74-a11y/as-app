@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeftRight, ChartLine, ChevronDown, ChevronUp, ClipboardPaste, Copy, ExternalLink, EyeOff, Minus, Pencil, Plus, QrCode, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
+import { FieldError, need, useForm } from '../components/Form';
 import { PromptSheet, Segmented, Sheet, useToast } from '../components/ui';
 import { PickField } from '../components/PickField';
 import { CoinPicker } from '../components/CoinPicker';
@@ -365,6 +366,7 @@ function AddSheet({
   const { t, lang } = useSettings();
   const [text, setText] = useState('');
   const [label, setLabel] = useState('');
+  const toast = useToast();
   const [nearOk, setNearOk] = useState(false);
   const [scanning, setScanning] = useState(false);
   useEffect(() => {
@@ -389,15 +391,20 @@ function AddSheet({
       const v = await navigator.clipboard.readText();
       if (v) setText(v);
     } catch {
-      /* clipboard reading not allowed: the user pastes into the field */
+      toast({ text: t('form.noPaste'), tone: 'warn' });
     }
   };
-  const add = async () => {
+  const form = useForm([open], () => [
+    need(!text.trim(), 'text', t('form.needAddress')),
+    // The text is there but nothing in it can be added: the card under it says what it is.
+    need(text.trim() && !fresh.length, 'text', t(addable.length ? 'dwa.already' : 'dwa.cantAdd')),
+    need(needNear && !nearOk, 'near', t('form.needNear')),
+  ]);
+  const add = form.save(async () => {
     const list = fresh.map((r) => sourceFrom(r, fresh.length === 1 ? label : undefined));
-    if (!list.length) return;
     await db.wallets.update(w.id, { sources: [...(w.sources ?? []), ...list] });
     onAdded();
-  };
+  });
   // If the secret was pasted, clear it from the field right away (it is never stored).
   useEffect(() => {
     if (secret) setText('');
@@ -460,12 +467,11 @@ function AddSheet({
       open={open}
       onClose={onClose}
       title={t('dwa.title')}
+      form={form}
       footer={
-        fresh.length > 0 ? (
-          <button type="button" className="btn-primary is-block" disabled={needNear && !nearOk} onClick={add}>
-            {fresh.length > 1 ? `${t('dwa.buttonMany')} (${localDigits(String(fresh.length), lang)})` : t('dwa.button')}
-          </button>
-        ) : undefined
+        <button type="button" className="btn-primary is-block" onClick={add}>
+          {fresh.length > 1 ? `${t('dwa.buttonMany')} (${localDigits(String(fresh.length), lang)})` : t('dwa.button')}
+        </button>
       }
     >
       <label className="field">
@@ -482,6 +488,7 @@ function AddSheet({
           spellCheck={false}
           onChange={(e) => setText(e.target.value)}
         />
+        <FieldError text={form.err('text')} />
       </label>
       <div className="row-actions is-tight">
         {!!navigator.clipboard?.readText && (
@@ -513,6 +520,7 @@ function AddSheet({
           <span>{t('dwa.nearConfirm')}</span>
         </label>
       )}
+      <FieldError text={form.err('near')} />
       {single && fresh.length === 1 && (
         <label className="field">
           <span className="field-label">{t('dw.label')}</span>
@@ -535,19 +543,19 @@ function AddSheet({
 function ManualSheet({ w, state, onClose }: { w: Wallet; state: { holding?: Holding; asset?: string; net?: string; note?: string } | null; onClose: () => void }) {
   const { t } = useSettings();
   const toast = useToast();
-  const [asset, setAsset] = useState('usdt');
+  const [asset, setAsset] = useState(''); // nothing chosen by default (Ali, 0.10.4)
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   useEffect(() => {
     if (!state) return;
-    setAsset(state.holding?.asset ?? state.asset ?? 'usdt');
+    setAsset(state.holding?.asset ?? state.asset ?? '');
     setAmount(state.holding?.amount ?? '');
     setNote(state.holding?.note ?? state.note ?? '');
   }, [state]);
   const value = parseDecimal(amount);
   const editing = state?.holding;
-  const save = async () => {
-    if (!value || !asset) return;
+  const form = useForm([state], () => [need(!asset, 'coin', t('coin.needCoin')), need(!(value > 0), 'amount', t('as.needQty'))]);
+  const save = form.save(async () => {
     const list = w.holdings ?? [];
     const holdings = editing
       ? list.map((h) => (h.id === editing.id ? { ...h, asset, amount: String(value), note: note.trim() || undefined } : h))
@@ -555,7 +563,7 @@ function ManualSheet({ w, state, onClose }: { w: Wallet; state: { holding?: Hold
     await db.wallets.update(w.id, { holdings });
     onClose();
     refreshPrices(true);
-  };
+  });
   const remove = async () => {
     if (!editing) return;
     await db.wallets.update(w.id, { holdings: (w.holdings ?? []).filter((h) => h.id !== editing.id) });
@@ -567,12 +575,14 @@ function ManualSheet({ w, state, onClose }: { w: Wallet; state: { holding?: Hold
       open={!!state}
       onClose={onClose}
       title={editing ? t('dw.editAmount') : t('dwa.manualTitle')}
-      footer={<button type="button" className="btn-primary is-block" disabled={!value || !asset} onClick={save}>{t('save')}</button>}
+      form={form}
+      footer={<button type="button" className="btn-primary is-block" onClick={save}>{t('save')}</button>}
     >
-      <CoinPicker value={asset} onChange={setAsset} />
+      <CoinPicker value={asset} onChange={setAsset} error={form.err('coin')} />
       <label className="field">
         <span className="field-label">{t('dwa.amount')}</span>
         <input className="input num-input" dir="ltr" inputMode="decimal" value={amount} placeholder="0.0" onChange={(e) => setAmount(e.target.value)} />
+        <FieldError text={form.err('amount')} />
       </label>
       <label className="field">
         <span className="field-label">{t('dwa.note')}</span>
@@ -604,7 +614,8 @@ function TokenSheet({ w, open, onClose, onAdded }: { w: Wallet; open: boolean; o
   const nets = ['sol', ...EVM_NETS.map((n) => n.id)];
   const c = contract.trim();
   const valid = net === 'sol' ? /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(c) : /^0x[0-9a-fA-F]{40}$/.test(c);
-  const check = async () => {
+  const form = useForm([open, net], () => [need(!c, 'contract', t('form.needContract')), need(c && !valid, 'contract', t('form.badContract'))]);
+  const check = form.save(async () => {
     setBusy(true);
     try {
       if (net === 'sol') {
@@ -615,11 +626,11 @@ function TokenSheet({ w, open, onClose, onAdded }: { w: Wallet; open: boolean; o
         setInfo(m ?? 'none');
       }
     } catch {
-      setInfo('none');
+      form.show('contract', t('form.netOff'));
     } finally {
       setBusy(false);
     }
-  };
+  });
   const add = async () => {
     if (!info || info === 'none') return;
     const list = (w.customTokens ?? []).filter((x) => !(x.net === net && x.contract.toLowerCase() === c.toLowerCase()));
@@ -631,11 +642,12 @@ function TokenSheet({ w, open, onClose, onAdded }: { w: Wallet; open: boolean; o
       open={open}
       onClose={onClose}
       title={t('tok.title')}
+      form={form}
       footer={
         info && info !== 'none' ? (
           <button type="button" className="btn-primary is-block" onClick={add}>{t('dwa.button')}</button>
         ) : (
-          <button type="button" className="btn-primary is-block" disabled={!valid || busy} onClick={check}>{busy ? '…' : t('tok.check')}</button>
+          <button type="button" className="btn-primary is-block" disabled={busy} onClick={check}>{busy ? '…' : t('tok.check')}</button>
         )
       }
     >
@@ -645,9 +657,9 @@ function TokenSheet({ w, open, onClose, onAdded }: { w: Wallet; open: boolean; o
       </div>
       <label className="field">
         <span className="field-label">{t('tok.contract')}</span>
-        <input className="input addr-input" dir="ltr" value={contract} spellCheck={false} autoCapitalize="off" onChange={(e) => setContract(e.target.value)} />
+        <input className="input addr-input" dir="ltr" value={contract} spellCheck={false} autoCapitalize="off" onChange={(e) => { setContract(e.target.value); form.clear(); }} />
+        <FieldError text={form.err('contract') ?? (info === 'none' ? t('tok.notFound') : undefined)} />
       </label>
-      {info === 'none' && <p className="hint is-warn">{t('tok.notFound')}</p>}
       {info && info !== 'none' && (
         <div className="recog is-ok">
           <b>{t('tok.found')}: {info.name ? `${info.name} ` : ''}({info.sym})</b>
@@ -762,29 +774,28 @@ function MoveSheet({ w, coin, have, entries, onClose }: { w: Wallet; coin: strin
   const wallets = useWallets();
   const [qty, setQty] = useState('');
   const [to, setTo] = useState('');
-  const [error, setError] = useState('');
   useEffect(() => {
     setQty('');
     setTo('');
-    setError('');
   }, [coin]);
-  if (!coin) return null;
   const q = parseDecimal(qty);
-  const fromMode = placeMode(w, coin, entries);
-  const save = async () => {
-    const dest = wallets.find((x) => x.id === to);
-    if (!dest) return setError(t('coin.needTo'));
-    if (!(q > 0)) return setError(t('as.needQty'));
-    if (fromMode === 'hand' && q > have + 1e-9) return setError(t('coin.moveTooMuch'));
+  const fromMode = coin ? placeMode(w, coin, entries) : 'hand';
+  const form = useForm([coin], () => [
+    need(!to, 'to', t('coin.needTo')),
+    need(!(q > 0), 'qty', t('as.needQty')),
+    need(fromMode === 'hand' && q > have + 1e-9, 'qty', t('coin.moveTooMuch')),
+  ]);
+  if (!coin) return null;
+  const save = form.save(async () => {
+    const dest = wallets.find((x) => x.id === to)!;
     const move = await moveCoins({ key: coin, qty: q, from: w, to: dest, fromMode, toMode: placeMode(dest, coin, entries) });
     onClose();
     toast({ text: t('coin.moveDone'), action: { label: t('undo'), run: () => undoMove(move) } });
-  };
+  });
   return (
-    <Sheet open onClose={onClose} title={`${t('coin.moveTitle')} · ${coinSym(coin)}`} footer={<button type="button" className="btn-primary is-block" onClick={save}>{t('save')}</button>}>
-      <CoinPlaceField coinKey={coin} side="buy" value={to} onChange={(id) => { setTo(id); setError(''); }} entries={entries} exclude={w.id} />
-      <QtyInput value={qty} onChange={(v) => { setQty(v); setError(''); }} label={t('as.qty')} unit={`sym:${coinSym(coin)}`} max={fromMode === 'hand' ? have : undefined} />
-      {error && <p className="form-error" role="alert">{error}</p>}
+    <Sheet open onClose={onClose} title={`${t('coin.moveTitle')} · ${coinSym(coin)}`} form={form} footer={<button type="button" className="btn-primary is-block" onClick={save}>{t('save')}</button>}>
+      <CoinPlaceField coinKey={coin} side="buy" value={to} onChange={setTo} entries={entries} exclude={w.id} error={form.err('to')} />
+      <QtyInput value={qty} onChange={setQty} label={t('as.qty')} unit={`sym:${coinSym(coin)}`} max={fromMode === 'hand' ? have : undefined} error={form.err('qty')} />
     </Sheet>
   );
 }
@@ -807,7 +818,7 @@ function SourceSheet({ w, src, onClose }: { w: Wallet; src?: CryptoSource; onClo
       await navigator.clipboard.writeText(src.value);
       toast(t('wallets.copied'));
     } catch {
-      /* clipboard not available */
+      toast({ text: t('form.noCopy'), tone: 'warn' });
     }
   };
   const remove = async () => {
@@ -895,9 +906,9 @@ export function PriceSheet({ asset, onClose }: { asset: string | null; onClose: 
       label={`${t('dw.unitPrice')} (${unitLabel(unit, lang)})`}
       initial={current.rials ? String(Math.round(fromRials(current.rials, unit))) : ''}
       onClose={onClose}
+      check={(v) => !Number(digitsOnly(v)) && t('form.needPrice')}
       onSubmit={async (v) => {
-        const n = Number(digitsOnly(v));
-        await setManualPrice(asset, n ? toRials(n, unit) : undefined);
+        await setManualPrice(asset, toRials(Number(digitsOnly(v)), unit));
         onClose();
       }}
       extra={

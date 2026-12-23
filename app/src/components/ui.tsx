@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { openWindows, useBackClose } from '../lib/back';
 import { useSettings } from '../lib/settings';
+import { failure, FieldError, FormAlert, isDataError, need, useForm, type FormState } from './Form';
 
 // ---------------- Toast with optional action (e.g. Undo) ----------------
 interface ToastMsg {
@@ -15,6 +16,7 @@ const ToastCtx = createContext<(m: ToastMsg | string) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t } = useSettings();
   const [msg, setMsg] = useState<ToastMsg | null>(null);
   const timer = useRef<number>(undefined);
   const show = useCallback((m: ToastMsg | string) => {
@@ -23,6 +25,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setMsg(null), next.action || next.tone === 'warn' ? 5000 : 2400);
   }, []);
+  // A delete, a skip, a switch … that could not be written: never silent (0.15.0, Ali). Forms show their own message.
+  useEffect(() => {
+    const on = (e: PromiseRejectionEvent) => {
+      if (!isDataError(e.reason)) return;
+      const { key } = failure(e.reason);
+      show({ text: t(key === 'form.cantSave' ? 'form.cantDo' : key), tone: 'warn' });
+    };
+    window.addEventListener('unhandledrejection', on);
+    return () => window.removeEventListener('unhandledrejection', on);
+  }, [show, t]);
   return (
     <ToastCtx.Provider value={show}>
       {children}
@@ -59,6 +71,7 @@ export function Sheet({
   full = false,
   popup = false,
   footer,
+  form,
   action,
 }: {
   open: boolean;
@@ -70,6 +83,8 @@ export function Sheet({
   /** A small box in the middle of the screen (picking a time). */
   popup?: boolean;
   footer?: ReactNode;
+  /** The form in this sheet: its message comes just above the footer's button, always in view. */
+  form?: FormState;
   /** A small button in the header, across from the title. */
   action?: ReactNode;
 }) {
@@ -117,27 +132,6 @@ export function Sheet({
     };
   }, [open]);
 
-  // A form's error message is often below the fold (the Save button sits in the footer): bring it into view
-  // whenever one appears or changes, so the user always sees why nothing was saved (Ali, 20 Dec).
-  useEffect(() => {
-    if (!open || !ref.current) return;
-    const body = ref.current.querySelector('.sheet-body');
-    if (!body) return;
-    let last = '';
-    const check = () => {
-      const el = body.querySelector<HTMLElement>('.form-error');
-      const text = el?.textContent ?? '';
-      if (el && text && text !== last) {
-        const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        el.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
-      }
-      last = text;
-    };
-    const mo = new MutationObserver(check);
-    mo.observe(body, { childList: true, subtree: true, characterData: true });
-    return () => mo.disconnect();
-  }, [open]);
-
   if (!open) return null;
   // Rendered at the top of the page so a sheet opened from inside another sheet always sits on top of it.
   return createPortal(
@@ -169,7 +163,7 @@ export function Sheet({
           </div>
         )}
         <div className="sheet-body">{children}</div>
-        {footer && <div className="sheet-foot">{footer}</div>}
+        {footer && <div className="sheet-foot">{form && <FormAlert form={form} />}{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -185,28 +179,33 @@ export function PromptSheet({
   onSubmit,
   onClose,
   extra,
+  check,
 }: {
   open: boolean;
   title: string;
   label: string;
   initial?: string;
-  onSubmit: (value: string) => void;
+  onSubmit: (value: string) => unknown;
   onClose: () => void;
   extra?: ReactNode;
+  /** What is wrong with this text (default: a name is needed). */
+  check?: (value: string) => string | false | undefined;
 }) {
   const { t } = useSettings();
   const [value, setValue] = useState(initial);
   useEffect(() => setValue(initial), [initial, open]);
-  const submit = () => {
-    if (value.trim()) onSubmit(value.trim());
-  };
+  const v = value.trim();
+  const problem = check ? check(v) : !v && t('form.needName');
+  const form = useForm([initial, open], () => [need(problem, 'value', problem || '')]);
+  const submit = form.save(() => onSubmit(v));
   return (
     <Sheet
       open={open}
       onClose={onClose}
       title={title}
+      form={form}
       footer={
-        <button type="button" className="btn-primary is-block" onClick={submit} disabled={!value.trim()}>
+        <button type="button" className="btn-primary is-block" onClick={submit}>
           {t('save')}
         </button>
       }
@@ -219,6 +218,7 @@ export function PromptSheet({
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && submit()}
         />
+        <FieldError text={form.err('value')} />
       </label>
       {extra}
     </Sheet>

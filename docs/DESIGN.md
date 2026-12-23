@@ -29,6 +29,10 @@ Every text colour has at least 4.5:1 contrast on its background, in both themes.
 - **Nothing scrolls sideways.** Wide tables use `components/FitTable.tsx`: a table when it fits, a stacked list when it doesn't.
   The only exception (Shahab, 0.14.0): Home's accounts and assets are one row each that is swiped (`SwipeRow`), the next tile always peeks in. Long amounts shrink to fit (container units).
 
+## Errors in forms (0.15.0, Ali)
+Red box, a circle with "!" and the message under the field; one red-soft line above Save with the first message and how many more. Save is always on.
+Messages say what to do next ("Pick a category"), never what the user did wrong. Code: `components/Form.tsx`.
+
 ## Text
 Say it once. A card has its title and its data, with no line explaining what the card is for. Text under a control is only for an error, a state,
 or something about money or safety that the user can't see from the screen.

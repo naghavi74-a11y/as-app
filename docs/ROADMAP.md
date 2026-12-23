@@ -52,6 +52,7 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 - 0.9.2 (Shahab, 17 Dec): with the fee ticked, the user picks the transfer type (Card-to-Card, Paya, Satna, Pol); it fills in the default fee from Shahab's fee file (`lib/bank-fees.ts`), which the user can change.
 - 0.11.3 (Ali, 22 Dec): the default fee follows the **Central Bank's tariff of the entry's date** (`lib/fee-rules.ts`: 1405 tariff from 1405/05/24, 1404 before). A new tariff = one new item at the top of `FEE_TARIFFS`. The default is the highest fee allowed (banks may take up to 30% less); the form shows the rule used.
 - 0.11.4 (Ali, 22 Dec): the amount typed may already hold the fee (the sum the bank took). The fee box has "The fee is already inside this amount", ticked by itself when the number is clearly a round amount + its fee; `amount` is always saved without the fee. Splitting fees out of SMS waits for the banks' full SMS formats. The newest APK is always on GitHub Releases (`android-latest`).
+- 0.15.0 (Ali, 23 Dec): **no form stays silent**: Save is always on, and every missing or wrong field has its own message.
 - 0.13.0 (Ali, 22 Dec): **a bank SMS never decides by itself what it was**: the money is recorded at once, then the user picks the kind (only the kinds its direction allows) and completes that form. Exceptions the app is sure of: transfers between recognised own accounts, loan instalments.
 - 0.13.0 (Ali, 22 Dec): **crypto coins are assets** with cost and profit, bought from any account. Digital wallets and exchanges are places; a coin's value is counted there only. An address that shows the coin is the truth for its quantity.
 
@@ -90,8 +91,8 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Repeating items: Ali chose **per item**: "record it by itself" or "ask me first". Automatic items are recorded
   when the app opens (missed dates too). Months/years repeat on the Jalali calendar, clamped to the month's length.
 - Instalments: **loans I took** and **instalment purchases** (not loans given — those stay in People). Schedule from
-  an annual rate (annuity, like Iranian banks) or a known instalment amount. The lender/seller is a person, so the
-  debt is in People. Instalment = account → lender (principal) + "Loan interest & fees" (interest). Old loans are
+  an annual rate (annuity, like Iranian banks) or a known instalment amount. The lender/seller was a person (until
+  0.15.0; now an optional bank or name, only to show), so the debt was in People. Instalment = account → lender (principal) + "Loan interest & fees" (interest). Old loans are
   added "from before" with an opening balance (`e:opening`), so account balances don't change.
 - Cheques: issued, received, **passed on (خرج کردن)**, Sayad ID (16 digits) and details. No balance changes until a
   cheque clears; passing on settles the drawer and pays the receiver without touching accounts; bounce/cancel/back
