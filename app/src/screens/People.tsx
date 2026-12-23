@@ -8,7 +8,7 @@ import { FieldError, need, useForm } from '../components/Form';
 import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import type { Entry, Person, PersonOp } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
-import { accountTotals, personParts, statement, type PersonPartKind } from '../lib/ledger';
+import { accountTotals, personParts, personShare, statement, type PersonPartKind } from '../lib/ledger';
 import { digitsOnly, localDigits } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { catName, savePerson, useCategories, useEntries, usePeople, useWallets, walletName } from '../lib/store';
@@ -163,19 +163,22 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
   const walletMap = new Map(wallets.map((w) => [w.id, w]));
   const catMap = new Map(cats.map((c) => [c.id, c]));
 
-  const describe = (e: Entry) => {
+  /** A line's words: what it was, then its note. Of a combined transaction only this person's part, as in the report they get (0.15.1, Ali). */
+  const describe = (e: Entry): [string, string] => {
     const m = e.meta;
+    const own = personShare(e, id);
+    if (own) {
+      const words = [own.cats.map((x) => catName(catMap.get(x), lang)).filter(Boolean).join('، '), ...own.notes, own.cheque ? t('due.addCheque') : ''].filter(Boolean);
+      return [words[0] ?? '', words.slice(1).join(' · ')];
+    }
+    const note = e.note ?? '';
     if (m.form === 'person') {
       const c = m.counter;
-      if (c.startsWith('c:')) return `${catName(catMap.get(c.slice(2)), lang)} · ${t(`op.${m.op}`)}`; // category first
-      if (c.startsWith('e:')) return `${t('rp.part.openingLong')} · ${t(`op.${m.op}`)}`;
-      return `${t(`op.${m.op}`)} · ${walletName(walletMap.get(c.slice(2)), lang)}`;
+      if (c.startsWith('c:')) return [`${catName(catMap.get(c.slice(2)), lang)} · ${t(`op.${m.op}`)}`, note]; // category first
+      if (c.startsWith('e:')) return [`${t('rp.part.openingLong')} · ${t(`op.${m.op}`)}`, note];
+      return [`${t(`op.${m.op}`)} · ${walletName(walletMap.get(c.slice(2)), lang)}`, note];
     }
-    if (m.form === 'combined') {
-      const ids = [...new Set(m.legs.map((l) => (l.type === 'category' ? l.ref : l.forCategory)).filter(Boolean) as string[])];
-      if (ids.length) return ids.map((x) => catName(catMap.get(x), lang)).join('، ');
-    }
-    return e.note || t('cmb.title');
+    return [note, ''];
   };
 
   const quick: { op: PersonOp; icon: ReactNode; cls: string }[] = [
@@ -230,12 +233,12 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
         ) : (
           <>
           <ul className="stmt-list stmt-narrow">
-            {[...rows].reverse().map((r) => (
+            {[...rows].reverse().map((r) => ({ ...r, words: describe(r.entry) })).map((r) => (
               <li key={r.entry.id}>
                 <button type="button" className="stmt-row" onClick={() => onOpenEntry(r.entry)}>
                   <span className="list-main">
-                    <b>{describe(r.entry)}</b>
-                    <small>{formatJalali(r.entry.date, lang, false, false)}{r.entry.time ? ' · ' + localDigits(r.entry.time, lang) : ''}{r.entry.note && describe(r.entry) !== r.entry.note ? ' · ' + r.entry.note : ''}</small>
+                    {r.words[0] && <b>{r.words[0]}</b>}
+                    <small>{formatJalali(r.entry.date, lang, false, false)}{r.entry.time ? ' · ' + localDigits(r.entry.time, lang) : ''}{r.words[1] && ' · ' + r.words[1]}</small>
                   </span>
                   <span className="stmt-amt">
                     {r.dr > 0 && <span className="tag is-in">{t('people.dr')} <b className="num">{money(r.dr)}</b></span>}
@@ -258,10 +261,10 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
                 </tr>
               </thead>
               <tbody>
-                {[...rows].reverse().map((r) => (
+                {[...rows].reverse().map((r) => ({ ...r, words: describe(r.entry) })).map((r) => (
                   <tr key={r.entry.id} onClick={() => onOpenEntry(r.entry)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpenEntry(r.entry)}>
                     <td className="nowrap">{formatJalali(r.entry.date, lang, false, false)}</td>
-                    <td>{describe(r.entry)}{r.entry.note && describe(r.entry) !== r.entry.note ? <small className="muted"> · {r.entry.note}</small> : null}</td>
+                    <td>{r.words[0]}{r.words[1] && <small className="muted"> · {r.words[1]}</small>}</td>
                     <td className="n num">{r.dr ? money(r.dr) : ''}</td>
                     <td className="n num">{r.cr ? money(r.cr) : ''}</td>
                     <td className={'n num ' + (r.balance > 0 ? 'is-in' : r.balance < 0 ? 'is-out' : '')}>{money(Math.abs(r.balance))}</td>

@@ -67,6 +67,42 @@ for (const p of people) {
   const partsSum = pt2.rows.reduce((s, r) => s + ((r.tones?.balance === 'out' ? -1 : 1) * ((r.cells.balance as number) ?? 0)), 0);
   ok(partsSum === want, `person ${p.id}: goods + money + from before = balance (${partsSum} / ${want})`);
 }
+// ---------- 0.15.1 (Ali): a person's statement is sent to them; the rest of a combined transaction stays private ----------
+{
+  const { linesFor } = await import('../src/lib/ledger.ts');
+  const { acctsOf } = await import('../src/lib/db.ts');
+  type L = { side: 'from' | 'to'; type: 'wallet' | 'person' | 'category'; ref: string; amount: number; forCategory?: string; note?: string };
+  const [me, else1] = [people[0].id, people[1].id];
+  const [cA, cB] = [exp[0], exp[2]];
+  const SECRET = 'SECRET-whole-note';
+  const make = (id: string, legs: L[], src?: object) => {
+    const meta = { form: 'combined' as const, legs: legs.map((l, i) => ({ id: id + i, ...l })) };
+    const lines = linesFor('combined', meta);
+    return { id, kind: 'combined' as const, date: '2026-01-15', time: '10:00', note: SECRET, lines, accts: acctsOf(lines), meta, createdAt: 1, updatedAt: 1, ...(src ? { src } : {}) } as (typeof entries)[number];
+  };
+  const cases: [string, L[], string, string, object?][] = [
+    ['own note', [{ side: 'from', type: 'wallet', ref: 'b1', amount: 900, note: 'SECRET-a' }, { side: 'to', type: 'person', ref: me, amount: 400, note: 'Loan for the car' }, { side: 'to', type: 'category', ref: cA.id, amount: 300, note: 'SECRET-b' }, { side: 'to', type: 'person', ref: else1, amount: 200, note: 'SECRET-c' }], 'Loan for the car', ''],
+    ['own category and note', [{ side: 'from', type: 'wallet', ref: 'b1', amount: 700 }, { side: 'to', type: 'person', ref: me, amount: 400, forCategory: cB.id, note: 'Invoice 12' }, { side: 'to', type: 'category', ref: cA.id, amount: 300 }], '#' + cB.id, 'Invoice 12'],
+    ['the only thing their money was spent on', [{ side: 'from', type: 'wallet', ref: 'b1', amount: 300 }, { side: 'from', type: 'person', ref: me, amount: 200 }, { side: 'to', type: 'category', ref: cA.id, amount: 500 }], '#' + cA.id, ''],
+    ['nothing of theirs: nothing', [{ side: 'from', type: 'wallet', ref: 'b1', amount: 700, note: 'SECRET-d' }, { side: 'to', type: 'person', ref: me, amount: 400 }, { side: 'to', type: 'category', ref: cA.id, amount: 300 }], '', ''],
+    ['several things bought: nothing', [{ side: 'from', type: 'person', ref: me, amount: 700 }, { side: 'to', type: 'category', ref: cA.id, amount: 400 }, { side: 'to', type: 'category', ref: cB.id, amount: 300 }], '', ''],
+    ['the income it was paid from stays private', [{ side: 'from', type: 'category', ref: cA.id, amount: 700 }, { side: 'to', type: 'person', ref: me, amount: 700 }], '', ''],
+    ['a passed cheque: only "cheque"', [{ side: 'from', type: 'person', ref: else1, amount: 700 }, { side: 'to', type: 'person', ref: me, amount: 700 }], '#cheque', '', { kind: 'cheque', id: 'q', act: 'pass' }],
+    ['their cheque spent on something: only "cheque"', [{ side: 'from', type: 'person', ref: me, amount: 700 }, { side: 'to', type: 'category', ref: cA.id, amount: 700 }], '#cheque', '', { kind: 'cheque', id: 'q', act: 'pass' }],
+  ];
+  for (const [name, legs, title, detail, src] of cases) {
+    const e = make('priv', legs, src);
+    const c2: B.RCtx = { ...ctx, entries: [e] };
+    const doc = B.personStatement(c2, { kind: 'all', from: B.ALL_FROM, to: B.ALL_TO }, me);
+    const row = doc.tables[0].rows.find((r) => r.entryId === 'priv')!;
+    const want = title === '#cheque' ? translate('fa', 'due.addCheque') : title.startsWith('#') ? B.catPath(c2, title.slice(1)) : title;
+    ok((row.cells.desc ?? '') === want && (row.cells.detail ?? '') === detail, `person statement, ${name} (${row.cells.desc} / ${row.cells.detail})`);
+    // Nothing else of the transaction in anything that can be sent.
+    const csv = await docToCsv(doc, 'toman', 'تومان').text();
+    const wrong = [SECRET, 'SECRET', wallets.find((w) => w.id === 'b1')!.name, people[1].name, ...[cA, cB].filter((c) => title !== '#' + c.id).map((c) => B.catPath(c2, c.id))].filter((x) => x && (JSON.stringify(doc).includes(x) || csv.includes(x)));
+    ok(!wrong.length, `  … and nothing else of it is in the report (${wrong.join(', ')})`);
+  }
+}
 const map = new Map(cats.map((c) => [c.id, c]));
 const pt = periodTotals(entries, map, year.from, year.to);
 const pl = B.incomeStatement(ctx, year);

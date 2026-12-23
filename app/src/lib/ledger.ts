@@ -152,6 +152,30 @@ export function personParts(e: Entry, personId: string): { kind: PersonPartKind;
 }
 
 /**
+ * What a person's statement may say about a combined transaction (0.15.1, Ali: the statement is sent to that person, the
+ * rest of the transaction is private): only the note and the category of their own rows. The category is the one on their
+ * row, or the only thing their money was spent on. Never the note of the whole transaction, other rows, accounts, other
+ * people, or the income the money came from. Nothing found = nothing. A cheque is only "a cheque": where it came from or
+ * went to is private too. `undefined` = not a combined transaction.
+ */
+export function personShare(e: Entry, personId: string): { cats: string[]; notes: string[]; cheque: boolean } | undefined {
+  const m = e.meta;
+  if (m.form !== 'combined') return undefined;
+  const cats = new Set<string>();
+  const notes = new Set<string>();
+  const cheque = e.src?.kind === 'cheque';
+  const spent = m.legs.filter((l) => l.side === 'to' && l.amount);
+  for (const l of m.legs) {
+    if (l.type !== 'person' || l.ref !== personId || !l.amount) continue;
+    const only = l.side === 'from' && !cheque && spent.length === 1 && spent[0].type === 'category' ? spent[0].ref : '';
+    const cat = l.forCategory || only;
+    if (cat) cats.add(cat);
+    if (l.note?.trim()) notes.add(l.note.trim());
+  }
+  return { cats: [...cats], notes: [...notes], cheque };
+}
+
+/**
  * Asset quantities an entry moves (0.10.2): a simple buy / the old sale form (`entry.aq`) and every asset row of a
  * combined transaction. `q` > 0 bought, < 0 sold; `gain` = a sale's own profit (+) or loss (−).
  */

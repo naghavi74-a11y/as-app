@@ -4,7 +4,6 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-23] Person statement: from a combined transaction show only that person's own note / category (the report is sent to them).
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
@@ -13,6 +12,7 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Ali, 2026-12-23] 0.15.1 A person's statement shows only their own note / category from a combined transaction, nothing else of it.
 - [Ali, 2026-12-23] 0.15.0 (1) Every form shows what is missing, at the field and above Save; failed saves and broken screens say so.
   (2) Loans ask for the bank (optional) instead of a person; purchases have an optional seller name. **Shahab:** your loan rules are unchanged.
 - [Shahab, 2026-12-22] 0.14.1 Shahab's 10 fixes: Back goes one step back everywhere and the bottom tab stays, Reports redesigned with heat maps

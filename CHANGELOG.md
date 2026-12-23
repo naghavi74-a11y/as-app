@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-23 · Ali · 0.15.1 — A person's statement keeps the rest of a combined transaction private
+- Ali sends the statement to the person. For a combined transaction it showed every category, every row's note, the note of the whole
+  transaction and the names of the other accounts and people. Now it shows only that person's part: the note on their own row and the
+  category on it (or the only category their money was spent on). Neither there: no words, only the date, the amounts and the balance.
+- Never shown: the note of the whole transaction, other rows, accounts, other people, the income the money came from. A cheque that was
+  passed on says only "Cheque". Same words in PDF, Excel, CSV, picture and on the person's page; tapping a line still opens everything.
+- Code: `personShare(e, personId)` in `ledger.ts`; tests in `tests/reports.test.mts` look for leaks in the report and its CSV. No data changes.
+
 ## 2026-12-23 · Ali · 0.15.0 — Every form says what is missing; a loan asks for its bank, not a person
 **1. Clear messages in every form**
 - Save is never switched off. Tapping it checks everything: each field that needs something turns red with its own message under it, the

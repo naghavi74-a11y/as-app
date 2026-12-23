@@ -69,7 +69,7 @@ export function ReportRows({ tb, rows: given, look, onOpenEntry }: { tb: Table; 
         <span className="rx-line">
         {o.dot !== undefined && <i className="rx-dot" style={{ background: sliceColor(o.dot) }} />}
         <span className="rx-main">
-          <b>{String(r.cells[p.title] ?? '')}{chip && <em className={'rx-chip' + tint(r.tones?.[p.chip!])}>{chip}</em>}</b>
+          {(has(r.cells[p.title]) || chip) && <b>{String(r.cells[p.title] ?? '')}{chip && <em className={'rx-chip' + tint(r.tones?.[p.chip!])}>{chip}</em>}</b>}
           {subs.length > 0 && <small>{subs.join(' · ')}</small>}
         </span>
         <span className="rx-amt">

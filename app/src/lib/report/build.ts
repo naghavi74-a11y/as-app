@@ -8,7 +8,7 @@ import { isMoney } from '../db';
 import { coinKeyOf, qtyText } from '../assets';
 import type { Key, Lang } from '../i18n';
 import { addDaysISO, finMonthOf, finMonthRange, getMonthStart, jalaliMonthLength, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
-import { assetMoves, entryAmount, entryFee, feeFrom, personParts, sortKey, walletNet, type AssetMove } from '../ledger';
+import { assetMoves, entryAmount, entryFee, feeFrom, personParts, personShare, sortKey, walletNet, type AssetMove } from '../ledger';
 import { localDigits } from '../money';
 import { descendants } from '../reports';
 import type { Unit } from '../settings';
@@ -473,7 +473,10 @@ export function personStatement(ctx: RCtx, span: Span, personId: string): Report
     tcr += cr;
     const parts = personParts(e, personId);
     for (const x of parts) part[x.kind] += x.dr - x.cr;
-    const d = describeEntry(ctx, e);
+    // The statement is sent to this person: of a combined transaction only their own part (0.15.1, Ali).
+    const own = personShare(e, personId);
+    const words = own && [own.cats.map((c) => catPath(ctx, c)).filter(Boolean).join(SEP[ctx.lang]), ...own.notes, own.cheque ? t('due.addCheque') : ''].filter(Boolean);
+    const d = words ? { title: words[0] ?? '', detail: words.slice(1).join(' · ') } : describeEntry(ctx, e);
     const kinds = [...new Set(parts.map((x) => t(`rp.part.${x.kind}` as Key)))].join(SEP[ctx.lang]);
     rows.push({
       entryId: e.id,

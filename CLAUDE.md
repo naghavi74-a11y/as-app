@@ -132,6 +132,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **No form stays silent** (Ali, 0.15.0): every form uses `useForm()` (`components/Form.tsx`): Save is never `disabled` because something is
   missing; each `need(...)` has a `FieldError` at its field; `<Sheet form={form}>` (or `<FormAlert>`) shows the line above the button;
   the save runs inside `form.save()`, so a failure is shown too. Messages say what to do, never blame. Test: `npx tsx tests/forms.test.mts`.
+- **A person's statement is sent to that person** (Ali, 0.15.1): of a combined transaction only what `personShare()` (`ledger.ts`) gives, on
+  the person's page and in every export; never the whole note, other rows, accounts or people. A new field on a row stays out of it.
 - **Every bank SMS asks its kind** (Ali, 0.13.0), only the kinds its direction allows; a new kind of transaction must also be
   added to `smsKinds()` / `smsDraft()`. The entry itself is recorded at once (Shahab).
 - **A coin counts once** (Ali, 0.13.0): its value only in digital wallets, its cost only in `coin.<key>`; quantities shown by an
