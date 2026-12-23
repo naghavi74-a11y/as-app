@@ -6,12 +6,12 @@ import { MonthName } from '../components/MonthName';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { Segmented } from '../components/ui';
 import type { Entry, EntryKind } from '../lib/db';
-import { formatMoney, unitLabel } from '../lib/format';
+import { formatMoney } from '../lib/format';
 import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
-import { periodTotals, sortKey, walletNet } from '../lib/ledger';
+import { periodTotals, sortKey } from '../lib/ledger';
 import { useKept } from '../lib/back';
 import { useSettings } from '../lib/settings';
-import { categoryPath, useCategories, useEntriesBetween, usePeople, useWallets, walletName, useTags } from '../lib/store';
+import { categoryPath, useCategories, useEntriesBetween, usePeople, usePlans, useWallets, walletName, useTags } from '../lib/store';
 
 export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e: Entry) => void }) {
   const { t, lang, unit, dir } = useSettings();
@@ -25,9 +25,10 @@ export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e:
   const wallets = useWallets(true);
   const people = usePeople(true);
   const tags = useTags();
+  const plans = usePlans();
   const look: Lookups = useMemo(
-    () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])), tags: new Map(tags.map((x) => [x.id, x])) }),
-    [cats, wallets, people, tags],
+    () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])), tags: new Map(tags.map((x) => [x.id, x])), plans: new Map(plans.map((p) => [p.id, p])) }),
+    [cats, wallets, people, tags, plans],
   );
   const matchKind = (k: EntryKind) => kind === 'all' || (kind === 'other' ? k === 'combined' || k === 'person' : k === kind);
 
@@ -64,8 +65,6 @@ export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e:
   const Prev = dir === 'rtl' ? ChevronRight : ChevronLeft;
   const Next = dir === 'rtl' ? ChevronLeft : ChevronRight;
   const money = (r: number) => formatMoney(r, unit, lang);
-
-  const dayNet = (list: Entry[]) => list.reduce((s, x) => s + walletNet(x), 0);
 
   return (
     <div className="screen">
@@ -113,24 +112,17 @@ export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e:
           <p className="muted center">{t('tx.noResults')}</p>
         )
       ) : (
-        groups.map(([date, list]) => {
-          const net = dayNet(list);
-          return (
-            <section key={date} className="card day">
-              <div className="day-head">
-                <b>{formatJalali(date, lang, true, false)}</b>
-                <span className={net < 0 ? 'is-out' : net > 0 ? 'is-in' : ''}>
-                  <span className="num">{net > 0 ? '+' : net < 0 ? '−' : ''}{money(Math.abs(net))}</span> <small>{unitLabel(unit, lang)}</small>
-                </span>
-              </div>
-              <ul className="tx-list">
-                {list.map((x) => (
-                  <TxRow key={x.id} entry={x} look={look} onOpen={onOpen} />
-                ))}
-              </ul>
-            </section>
-          );
-        })
+        // Only the day on top, no total of the day (Shahab, 23 Dec).
+        groups.map(([date, list]) => (
+          <section key={date} className="card day">
+            <div className="day-head"><b>{formatJalali(date, lang, true, false)}</b></div>
+            <ul className="tx-list">
+              {list.map((x) => (
+                <TxRow key={x.id} entry={x} look={look} onOpen={onOpen} accountFirst />
+              ))}
+            </ul>
+          </section>
+        ))
       )}
     </div>
   );

@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-23] 0.18.1 Shahab's 8 corrections: Home without the account button, sorted by balance, price change on assets, shorter due dates;
+  Transactions without day totals and notes; no account box in More; "Add" in Assets only for things owned before.
 - [Shahab, 2026-12-23] 0.18.0 Exchange and broker accounts (cash + coins / stocks in one account), today's price and the broker's fee filled in when
   buying and selling, investment reports only in Reports, keyboard button no longer counts as Back.
   To test: the fee against a real broker statement; the keyboard's hide button on a real Android phone.

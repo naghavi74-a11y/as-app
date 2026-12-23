@@ -1,9 +1,10 @@
 import { ArrowLeftRight, Layers, TrendingUp, UserRound } from 'lucide-react';
 import type { Key } from '../lib/i18n';
-import { isMoney, type Category, type Entry, type Person, type Tag, type Wallet } from '../lib/db';
+import { isMoney, type Category, type Entry, type Person, type Plan, type Tag, type Wallet } from '../lib/db';
 import { exactMoney } from '../lib/format';
 import { assetMoves, entryAmount, entryFee, walletNet, type AssetMove } from '../lib/ledger';
 import { qtyText } from '../lib/assets';
+import { instalmentLabel } from '../lib/due-text';
 import { formatNumber } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { catName, walletName } from '../lib/store';
@@ -16,6 +17,8 @@ export interface Lookups {
   people: Map<string, Person>;
   /** Projects, events and members (names shown under the entry). */
   tags?: Map<string, Tag>;
+  /** Loans and instalment purchases ("instalment 3 of 12"). */
+  plans?: Map<string, Plan>;
 }
 
 /**
@@ -103,7 +106,7 @@ function briefTitle(entry: Entry, look: Lookups, full: string, t: (k: Key) => st
   return names.length === 1 ? names[0] : t('cmb.title');
 }
 
-/** The user's own accounts in an entry (Shahab, 23 Dec: before the date, on Home): "from ← to" for a transfer. */
+/** The user's own accounts in an entry (Shahab, 23 Dec: before the date on Home, before the time in Transactions): "from ← to" for a transfer. */
 function briefAccount(entry: Entry, look: Lookups, lang: 'fa' | 'en'): string {
   const m = entry.meta;
   const ids = m.form === 'simple' ? [m.walletId, m.toWalletId ?? ''] : entry.accts.filter((a) => a.startsWith('w:')).map((a) => a.slice(2));
@@ -114,16 +117,29 @@ function briefAccount(entry: Entry, look: Lookups, lang: 'fa' | 'en'): string {
   return names.join(move ? (lang === 'fa' ? ' ← ' : ' → ') : lang === 'fa' ? '، ' : ', ');
 }
 
-export function TxRow({ entry, look, onOpen, showDate = false, brief = false }: { entry: Entry; look: Lookups; onOpen: (e: Entry) => void; showDate?: boolean; brief?: boolean }) {
+/** "instalment 3 of 12" of an entry that paid one; '' for any other entry. */
+function instalmentOf(entry: Entry, look: Lookups, t: (k: Key) => string, lang: 'fa' | 'en'): string {
+  const { src } = entry;
+  if (src?.kind !== 'plan' || !src.n) return '';
+  const of = look.plans?.get(src.id)?.rows.length;
+  // A deleted plan: its paid instalments stay, without "of how many".
+  return of ? instalmentLabel(src.n, of, t, lang) : t('due.instOnly').replace('{n}', formatNumber(src.n, lang));
+}
+
+/** `brief`: Home. `accountFirst`: the Transactions screen: account, time, then an instalment's number; never the note (Shahab, 23 Dec). */
+export function TxRow({ entry, look, onOpen, showDate = false, brief = false, accountFirst = false }: { entry: Entry; look: Lookups; onOpen: (e: Entry) => void; showDate?: boolean; brief?: boolean; accountFirst?: boolean }) {
   const { t, lang, unit } = useSettings();
   const text = entryText(entry, look, t, lang);
   const { tone, icon, iconCls, fee, amount } = text;
-  const title = brief ? briefTitle(entry, look, text.title, t, lang) : text.title;
-  const sub = brief ? [] : text.sub;
-  const account = brief ? briefAccount(entry, look, lang) : '';
+  // A transfer's accounts are on the line under it, so its title is the word "Transfer".
+  const title = brief ? briefTitle(entry, look, text.title, t, lang) : accountFirst && entry.kind === 'transfer' && !entry.aq ? t('kind.transfer') : text.title;
+  const sub = brief || accountFirst ? [] : text.sub;
+  const account = brief || accountFirst ? briefAccount(entry, look, lang) : '';
   const tagNames = brief ? [] : ((entry.tags ?? []).map((id) => look.tags?.get(id)?.name).filter(Boolean) as string[]);
   if (showDate || brief) sub.push(formatJalali(entry.date, lang, false, false));
   if (entry.time && !brief) sub.push(lang === 'fa' ? entry.time.replace(/\d/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[+c]) : entry.time);
+  // On its own line: it would push the account out of a small phone.
+  const instalment = accountFirst ? instalmentOf(entry, look, t, lang) : '';
 
   const sign = tone === 'in' ? '+' : tone === 'out' ? '−' : '';
 
@@ -133,8 +149,9 @@ export function TxRow({ entry, look, onOpen, showDate = false, brief = false }: 
         <span className={'tx-icon ' + iconCls}>{icon}</span>
         <span className="tx-main">
           <b>{title}</b>
-          {/* On Home a long account name is cut, never the date after it. */}
-          {account ? <small className="tx-brief"><span>{account}</span><span>{sub.join(' · ')}</span></small> : <small>{sub.filter(Boolean).join(' · ')}</small>}
+          {/* A long account name is cut, never the date or time after it. */}
+          {account ? <small className="tx-brief"><span dir={entry.kind === 'transfer' ? undefined : 'auto'}>{account}</span><span>{sub.filter(Boolean).join(' · ')}</span></small> : <small>{sub.filter(Boolean).join(' · ')}</small>}
+          {instalment && <small>{instalment}</small>}
           {tagNames.length > 0 && <small className="tx-tags">{tagNames.map((n) => <span key={n}>{n}</span>)}</small>}
         </span>
         <span className={'tx-amount is-' + tone}>

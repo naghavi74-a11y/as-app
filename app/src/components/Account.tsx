@@ -1,19 +1,17 @@
 /**
  * The account on the screens (0.17.0, Shahab: "as long as the user is not logged in, show the login card").
  * - LoginCard: on top of More (never on Home: Shahab, 23 Dec) and on Security until everything is set: log in → sync password → recovery code kept (and a password that follows the rules).
- * - AccountChip: the round button at the top of Home once logged in; its dot tells how the sync is doing.
- * - AccountRow: the first row of More: the number and the last sync.
+ * Once set, the account is only on the Security screen: no account button on Home and no account row in More (Shahab, 23 Dec).
  */
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, KeyRound, LifeBuoy, MonitorSmartphone, UserRound } from 'lucide-react';
+import { KeyRound, LifeBuoy, MonitorSmartphone } from 'lucide-react';
 import { accountState, serverHealth, serverPossible, sessionUser } from '../lib/server';
 import { syncState } from '../lib/sync';
 import { useSettings } from '../lib/settings';
-import { localDigits } from '../lib/money';
 import type { Key } from '../lib/i18n';
 import { formatJalali } from './Inputs';
 import { GoogleG } from './GoogleSignIn';
-import { accountName, PhoneIcon, useLogin } from './Login';
+import { PhoneIcon, useLogin } from './Login';
 import { useSyncKey } from './SyncKey';
 
 /** Shows again when the login or the sync changes. */
@@ -67,35 +65,5 @@ export function LoginCard() {
       {login.ui}
       {ui}
     </>
-  );
-}
-
-const mood = (a: ReturnType<typeof useAccount>) => (a.state !== 'on' || a.sync.error ? 'is-warn' : 'is-ok');
-
-export function AccountChip({ onOpen }: { onOpen: () => void }) {
-  const { t, lang } = useSettings();
-  const a = useAccount();
-  if (!a.user) return null;
-  return (
-    <button type="button" className="account-chip" onClick={onOpen} aria-label={`${t('card.chip').replace('{a}', localDigits(accountName(a.user), lang))}${a.sync.error ? `: ${t(syncErrorKey(a.sync.error))}` : ''}`}>
-      <UserRound size={20} />
-      <span className={`account-dot ${mood(a)}`} />
-    </button>
-  );
-}
-
-export function AccountRow({ onOpen }: { onOpen: () => void }) {
-  const { t, lang, dir } = useSettings();
-  const a = useAccount();
-  if (!a.user) return null;
-  return (
-    <button type="button" className="card account-row" onClick={onOpen}>
-      <span className="list-icon"><UserRound size={20} /></span>
-      <span className="list-main">
-        <b><bdi>{localDigits(accountName(a.user), lang)}</bdi></b>
-        <small className={a.sync.error ? 'is-warn' : 'muted'}>{a.state === 'locked' ? t('acc2.locked') : a.sync.error ? t(syncErrorKey(a.sync.error)) : a.sync.last ? t('acc2.synced').replace('{d}', whenText(a.sync.last, lang)) : t('acc2.never')}</small>
-      </span>
-      {dir === 'rtl' ? <ChevronLeft size={18} className="muted" /> : <ChevronRight size={18} className="muted" />}
-    </button>
   );
 }

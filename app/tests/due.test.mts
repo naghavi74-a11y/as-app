@@ -347,5 +347,15 @@ ok(await balanced(), 'every entry balances');
   ok(text.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75), 'calendar lines folded');
 }
 
+// ---------------- Home's due dates (0.18.1) ----------------
+{
+  const { dueDay } = await import('../src/lib/due-text.ts');
+  const t = (k: string) => k;
+  const en = (iso: string, days: number) => dueDay(iso, days, t as never, 'en');
+  ok(en('2026-12-23', 0) === 'today' && en('2026-12-24', 1) === 'due.tomorrow', 'today and tomorrow are only said so');
+  ok(en('2026-12-25', 2) === 'Friday 4th Dey' && dueDay('2026-12-25', 2, t as never, 'fa') === 'جمعه ۴ دی', 'from two days on: weekday, day and month');
+  ok(en('2026-12-22', 9) === 'Tuesday 1st Dey' && en('2026-12-23', 9) === 'Wednesday 2nd Dey' && en('2027-01-01', 9) === 'Friday 11th Dey' && en('2027-01-12', 9) === 'Tuesday 22nd Dey', '1st, 2nd, 11th, 22nd');
+}
+
 console.log(fail ? `\n${fail} FAILED` : '\nall due tests passed');
 process.exit(fail ? 1 : 0);

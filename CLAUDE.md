@@ -96,7 +96,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `sync.ts` and `server/src/api.ts`. The vite test server has the same `/api` (codes shown, data in `app/.data/`).
 - 0.17.0 (Shahab): **synced data is locked on the device** `lib/vault.ts` (data key; vault = that key locked with the sync password and with the
   recovery code; `locker()` = rows + proof), `lib/sync.ts` (`createPassword`, `openAccount`, `recoverAccount`, `startAgain`, `moveOld`), steps in
-  `components/SyncKey.tsx`, `components/Account.tsx` (login card on top of More, never on Home (Shahab); account button, More row; `accountState()` out / locked / code / weak / on).
+  `components/SyncKey.tsx`, `components/Account.tsx` (login card on top of More, never on Home (Shahab); no account button on Home and no account row in More (0.18.1): the account is on Security; `accountState()` out / locked / code / weak / on).
   Password rule (Shahab): 8+ with letter, number and sign: `passwordRules()` / `weakPassword()`. Test
   `npx tsx tests/vault.test.mts` (real server + the app's sync); run it after touching any of these or `server/src/`.
 - 0.18.0 (Shahab): **exchange and broker accounts** (`Wallet.type` 'exchange' / 'broker', `isVenue()`, `holdsCoins()` in db.ts): cash = the ledger
@@ -142,6 +142,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   the phone** `lib/report/screen.ts` (`lookOf()`: big number, pictures, row look) + `components/Visuals.tsx` + `components/ReportRows.tsx`, texts
   `lib/i18n-viz.ts`; a new report adds its look there. `components/TimeWheel.tsx`. Category order = `category.order`, set by dragging. db v15
   `lib/plan-exact.ts` (instalments exact to the rial; never round them). Test `tests/exact-instalments.test.mts`.
+- 0.18.1 (Shahab): Transactions rows = `TxRow accountFirst`: account, time, instalment number; never the note, no day totals. Home: accounts and
+  assets sorted by balance, asset boxes show `priceChange()` (tgju's `dp` has no sign, `dt` 'low' = down), due dates through `dueDay()`.
+  `AddAssetSheet` records only what was owned before the app; every purchase goes through `InvestSheet`.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken

@@ -1759,15 +1759,9 @@ ul.viz { list-style: none; margin: 0; padding: 0; user-select: auto; -webkit-use
 .crash h1 { font-family: var(--display); font-weight: 400; font-size: var(--fs-2xl); }
 
 /* ---------- 0.17.0: the account, the login card, the sync password ---------- */
-.home-head-end { display: flex; align-items: center; gap: var(--s-2h); flex: none; }
-.account-chip { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); cursor: pointer; }
-.account-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.account-dot { position: absolute; inset-block-end: 0; inset-inline-end: 0; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg); background: var(--mint); }
-.account-dot.is-warn { background: var(--warn); }
 .login-card { display: grid; gap: var(--s-3); border-color: var(--brand); }
 .login-card h2 { display: flex; align-items: center; gap: var(--s-2h); margin: 0; }
 .login-card .btn-primary, .login-card .btn-google { margin: 0; }
-.account-row { display: flex; align-items: center; gap: var(--s-3); width: 100%; text-align: start; color: inherit; font: inherit; cursor: pointer; }
 p.is-warn, .list-main small.is-warn { color: var(--warn); }
 .account-safe { display: flex; align-items: center; gap: var(--s-1h); color: var(--mint); }
 .pw-box { display: flex; align-items: center; gap: var(--s-2); }
