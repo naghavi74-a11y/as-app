@@ -24,8 +24,8 @@
  */
 import type { Table, Transaction } from 'dexie';
 import { cashWallet, db, seedCategories } from './db';
-import { ApiError, call, loggedIn, saveSession, session, type AccountUser } from './server';
-import { locker, makeVault, openWithCode, openWithPassword, withNewCode, withPassword, type DataKey, type Locker, type LockedRow, type Rec, type Vault } from './vault';
+import { accountState, ApiError, call, loggedIn, saveSession, session, type AccountUser } from './server';
+import { locker, makeVault, openWithCode, openWithPassword, weakPassword, withNewCode, withPassword, type DataKey, type Locker, type LockedRow, type Rec, type Vault } from './vault';
 
 export const SYNCED = ['wallets', 'categories', 'entries', 'people', 'budgets', 'tags', 'recurring', 'plans', 'cheques'] as const;
 type T = (typeof SYNCED)[number];
@@ -143,6 +143,8 @@ export function syncNow(): Promise<void> {
         await syncOnce();
       } while (again && session()?.key);
       setState({ last: Date.now() });
+      // A password from before the rules: was it changed on another device meanwhile?
+      if (accountState() === 'weak' && (await getVault().catch(() => null))?.strong) isStrong();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'vault-changed') return keyGone();
       const code = e instanceof ApiError ? (e.status === 0 ? 'offline' : e.code) : e instanceof Error ? e.message : 'error';
@@ -255,14 +257,23 @@ export function finishLogin(token: string, user: AccountUser, replace = false) {
 }
 
 /** The key is open on this device: joins this phone's data to the account (or erases it first) and syncs. */
-async function keyOpen(key: DataKey, codeOpen = false) {
+async function keyOpen(key: DataKey, strong: boolean, codeOpen = false) {
   const s = session();
   if (!s) throw new ApiError(401, 'not-logged-in');
   if (s.replace) await eraseLocal();
   localStorage.setItem(OWNER, s.user.id);
   if (!s.replace) await markAll();
-  saveSession({ token: s.token, user: s.user, since: 0, key, codeOpen: codeOpen || undefined });
+  saveSession({ token: s.token, user: s.user, since: 0, key, strong, codeOpen: codeOpen || undefined });
   await syncNow();
+}
+
+/** The forms check this first; here so that no other path can set a weak one. */
+function mustBeStrong(password: string) {
+  if (weakPassword(password, session()?.user.phone)) throw new Error('weak password');
+}
+function isStrong() {
+  const s = session();
+  if (s?.key) saveSession({ ...s, strong: true });
 }
 
 /** The account's vault on the server; null = no sync password was ever chosen. */
@@ -271,28 +282,31 @@ const putVault = (vault: Vault, key: DataKey) => call('PUT', '/api/vault', { vau
 
 /** First password of the account. Gives the recovery code. ApiError 'vault-exists': another device was faster. */
 export async function createPassword(password: string): Promise<string> {
+  mustBeStrong(password);
   const { vault, key, code } = await makeVault(password);
   await putVault(vault, key);
-  await keyOpen(key, true);
+  await keyOpen(key, true, true);
   return code;
 }
 /** false = wrong password. */
 export async function openAccount(vault: Vault, password: string): Promise<boolean> {
   const key = await openWithPassword(vault, password);
-  if (key) await keyOpen(key);
+  if (key) await keyOpen(key, !!vault.strong);
   return !!key;
 }
 /** The key opened with the recovery code; a new password is chosen next (recoverAccount). null = wrong code. */
 export const keyFromCode = (vault: Vault, code: string) => openWithCode(vault, code);
 export async function recoverAccount(vault: Vault, key: DataKey, password: string) {
+  mustBeStrong(password);
   await putVault(await withPassword(vault, key, password), key);
-  await keyOpen(key);
+  await keyOpen(key, true);
 }
 /** Password and code both lost: a new key. The server's copy is deleted; what is on this phone becomes the account's data. */
 export async function startAgain(password: string): Promise<string> {
+  mustBeStrong(password);
   const { vault, key, code } = await makeVault(password);
   await call('POST', '/api/vault/reset', { vault, proof: locker(key).proof });
-  await keyOpen(key, true);
+  await keyOpen(key, true, true);
   return code;
 }
 async function mine() {
@@ -306,8 +320,10 @@ async function mine() {
 }
 /** New password from a device where the account is open; other devices stay open. */
 export async function changePassword(password: string) {
+  mustBeStrong(password);
   const { key, vault } = await mine();
   await putVault(await withPassword(vault, key, password), key);
+  isStrong();
 }
 /** New recovery code (the old one stops working). */
 export async function newCode(): Promise<string> {

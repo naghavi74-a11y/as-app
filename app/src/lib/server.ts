@@ -38,6 +38,8 @@ interface Saved {
   key?: DataKey;
   /** The recovery code was made but the user hasn't said it is kept yet. */
   codeOpen?: boolean;
+  /** The password follows today's rules. */
+  strong?: boolean;
   /** This phone's data is another account's: erased when the key is opened (the user already agreed). */
   replace?: boolean;
 }
@@ -51,11 +53,12 @@ export function session(): Saved | null {
   }
 }
 export const loggedIn = () => !!session();
-/** out = not logged in · locked = logged in, sync password still needed · code = recovery code not kept yet · on = all set. */
-export type AccountState = 'out' | 'locked' | 'code' | 'on';
+/** out = not logged in · locked = logged in, sync password still needed · code = recovery code not kept yet ·
+ * weak = works, but the password was chosen before the rules · on = all set. */
+export type AccountState = 'out' | 'locked' | 'code' | 'weak' | 'on';
 export function accountState(): AccountState {
   const s = session();
-  return !s ? 'out' : !s.key ? 'locked' : s.codeOpen ? 'code' : 'on';
+  return !s ? 'out' : !s.key ? 'locked' : s.codeOpen ? 'code' : !s.strong ? 'weak' : 'on';
 }
 export const sessionUser = () => session()?.user ?? null;
 

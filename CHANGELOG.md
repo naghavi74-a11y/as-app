@@ -6,6 +6,8 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 **1. Nobody can read a user's data on the server, us included**
 - After logging in (phone code or Google) the user chooses a **sync password** on the first device and enters it on every new one. Records are
   locked on the device before they are sent. The server keeps scrambled text only: no amounts, names, notes, table names or record ids.
+- The password needs 8 characters or more with a letter, a number and a sign (@ # !); the form ticks them off while typing. Well-known ones
+  (Password1!, the user's own phone number) are refused. A password chosen before this rule still opens the data, and a card asks for a stronger one.
 - A **recovery code** (25 letters and digits) is shown once and must be kept; it opens the data when the password is forgotten. A new password can
   also be set on any device that is already open (Security & backup). Password and code both lost: the server's copy can't be opened by anyone;
   "Start again" deletes it and uses what is on the device.

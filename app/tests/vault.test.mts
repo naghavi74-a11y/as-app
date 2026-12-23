@@ -27,15 +27,18 @@ const FAST = { N: 2 ** 14, r: 8, p: 1 };
 
 // ---------------- password, code, rows
 ok(V.samePassword(' گل۱۲٣ كتابي ') === V.samePassword('گل123 کتابی'), 'the same password from another keyboard');
-ok(V.weakPassword('گل123') === 'short' && V.weakPassword('09121234567') === 'digits' && V.weakPassword('۰۹۱۲۱۲۳۴۵۶۷') === 'digits' && V.weakPassword('aaaaaaaa1') === 'same' && V.weakPassword('گل‌های باغ') === null, 'weak passwords refused');
-const m = await V.makeVault('گل‌های باغ ۱۲', FAST);
+const weak = (p: string) => V.weakPassword(p, '09121234567');
+ok(weak('گل1#') === 'short' && weak('09121234567#') === 'letter' && weak('باغ بزرگ #') === 'digit' && weak('باغ بزرگ ۱۲') === 'sign', 'a password needs 8 characters, a letter, a number and a sign');
+ok(['Password1!', 'P@ssword123', 'qwerty@123', 'aaaa1111@@', 'Ali@09121234567', 'ایران@۱۴۰۵'].every((p) => weak(p) === 'easy'), 'the ones guessed first are refused', ['Password1!', 'P@ssword123', 'qwerty@123', 'aaaa1111@@', 'Ali@09121234567', 'ایران@۱۴۰۵'].map(weak));
+ok(['گل‌های باغ ۱۲#', 'blue-tea 7 cups', 'Kite_42river'].every((p) => weak(p) === null), 'good ones pass, in Persian and English');
+const m = await V.makeVault('گل‌های باغ ۱۲#', FAST);
 ok(/^([0-9A-Z]{5}-){4}[0-9A-Z]{5}$/.test(m.code), 'recovery code: 5 groups of 5', m.code);
-ok((await V.openWithPassword(m.vault, 'گل‌های باغ 12'))?.key === m.key.key, 'the password opens the key');
-ok((await V.openWithPassword(m.vault, 'گل‌های باغ 13')) === null, 'a wrong password does not');
+ok((await V.openWithPassword(m.vault, 'گل‌های باغ 12#'))?.key === m.key.key, 'the password opens the key');
+ok((await V.openWithPassword(m.vault, 'گل‌های باغ 13#')) === null, 'a wrong password does not');
 ok(V.openWithCode(m.vault, m.code.toLowerCase().replace(/-/g, ' '))?.key === m.key.key, 'the code opens it, typed in small letters with spaces');
 ok(V.openWithCode(m.vault, V.newRecoveryCode()) === null && V.openWithCode(m.vault, 'abc') === null, 'another code does not');
-const v2 = await V.withPassword(m.vault, m.key, 'رمز تازه من', FAST);
-ok((await V.openWithPassword(v2, 'گل‌های باغ ۱۲')) === null && (await V.openWithPassword(v2, 'رمز تازه من'))?.key === m.key.key && V.openWithCode(v2, m.code)?.key === m.key.key, 'new password: the old one stops, the code stays');
+const v2 = await V.withPassword(m.vault, m.key, 'رمز تازه من#', FAST);
+ok((await V.openWithPassword(v2, 'گل‌های باغ ۱۲#')) === null && (await V.openWithPassword(v2, 'رمز تازه من#'))?.key === m.key.key && V.openWithCode(v2, m.code)?.key === m.key.key, 'new password: the old one stops, the code stays');
 const c2 = V.withNewCode(v2, m.key);
 ok(V.openWithCode(c2.vault, m.code) === null && V.openWithCode(c2.vault, c2.code)?.key === m.key.key, 'new code: the old one stops');
 let refused = false;
@@ -59,7 +62,9 @@ const server = createServer(async (q, r) => void ((await api(q, r)) || r.end()))
 await new Promise((r) => server.once('listening', r));
 const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 const realFetch = globalThis.fetch;
-globalThis.fetch = ((u: string, o?: RequestInit) => realFetch(u.startsWith('/') ? base + u : u, o)) as typeof fetch;
+/** Everything the app ever sent. */
+let wire = '';
+globalThis.fetch = ((u: string, o?: RequestInit) => ((wire += `${u} ${JSON.stringify(o)}\n`), realFetch)(u.startsWith('/') ? base + u : u, o)) as typeof fetch;
 
 const { call, accountState, saveSession, session } = await import('../src/lib/server.ts');
 const S = await import('../src/lib/sync.ts');
@@ -93,7 +98,7 @@ await db.table('people').add({ id: 'mine', name: 'فقط روی گوشی', role:
 ok(accountState() === 'locked', 'after the update: logged in, sync password still needed');
 await S.syncNow();
 ok(!(await db.table('people').get('p5')) && !inDisk('فقط روی گوشی'), 'nothing is sent or fetched before the password');
-const code = await S.createPassword('گل‌های باغ ۱۲');
+const code = await S.createPassword('گل‌های باغ ۱۲#');
 ok(accountState() === 'code' && S.pendingCount() === 0 && !S.syncState().error, 'password chosen, everything sent', S.syncState());
 S.codeKept();
 ok(accountState() === 'on', 'code kept: all set');
@@ -114,7 +119,7 @@ ok((await err(call('POST', '/api/sync', { proof: la.proof, since: 0, changes: [{
 // ---------------- device B: same number, password
 const b = await login('09121111111');
 const vb = (await call<{ vault: any }>('GET', '/api/vault', undefined, b.token)).vault;
-const kb = await V.openWithPassword(vb, 'گل‌های باغ 12');
+const kb = await V.openWithPassword(vb, 'گل‌های باغ 12#');
 ok(kb?.key === keyA.key, 'the second device opens the same key with the password');
 const lb = V.locker(kb!);
 let rb = await call<any>('POST', '/api/sync', { proof: lb.proof, since: 0, changes: [lb.lock({ t: 'people', id: 'p1', at: Date.now() + 5, v: { id: 'p1', name: 'از دستگاه دوم', role: 'other', archived: false, createdAt: 1, _v: V15 } }), lb.lock({ t: 'people', id: 'p2', at: Date.now() + 5, v: null })] }, b.token);
@@ -127,24 +132,24 @@ rb = await call<any>('POST', '/api/sync', { proof: lb.proof, since: rb.seq, chan
 ok(rb.changes.map(lb.open).some((x: any) => x.v?.name === 'از دستگاه اول'), "device A's edit reaches device B");
 
 // ---------------- new password, recovery, two devices choosing at once
-await S.changePassword('یک رمز دیگر ۵');
+await S.changePassword('یک رمز دیگر ۵#');
 const v3 = await S.getVault();
-ok((await V.openWithPassword(v3!, 'گل‌های باغ ۱۲')) === null && (await V.openWithPassword(v3!, 'یک رمز دیگر 5'))?.key === keyA.key, 'password changed on the server');
-const other = await V.makeVault('رمز دزدکی ۱', FAST);
+ok((await V.openWithPassword(v3!, 'گل‌های باغ ۱۲#')) === null && (await V.openWithPassword(v3!, 'یک رمز دیگر 5#'))?.key === keyA.key, 'password changed on the server');
+const other = await V.makeVault('رمز دزدکی ۱#', FAST);
 ok((await err(call('PUT', '/api/vault', { vault: other.vault, proof: V.locker(other.key).proof }))) === 'vault-exists', "a second key can't replace the first");
-ok((await err(S.createPassword('رمز سوم من ۱'))) === 'vault-exists', 'choosing a password twice: the app asks for the first one');
+ok((await err(S.createPassword('رمز سوم من ۱#'))) === 'vault-exists', 'choosing a password twice: the app asks for the first one');
 saveSession({ token: session()!.token, user: old.user, since: 0 });
 const k3 = S.keyFromCode(v3!, code);
-await S.recoverAccount(v3!, k3!, 'بعد از بازیابی ۸');
-ok(accountState() === 'on' && !!(await V.openWithPassword((await S.getVault())!, 'بعد از بازیابی ۸')), 'forgotten password: the recovery code opens it and a new one is set');
-ok(await S.openAccount((await S.getVault())!, 'بعد از بازیابی ۸') && !(await S.openAccount((await S.getVault())!, 'غلط')), 'open again with it; a wrong one says no');
+await S.recoverAccount(v3!, k3!, 'بعد از بازیابی ۸#');
+ok(accountState() === 'on' && !!(await V.openWithPassword((await S.getVault())!, 'بعد از بازیابی ۸#')), 'forgotten password: the recovery code opens it and a new one is set');
+ok(await S.openAccount((await S.getVault())!, 'بعد از بازیابی ۸#') && !(await S.openAccount((await S.getVault())!, 'غلط')), 'open again with it; a wrong one says no');
 
 // ---------------- both lost, on device B: start again
-const nb = await V.makeVault('از نو شروع ۱', FAST);
+const nb = await V.makeVault('از نو شروع ۱#', FAST);
 await call('POST', '/api/vault/reset', { vault: nb.vault, proof: V.locker(nb.key).proof }, b.token);
 await S.syncNow();
 ok(accountState() === 'locked' && !S.syncState().error && (await db.table('people').count()) > 1000, 'device A keeps its data and asks for the new password');
-ok(await S.openAccount((await S.getVault())!, 'از نو شروع ۱'), 'the new password opens it');
+ok(await S.openAccount((await S.getVault())!, 'از نو شروع ۱#'), 'the new password opens it');
 const rn = await call<any>('POST', '/api/sync', { proof: V.locker(nb.key).proof, since: 0, changes: [] }, b.token);
 ok(rn.changes.length === 1000 && S.pendingCount() === 0, "device A's data is back on the server");
 
@@ -153,10 +158,28 @@ const o = await login('09122222222');
 ok(S.loginKind(o.user) === 'other', "this phone's data is another account's");
 S.finishLogin(o.token, o.user, true);
 ok((await db.table('people').count()) > 1000, 'nothing is erased before the password step is done');
-await S.createPassword('حساب دوم ۲۲');
+await S.createPassword('حساب دوم ۲۲#');
 ok((await db.table('people').count()) === 0 && !session()!.replace && S.loginKind(o.user) === 'same', 'then the phone starts with the other account');
 await S.logout();
 ok(accountState() === 'out' && !mem.get('as.session.v1'), 'logging out removes the key from the phone');
+
+// ---------------- a password from before the rules; what was ever sent
+const w = await login('09123333333');
+await S.eraseLocal();
+S.finishLogin(w.token, w.user);
+const wv = await V.makeVault('فقط حرف و ۱۲', FAST);
+const { strong: _s, ...before } = wv.vault;
+void _s;
+await call('PUT', '/api/vault', { vault: before, proof: V.locker(wv.key).proof });
+ok((await S.openAccount((await S.getVault())!, 'فقط حرف و ۱۲')) && accountState() === 'weak' && !S.syncState().error, 'an older weak password still opens the data, and the app asks for a stronger one');
+ok(!!(await S.changePassword('فقط حرف ۲').then(() => '', (e) => e.message)), 'a weak new one is refused');
+await S.changePassword('حالا قوی‌تر ۱۲#');
+ok(accountState() === 'on' && !!(await S.getVault())!.strong, 'stronger password chosen');
+saveSession({ ...session()!, strong: undefined });
+await S.syncNow();
+ok(accountState() === 'on', 'another open device learns that it was changed');
+const secrets = [code, code.replace(/-/g, ''), 'گل‌های باغ', 'رمز دیگر', 'بعد از بازیابی', 'حالا قوی‌تر', 'از دستگاه اول', keyA.key, session()!.key!.key];
+ok(wire.length > 100_000 && !secrets.some((x) => wire.includes(x)), 'password, recovery code, data key and data were never sent, in any request', secrets.filter((x) => wire.includes(x)));
 
 server.close();
 console.log(bad ? `${bad} FAILED` : 'all vault tests passed');

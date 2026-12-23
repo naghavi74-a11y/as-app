@@ -9,10 +9,10 @@
  *   keep    the recovery code, shown once; closing without the tick leaves a card on Home that asks for it
  */
 import { useState, type ReactNode } from 'react';
-import { Copy, Download, Eye, EyeOff } from 'lucide-react';
+import { Check, Circle, Copy, Download, Eye, EyeOff } from 'lucide-react';
 import { ApiError, accountState, session } from '../lib/server';
 import { changePassword, codeKept, createPassword, getVault, keyFromCode, newCode, openAccount, recoverAccount, startAgain } from '../lib/sync';
-import { weakPassword, type DataKey, type Vault } from '../lib/vault';
+import { passwordRules, weakPassword, type DataKey, type Vault } from '../lib/vault';
 import { shareText } from '../lib/save-file';
 import { useSettings } from '../lib/settings';
 import { localDigits } from '../lib/money';
@@ -57,7 +57,8 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
   const user = session()?.user;
   const name = localDigits(accountName(user), lang);
   const choosing = !!step && ['new', 'change', 'reset', 'fresh'].includes(step.k);
-  const weak = weakPassword(a);
+  const weak = weakPassword(a, user?.phone);
+  const rules = passwordRules(a);
   const form = useForm([step?.k], () => [
     need(choosing && weak, 'a', t(`key.${weak ?? 'short'}` as Key)),
     need(choosing && !weak && a !== b, 'b', t('key.mismatch')),
@@ -83,6 +84,8 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
         end();
       } else if (step.k === 'unlock') {
         if (!(await openAccount(step.vault, a))) return form.show('pw', t('key.wrong'));
+        // Chosen before the rules: a stronger one now; closing leaves the card on Home that asks for it.
+        if (accountState() === 'weak') return go({ k: 'change' });
         toast({ text: t('key.open'), tone: 'ok' });
         end();
       } else if (step.k === 'code') {
@@ -121,6 +124,7 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
   /** Whatever the account still needs on this device. */
   const open = async () => {
     if (accountState() === 'code') return code();
+    if (accountState() === 'weak') return go({ k: 'change' });
     setBusy(true);
     try {
       const vault = await getVault();
@@ -157,6 +161,11 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
       {choosing && (
         <>
           {field('a', 'key.pw', a, setA)}
+          <ul className="pw-rules">
+            {(['short', 'letter', 'digit', 'sign'] as const).map((r) => (
+              <li key={r} className={rules[r] ? 'is-ok' : ''}>{rules[r] ? <Check size={15} aria-hidden="true" /> : <Circle size={15} aria-hidden="true" />} {t(`key.r.${r}` as Key)}</li>
+            ))}
+          </ul>
           {field('b', 'key.again', b, setB)}
         </>
       )}

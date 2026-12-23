@@ -37,6 +37,8 @@ export interface Vault {
   /** The data key locked with the password / with the recovery code. */
   pw: string;
   rec: string;
+  /** The password was chosen under the rules of passwordRules(). Missing: chosen before them; the app asks for a new one. */
+  strong?: true;
 }
 /** A device's opened key, as kept with its login (server.ts). */
 export interface DataKey {
@@ -90,12 +92,22 @@ export const samePassword = (p: string) =>
     .replace(/ك/g, 'ک')
     .trim();
 
-/** Why a new password is refused, or null. Only digits is refused: a phone number or a birthday is guessed at once. */
-export function weakPassword(p: string): 'short' | 'digits' | 'same' | null {
+/** What a new password must have (Shahab, 23 Dec); the screen ticks them off while typing. */
+export const passwordRules = (p: string) => {
   const s = samePassword(p);
-  if ([...s].length < MIN_PASSWORD) return 'short';
-  if (/^[\d\s+-]+$/.test(s)) return 'digits';
-  if (new Set(s).size < 4) return 'same';
+  return { short: [...s].length >= MIN_PASSWORD, letter: /\p{L}/u.test(s), digit: /\d/.test(s), sign: /[\p{P}\p{S}]/u.test(s) };
+};
+const EASY = /^(pass(word|wort)?|p?assw0?rd|qwert(y|yuiop)?|asdf(gh|ghjkl)?|abcd?e?f?|a+|admin|welcome|letmein|iloveyou|iran|tehran|test|رمز|پسورد|ایران|تهران)$/i;
+/**
+ * Why a new password is refused, or null. 'easy' = has everything but is among the first ones tried: a well-known word
+ * with a number and a sign, few different characters, or the account's own phone number.
+ */
+export function weakPassword(p: string, phone?: string | null): 'short' | 'letter' | 'digit' | 'sign' | 'easy' | null {
+  const r = passwordRules(p);
+  for (const k of ['short', 'letter', 'digit', 'sign'] as const) if (!r[k]) return k;
+  const s = samePassword(p);
+  if (new Set(s.toLowerCase()).size < 5 || EASY.test(s.replace(/@/g, 'a').replace(/\P{L}/gu, '')) || EASY.test(s.replace(/\P{L}/gu, ''))) return 'easy';
+  if (phone && s.replace(/\D/g, '').includes(phone.replace(/\D/g, '').slice(-10))) return 'easy';
   return null;
 }
 
@@ -129,7 +141,7 @@ export async function makeVault(password: string, cost = COST): Promise<{ vault:
   const kid = b64url(random(12));
   const key = random(32);
   const code = newRecoveryCode();
-  return { vault: { v: 1, kid, ...(await lockWithPassword(key, kid, password, cost)), rec: lockWithCode(key, kid, code) }, key: { kid, key: b64(key) }, code };
+  return { vault: { v: 1, strong: true, kid, ...(await lockWithPassword(key, kid, password, cost)), rec: lockWithCode(key, kid, code) }, key: { kid, key: b64(key) }, code };
 }
 /** null = wrong password. */
 export async function openWithPassword(v: Vault, password: string): Promise<DataKey | null> {
@@ -153,7 +165,7 @@ export function openWithCode(v: Vault, text: string): DataKey | null {
   }
 }
 /** The same data key with a new password: other devices and the recovery code keep working. */
-export const withPassword = async (v: Vault, key: DataKey, password: string, cost = COST): Promise<Vault> => ({ ...v, ...(await lockWithPassword(unb64(key.key), v.kid, password, cost)) });
+export const withPassword = async (v: Vault, key: DataKey, password: string, cost = COST): Promise<Vault> => ({ ...v, strong: true, ...(await lockWithPassword(unb64(key.key), v.kid, password, cost)) });
 /** The same data key with a new recovery code; the old code stops working. */
 export function withNewCode(v: Vault, key: DataKey): { vault: Vault; code: string } {
   const code = newRecoveryCode();

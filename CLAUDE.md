@@ -90,7 +90,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `sync.ts` and `server/src/api.ts`. The vite test server has the same `/api` (codes shown, data in `app/.data/`).
 - 0.16.0 (Shahab): **synced data is locked on the device** `lib/vault.ts` (data key; vault = that key locked with the sync password and with the
   recovery code; `locker()` = rows + proof), `lib/sync.ts` (`createPassword`, `openAccount`, `recoverAccount`, `startAgain`, `moveOld`), steps in
-  `components/SyncKey.tsx`, `components/Account.tsx` (login card, account button, More row; `accountState()` out / locked / code / on). Test
+  `components/SyncKey.tsx`, `components/Account.tsx` (login card, account button, More row; `accountState()` out / locked / code / weak / on).
+  Password rule (Shahab): 8+ with letter, number and sign: `passwordRules()` / `weakPassword()`. Test
   `npx tsx tests/vault.test.mts` (real server + the app's sync); run it after touching any of these or `server/src/`.
 - Assets (0.9.7, Ali): `lib/assets.ts` (quantity = `asset.qty0` + `entry.aq.q`; cost = the wallet's ledger balance;
   value = quantity × price; buy / sell entries; prices from tgju.org and tsetmc.com via `/x/`, on Pages/APK via the

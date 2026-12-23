@@ -1,6 +1,6 @@
 /**
  * The account on the screens (0.16.0, Shahab: "as long as the user is not logged in, show the login card").
- * - LoginCard: on Home, More and Security until everything is set: log in → sync password → recovery code kept.
+ * - LoginCard: on Home, More and Security until everything is set: log in → sync password → recovery code kept (and a password that follows the rules).
  * - AccountChip: the round button at the top of Home once logged in; its dot tells how the sync is doing.
  * - AccountRow: the first row of More: the number and the last sync.
  */
@@ -47,7 +47,7 @@ export function LoginCard() {
   useEffect(() => {
     if (state === 'out') serverHealth().then((h) => setGoogle(!!h?.google));
   }, [state]);
-  const [Icon, title] = state === 'locked' ? [KeyRound, 'card.locked' as Key] : state === 'code' ? [LifeBuoy, 'card.code' as Key] : [MonitorSmartphone, 'card.out' as Key];
+  const [Icon, title] = state === 'locked' ? [KeyRound, 'card.locked' as Key] : state === 'code' ? [LifeBuoy, 'card.code' as Key] : state === 'weak' ? [KeyRound, 'card.weak' as Key] : [MonitorSmartphone, 'card.out' as Key];
   return (
     <>
       {state !== 'on' && serverPossible() && (
@@ -59,7 +59,7 @@ export function LoginCard() {
               {google && <button type="button" className="btn-google is-block" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc.signIn')}</button>}
             </>
           ) : (
-            <button type="button" className="btn-primary is-block" disabled={busy} onClick={open}>{t(state === 'locked' ? 'card.lockedBtn' : 'card.codeBtn')}</button>
+            <button type="button" className="btn-primary is-block" disabled={busy} onClick={open}>{t(state === 'locked' ? 'card.lockedBtn' : state === 'weak' ? 'card.weakBtn' : 'card.codeBtn')}</button>
           )}
         </section>
       )}
@@ -70,7 +70,7 @@ export function LoginCard() {
   );
 }
 
-const mood = (a: ReturnType<typeof useAccount>) => (a.state === 'locked' || a.sync.error ? 'is-warn' : 'is-ok');
+const mood = (a: ReturnType<typeof useAccount>) => (a.state !== 'on' || a.sync.error ? 'is-warn' : 'is-ok');
 
 export function AccountChip({ onOpen }: { onOpen: () => void }) {
   const { t, lang } = useSettings();
