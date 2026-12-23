@@ -1,6 +1,7 @@
 /** A broker account (0.18.0, Shahab): its cash, and the stocks, funds and bonds kept there with today's value. */
 import { useEffect, useMemo, useState } from 'react';
 import { Minus, Plus, RefreshCw } from 'lucide-react';
+import { AssetForm } from '../components/AssetForm';
 import { WalletMark } from '../components/Bank';
 import { qtyText, refreshAssetPrices, unitPrice, assetCost, assetQty, type PriceMap } from '../lib/assets';
 import { db, type Entry, type Wallet } from '../lib/db';
@@ -35,6 +36,7 @@ export function BrokerHoldings({ w, cash, onInvest, onOpenAsset }: { w: Wallet; 
   const entries = useEntries();
   const prices = usePrices();
   const [loading, setLoading] = useState(false);
+  const [adding, setAdding] = useState(false);
   const rows = useMemo(() => brokerRows(w.id, wallets, entries, prices), [w.id, wallets, entries, prices]);
   const loose = useMemo(() => heldBy('', wallets, entries), [wallets, entries]);
   const held = rows.reduce((s, r) => s + r.value, 0);
@@ -74,6 +76,7 @@ export function BrokerHoldings({ w, cash, onInvest, onOpenAsset }: { w: Wallet; 
           </button>
         ))}
         {!rows.length && <p className="muted">{t('ven.noStocks')}</p>}
+        <button type="button" className="btn-ghost is-block dw-add" onClick={() => setAdding(true)}><Plus size={18} /> {t('ven.addStock')}</button>
       </section>
       {loose.length > 0 && (
         <section className="card list">
@@ -87,6 +90,7 @@ export function BrokerHoldings({ w, cash, onInvest, onOpenAsset }: { w: Wallet; 
           ))}
         </section>
       )}
+      <AssetForm open={adding} onClose={() => setAdding(false)} onSaved={onOpenAsset} only={['stock', 'fund', 'bond']} at={w.id} />
     </>
   );
 }

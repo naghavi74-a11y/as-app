@@ -20,6 +20,8 @@ export const isMoney = (w: { type: WalletType }) => w.type === 'cash' || w.type 
 export const isVenue = (w: { type: WalletType }) => w.type === 'exchange' || w.type === 'broker';
 /** Coins can be kept here. */
 export const holdsCoins = (w: { type: WalletType }) => w.type === 'digital' || w.type === 'exchange';
+/** The order of the kinds of account on Home (Shahab, 0.18.4): cash, banks, exchanges and brokers, then digital wallets. */
+export const accountRank = (w: { type: WalletType }) => (w.type === 'cash' ? 0 : w.type === 'bank' ? 1 : isVenue(w) ? 2 : 3);
 /** Is this account cash? No bank takes a fee from cash, so no fee is asked for it (Shahab, 22 Dec). */
 export const isCash = (wallets: { id: string; type: WalletType }[], id: string) => wallets.find((w) => w.id === id)?.type === 'cash';
 
@@ -52,6 +54,8 @@ export interface AssetInfo {
   unit: string;
   /** Quantity owned when added (before A&S); trades add `entry.aq.q`. */
   qty0: number;
+  /** What one unit of `qty0` cost, as the user typed it (0.18.4): shown instead of total ÷ quantity, which rounds. */
+  price0?: number;
   src: AssetSource;
   /** A price typed by the user (rials per unit), used when there is no live price. */
   price?: number;

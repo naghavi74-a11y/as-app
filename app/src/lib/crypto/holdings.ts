@@ -172,10 +172,11 @@ export const coinSideOf = (at: string, mode: 'read' | 'hand', openQ = 0): Omit<C
 // =====================================================================================
 // Owned before, and moving between wallets
 // =====================================================================================
-/** Coins owned before A&S (or received), whose cost the user gives now: `qty` units for `cost` rials. */
-export async function setCoinCost(key: string, qty: number, cost: number) {
+/** Coins owned before A&S (or received), whose cost the user gives now: `qty` units for `cost` rials (`price`: of one, as typed). */
+export async function setCoinCost(key: string, qty: number, cost: number, price?: number) {
   const w = await ensureCoinWallet(key);
-  await db.wallets.update(w.id, { initialBalance: Math.max(0, Math.round(cost)), asset: { ...w.asset!, qty0: cost > 0 ? r8(qty) : 0 } });
+  const { price0: _p, ...info } = w.asset!;
+  await db.wallets.update(w.id, { initialBalance: Math.max(0, Math.round(cost)), asset: { ...info, qty0: cost > 0 ? r8(qty) : 0, ...(cost > 0 && price ? { price0: price } : {}) } });
 }
 
 /** Adds coins the user already has to a wallet counted by hand. */

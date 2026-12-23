@@ -2,6 +2,22 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-24 · Shahab · 0.18.4 — One asset page for coins and stocks, everything on it can be edited; purchase prices add up
+- **One page for every asset** (coin, share, fund, gold, …): value now, profit in rials and percent, then quantity, average purchase price per unit, total
+  purchase cost and today's price; under it Buy / Sell, where it is kept and its buys and sales. A coin at an exchange opens this page directly.
+- **Pencil on every asset**: change what it is, where it is kept, the quantity, the purchase price or the total. "Delete asset" is at the end of every
+  asset's page. Both have undo.
+- **Fixed: average price and total cost.** The old box asked for the total while a price per unit was typed into it. Now price per unit and total are two
+  labelled boxes tied to each other, and the page always shows average × quantity = total (an exchange's or broker's fee is part of the cost).
+- **Changing a purchase price updates everything**: value, profit, and the profit of the sales made after it. Deleting or restoring a buy does too.
+- **Add crypto and add stock are the same form**: search, the picked card, exchange / broker, quantity, price, total. "Where do you hold it?" is now
+  "Exchange" («صرافی») for a coin and "Broker" for a stock.
+- **Home**: accounts in the order cash, banks, exchanges and brokers, digital wallets, each by balance; assets by value only. An asset's box shows the
+  change in percent in its corner and its value at the bottom.
+- **For Ali:** no new database version; `AssetInfo.price0` (optional) = the typed price of what was owned before the app. `lib/recost.ts` recalculates the
+  cost of later sales when an old entry is edited or deleted (`store.ts` calls it; a new entry never does). `lib/asset-edit.ts` = saving the edit form.
+  `components/AssetForm.tsx` replaces `AddAssetSheet` (add and edit), `screens/AssetPage.tsx` replaces `Coin.tsx`. `accountRank()` in db.ts.
+
 ## 2026-12-24 · Shahab · 0.18.3 — Exchanges hold cash and coins, brokers cash and stocks; new search and pick card
 - **Exchange and broker pages**: cash and coins / stocks are two lines with a bar of their shares, so an amount of any length stays on one line (the big
   amount too, and on every account, asset and person page). Tap the cash line to write how much cash is there now; it works for exchanges as for brokers.

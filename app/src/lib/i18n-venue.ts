@@ -64,6 +64,8 @@ export const VENUE_FA = {
   'tr.k.bullion': 'گواهی شمش طلا',
   'tr.k.option': 'اختیار معامله',
   'rp.inv.fees': 'کارمزد معاملات',
+  'ven.addStock': 'افزودن سهام',
+  'ven.newBroker': 'کارگزاری تازه',
 };
 export const VENUE_EN: typeof VENUE_FA = {
   'ven.type': 'Exchange & broker',
@@ -130,4 +132,6 @@ export const VENUE_EN: typeof VENUE_FA = {
   'tr.k.bullion': 'Gold bullion certificate',
   'tr.k.option': 'Stock option',
   'rp.inv.fees': 'Trading fees',
+  'ven.addStock': 'Add stocks',
+  'ven.newBroker': 'New broker',
 };

@@ -5,7 +5,7 @@ import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
 import { TxRow, type Lookups } from '../components/TxRow';
-import { holdsCoins, isMoney, isVenue, type Entry } from '../lib/db';
+import { holdsCoins, isMoney, accountRank, isVenue, type Entry } from '../lib/db';
 import { venueValue } from './Broker';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
 import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
@@ -69,11 +69,11 @@ export function Home({
   const holdings = assets + digital.reduce((a, d) => a + d.v.rials, 0);
   const hasHoldings = digital.length > 0 || wallets.some(isOwnAsset);
   // The accounts row: every money account and digital wallet.
-  // Always the highest balance first (Shahab, 23 Dec).
+  // Cash, banks, exchanges and brokers, then the rest (digital wallets); in each the highest balance first (Shahab, 24 Dec).
   const shownWallets = wallets
     .filter((w) => w.type !== 'asset')
     .map((w) => ({ w, v: w.type === 'digital' ? digital.find((d) => d.w.id === w.id)!.v.rials : (balances.get(w.id) ?? 0) + (isVenue(w) ? venueValue(w, wallets, entries, prices) : 0) }))
-    .sort((a, b) => b.v - a.v);
+    .sort((a, b) => accountRank(a.w) - accountRank(b.w) || b.v - a.v);
 
   const [jy, jm] = finMonthOf(todayISO());
   const [from, to] = finMonthRange(jy, jm);

@@ -34,7 +34,8 @@ import { Reports } from './screens/Reports';
 import { Transactions } from './screens/Transactions';
 import { TagDetail, TagsScreen } from './screens/Tags';
 import { WalletDetail, WalletsScreen } from './screens/Wallets';
-import { AssetDetail, AssetsScreen } from './screens/Assets';
+import { AssetDetail } from './screens/AssetPage';
+import { AssetsScreen } from './screens/Assets';
 import { SmsChatScreen, SmsChatsScreen } from './screens/SmsChats';
 
 /** Routes live in the address hash; Back is in lib/back.ts. */

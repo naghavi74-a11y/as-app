@@ -5,11 +5,11 @@ import { CoinBadge } from '../components/Bank';
 import { BigAmount, ConfirmPopup, PromptSheet, Segmented, Sheet, useToast } from '../components/ui';
 import { PickField } from '../components/PickField';
 import { CoinPicker } from '../components/CoinPicker';
-import { CoinPlaceField } from '../components/CoinPlace';
+import { AssetForm } from '../components/AssetForm';
+import { MoveSheet } from '../components/MoveSheet';
 import { VenueSplit } from '../components/Venue';
-import { QtyInput } from './Assets';
 import { db, type CryptoSource, type Entry, type Holding, type Wallet } from '../lib/db';
-import { coinRows, coinWalletId, moveCoins, placeMode, toAssets, undoMove } from '../lib/crypto/holdings';
+import { coinRows, coinWalletId, toAssets, undoMove } from '../lib/crypto/holdings';
 import { accountTotals } from '../lib/ledger';
 import { changeText, formatMoney, unitLabel } from '../lib/format';
 import { isKey, type Key } from '../lib/i18n';
@@ -58,16 +58,20 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
   const prices = usePrices();
   const toast = useToast();
   const entries = useEntries();
+  const allWallets = useWallets();
   const [moving, setMoving] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [priceErr, setPriceErr] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [owning, setOwning] = useState(false);
   const [manual, setManual] = useState<{ holding?: Holding; asset?: string; net?: string; note?: string } | null>(null);
   const [addingToken, setAddingToken] = useState(false);
   const [assetOpen, setAssetOpen] = useState<string | null>(null);
   const [srcOpen, setSrcOpen] = useState<string | null>(null);
   const [showOthers, setShowOthers] = useState(false);
   const [pricing, setPricing] = useState<string | null>(null);
+  /** An exchange without addresses: a coin opens its page at once, like a stock at a broker (0.18.4). */
+  const plain = cash !== undefined && !w.sources?.length;
 
   const read = async (full = false) => {
     setReading(true);
@@ -109,6 +113,8 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
     toast({ text: t('ven.movedOut').replace('{name}', l.name), action: { label: t('undo'), run: undo } });
   };
   const showIn = w.showIn ?? 'local';
+  /** On an exchange each coin shows its profit, like a stock at a broker: this account's share of it. */
+  const gains = useMemo(() => new Map(plain ? coinRows(allWallets, entries, accountTotals(entries), prices, lang).filter((r) => r.qty > 0).map((r) => [r.key, r.gain / r.qty]) : []), [plain, allWallets, entries, prices, lang]);
   const usdt = unitPrice('usdt', prices).rials;
   const { hideBalances } = useSettings();
   /** An amount and its unit, in the money this wallet is shown in. */
@@ -126,9 +132,10 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
     toast(t('dw.hidden'));
   };
 
+  const gainOf = (l: AssetLine) => Math.round((gains.get(l.coin) ?? 0) * l.amount);
   const assetRow = (l: AssetLine) => (
     <li key={l.coin}>
-      <button type="button" className="asset-row" onClick={() => setAssetOpen(l.coin)}>
+      <button type="button" className="asset-row" onClick={() => (plain && !l.unknown ? onOpenCoin(coinWalletId(l.coin)) : setAssetOpen(l.coin))}>
         <CoinBadge coin={l.coin} sym={l.sym} size={40} />
         <span className="asset-main">
           <b>{l.name}</b>
@@ -140,8 +147,8 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
         <span className="asset-value">
           {l.rials !== undefined ? (
             <>
-              <b className="num-mixed">{hideBalances ? HIDDEN : show(l.rials)}</b>
-              {!!l.change24 && <small className={l.change24 > 0 ? 'is-in' : 'is-out'}>{changeText(l.change24, lang)}</small>}
+              <b className="num-mixed">{hideBalances ? HIDDEN : plain && showIn === 'local' ? shown(l.rials)[0] : show(l.rials)}</b>
+              {plain ? !hideBalances && gainOf(l) !== 0 && <small className={'num ' + (gainOf(l) > 0 ? 'is-in' : 'is-out')}>{gainOf(l) > 0 ? '+' : '−'}{showIn === 'local' ? shown(Math.abs(gainOf(l)))[0] : show(Math.abs(gainOf(l)))}</small> : !!l.change24 && <small className={l.change24 > 0 ? 'is-in' : 'is-out'}>{changeText(l.change24, lang)}</small>}
             </>
           ) : (
             <small className="is-warn-text">{t('dw.noPrice')}</small>
@@ -228,7 +235,7 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
         {!!w.hiddenTokens?.length && showOthers && (
           <button type="button" className="link-btn is-tiny" onClick={() => db.wallets.update(w.id, { hiddenTokens: [] })}>{t('dw.showHidden')}</button>
         )}
-        <button type="button" className="btn-ghost is-block dw-add" onClick={() => (cash === undefined ? setAdding(true) : setManual({}))}>
+        <button type="button" className="btn-ghost is-block dw-add" onClick={() => (cash === undefined ? setAdding(true) : setOwning(true))}>
           <Plus size={18} /> {t(cash === undefined ? 'dw.add' : 'ven.addCoin')}
         </button>
       </section>
@@ -296,6 +303,7 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
           read();
         }}
       />
+      {cash !== undefined && <AssetForm open={owning} onClose={() => setOwning(false)} onSaved={onOpenCoin} only={['crypto']} at={w.id} />}
       <ManualSheet w={w} state={manual} onClose={() => setManual(null)} />
       <TokenSheet w={w} open={addingToken} onClose={() => setAddingToken(false)} onAdded={() => { setAddingToken(false); toast(t('tok.added')); read(true); }} />
       <AssetSheet
@@ -311,7 +319,7 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
         onMove={(c) => { setAssetOpen(null); setMoving(c); }}
         onCoin={(c) => onOpenCoin(coinWalletId(c))}
       />
-      <MoveSheet w={w} coin={moving} have={p.lines.find((l) => l.coin === moving)?.amount ?? 0} entries={entries} onClose={() => setMoving(null)} />
+      <MoveSheet w={w} coin={moving} entries={entries} onClose={() => setMoving(null)} />
       <SourceSheet w={w} src={w.sources?.find((s) => s.id === srcOpen)} onClose={() => setSrcOpen(null)} />
       <PriceSheet asset={pricing} onClose={() => setPricing(null)} />
     </>
@@ -782,41 +790,6 @@ function AssetSheet({
           <button type="button" className="chip" onClick={() => onHide(line.coin)}><Ban size={16} /> {t('dw.hide')}</button>
         </>
       )}
-    </Sheet>
-  );
-}
-
-// =====================================================================================
-// Coins sent from this wallet to another of the user's (0.13.0)
-// =====================================================================================
-function MoveSheet({ w, coin, have, entries, onClose }: { w: Wallet; coin: string | null; have: number; entries: Entry[]; onClose: () => void }) {
-  const { t } = useSettings();
-  const toast = useToast();
-  const wallets = useWallets();
-  const [qty, setQty] = useState('');
-  const [to, setTo] = useState('');
-  useEffect(() => {
-    setQty('');
-    setTo('');
-  }, [coin]);
-  const q = parseDecimal(qty);
-  const fromMode = coin ? placeMode(w, coin, entries) : 'hand';
-  const form = useForm([coin], () => [
-    need(!to, 'to', t('coin.needTo')),
-    need(!(q > 0), 'qty', t('as.needQty')),
-    need(fromMode === 'hand' && q > have + 1e-9, 'qty', t('coin.moveTooMuch')),
-  ]);
-  if (!coin) return null;
-  const save = form.save(async () => {
-    const dest = wallets.find((x) => x.id === to)!;
-    const move = await moveCoins({ key: coin, qty: q, from: w, to: dest, fromMode, toMode: placeMode(dest, coin, entries) });
-    onClose();
-    toast({ text: t('coin.moveDone'), action: { label: t('undo'), run: () => undoMove(move) } });
-  });
-  return (
-    <Sheet open onClose={onClose} title={`${t('coin.moveTitle')} · ${coinSym(coin)}`} form={form} footer={<button type="button" className="btn-primary is-block" onClick={save}>{t('save')}</button>}>
-      <CoinPlaceField coinKey={coin} side="buy" value={to} onChange={setTo} entries={entries} exclude={w.id} error={form.err('to')} />
-      <QtyInput value={qty} onChange={setQty} label={t('as.qty')} unit={`sym:${coinSym(coin)}`} max={fromMode === 'hand' ? have : undefined} error={form.err('qty')} />
     </Sheet>
   );
 }

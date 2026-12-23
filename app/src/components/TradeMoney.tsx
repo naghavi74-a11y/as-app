@@ -45,7 +45,7 @@ export function NumBox({ value, onChange, label, unit, text, error }: { value: n
 }
 
 /** Price of one unit and the total under it. */
-export function PriceFields({ sum, setSum, plan, q, live, unitKey, side, label, error }: {
+export function PriceFields({ sum, setSum, plan, q, live, unitKey, side, label, priceLabel, error }: {
   sum: TradeSum;
   setSum: (s: TradeSum) => void;
   plan: TradePlan;
@@ -56,6 +56,7 @@ export function PriceFields({ sum, setSum, plan, q, live, unitKey, side, label, 
   side: 'buy' | 'sell';
   /** Another name for the total (what something owned before cost). */
   label?: string;
+  priceLabel?: string;
   error?: string;
 }) {
   const { t, lang, unit } = useSettings();
@@ -66,7 +67,7 @@ export function PriceFields({ sum, setSum, plan, q, live, unitKey, side, label, 
   return (
     <>
       <NumBox
-        label={t('tr.price').replace('{u}', unitOne(unitKey, t, lang))} unit={unitLabel(unit, lang)}
+        label={priceLabel ?? t('tr.price').replace('{u}', unitOne(unitKey, t, lang))} unit={unitLabel(unit, lang)}
         value={p1} text={priceText}
         onChange={(price) => setSum({ ...sum, by: 'price', price, total: 0 })}
       />

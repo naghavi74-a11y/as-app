@@ -143,13 +143,18 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `lib/i18n-viz.ts`; a new report adds its look there. `components/TimeWheel.tsx`. Category order = `category.order`, set by dragging. db v15
   `lib/plan-exact.ts` (instalments exact to the rial; never round them). Test `tests/exact-instalments.test.mts`.
 - 0.18.1 (Shahab): Transactions rows = `TxRow accountFirst`: account, time, instalment number; never the note, no day totals. Home: accounts and
-  assets sorted by balance, asset boxes show `priceChange()` (tgju's `dp` has no sign, `dt` 'low' = down), due dates through `dueDay()`.
-  `AddAssetSheet` records only what was owned before the app; every purchase goes through `InvestSheet`.
+  assets sorted (order: see 0.18.4), asset boxes show `priceChange()` in the corner (tgju's `dp` has no sign, `dt` 'low' = down), due dates through `dueDay()`.
+  The add form of Assets (`AssetForm`) records only what was owned before the app; every purchase goes through `InvestSheet`.
 - 0.18.2 (Shahab): coin logos `data/coin-logos.ts` + `public/coins/` through `CoinBadge` (`Bank.tsx`), by coin key only, never by a symbol read from a
   network. `Wallet.home` is unused: every account and asset shows on Home.
 - 0.18.3 (Shahab): **an exchange has only cash and coins, a broker only cash and stocks / funds / bonds** (`fits()`, `groupsAt()` in `trade.ts`; `isCoinKey()`,
   `toAssets()` for what was typed in before). Cash there now = `setCashNow()`. Finding and picking = `components/Picked.tsx`; what a symbol is = `tseKind()`
   (no Funds button). The keyboard: `keyboard.ts` sets `--vh` / `--vt` / `kb-open`; a full-screen layer uses `var(--vh, 100dvh)`.
+- 0.18.4 (Shahab): **one asset page and one form for every asset**: `screens/AssetPage.tsx` (`AssetDetail`: coin or own asset) and `components/AssetForm.tsx`
+  (add and edit; saving an edit = `lib/asset-edit.ts`, each returns its undo). Price per unit and total are tied (`loadSum(…, per)`, `pricePerUnit()` in
+  `trade.ts`); shown average = `avgCost()`, always average × quantity = total. `lib/recost.ts`: an edited / deleted buy recalculates the cost of the sales
+  after it (called by `store.ts`; a new entry never recosts). A coin's place is labelled "Exchange", a stock's "Broker". Home's accounts:
+  `accountRank()` (cash, banks, exchanges + brokers, digital wallets), then value; assets by value only. Test `npx tsx tests/asset-edit.test.mts`.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken

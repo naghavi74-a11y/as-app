@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-24] 0.18.4 One page and one form for coins and stocks, full editing with the pencil, purchase price / average / total that agree,
+  new order of accounts on Home, change and value on asset boxes.
 - [Shahab, 2026-12-24] 0.18.3 Exchange and broker pages that keep long amounts on one line, cash at exchanges, no gold or banknotes at an exchange, crypto
   form like the stock form, one "Stocks" button. To test on a real phone: scrolling in forms while the keyboard is open.
 - [Shahab, 2026-12-24] 0.18.2 Asset and account pages: "Delete account", real crypto logos, pen beside an asset's name, a box in the middle of the screen
