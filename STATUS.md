@@ -11,6 +11,9 @@ Format: `- [Name, date] task — short note`
   code or Google, sync of the same account on every device, backup only when logged in. Waiting for the Liara + SMS
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
+- [Shahab, 2026-12-23] 0.18.0 Exchange and broker accounts (cash + coins / stocks in one account), today's price and broker fees filled in when
+  buying, investment reports on the Reports tab, keyboard button no longer counts as Back. Built on PR 20's branch.
+
 ## Waiting for test
 - [Shahab, 2026-12-23] 0.17.0 Synced data locked with the user's own sync password and a recovery code, so the server can't read it; login card on
   top of More until logged in, account button on Home after. To test: the same number on the laptop, the phone's browser and the Android app.
