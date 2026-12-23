@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-24] 0.18.3 Exchange and broker pages that keep long amounts on one line, cash at exchanges, no gold or banknotes at an exchange, crypto
+  form like the stock form, one "Stocks" button. To test on a real phone: scrolling in forms while the keyboard is open.
 - [Shahab, 2026-12-24] 0.18.2 Asset and account pages: "Delete account", real crypto logos, pen beside an asset's name, a box in the middle of the screen
   before deleting, one eye (on Home) for every amount, one curved line between rows, only the amount under an asset's name.
 - [Shahab, 2026-12-23] 0.18.1 Shahab's 8 corrections: Home without the account button, sorted by balance, price change on assets, shorter due dates;

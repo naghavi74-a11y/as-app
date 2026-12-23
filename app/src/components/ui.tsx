@@ -341,6 +341,18 @@ export function useSavedToast() {
 }
 
 /**
+ * The big amount on top of a page (Shahab, 0.18.3): the number and its unit always share one line; a longer number is
+ * written smaller. `--n` = how many characters there are (styles.css).
+ */
+export function BigAmount({ value, unit, tone = '' }: { value: string; unit?: string; tone?: string }) {
+  return (
+    <p className={'balance-value is-fit ' + tone} style={{ '--n': value.length + (unit ? unit.length + 2 : 0) } as CSSProperties}>
+      <span className="num">{value}</span>{unit && <> <span className="unit">{unit}</span></>}
+    </p>
+  );
+}
+
+/**
  * A number that rolls to its new value (Part 7): from 0 on first show, then from the old value when it changes.
  * Off when the user asked for less motion.
  */

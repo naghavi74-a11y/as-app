@@ -147,6 +147,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `AddAssetSheet` records only what was owned before the app; every purchase goes through `InvestSheet`.
 - 0.18.2 (Shahab): coin logos `data/coin-logos.ts` + `public/coins/` through `CoinBadge` (`Bank.tsx`), by coin key only, never by a symbol read from a
   network. `Wallet.home` is unused: every account and asset shows on Home.
+- 0.18.3 (Shahab): **an exchange has only cash and coins, a broker only cash and stocks / funds / bonds** (`fits()`, `groupsAt()` in `trade.ts`; `isCoinKey()`,
+  `toAssets()` for what was typed in before). Cash there now = `setCashNow()`. Finding and picking = `components/Picked.tsx`; what a symbol is = `tseKind()`
+  (no Funds button). The keyboard: `keyboard.ts` sets `--vh` / `--vt` / `kb-open`; a full-screen layer uses `var(--vh, 100dvh)`.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
@@ -184,6 +187,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
   Logo (0.14.0, from Shahab's picture) = the M with a check mark on a steel-teal tile (`components/Logo.tsx`, `public/brand/`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
 - **Instalments are never rounded** (Shahab, 0.14.1): exact to the rial, shown with the last rial when there is one.
+- **Long amounts stay on one line** (Shahab, 0.18.3): `BigAmount` on top of a page; in rows a font size from `--n` (the number of characters). No two amounts side by side.
+- **No scrolling list inside a form** (Shahab, 0.18.3): it traps the finger when the keyboard is open; the form's body is the one that scrolls.
 - **One eye, on Home** (Shahab, 0.18.2): no other eye icon next to amounts, accounts or assets. Every page that shows what an account or asset holds
   (value, quantity, running balance) shows `HIDDEN` when `hideBalances` is on.
 - **Deleting asks in the middle of the screen** (Shahab, 0.18.2): `ConfirmPopup`, never a question inside the page; a page's delete button is

@@ -5,7 +5,7 @@ import { presetById } from '../data/assets';
 import { db, newId, type Budget, type Category, type Entry, type EntryKind, type EntryMeta, type EntrySource, type Person, type Tag, type Wallet } from './db';
 import { budgetStatus, monthOf } from './reports';
 import type { Lang } from './i18n';
-import { acctsOf, isBalanced, linesFor } from './ledger';
+import { accountTotals, acctsOf, isBalanced, linesFor } from './ledger';
 import type { PriceMap } from './prices';
 import { digitalTotal } from './crypto/portfolio';
 import { coinName } from './crypto/coins';
@@ -237,6 +237,20 @@ export async function saveWallet(w: Partial<Wallet> & Pick<Wallet, 'type'>) {
   await db.wallets.add({ initialBalance: 0, archived: false, name: '', ...w, id, order: count, createdAt: Date.now() } as Wallet);
   return id;
 }
+
+/**
+ * "There is this much cash now" at an exchange or broker (0.18.3): the difference goes into the cash it started with, so
+ * every entry stays as it is. Money that came from another account is a transfer instead.
+ */
+export async function setCashNow(id: string, rials: number) {
+  const w = await db.wallets.get(id);
+  if (!w) return;
+  const now = (w.initialBalance || 0) + (accountTotals(await db.entries.toArray()).get('w:' + id) ?? 0);
+  if (now !== rials) await db.wallets.update(id, { initialBalance: (w.initialBalance || 0) + rials - now });
+}
+
+/** A digital wallet that is really an account at an exchange (0.18.3): its coins and addresses stay, and it has cash too. */
+export const makeExchange = (w: Wallet, venue: string) => db.wallets.update(w.id, { type: 'exchange', venue });
 
 /** Deleting an account: it is gone from every list; its past transactions (and so the reports) stay as they were. */
 export const removeWallet = (id: string) => db.wallets.update(id, { archived: true });

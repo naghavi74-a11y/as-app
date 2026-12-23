@@ -154,7 +154,8 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   of the trade, not an expense. Price, total and fee are filled in but always changeable. Bank SMS rules don't apply to them.
 - 23 Dec (Shahab): the account is shown only in Security & backup (no button on Home, no box in More); "Add" in Assets is only for things owned before the app (0.18.1).
 - 24 Dec (Shahab): one eye for the whole app, on Home; accounts and assets can no longer be kept off Home one by one; deleting asks in a small box in the
-  middle of the screen; accounts are "deleted", not "archived" (0.18.2).
+  middle of the screen; accounts are "deleted", not "archived" (0.18.2). An exchange holds only cash and coins, a broker only cash
+  and stocks / funds; one "Stocks" button for both (0.18.3).
 - 23 Dec (Shahab): a new visitor sees the app first; the login page comes after 45 seconds (30 to 60 asked), because the SMS company saw only a login page and refused the service.
 - Host: **Liara free plan** (Iran; keeps working when Iran cuts global internet). Supabase / Firebase block Iran.
 - Login: phone number (SMS code; Kavenegar or SMS.ir, paid per SMS, no free option) or Google; either opens the same

@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { holdsCoins, type Entry, type Wallet } from '../lib/db';
 import { qtyText } from '../lib/assets';
-import { coinSym } from '../lib/crypto/coins';
+import { coinSym, isCoinKey } from '../lib/crypto/coins';
 import { placeMode, type CoinRow } from '../lib/crypto/holdings';
 import { assetMoves } from '../lib/ledger';
 import { useSettings } from '../lib/settings';
@@ -19,7 +19,7 @@ import { Sheet } from './ui';
 
 export function CoinPlaceField({ coinKey, row, side, value, onChange, entries, exclude, error }: { coinKey: string; row?: CoinRow; side: 'buy' | 'sell'; value: string; onChange: (id: string) => void; entries: Entry[]; exclude?: string; error?: string }) {
   const { t, lang, hideBalances } = useSettings();
-  const wallets = useWallets().filter((w) => holdsCoins(w) && w.id !== exclude);
+  const wallets = useWallets().filter((w) => holdsCoins(w) && w.id !== exclude && (isCoinKey(coinKey) || w.type !== 'exchange'));
   const [adding, setAdding] = useState(false);
   const qtyAt = (id: string) => row?.places.find((p) => p.w.id === id)?.qty ?? 0;
   // Selling: where the coin is, and where it was put before (an address may already show it gone).
@@ -62,12 +62,13 @@ function NewPlaceSheet({ open, taken, onClose, onAdded }: { open: boolean; taken
   const form = useForm([open], () => [need(!name.trim(), 'name', t('form.needName'))]);
   return (
     <Sheet open={open} onClose={onClose} title={t('coin.newPlace')} form={form} footer={<button type="button" className="btn-primary is-block" onClick={form.save(() => add(name))}>{t('save')}</button>}>
-      <VenueList kind="exchange" skip={taken.flatMap((w) => w.venue ?? [])} onPick={addExchange} />
       <label className="field">
         <span className="field-label">{t('coin.placeName')}</span>
         <input className="input" value={name} placeholder={t('coin.placePh')} onChange={(e) => setName(e.target.value)} />
         <FieldError text={form.err('name')} />
       </label>
+      {/* Last: the list is long, and the page scrolls as one (Shahab, 0.18.3). */}
+      <VenueList kind="exchange" skip={taken.flatMap((w) => w.venue ?? [])} onPick={addExchange} />
     </Sheet>
   );
 }

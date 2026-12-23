@@ -9,7 +9,8 @@ import { accountTotals } from '../lib/ledger';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { digitalValue, useEntries, usePrices, useWallets, walletName } from '../lib/store';
 import { heldBy } from '../lib/trade';
-import { VenueTiles } from './Digital';
+import { VenueSplit } from '../components/Venue';
+import { BigAmount } from '../components/ui';
 
 /** One stock at a broker: how many, today's value and the profit on that part (its share of the average cost). */
 function brokerRows(brokerId: string, wallets: Wallet[], entries: Entry[], prices: PriceMap) {
@@ -53,8 +54,8 @@ export function BrokerHoldings({ w, cash, onInvest, onOpenAsset }: { w: Wallet; 
           <p className="muted small">{t('ven.total')}</p>
           <button type="button" className="icon-btn" onClick={() => refresh(true)} disabled={loading} aria-label={t('refresh')} title={t('refresh')}><RefreshCw size={18} className={loading ? 'spin' : ''} /></button>
         </div>
-        <p className="balance-value num-mixed">{hideBalances ? HIDDEN : show(cash + held)}</p>
-        <VenueTiles cash={cash} held={held} heldName={t('ven.stocks')} show={show} />
+        {hideBalances ? <BigAmount value={HIDDEN} /> : <BigAmount value={`${cash + held < 0 ? '−' : ''}${formatMoney(cash + held, unit, lang)}`} unit={u} />}
+        <VenueSplit w={w} cash={cash} held={held} heldName={t('ven.stocks')} show={show} />
       </section>
       <section className="card list">
         <div className="card-head"><h2>{t('ven.stocks')}</h2></div>

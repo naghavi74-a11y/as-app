@@ -4,10 +4,11 @@ import { marketList } from '../lib/prices';
 import { useSettings } from '../lib/settings';
 import { CoinBadge } from './Bank';
 import { FieldError } from './Form';
+import { HitList, PickedCard, SearchBox } from './Picked';
 
-/** Search and pick a coin. `coinsOnly`: no cash or gold (those are assets of their own), and only the search box: coins
- *  are listed once something is typed (Shahab, 0.18.0). */
-export function CoinPicker({ value, onChange, coinsOnly = false, error }: { value: string; onChange: (k: string) => void; coinsOnly?: boolean; error?: string }) {
+/** Search and pick a coin, like a stock (0.18.3). Coins are listed once something is typed (Shahab, 0.18.0).
+ *  `coinsOnly`: no cash or gold (those are assets of their own). `price`: today's, for the card of the picked coin. */
+export function CoinPicker({ value, onChange, coinsOnly = false, error, price }: { value: string; onChange: (k: string) => void; coinsOnly?: boolean; error?: string; price?: { rials: number; change24?: number } | null }) {
   const { t, lang } = useSettings();
   const [q, setQ] = useState('');
   const options = useMemo(() => {
@@ -26,24 +27,25 @@ export function CoinPicker({ value, onChange, coinsOnly = false, error }: { valu
     return all;
   }, [lang, coinsOnly]);
   const ql = q.trim().toLowerCase();
-  const shown = (ql
-    ? options.filter((o) => o.sym.toLowerCase().includes(ql) || o.name.toLowerCase().includes(ql) || o.key.includes(ql) || coinName(o.key, lang === 'fa' ? 'en' : 'fa').toLowerCase().includes(ql))
-    : coinsOnly ? [] : options
-  ).slice(0, 40);
-  const current = value ? `${coinName(value, lang)} (${coinSym(value)})` : '';
+  const fits = (o: (typeof options)[number]) => o.sym.toLowerCase().includes(ql) || o.name.toLowerCase().includes(ql) || o.key.includes(ql) || coinName(o.key, lang === 'fa' ? 'en' : 'fa').toLowerCase().includes(ql);
+  // What starts with the typed text first ("ETH" before "stETH").
+  const rank = (o: (typeof options)[number]) => (o.sym.toLowerCase() === ql ? 0 : o.sym.toLowerCase().startsWith(ql) || o.name.toLowerCase().startsWith(ql) ? 1 : 2);
+  const shown = ql ? options.filter(fits).sort((a, b) => rank(a) - rank(b)).slice(0, 30) : [];
+  const name = value ? coinName(value, lang) : '';
+  const sym = value ? coinSym(value) : '';
   return (
     <div className="field">
-      <span className="field-label">{t(coinsOnly ? 'coin.which' : 'dwa.coin')}{current ? `: ${current}` : ''}</span>
-      <input className="input" type="search" value={q} placeholder={t(coinsOnly ? 'coin.search' : 'dwa.coinSearch')} onChange={(e) => setQ(e.target.value)} />
-      {(ql || !coinsOnly) && <div className="coin-pick" role="listbox" aria-label={t('dwa.coin')}>
-        {shown.map((o) => (
-          <button key={o.key} type="button" role="option" aria-selected={o.key === value} className={'chip is-select' + (o.key === value ? ' is-on' : '')} onClick={() => { onChange(o.key); if (coinsOnly) setQ(''); }}>
-            <CoinBadge coin={o.key} sym={o.sym} size={22} /> <span dir="ltr">{o.sym}</span>{o.name !== o.sym ? <small> {o.name}</small> : null}
-          </button>
-        ))}
-        {!shown.length && <p className="hint">{t('dwa.noCoin')}</p>}
-      </div>}
-      <FieldError text={error} />
+      <span className="field-label">{t(coinsOnly ? 'coin.which' : 'dwa.coin')}</span>
+      {value ? (
+        <PickedCard mark={<CoinBadge coin={value} sym={sym} size={44} />} name={name} sub={name === sym ? undefined : sym} price={price?.rials} change={price?.change24} per={sym} again={t('coin.other')} onAgain={() => { onChange(''); setQ(''); }} />
+      ) : (
+        <>
+          <SearchBox value={q} onChange={setQ} placeholder={t(coinsOnly ? 'coin.search' : 'dwa.coinSearch')} />
+          <HitList label={t('dwa.coin')} hits={shown.map((o) => ({ key: o.key, mark: <CoinBadge coin={o.key} sym={o.sym} size={36} />, name: o.name, sub: o.name === o.sym ? undefined : o.sym, pick: () => { onChange(o.key); setQ(''); } }))} />
+          <FieldError text={error} />
+          {ql && !shown.length && <p className="hint">{t('dwa.noCoin')}</p>}
+        </>
+      )}
     </div>
   );
 }

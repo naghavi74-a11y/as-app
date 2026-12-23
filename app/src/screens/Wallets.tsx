@@ -7,7 +7,7 @@ import { BankBadge, lastDigits, WalletMark } from '../components/Bank';
 import { formatJalali } from '../components/Inputs';
 import { AmountInput } from '../components/Inputs';
 import { FieldError, need, useForm } from '../components/Form';
-import { ConfirmPopup, DeleteButton, Sheet, SubScreen, useToast } from '../components/ui';
+import { BigAmount, ConfirmPopup, DeleteButton, Sheet, SubScreen, useToast } from '../components/ui';
 import { BANKS, bankByCard, bankByCode, bankFamily, defaultBankName } from '../data/banks';
 import { cleanCard, cleanSheba, groupCard, luhnOk, maskCard, shebaOk } from '../lib/card';
 import { accountTotals, feeFrom, statement, walletBalances } from '../lib/ledger';
@@ -16,8 +16,9 @@ import { db, isVenue, type Entry, type Wallet, type WalletType } from '../lib/db
 import { formatMoney, unitLabel } from '../lib/format';
 import { fromRials, toRials, digitsOnly, localDigits } from '../lib/money';
 import { HIDDEN, useSettings } from '../lib/settings';
-import { digitalValue, removeWallet, saveWallet, useCategories, useEntries, usePeople, usePrices, useWallets, walletName } from '../lib/store';
+import { digitalValue, makeExchange, removeWallet, saveWallet, useCategories, useEntries, usePeople, usePrices, useWallets, walletName } from '../lib/store';
 import { VenueForm } from '../components/Venue';
+import { exchangeIn } from '../data/venues';
 import { BrokerHoldings, venueValue } from './Broker';
 import { DigitalWallet } from './Digital';
 import { ChartCandlestick } from 'lucide-react';
@@ -247,6 +248,8 @@ export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset, o
     [cats, wallets, people],
   );
   if (!w) return null;
+  // Named after an exchange but kept as a digital wallet (it had an address or a longer name in the v17 upgrade).
+  const exch = w.type === 'digital' ? exchangeIn(w.name) : undefined;
   const bal = rows.length ? rows[rows.length - 1].balance : w.initialBalance;
 
   const remove = async () => {
@@ -266,16 +269,23 @@ export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset, o
       }
     >
       {w.type === 'digital' ? (
-        <DigitalWallet w={w} onInvest={onInvest} onOpenCoin={onOpenAsset} />
+        <>
+          <DigitalWallet w={w} onInvest={onInvest} onOpenCoin={onOpenAsset} />
+          {exch && (
+            <section className="card">
+              <h2>{t('ven.makeIt').replace('{name}', lang === 'fa' ? exch.fa : exch.en)}</h2>
+              <p className="hint">{t('ven.makeNote')}</p>
+              <button type="button" className="btn-ghost is-block" onClick={() => makeExchange(w, exch.code)}>{t('ven.make')}</button>
+            </section>
+          )}
+        </>
       ) : (
         <>
           {w.type === 'exchange' && <DigitalWallet w={w} cash={bal} onInvest={onInvest} onOpenCoin={onOpenAsset} />}
           {w.type === 'broker' && <BrokerHoldings w={w} cash={bal} onInvest={onInvest} onOpenAsset={onOpenAsset} />}
           {!isVenue(w) && <section className="card hero">
             <p className="muted small">{t('wallets.balance')}</p>
-            <p className={'balance-value' + (bal < 0 && !hideBalances ? ' is-out' : '')}>
-              {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{bal < 0 ? '−' : ''}{formatMoney(bal, unit, lang)}</span> <span className="unit">{unitLabel(unit, lang)}</span></>}
-            </p>
+            {hideBalances ? <BigAmount value={HIDDEN} /> : <BigAmount value={`${bal < 0 ? '−' : ''}${formatMoney(bal, unit, lang)}`} unit={unitLabel(unit, lang)} tone={bal < 0 ? 'is-out' : ''} />}
             {w.type === 'bank' && <BankDetails w={w} />}
             {w.type === 'bank' && isAndroidApp() && (
               <div className="bank-row">

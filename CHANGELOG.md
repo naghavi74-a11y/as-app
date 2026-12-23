@@ -2,6 +2,21 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-24 · Shahab · 0.18.3 — Exchanges hold cash and coins, brokers cash and stocks; new search and pick card
+- **Exchange and broker pages**: cash and coins / stocks are two lines with a bar of their shares, so an amount of any length stays on one line (the big
+  amount too, and on every account, asset and person page). Tap the cash line to write how much cash is there now; it works for exchanges as for brokers.
+- **Only cash and coins at an exchange, only cash and what the stock exchange has at a broker.** Gold, gold coins and banknotes can't be typed into an
+  exchange any more. Those typed in before still count and show under "These don't belong at an exchange", with a button that moves them to Assets (with undo).
+  In a combined transaction an exchange can't pay for a gold coin, nor a broker for a coin.
+- **A digital wallet named after an exchange** ("My Nobitex") offers to become that exchange, so it can have cash; its addresses and coins stay.
+- **Adding crypto looks like adding a stock**: one search box, then a card with logo, today's price and its change. Both have the new look.
+- **One "Stocks" button**: the "Funds" button is gone, the search finds both; a fund still gets its own kind and fee. The app asks only when a symbol's
+  name doesn't tell what it is.
+- **Fixed: scrolling with the keyboard open.** Windows now end above the keyboard, and lists inside a form have no scrolling of their own.
+- **For Ali:** no database change. `BigAmount` (`ui.tsx`) for the amount on top of a page, `VenueSplit` / `CashSheet` (`Venue.tsx`), `Picked.tsx`
+  (`SearchBox`, `HitList`, `PickedCard`), `tseKind()` (`assets.ts`), `setCashNow()` / `makeExchange()` (`store.ts`), `toAssets()` (`holdings.ts`).
+  Full-screen layers use `--vh` / `--vt`, never `100dvh` (`keyboard.ts`).
+
 ## 2026-12-24 · Shahab · 0.18.2 — Asset and account pages cleaned up; real crypto logos
 - **"Delete account"** («حذف حساب») instead of "Archive account" everywhere. What it does is the same as before: the account leaves every list, its past
   transactions stay (and still count in the reports and the net worth).
