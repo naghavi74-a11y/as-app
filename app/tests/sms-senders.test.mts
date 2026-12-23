@@ -89,7 +89,7 @@ const { senderKey, personalNumber, linkSender, linkedWallets, linkedKeys, dismis
 const { ingest, processPending, setAiReader, sortIncoming, strays, deleteStray, NOT_LINKED } = await import('../src/lib/sms-pipeline.ts');
 const native = await import('../src/lib/sms-native.ts');
 let wallets = await db.wallets.toArray();
-ok(db.verno === 16 && linkedWallets('700717', wallets)[0]?.id === 'mellat', 'upgrade: a bank the user had marked, with one account of it, is linked', linkedKeys(wallets));
+ok(db.verno >= 16 && linkedWallets('700717', wallets)[0]?.id === 'mellat', 'upgrade: a bank the user had marked, with one account of it, is linked', linkedKeys(wallets));
 ok(linkedKeys(wallets).length === 1, 'upgrade: with two accounts of that bank the app does not choose', linkedKeys(wallets));
 const snd = await db.smsSenders.toArray();
 ok(snd.length === 1 && snd[0].id === 'tapsi' && snd[0].status === 'other', "upgrade: the app's own verdicts are gone; the user's \"not a bank\" stays", snd);

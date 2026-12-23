@@ -4,7 +4,8 @@ import { marketList } from '../lib/prices';
 import { useSettings } from '../lib/settings';
 import { FieldError } from './Form';
 
-/** Search and pick a coin. `coinsOnly`: no cash or gold (those are assets of their own). */
+/** Search and pick a coin. `coinsOnly`: no cash or gold (those are assets of their own), and only the search box: coins
+ *  are listed once something is typed (Shahab, 0.18.0). */
 export function CoinPicker({ value, onChange, coinsOnly = false, error }: { value: string; onChange: (k: string) => void; coinsOnly?: boolean; error?: string }) {
   const { t, lang } = useSettings();
   const [q, setQ] = useState('');
@@ -21,27 +22,26 @@ export function CoinPicker({ value, onChange, coinsOnly = false, error }: { valu
         all.push({ key, sym: key.toUpperCase(), name: key.toUpperCase() });
       }
     }
-    // Tether first: what most people buy.
-    return coinsOnly ? all.sort((a, b) => Number(b.key === 'usdt') - Number(a.key === 'usdt')) : all;
+    return all;
   }, [lang, coinsOnly]);
   const ql = q.trim().toLowerCase();
   const shown = (ql
     ? options.filter((o) => o.sym.toLowerCase().includes(ql) || o.name.toLowerCase().includes(ql) || o.key.includes(ql) || coinName(o.key, lang === 'fa' ? 'en' : 'fa').toLowerCase().includes(ql))
-    : options
+    : coinsOnly ? [] : options
   ).slice(0, 40);
   const current = value ? `${coinName(value, lang)} (${coinSym(value)})` : '';
   return (
     <div className="field">
       <span className="field-label">{t(coinsOnly ? 'coin.which' : 'dwa.coin')}{current ? `: ${current}` : ''}</span>
-      <input className="input" value={q} placeholder={t(coinsOnly ? 'coin.search' : 'dwa.coinSearch')} onChange={(e) => setQ(e.target.value)} />
-      <div className="coin-pick" role="listbox" aria-label={t('dwa.coin')}>
+      <input className="input" type="search" value={q} placeholder={t(coinsOnly ? 'coin.search' : 'dwa.coinSearch')} onChange={(e) => setQ(e.target.value)} />
+      {(ql || !coinsOnly) && <div className="coin-pick" role="listbox" aria-label={t('dwa.coin')}>
         {shown.map((o) => (
-          <button key={o.key} type="button" role="option" aria-selected={o.key === value} className={'chip is-select' + (o.key === value ? ' is-on' : '')} onClick={() => onChange(o.key)}>
+          <button key={o.key} type="button" role="option" aria-selected={o.key === value} className={'chip is-select' + (o.key === value ? ' is-on' : '')} onClick={() => { onChange(o.key); if (coinsOnly) setQ(''); }}>
             <span dir="ltr">{o.sym}</span>{o.name !== o.sym ? <small> {o.name}</small> : null}
           </button>
         ))}
         {!shown.length && <p className="hint">{t('dwa.noCoin')}</p>}
-      </div>
+      </div>}
       <FieldError text={error} />
     </div>
   );

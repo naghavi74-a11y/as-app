@@ -8,12 +8,18 @@ import type { FailKind } from './crypto/net';
 import type { TransferType } from './bank-fees';
 import { exactPlan, paidByPlan } from './plan-exact';
 import { senderKey } from './sms';
+import { venueByName } from '../data/venues';
 
 /** 'asset' (0.9.7): something owned that has a market price (gold, coins, currencies, stocks, funds, bonds…). */
-export type WalletType = 'cash' | 'bank' | 'digital' | 'asset';
+/** 'exchange' / 'broker' (0.18.0, Shahab): hold cash (their ledger balance) and coins / stocks at the same time (lib/trade.ts). */
+export type WalletType = 'cash' | 'bank' | 'digital' | 'asset' | 'exchange' | 'broker';
 
-/** Money accounts: cash and bank (what is paid from / into). Digital wallets and assets are valued at market. */
-export const isMoney = (w: { type: WalletType }) => w.type === 'cash' || w.type === 'bank';
+/** Accounts with money in them (what is paid from / into). Digital wallets and assets are valued at market. */
+export const isMoney = (w: { type: WalletType }) => w.type === 'cash' || w.type === 'bank' || isVenue(w);
+/** An exchange or broker: its cash is money, what it holds is valued like any other asset. */
+export const isVenue = (w: { type: WalletType }) => w.type === 'exchange' || w.type === 'broker';
+/** Coins can be kept here. */
+export const holdsCoins = (w: { type: WalletType }) => w.type === 'digital' || w.type === 'exchange';
 /** Is this account cash? No bank takes a fee from cash, so no fee is asked for it (Shahab, 22 Dec). */
 export const isCash = (wallets: { id: string; type: WalletType }[], id: string) => wallets.find((w) => w.id === id)?.type === 'cash';
 
@@ -50,6 +56,13 @@ export interface AssetInfo {
   /** A price typed by the user (rials per unit), used when there is no live price. */
   price?: number;
   priceAt?: number;
+  /**
+   * Exchange instruments (0.18.0): the broker account they are kept at, for units whose trade names no broker (owned
+   * before, or paid from a bank account). See `heldAt()` in trade.ts.
+   */
+  broker?: string;
+  /** 'otc' = Farabourse; the trading fee is a little different there. */
+  market?: 'otc';
   /** Owned before, cost not given and no price yet: the first price found sets the cost (profit counts from then). */
   costTBD?: boolean;
 }
@@ -144,6 +157,10 @@ export interface Wallet {
   smsKeys?: string[];
   /** 0.16.0 (Ali): the bank's SMS numbers the user linked to this account (`senderKey()`); only these are recorded. */
   smsFrom?: string[];
+  /** Exchange and broker accounts (0.18.0): which one (data/venues.ts); missing = one the user named. */
+  venue?: string;
+  /** The trading fee of this account in percent (exchanges); missing = the venue's usual one. */
+  tradeFee?: number;
   /** Asset wallets (type 'asset', 0.9.7): what is held and where its price comes from. */
   asset?: AssetInfo;
   /** Shown on Home (0.9.7, chosen on the Assets screen). Missing = shown. */
@@ -235,6 +252,9 @@ export interface Leg {
   q?: number;
   /** A sold asset row: its cost at the average cost when sold. The difference to `amount` is the profit or loss. */
   cost?: number;
+  /** An asset row's trading fee (0.18.0), already inside `amount`: see `TradeFee`. */
+  tfee?: number;
+  tkind?: string;
   /** Coins (0.13.0): see `CoinSide`. `open` can sit on any row (a simple sale keeps it on the money row). */
   at?: string;
   read?: boolean;
@@ -242,9 +262,9 @@ export interface Leg {
   openQ?: number;
 }
 
-/** What a buy or sale of a crypto coin says besides its quantity (0.13.0). */
+/** What a buy or sale of a crypto coin says besides its quantity (0.13.0). Stocks (0.18.0): only `at`. */
 export interface CoinSide {
-  /** The digital wallet or exchange the coins went to / came from. */
+  /** The digital wallet, exchange or broker the coins / stocks went to / came from. */
   at?: string;
   /** That wallet's amount of this coin is read from its address: the trade tells only the cost, the quantity is not added. */
   read?: boolean;
@@ -286,7 +306,17 @@ export interface Entry {
    * Asset trade (0.9.7): the asset wallet and the quantity it gained (+, bought) or lost (−, sold), with the price per
    * unit. The money side is a normal transfer (buy) or combined entry (sell, with the gain or loss).
    */
-  aq?: { w: string; q: number; price: number } & Omit<CoinSide, 'open'>;
+  aq?: { w: string; q: number; price: number } & Omit<CoinSide, 'open'> & TradeFee;
+}
+
+/**
+ * The fee a broker or exchange took (0.18.0, Shahab), in rials. It is part of the trade: a buy costs price × quantity +
+ * fee, a sale brings price × quantity − fee, so the amounts and the profit already hold it. Kept to show and to edit.
+ */
+export interface TradeFee {
+  fee?: number;
+  /** Which tariff (trade-fees.ts). */
+  feeKind?: string;
 }
 
 export interface EntrySource {
@@ -964,6 +994,27 @@ export class ASDatabase extends Dexie {
           else if (r.status === 'recorded' && !r.why) r.why = 'not linked'; // the old check's own choice: shown to the user to keep or delete
         });
       });
+    // v17 (0.18.0, Shahab): exchanges become accounts of their own, holding cash and coins. A digital wallet that only had an
+    // exchange's name (made with "where do you keep it?") becomes that exchange's account; its coins stay in it.
+    this.version(17)
+      .stores({
+        wallets: 'id, type, order',
+        categories: 'id, parentId, kind, order',
+        txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+        entries: 'id, date, kind, *accts, *tags, createdAt',
+        people: 'id, name',
+        budgets: 'id',
+        prices: 'asset',
+        tags: 'id, kind, order',
+        recurring: 'id, next',
+        plans: 'id',
+        cheques: 'id, due, status',
+        smsInbox: 'id, status, at',
+        smsSenders: 'id, status',
+      })
+      .upgrade(async (tx) => {
+        await tx.table('wallets').toCollection().modify((w: Wallet) => void Object.assign(w, v17Wallet(w)));
+      });
     this.on('populate', (tx) => {
       tx.table('wallets').add(cashWallet());
       tx.table('categories').bulkAdd(seedCategories());
@@ -1038,6 +1089,13 @@ export function v13Wallet(w: Wallet): Wallet {
 export function v13Entry(e: Entry, moved: Set<string>): Entry {
   if (!e.aq || !moved.has(e.aq.w)) return e;
   return { ...e, aq: { ...e.aq, q: e.aq.q * MESGHAL_GRAMS, price: Math.round(e.aq.price / MESGHAL_GRAMS) } };
+}
+
+/** v17: a digital wallet with an exchange's name and no address is that exchange's account. Same object when nothing changes. */
+export function v17Wallet(w: Wallet): Wallet {
+  if (w.type !== 'digital' || w.sources?.length || w.addresses?.length) return w;
+  const v = venueByName(w.name, 'exchange');
+  return v ? { ...w, type: 'exchange', venue: v.code } : w;
 }
 
 /** Income category for a gain when an asset is sold for more than it cost. */

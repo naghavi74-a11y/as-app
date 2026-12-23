@@ -7,6 +7,7 @@ import { SMS_EN, SMS_FA } from './i18n-sms';
 import { SEC_EN, SEC_FA } from './i18n-sec';
 import { UI_EN, UI_FA } from './i18n-ui';
 import { FORM_EN, FORM_FA } from './i18n-form';
+import { VENUE_EN, VENUE_FA } from './i18n-venue';
 
 export type Lang = 'fa' | 'en';
 
@@ -218,7 +219,7 @@ const fa = {
   'more.themeLight': 'روشن',
   'more.themeDark': 'تیره',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۱۷.۰',
+  'more.version': 'نسخه ۰.۱۸.۰',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -377,6 +378,7 @@ const fa = {
   ...SEC_FA,
   ...UI_FA,
   ...FORM_FA,
+  ...VENUE_FA,
 } as const;
 
 export type Key = keyof typeof fa;
@@ -589,7 +591,7 @@ const en: Record<Key, string> = {
   'more.themeLight': 'Light',
   'more.themeDark': 'Dark',
   'more.about': 'About',
-  'more.version': 'Version 0.17.0',
+  'more.version': 'Version 0.18.0',
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
@@ -748,6 +750,7 @@ const en: Record<Key, string> = {
   ...SEC_EN,
   ...UI_EN,
   ...FORM_EN,
+  ...VENUE_EN,
 };
 
 const dict: Record<Lang, Record<Key, string>> = { fa, en };

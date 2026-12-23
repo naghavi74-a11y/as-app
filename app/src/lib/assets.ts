@@ -117,9 +117,15 @@ export interface Trade {
   date: string;
   time?: string;
   note?: string;
-  /** Coins: where they went / came from. */
+  /** Coins and stocks: where they went / came from. */
   coin?: CoinSide;
+  /** The broker's or exchange's fee in rials (0.18.0): `amount` is price × quantity without it. */
+  fee?: number;
+  feeKind?: string;
 }
+
+/** The trading fee as it is kept on a trade (nothing when there is none). */
+export const feeSide = (fee?: number, feeKind?: string) => (fee ? { fee, ...(feeKind ? { feeKind } : {}) } : {});
 
 export async function buyAsset(w: Wallet, t: Trade) {
   return saveEntry({
@@ -127,8 +133,8 @@ export async function buyAsset(w: Wallet, t: Trade) {
     date: t.date,
     time: t.time,
     note: t.note,
-    meta: { form: 'simple', amount: t.amount, walletId: t.walletId, toWalletId: w.id },
-    aq: { w: w.id, q: roundQty(t.qty), price: pricePer(t.amount, t.qty), ...(t.coin ?? {}) },
+    meta: { form: 'simple', amount: t.amount + (t.fee ?? 0), walletId: t.walletId, toWalletId: w.id },
+    aq: { w: w.id, q: roundQty(t.qty), price: pricePer(t.amount, t.qty), ...(t.coin ?? {}), ...feeSide(t.fee, t.feeKind) },
   });
 }
 
@@ -314,6 +320,8 @@ export interface TseHit {
   insCode: string;
   symbol: string;
   name: string;
+  /** Farabourse (tsetmc's market numbers 2 and 4), when its answer says so. */
+  market?: 'otc';
 }
 
 /** tsetmc's search answer → instruments ({ instrumentSearch: [...] }, or any list of instrument objects). */
@@ -329,7 +337,8 @@ export function tseHits(j: unknown): TseHit[] {
     if (!/^\d{5,25}$/.test(insCode) || !symbol || seen.has(insCode)) continue;
     if (x.deleted === true || x.lastDate === 0) continue;
     seen.add(insCode);
-    out.push({ insCode, symbol, name: faLetters(String(x?.lVal30 ?? x?.LVal30 ?? x?.name ?? '')) });
+    const flow = Number(x?.flow ?? x?.Flow);
+    out.push({ insCode, symbol, name: faLetters(String(x?.lVal30 ?? x?.LVal30 ?? x?.name ?? '')), ...(flow === 2 || flow === 4 ? { market: 'otc' as const } : {}) });
   }
   return out.slice(0, 30);
 }

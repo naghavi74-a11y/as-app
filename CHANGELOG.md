@@ -2,6 +2,28 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-23 · Shahab · 0.18.0 — Exchange and broker accounts; price, total and fee filled in
+**1. "Exchange & broker" in Add account** («صرافی و کارگزاری»)
+- First which one (exchange = coins, broker = stocks, funds, bonds), then a searchable list with logos: 41 Iranian and 35 global exchanges and 116
+  brokers (18 brokers have no logo yet: a letter badge). Any other name can be typed.
+- Such an account holds **cash and coins / stocks together**. A transfer from the bank adds to its cash; a buy takes price × quantity + the fee
+  from that cash and adds the asset; a sale does the opposite. Its page shows the total, the cash, what is held there and the movements.
+- "Where do you keep it?" for coins offers the same exchanges; one added there is an account too. Old places with an exchange's name and no address
+  become that exchange's account by themselves, with their coins. Stocks owned before can be put at a broker from the broker's or the stock's page.
+**2. Buying and selling**
+- With the asset and the quantity in, the price and the total are filled in from today's price. Both can be changed, and changing one moves the other.
+  No price known: the user types it.
+- The **trading fee** is filled in when the money is at a broker or an exchange, and can be changed. Stocks: the rates of the guide Shahab sent, by the
+  trade's date, buy and sale apart, with the ceilings and the tax on sales. Coins: a percent kept on the exchange's account.
+- More than the cash in the account: a warning, never a stop. All of this works in combined transactions and in "Add asset" too.
+**3. Also**
+- The phone keyboard's hide button is no longer taken as Back, on any screen.
+- Add asset → crypto shows only the search box. The investment reports are in Reports only (gone from Assets); the investment summary adds up fees.
+- **For Ali:** db **v17** (`v17Wallet`, also for old backups and rows synced from older apps). New wallet types `'exchange'` and `'broker'`:
+  `isMoney(w)` is true for them, use `isVenue(w)` / `holdsCoins(w)` instead of comparing types. New `Wallet.venue`, `Wallet.tradeFee`,
+  `AssetInfo.broker`, `aq.fee` / `aq.feeKind`, `Leg.tfee` / `Leg.tkind`. The fee is inside the trade (cost of a buy, less money from a sale),
+  not an expense. No server change. Not sure yet: the fee of real-estate funds after Aban 1404 is the guide's own estimate.
+
 ## 2026-12-23 · Shahab · 0.17.0 — Synced data is locked with the user's own password; the login card
 **1. Nobody can read a user's data on the server, us included**
 - After logging in (phone code or Google) the user chooses a **sync password** on the first device and enters it on every new one. Records are

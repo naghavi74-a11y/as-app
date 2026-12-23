@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { assetCost, assetQty, costOf, isOwnAsset, qtyText, unitPrice } from '../lib/assets';
 import { coinRows, coinSale, ensureCoinWallet, isCoinId, keyOfId, placeMode, coinWallet, type CoinRow } from '../lib/crypto/holdings';
-import type { Entry, Wallet } from '../lib/db';
+import type { AssetInfo, Entry, Wallet } from '../lib/db';
 import { accountTotals } from '../lib/ledger';
 import { useSettings } from '../lib/settings';
 import { usePrices, useWallets, walletName } from '../lib/store';
@@ -81,7 +81,7 @@ export const readyAsset = async (id: string) => {
   if (isCoinId(id)) await ensureCoinWallet(keyOfId(id));
 };
 
-export function AssetField({ inv, entries, side, value, onChange, at, onAt, qty, onQty, was, size = 26, err }: {
+export function AssetField({ inv, entries, side, value, onChange, at, onAt, qty, onQty, was, size = 26, only, err }: {
   inv: Investables;
   entries: Entry[];
   side: 'buy' | 'sell';
@@ -93,12 +93,14 @@ export function AssetField({ inv, entries, side, value, onChange, at, onAt, qty,
   onQty: (v: string) => void;
   was?: { w: string; at?: string; read?: boolean };
   size?: number;
+  /** Which assets are offered (an exchange has coins, a broker stocks); the chosen one always is. */
+  only?: AssetInfo['group'][];
   /** The form's messages for 'asset', 'at' and 'qty'. */
   err?: (at: string) => string | undefined;
 }) {
   const { t, lang } = useSettings();
   const [adding, setAdding] = useState(false);
-  const choices = inv.options(side, value);
+  const choices = inv.options(side, value).filter((c) => c.id === value || !only || only.includes(c.w.asset!.group));
   const x = value ? inv.get(value) : undefined;
   const coin = !!x && isCoinId(x.id);
   const mode = coin ? inv.modeAt(x.id, at, was) : 'hand';
@@ -120,7 +122,7 @@ export function AssetField({ inv, entries, side, value, onChange, at, onAt, qty,
       </div>
       {x && coin && <CoinPlaceField coinKey={keyOfId(x.id)} row={x.coin} side={side} value={at} onChange={onAt} entries={entries} error={err?.('at')} />}
       {x && <QtyInput value={qty} onChange={onQty} label={t('as.qty')} unit={x.unit} max={max} error={err?.('qty')} />}
-      <AddAssetSheet open={adding} onClose={() => setAdding(false)} onAdded={onChange} pickOnly />
+      <AddAssetSheet open={adding} onClose={() => setAdding(false)} onAdded={onChange} only={only} pickOnly />
     </>
   );
 }

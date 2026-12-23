@@ -9,6 +9,7 @@
  * was opened from, `asIndex` = how many screens were opened before it, `asY` = how far it was scrolled.
  */
 import { useEffect, useRef, useState } from 'react';
+import { backIsKeyboard, watchKeyboard } from './keyboard';
 
 interface AppState { asDepth?: number; asTab?: string; asIndex?: number; asY?: number }
 export const appState = (): AppState => (history.state ?? {}) as AppState;
@@ -23,6 +24,16 @@ const depth = () => appState().asDepth ?? 0;
 let stepping = false;
 let waiting: (() => void)[] = [];
 let timer = 0;
+/** The app itself asked for this Back (its arrow, or the phone's button after its own check). */
+let own = false;
+/** A Back that only hid the keyboard is being taken back: the screen must not move. */
+let undoing = false;
+export const undoingBack = () => undoing;
+/** Back asked for by the app: always a real one. */
+export function goBack() {
+  own = true;
+  history.back();
+}
 
 /** Makes the number of guards the same as the number of open windows. */
 function settle() {
@@ -39,6 +50,7 @@ function settle() {
 }
 function arrived() {
   stepping = false;
+  undoing = false;
   const run = waiting;
   waiting = [];
   run.forEach((f) => f());
@@ -56,14 +68,27 @@ export function startBack(): () => void {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   const onPop = () => {
     if (stepping) return arrived();
+    const asked = own;
+    own = false;
+    // Hiding the keyboard is not Back (Shahab, 0.18.0): one step forward again, nothing closes.
+    if (!asked && backIsKeyboard()) {
+      stepping = undoing = true;
+      history.forward();
+      window.setTimeout(() => stepping && arrived(), 500);
+      return;
+    }
     const d = depth();
     if (d < windows.length) [...windows.slice(d)].reverse().forEach((w) => w.close());
     // A window that stays (it only went one step back inside itself) gets its guard again.
     plan(120);
   };
   window.addEventListener('popstate', onPop);
+  const offKeyboard = watchKeyboard();
   plan();
-  return () => window.removeEventListener('popstate', onPop);
+  return () => {
+    window.removeEventListener('popstate', onPop);
+    offKeyboard();
+  };
 }
 
 /** While `open`, Back calls `close` instead of leaving the screen. */

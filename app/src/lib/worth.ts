@@ -5,7 +5,7 @@
  */
 import { assetCost, coinKeyOf, isOwnAsset, unitPrice, type PriceMap } from './assets';
 import { walletPortfolio } from './crypto/portfolio';
-import { isMoney, type AssetInfo, type Entry, type Wallet } from './db';
+import { holdsCoins, isMoney, type AssetInfo, type Entry, type Wallet } from './db';
 import { assetMoves } from './ledger';
 import { priceKey } from './assets';
 import { priceOn, type PriceHistory } from './price-history';
@@ -16,7 +16,7 @@ export interface Worth {
   /** Everything together, debts taken off. */
   total: number;
   parts: Record<WorthKind, number>;
-  /** Value of each asset and digital wallet (by wallet id). */
+  /** Value of each asset, digital wallet and of the coins on an exchange (by wallet id). */
   wallets: Map<string, number>;
 }
 
@@ -57,7 +57,9 @@ export function worthOn(day: string, { entries, wallets, prices, history, today 
       const v = price ? Math.round(qty * price) : assetCost(w, totals);
       parts[KIND_OF[a.group]] += v;
       byWallet.set(w.id, v);
-    } else if (w.type === 'digital' && !w.archived) {
+    }
+    // An exchange (0.18.0): its cash is counted above, its coins here.
+    if (holdsCoins(w) && !w.archived) {
       let v = 0;
       for (const l of walletPortfolio(w, prices, 'en', entries).lines) {
         if (!l.rials || l.amount <= 0) continue;
@@ -71,7 +73,7 @@ export function worthOn(day: string, { entries, wallets, prices, history, today 
   }
   // Coins traded in the app but sold out since: in no wallet now, still there on that day.
   if (!now) {
-    const digital = new Map(wallets.filter((w) => w.type === 'digital' && !w.archived).map((w) => [w.id, w]));
+    const digital = new Map(wallets.filter((w) => holdsCoins(w) && !w.archived).map((w) => [w.id, w]));
     for (const [spot, q] of after) {
       const [id, at] = spot.split('@');
       const w = digital.get(at);
@@ -96,7 +98,7 @@ export function coinsHeld(wallets: Wallet[], entries: Entry[], prices: PriceMap)
   for (const w of wallets) {
     const own = coinKeyOf(w);
     if (own) out.add(own);
-    if (w.type === 'digital' && !w.archived) for (const l of walletPortfolio(w, prices, 'en', entries).lines) if (l.rials) out.add(l.coin);
+    if (holdsCoins(w) && !w.archived) for (const l of walletPortfolio(w, prices, 'en', entries).lines) if (l.rials) out.add(l.coin);
   }
   return out;
 }

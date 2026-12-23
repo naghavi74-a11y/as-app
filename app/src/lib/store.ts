@@ -1,3 +1,4 @@
+import { venueByCode } from '../data/venues';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { TRANSFER_FEE_CATEGORY } from '../data/categories';
 import { presetById } from '../data/assets';
@@ -15,6 +16,14 @@ export function catName(c: Category | undefined, lang: Lang): string {
   return c.name || (lang === 'fa' ? c.fa : c.en) || c.fa || c.en || '';
 }
 
+/** An exchange's or broker's name in the app's language; '' when the code is unknown. */
+export function venueName(code: string | undefined, lang: Lang): string {
+  const v = venueByCode(code);
+  if (!v) return '';
+  if (v.kind === 'exchange') return lang === 'fa' ? v.fa : v.en;
+  return lang === 'fa' ? `کارگزاری ${v.fa}` : `${v.en} Broker`;
+}
+
 export function walletName(w: Wallet | undefined, lang: Lang): string {
   if (!w) return '';
   // Coins and currencies (0.9.8) always show their official name, in the app's language.
@@ -24,6 +33,7 @@ export function walletName(w: Wallet | undefined, lang: Lang): string {
   }
   if (w.type === 'asset' && w.asset?.src.kind === 'coin') return coinName(w.asset.src.key, lang);
   if (w.name) return w.name;
+  if (w.venue) return venueName(w.venue, lang);
   if (w.builtin === 'cash') return lang === 'fa' ? 'نقد' : 'Cash';
   return '';
 }

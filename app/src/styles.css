@@ -1778,3 +1778,17 @@ p.is-warn, .list-main small.is-warn { color: var(--warn); }
 .pw-rules { display: flex; flex-wrap: wrap; gap: var(--s-1h) var(--s-3h); margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--fs-sm); }
 .pw-rules li { display: inline-flex; align-items: center; gap: var(--s-1); }
 .pw-rules .is-ok { color: var(--mint); font-weight: 600; }
+
+/* ---------- 0.18.0: exchanges and brokers ---------- */
+.venue-logo { padding: 0; }
+.venue-letter { border-radius: var(--r-sm); border: 1px solid var(--line); }
+.venue-list { max-height: 52dvh; }
+.venue-list ul { list-style: none; margin: 0; padding: 0; }
+.venue-list .list-row { min-height: 52px; padding-block: var(--s-2); border-bottom: 1px solid var(--line); }
+.venue-list > li:last-child li:last-child .list-row { border-bottom: 0; }
+.venue-list .hint { padding: var(--s-3); }
+.venue-group { position: sticky; top: 0; z-index: 1; margin: 0; padding: var(--s-1h) var(--s-3); background: var(--surface-2); color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
+.venue-picked { justify-content: flex-start; margin-bottom: var(--s-3); }
+.venue-picked b { flex: 1; min-width: 0; }
+.venue-where { margin-top: var(--s-2); }
+.hero .tiles + .segmented { margin-top: var(--s-3); }

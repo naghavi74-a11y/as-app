@@ -6,7 +6,8 @@ import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
 import { AccountChip } from '../components/Account';
 import { TxRow, type Lookups } from '../components/TxRow';
-import { isMoney, type Entry } from '../lib/db';
+import { holdsCoins, isMoney, isVenue, type Entry } from '../lib/db';
+import { venueValue } from './Broker';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
 import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
 import { accountTotals, periodTotals, sortKey, walletBalances } from '../lib/ledger';
@@ -60,7 +61,8 @@ export function Home({
     () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])), tags: new Map(tags.map((x) => [x.id, x])) }),
     [cats, wallets, people, tags],
   );
-  const digital = wallets.filter((w) => w.type === 'digital').map((w) => ({ w, v: digitalValue(w, prices, entries) }));
+  // Digital wallets, and the coins on exchanges (their cash is money, 0.18.0).
+  const digital = wallets.filter(holdsCoins).map((w) => ({ w, v: digitalValue(w, prices, entries) }));
   const cashBank = wallets.filter(isMoney).reduce((s, w) => s + (balances.get(w.id) ?? 0), 0);
   // Assets (0.9.7) count at today's price, like digital wallets.
   const assets = wallets.filter(isOwnAsset).reduce((s, w) => s + assetValue(w, entries, totals, prices), 0);
@@ -144,7 +146,7 @@ export function Home({
         </div>
         <SwipeRow label={t('home.wallets')}>
           {shownWallets.map((w) => {
-            const v = w.type === 'digital' ? digital.find((d) => d.w.id === w.id)!.v.rials : balances.get(w.id) ?? 0;
+            const v = w.type === 'digital' ? digital.find((d) => d.w.id === w.id)!.v.rials : (balances.get(w.id) ?? 0) + (isVenue(w) ? venueValue(w, wallets, entries, prices) : 0);
             return (
               <button key={w.id} type="button" className="wallet-tile" onClick={() => onWallet(w.id)}>
                 <span className="wallet-tile-top"><WalletMark w={w} size={28} /><CardTail w={w} /></span>

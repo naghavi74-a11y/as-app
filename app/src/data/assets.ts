@@ -65,16 +65,6 @@ export type FundKind = (typeof FUND_KINDS)[number];
 /** The groups in the order of the Assets screen. Cash, accounts and crypto are the existing wallets. */
 export const ASSET_GROUPS: AssetInfo['group'][] = ['metal', 'coin', 'currency', 'crypto', 'stock', 'fund', 'bond', 'other'];
 
-/** Iranian exchanges offered as names when the user adds a place for coins (0.13.0); any other name can be typed. */
-export const CRYPTO_PLACES = [
-  { fa: 'نوبیتکس', en: 'Nobitex' },
-  { fa: 'والکس', en: 'Wallex' },
-  { fa: 'بیت‌پین', en: 'Bitpin' },
-  { fa: 'رمزینکس', en: 'Ramzinex' },
-  { fa: 'آبان‌تتر', en: 'Aban Tether' },
-  { fa: 'تترلند', en: 'Tetherland' },
-];
-
 /** Groups found by symbol on the stock exchange (tsetmc.com); a price can also be typed. */
 export const EXCHANGE_GROUPS: ReadonlySet<AssetInfo['group']> = new Set(['stock', 'fund', 'bond']);
 

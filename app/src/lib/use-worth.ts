@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { refreshAssetPrices } from './assets';
-import { db } from './db';
+import { db, holdsCoins } from './db';
 import { todayISO } from './jalali';
 import { priceHistory, refreshHistory } from './price-history';
 import { refreshPrices } from './prices';
@@ -15,7 +15,7 @@ export function useWorthInput(): WorthInput {
   const [history, setHistory] = useState(priceHistory);
   const loaded = wallets.length > 0;
   useEffect(() => {
-    if (!loaded || !wallets.some((w) => w.type === 'asset' || w.type === 'digital')) return;
+    if (!loaded || !wallets.some((w) => w.type === 'asset' || holdsCoins(w))) return;
     let gone = false;
     (async () => {
       await Promise.all([refreshAssetPrices().catch(() => 0), refreshPrices().catch(() => undefined)]);
