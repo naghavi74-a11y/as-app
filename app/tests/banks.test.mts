@@ -14,7 +14,10 @@ const ok = (cond: boolean, msg: string) => {
   } else console.log('ok  ', msg);
 };
 
-const { BANKS, bankByCard, bankByCode, bankFamily } = await import('../src/data/banks.ts');
+const { existsSync } = await import('node:fs');
+const { findBank } = await import('../src/lib/sms.ts');
+const { bankFromName } = await import('../src/lib/sms-senders.ts');
+const { BANKS, bankByCard, bankByCode, bankFamily, defaultBankName } = await import('../src/data/banks.ts');
 
 // ---------- card prefixes ----------
 const card = (p: string) => (p + '0000000000000000').slice(0, 16);
@@ -27,7 +30,12 @@ ok(bankByCard(card('62198612'))?.code === 'saman', 'other Saman cards stay Saman
 ok(bankByCard(card('50222915'))?.code === 'wepod', 'Wepod (ویپاد): 50222915');
 ok(!BANKS.some((b) => ['ansar', 'ghavamin', 'hekmat', 'kosar', 'mehr_eghtesad', 'ayandeh'].includes(b.code)), 'merged banks and Ayandeh are off the list');
 ok(bankByCode('ansar')?.code === 'sepah' && bankByCode('ayandeh')?.code === 'melli', 'old codes still read as the new bank');
-ok(bankFamily('melli').some((b) => b.code === 'abank'), 'Abank now offered with Melli cards');
+ok(!BANKS.some((b) => ['abank', 'banket'].includes(b.code)) && !bankFamily('melli').length && !bankFamily('mehr_iran').length, 'Abank and Banket are off the list (0.15.2)');
+ok(bankByCode('abank')?.code === 'melli' && bankByCode('banket')?.code === 'mehr_iran', "accounts saved with them read as the mother bank");
+ok(findBank('آبانک\nبرداشت 100') === 'abank' && bankFromName('بانکت') === 'banket', 'an SMS naming them is still understood');
+ok(['melal', 'noor'].every((c) => bankByCode(c)?.logoFile === `${c}.png` && existsSync(`public/banks/${c}.png`)), 'Melal and Noor have their logos');
+ok(BANKS.every((b) => !b.logoFile || existsSync(`public/banks/${b.logoFile}`)), 'every logo file exists');
+ok(defaultBankName(bankByCode('melal')!, 'fa') === 'مؤسسه اعتباری ملل', 'a credit institution is not called "بانک"');
 
 // ---------- upgrade from 0.6.1 (Dexie v7) ----------
 const v7 = new Dexie('as-db');

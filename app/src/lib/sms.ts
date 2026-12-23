@@ -18,7 +18,7 @@
  *      the user's own account / card / Sheba and the other side's, the shop or person, the tracking number, the bank.
  * The account itself is chosen in sms-record.ts (matchWallet) by comparing these numbers with the user's accounts.
  */
-import { BANKS, bankByCard } from '../data/banks';
+import { BANKS, bankByCard, REMOVED_BANKS } from '../data/banks';
 import { isoToJalali, jalaliMonthLength, jalaliToISO, todayISO } from './jalali';
 /** Same as TransferType in bank-fees.ts; kept here so the server (which reuses this file) needs no app settings. */
 export type TransferType = 'card' | 'paya' | 'satna' | 'pol';
@@ -164,7 +164,8 @@ const EXTRA: Record<string, string[]> = {
   baran: ['بانک\\s*باران', 'baranbank'],
 };
 /** Neo-banks first (their names contain "بانک"), then the rest; each "بانک X" plus the extra spellings. */
-const BANK_RX: [RegExp, string][] = [...BANKS]
+const SMS_BANKS: { code: string; fa: string; parent?: string }[] = [...BANKS, ...REMOVED_BANKS];
+const BANK_RX: [RegExp, string][] = SMS_BANKS
   .filter((b) => b.code !== 'other')
   .sort((a, b) => Number(!!b.parent) - Number(!!a.parent))
   .map((b) => {
@@ -583,7 +584,7 @@ export function parseSms(raw: string, opts: { today?: string } = {}): ParsedSms 
   let bank = findBank(normalizeSms(text));
   if (!bank && cardV && !/\*/.test(cardV.slice(0, 6))) bank = bankByCard(cardV.slice(0, 8))?.code;
   if (!bank) bank = bankOfSheba(sheba?.value);
-  if (bank && !BANKS.some((b) => b.code === bank)) bank = undefined;
+  if (bank && !SMS_BANKS.some((b) => b.code === bank)) bank = undefined;
 
   const amount = feeOnly ? rials(feeOnly) : rials(main);
   const out: ParsedSms = {

@@ -1,6 +1,6 @@
 import { ArrowLeftRight, Layers, TrendingUp, UserRound } from 'lucide-react';
 import type { Key } from '../lib/i18n';
-import type { Category, Entry, Person, Tag, Wallet } from '../lib/db';
+import { isMoney, type Category, type Entry, type Person, type Tag, type Wallet } from '../lib/db';
 import { exactMoney } from '../lib/format';
 import { assetMoves, entryAmount, entryFee, walletNet, type AssetMove } from '../lib/ledger';
 import { qtyText } from '../lib/assets';
@@ -103,12 +103,24 @@ function briefTitle(entry: Entry, look: Lookups, full: string, t: (k: Key) => st
   return names.length === 1 ? names[0] : t('cmb.title');
 }
 
+/** The user's own accounts in an entry (Shahab, 23 Dec: before the date, on Home): "from ← to" for a transfer. */
+function briefAccount(entry: Entry, look: Lookups, lang: 'fa' | 'en'): string {
+  const m = entry.meta;
+  const ids = m.form === 'simple' ? [m.walletId, m.toWalletId ?? ''] : entry.accts.filter((a) => a.startsWith('w:')).map((a) => a.slice(2));
+  const all = [...new Set(ids)].map((id) => look.wallets.get(id)).filter((w) => !!w);
+  const money = all.filter(isMoney);
+  const move = entry.kind === 'transfer' && !entry.aq;
+  const names = (money.length && !move ? money : all).map((w) => walletName(w, lang));
+  return names.join(move ? (lang === 'fa' ? ' ← ' : ' → ') : lang === 'fa' ? '، ' : ', ');
+}
+
 export function TxRow({ entry, look, onOpen, showDate = false, brief = false }: { entry: Entry; look: Lookups; onOpen: (e: Entry) => void; showDate?: boolean; brief?: boolean }) {
   const { t, lang, unit } = useSettings();
   const text = entryText(entry, look, t, lang);
   const { tone, icon, iconCls, fee, amount } = text;
   const title = brief ? briefTitle(entry, look, text.title, t, lang) : text.title;
   const sub = brief ? [] : text.sub;
+  const account = brief ? briefAccount(entry, look, lang) : '';
   const tagNames = brief ? [] : ((entry.tags ?? []).map((id) => look.tags?.get(id)?.name).filter(Boolean) as string[]);
   if (showDate || brief) sub.push(formatJalali(entry.date, lang, false, false));
   if (entry.time && !brief) sub.push(lang === 'fa' ? entry.time.replace(/\d/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[+c]) : entry.time);
@@ -121,7 +133,8 @@ export function TxRow({ entry, look, onOpen, showDate = false, brief = false }: 
         <span className={'tx-icon ' + iconCls}>{icon}</span>
         <span className="tx-main">
           <b>{title}</b>
-          <small>{sub.filter(Boolean).join(' · ')}</small>
+          {/* On Home a long account name is cut, never the date after it. */}
+          {account ? <small className="tx-brief"><span>{account}</span><span>{sub.join(' · ')}</span></small> : <small>{sub.filter(Boolean).join(' · ')}</small>}
           {tagNames.length > 0 && <small className="tx-tags">{tagNames.map((n) => <span key={n}>{n}</span>)}</small>}
         </span>
         <span className={'tx-amount is-' + tone}>

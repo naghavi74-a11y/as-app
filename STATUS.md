@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-23] 0.15.2 Five small fixes: smaller round bottom menu with the add button standing out, account before the date on Home,
+  no principal / interest line when paying an instalment, two banks removed and two logos added, category dots at the start of the row.
 - [Ali, 2026-12-23] 0.15.1 A person's statement shows only their own note / category from a combined transaction, nothing else of it.
 - [Ali, 2026-12-23] 0.15.0 (1) Every form shows what is missing, at the field and above Save; failed saves and broken screens say so.
   (2) Loans ask for the bank (optional) instead of a person; purchases have an optional seller name. **Shahab:** your loan rules are unchanged.

@@ -121,6 +121,17 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
           return (
             <li key={c.id} className={(c.archived ? 'is-hidden' : '') + (drag?.ids.includes(c.id) ? (drag.id === c.id ? ' is-dragged' : ' is-moving') : '')} style={shift(i, c.id)}>
               <div className="tree-row">
+                {list.length > 1 && (
+                  <button
+                    type="button" className="icon-btn is-quiet tree-grip" aria-label={`${t('cats.move')}: ${catName(c, lang)}`} title={t('cats.move')} onPointerDown={(e) => startDrag(e, c, list)}
+                    onKeyDown={(e) => {
+                      const to = i + (e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0);
+                      if (to === i) return;
+                      e.preventDefault();
+                      if (to >= 0 && to < list.length) orderCategories(moved(list.map((x) => x.id), i, to));
+                    }}
+                  ><GripVertical size={18} /></button>
+                )}
                 <button type="button" className="tree-main" onClick={() => kids.length && toggle(c.id)} aria-expanded={kids.length ? isOpen : undefined}>
                   <span className="cat-icon is-small"><CatIcon name={c.icon} size={18} /></span>
                   <span className="tree-name">
@@ -136,17 +147,6 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
                 </button>
                 <button type="button" className="icon-btn is-quiet" onClick={() => { setIcon(c.icon || 'Tag'); setDialog({ mode: 'add', parent: c }); }} aria-label={t('cats.addSub')} title={t('cats.addSub')}><Plus size={16} /></button>
                 <button type="button" className="icon-btn is-quiet" onClick={() => { setIcon(c.icon || 'Tag'); setDialog({ mode: 'edit', cat: c }); }} aria-label={t('edit')} title={t('edit')}><Pencil size={16} /></button>
-                {list.length > 1 && (
-                  <button
-                    type="button" className="icon-btn is-quiet tree-grip" aria-label={`${t('cats.move')}: ${catName(c, lang)}`} title={t('cats.move')} onPointerDown={(e) => startDrag(e, c, list)}
-                    onKeyDown={(e) => {
-                      const to = i + (e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0);
-                      if (to === i) return;
-                      e.preventDefault();
-                      if (to >= 0 && to < list.length) orderCategories(moved(list.map((x) => x.id), i, to));
-                    }}
-                  ><GripVertical size={18} /></button>
-                )}
               </div>
               {kids.length > 0 && isOpen && renderLevel(c.id, depth + 1)}
             </li>

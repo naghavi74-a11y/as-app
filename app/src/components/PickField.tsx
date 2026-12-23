@@ -10,7 +10,7 @@ import { useBackClose } from '../lib/back';
 import { useSettings } from '../lib/settings';
 import { walletName } from '../lib/store';
 import { BankBadge, CardTail, WalletMark } from './Bank';
-import { BANKS, defaultBankName } from '../data/banks';
+import { BANKS, bankByCode, defaultBankName } from '../data/banks';
 
 export interface PickOption {
   id: string;
@@ -136,7 +136,7 @@ export function BankField({ value, onChange, label, placeholder, first }: { valu
   const { lang } = useSettings();
   return (
     <PickField
-      label={label} placeholder={placeholder ?? label} value={value} onChange={onChange}
+      label={label} placeholder={placeholder ?? label} value={bankByCode(value)?.code ?? value} onChange={onChange}
       options={[...(Array.isArray(first) ? first : [first]), ...BANKS.map((b) => ({ id: b.code, name: defaultBankName(b, lang), mark: <BankBadge code={b.code} size={28} /> }))]}
     />
   );

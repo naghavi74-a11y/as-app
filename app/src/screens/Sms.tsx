@@ -16,7 +16,7 @@ import { smsTodo } from '../lib/sms-record';
 import { autoStatus, importRecent, isAndroidApp, onSmsChanged, turnOn } from '../lib/sms-native';
 import { confirmReview, ingest, processOne, setReview, setSender, smsId, WAIT_SENDER } from '../lib/sms-pipeline';
 import { personalNumber, senderKey } from '../lib/sms-senders';
-import { BANKS, defaultBankName } from '../data/banks';
+import { bankByCode, defaultBankName } from '../data/banks';
 import type { SmsRecord } from '../lib/db';
 import { useCategories, usePeople, useWallets } from '../lib/store';
 
@@ -350,7 +350,7 @@ function SendersCard({ waiting }: { waiting: SmsRecord[] }) {
   // Unchecked senders, one row each, with one of their SMS.
   const unchecked = [...new Map(waiting.map((r) => [senderKey(r.from), r])).entries()];
   const bankName = (code?: string) => {
-    const b = code ? BANKS.find((x) => x.code === code) : undefined;
+    const b = bankByCode(code);
     return b ? defaultBankName(b, lang) : '';
   };
   const byText = (s: { by: string; id: string }) => ((s.by === 'rules' || s.by === 'keywords') && personalNumber(s.id) ? t('sms.personal') : t(`sms.by.${s.by}` as never));
