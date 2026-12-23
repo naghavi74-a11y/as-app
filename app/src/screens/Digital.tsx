@@ -56,7 +56,19 @@ function CoinMark({ sym }: { sym: string }) {
 // =====================================================================================
 // The digital wallet screen
 // =====================================================================================
-export function DigitalWallet({ w, onInvest, onOpenCoin }: { w: Wallet; onInvest: (mode: 'buy' | 'sell', assetId?: string, at?: string) => void; onOpenCoin: (assetId: string) => void }) {
+/** Cash and what is held, side by side (exchange and broker accounts). */
+export function VenueTiles({ cash, held, heldName, show }: { cash: number; held: number; heldName: string; show: (rials: number) => string }) {
+  const { t, hideBalances } = useSettings();
+  return (
+    <div className="tiles">
+      <div className="tile"><small>{t('ven.cash')}</small><b className={'num-mixed' + (cash < 0 && !hideBalances ? ' is-out' : '')}>{hideBalances ? HIDDEN : `${cash < 0 ? '−' : ''}${show(Math.abs(cash))}`}</b></div>
+      <div className="tile"><small>{heldName}</small><b className="num-mixed">{hideBalances ? HIDDEN : show(held)}</b></div>
+    </div>
+  );
+}
+
+/** `cash`: the wallet is an exchange account (0.18.0): this much cash is there too, and its coins are only counted by hand and by trades. */
+export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; cash?: number; onInvest: (mode: 'buy' | 'sell', assetId?: string, at?: string) => void; onOpenCoin: (assetId: string) => void }) {
   const { t, lang, unit } = useSettings();
   const prices = usePrices();
   const toast = useToast();
@@ -148,7 +160,7 @@ export function DigitalWallet({ w, onInvest, onOpenCoin }: { w: Wallet; onInvest
     <>
       <section className="card dw-total hero">
         <div className="card-head">
-          <p className="muted small">{t('dw.value')}</p>
+          <p className="muted small">{t(cash === undefined ? 'dw.value' : 'ven.total')}</p>
           <span className="dw-live">
             {reading ? (
               <span className="muted small">{t('dw.reading')}</span>
@@ -163,7 +175,8 @@ export function DigitalWallet({ w, onInvest, onOpenCoin }: { w: Wallet; onInvest
             </button>
           </span>
         </div>
-        <p className="balance-value num-mixed">{hideBalances ? HIDDEN : reading && !p.total ? <span className="skeleton" aria-label={t('dw.reading')} /> : show(p.total)}</p>
+        <p className="balance-value num-mixed">{hideBalances ? HIDDEN : reading && !p.total ? <span className="skeleton" aria-label={t('dw.reading')} /> : show(p.total + (cash ?? 0))}</p>
+        {cash !== undefined && <VenueTiles cash={cash} held={p.total} heldName={t('ven.coins')} show={show} />}
         {Math.abs(changePct) >= 0.01 && (
           <p className={'dw-change ' + (p.change24Rials > 0 ? 'is-in' : 'is-out')}>
             {p.change24Rials > 0 ? '+' : '−'}{show(Math.abs(p.change24Rials))} ({pct(changePct, lang)}) {t('dw.change24')}
@@ -181,7 +194,7 @@ export function DigitalWallet({ w, onInvest, onOpenCoin }: { w: Wallet; onInvest
 
       <section className="card">
         <div className="card-head">
-          <h2>{t('dw.assets')}</h2>
+          <h2>{t(cash === undefined ? 'dw.assets' : 'ven.coins')}</h2>
         </div>
         {/* 0.13.0 (Ali): coins are bought and sold here too, from any account. */}
         <div className="range-row dw-trade">
@@ -189,7 +202,7 @@ export function DigitalWallet({ w, onInvest, onOpenCoin }: { w: Wallet; onInvest
           <button type="button" className="btn-ghost" onClick={() => onInvest('sell', undefined, w.id)} disabled={!p.lines.some((l) => l.amount > 0)}><Minus size={18} /> {t('coin.sell')}</button>
         </div>
         {p.lines.length === 0 && p.others.length === 0 ? (
-          <p className="muted">{reading ? t('dw.reading') : t('dw.empty')}</p>
+          <p className="muted">{reading ? t('dw.reading') : t(cash === undefined ? 'dw.empty' : 'ven.noCoins')}</p>
         ) : (
           <ul className="asset-list">{p.lines.map(assetRow)}</ul>
         )}
@@ -220,8 +233,8 @@ export function DigitalWallet({ w, onInvest, onOpenCoin }: { w: Wallet; onInvest
         {!!w.hiddenTokens?.length && showOthers && (
           <button type="button" className="link-btn is-tiny" onClick={() => db.wallets.update(w.id, { hiddenTokens: [] })}>{t('dw.showHidden')}</button>
         )}
-        <button type="button" className="btn-ghost is-block dw-add" onClick={() => setAdding(true)}>
-          <Plus size={18} /> {t('dw.add')}
+        <button type="button" className="btn-ghost is-block dw-add" onClick={() => (cash === undefined ? setAdding(true) : setManual({}))}>
+          <Plus size={18} /> {t(cash === undefined ? 'dw.add' : 'dw.addManual')}
         </button>
       </section>
 
@@ -255,7 +268,7 @@ export function DigitalWallet({ w, onInvest, onOpenCoin }: { w: Wallet; onInvest
           </ul>
         </section>
       )}
-      <p className="hint dw-note"><ShieldAlert size={14} /> {t('dw.readOnly')}</p>
+      {cash === undefined && <p className="hint dw-note"><ShieldAlert size={14} /> {t('dw.readOnly')}</p>}
 
       <AddSheet
         open={adding}

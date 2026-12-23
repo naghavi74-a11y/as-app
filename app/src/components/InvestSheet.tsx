@@ -9,20 +9,21 @@ import { Trash2 } from 'lucide-react';
 import { KindPicker, type AddKind } from './KindPicker';
 import { SmsKindRow, SmsSource } from './SmsKindSheet';
 import { fromSms } from '../lib/sms-kind';
-import { isCash, type Entry } from '../lib/db';
-import { qtyText, roundQty, sellLegs } from '../lib/assets';
+import { db, isCash, isVenue, type Entry } from '../lib/db';
+import { feeSide, qtyText, roundQty, sellLegs } from '../lib/assets';
 import { coinSideOf, isCoinId } from '../lib/crypto/holdings';
 import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { formatMoney, unitLabel } from '../lib/format';
-import { isUnlinkedInvestment, pricePer } from '../lib/ledger';
+import { accountTotals, isUnlinkedInvestment, pricePer, walletBalances } from '../lib/ledger';
 import { fromRials, parseDecimal, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { deleteEntry, restoreEntry, saveEntry, useEntries, useWallets } from '../lib/store';
 import { AssetField, readyAsset, useInvestables } from './AssetField';
 import { FieldError, need, useForm } from './Form';
-import { AmountInput } from './Inputs';
 import { WalletField } from './PickField';
 import { TagFields } from './TagFields';
+import { CashLeft, PriceFields, TradeFeeField } from './TradeMoney';
+import { groupsAt, fits, lastKind, loadSum, newSum, tradePlan, type TradeAt, type TradeSum } from '../lib/trade';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 import { FeeField, useWhen, WhenField } from './When';
 
@@ -51,7 +52,8 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
   /** Coins: the digital wallet or exchange they are kept in. */
   const [at, setAt] = useState('');
   const [qty, setQty] = useState('');
-  const [amount, setAmount] = useState(0);
+  /** Price, total and trading fee (0.18.0): filled in from today's price until the user types. */
+  const [sum, setSum] = useState<TradeSum>(newSum);
   const [walletId, setWalletId] = useState('');
   const [fee, setFeeState] = useState<FeeState>(newFee);
   const setFee = (patch: Partial<FeeState>) => setFeeState((f) => ({ ...f, ...patch }));
@@ -76,13 +78,15 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
         setAssetId(edit.aq.w);
         setAt(edit.aq.at ?? '');
         setQty(String(Math.abs(edit.aq.q)));
+        const { fee: tf, feeKind } = edit.aq;
+        const load = (paid: number, account: string) => setSum(loadSum(paid + (sell ? 1 : -1) * (tf ?? 0), unit, tf ?? (wallets.some((w) => w.id === account && isVenue(w)) ? 0 : undefined), feeKind));
         if (m.form === 'simple') {
-          setAmount(fromRials(m.amount, unit));
+          load(m.amount, m.walletId);
           setWalletId(m.walletId);
           setFeeState(loadFee(m.fee, m.feeType, unit));
         } else if (m.form === 'combined') {
           const to = m.legs.find((l) => l.side === 'to' && l.type === 'wallet');
-          setAmount(fromRials(to?.amount ?? 0, unit));
+          load(to?.amount ?? 0, to?.ref ?? '');
           setWalletId(to?.ref ?? '');
           setFeeState(newFee());
         }
@@ -92,17 +96,19 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
         setAssetId('');
         setAt('');
         setQty('');
-        setAmount(fromRials(m.amount, unit));
+        setSum(loadSum(m.amount, unit));
         setWalletId(m.walletId);
         setFeeState(loadFee(m.fee, m.feeType, unit));
       }
     } else {
       setMode(state.mode ?? 'buy');
       setAssetId(state.assetId ?? '');
-      setAt(state.at ?? '');
+      // Opened from an exchange's or broker's own page (0.18.0): that is the account; stocks have no place to pick.
+      const from = wallets.find((w) => w.id === state.at);
+      setAt(from?.type === 'broker' ? '' : state.at ?? '');
       setQty('');
-      setAmount(0);
-      setWalletId(''); // Ali (0.10.4): nothing chosen by default
+      setSum(newSum());
+      setWalletId(from && isVenue(from) ? from.id : ''); // else nothing chosen by default (Ali, 0.10.4)
       setFeeState(newFee());
       setNote('');
       setTags([]);
@@ -121,16 +127,45 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
   /** The most that can be sold here (undefined: an address, no limit). */
   const have = asset ? inv.have(asset.id, at, placeIs) : 0;
   const q = parseDecimal(qty);
-  // The money paid and its fee (0.11.4): the amount typed may already hold the fee.
+  const price = asset?.price ?? 0;
+  const account = wallets.find((w) => w.id === walletId);
+  const venue = account && isVenue(account) ? account : undefined;
+  const last = useMemo(() => (assetId ? lastKind(assetId, others) : undefined), [assetId, others]);
+  const trade: TradeAt = { side: mode, date: when.date, asset: asset?.w.asset, venue, last };
+  const deal = tradePlan(sum, q, price, unit, trade);
+  const amount = fromRials(deal.gross, unit);
+  const cash = useMemo(() => walletBalances(wallets, accountTotals(others)), [wallets, others]);
+  // The money paid and its bank fee (0.11.4): the amount typed may already hold the fee.
   const hadFee = edit?.meta.form === 'simple' && !!edit.meta.fee && edit.meta.walletId === walletId;
-  const feeShown = mode === 'buy' && (!isCash(wallets, walletId) || hadFee); // cash has no bank fee (Shahab, 22 Dec)
+  // Cash has no bank fee (Shahab, 22 Dec); an exchange or broker takes its own trading fee instead (0.18.0).
+  const feeShown = mode === 'buy' && !venue && (!isCash(wallets, walletId) || hadFee);
   const feeUsed = feeShown && fee.on;
   const plan = feePlan(feeUsed ? fee : newFee(), amount, unit, when.date);
-  const rials = toRials(plan.sent, unit);
-  const price = asset?.price ?? 0;
+  /** What the asset costs / brings: the money sent, or at an exchange or broker the trade with its fee. */
+  const rials = deal.hasFee ? deal.net : toRials(plan.sent, unit);
   const over = mode === 'sell' && have !== undefined && q > have + 1e-9;
   const sale = mode === 'sell' && asset && q > 0 && rials && !over ? inv.sale(asset, q, rials, placeIs) : undefined;
   const gain = sale ? rials - sale.cost - sale.open : 0;
+
+  /** Coins on an exchange are usually paid from its cash, and the other way round: one pick fills the other when it is empty. */
+  const pickAccount = (id: string) => {
+    setWalletId(id);
+    if (coin && !at && mode === 'buy' && wallets.some((w) => w.id === id && w.type === 'exchange')) setAt(id);
+  };
+  const pickPlace = async (id: string) => {
+    setAt(id);
+    // Read from the database: an exchange just added isn't in `wallets` yet.
+    if (id && !walletId && (await db.wallets.get(id))?.type === 'exchange') setWalletId((now) => now || id);
+  };
+  const pickAsset = (id: string) => {
+    setAssetId(id);
+    if (id === assetId) return;
+    if (!state.at) setAt('');
+    // Another asset has another price; and coins can't be paid from a broker, nor stocks from an exchange.
+    if (!edit) setSum(newSum());
+    const group = isCoinId(id) ? 'crypto' : wallets.find((w) => w.id === id)?.asset?.group;
+    if (account && !fits(account, group)) setWalletId('');
+  };
 
   const switchMode = (m: InvestMode) => {
     setMode(m);
@@ -148,6 +183,7 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
     need(!walletId, 'wallet', t(mode === 'buy' ? 'tx.needWallet' : 'tx.needToWalletIn')),
     need(amount && feeUsed && !plan.fee, 'fee', t('fee.need')),
     need(amount && plan.sent <= 0, 'fee', t('fee.tooBig')),
+    need(deal.hasFee && deal.gross && deal.net <= 0, 'fee', t('tr.feeTooBig')),
   ]);
 
   const submit = form.save(async () => {
@@ -155,20 +191,22 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
     const { date, time } = when.commit();
     const base = { id: edit?.id, date, time, note: note.trim(), tags };
     await readyAsset(asset.id);
-    const side = coin ? coinSideOf(at, placeIs, sale?.openQ) : {};
+    // Stocks bought or sold at a broker are kept there.
+    const side = { ...(coin ? coinSideOf(at, placeIs, sale?.openQ) : venue ? { at: venue.id } : {}), ...feeSide(deal.fee, deal.kind) };
+    const each = pricePer(deal.hasFee ? deal.gross : rials, q);
     const res =
       mode === 'buy'
         ? await saveEntry({
             ...base,
             kind: 'transfer',
             meta: { form: 'simple', amount: rials, walletId, toWalletId: asset.id, fee: feeUsed ? toRials(plan.fee, unit) : undefined, feeType: feeUsed ? fee.type : undefined },
-            aq: { w: asset.id, q: roundQty(q), price: pricePer(rials, q), ...side },
+            aq: { w: asset.id, q: roundQty(q), price: each, ...side },
           })
         : await saveEntry({
             ...base,
             kind: 'combined',
             meta: { form: 'combined', legs: sellLegs(asset.id, walletId, rials, sale!.cost, sale!.open) },
-            aq: { w: asset.id, q: -roundQty(q), price: pricePer(rials, q), ...side },
+            aq: { w: asset.id, q: -roundQty(q), price: each, ...side },
           });
     savedToast(res, edit ? t('tx.updated') : t('tx.saved'));
     onClose();
@@ -208,30 +246,27 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
       )}
 
       <AssetField
+        only={venue && groupsAt(venue)}
         inv={inv}
         entries={others}
         side={mode}
         value={assetId}
-        onChange={(id) => { setAssetId(id); if (id !== assetId && !state.at) setAt(''); }}
+        onChange={pickAsset}
         at={at}
-        onAt={setAt}
+        onAt={pickPlace}
         qty={qty}
         onQty={setQty}
         was={was}
         err={form.err}
       />
-      <div className="field">
-        <span className="field-label">{t(mode === 'buy' ? 'as.paid' : 'as.received')}</span>
-        <AmountInput value={amount} onChange={setAmount} tone={mode === 'buy' ? 'transfer' : 'income'} label={t(mode === 'buy' ? 'as.paid' : 'as.received')} big={false} error={form.err('amount')} />
-      </div>
-      {price > 0 && q > 0 && (
-        <button type="button" className="link-btn" onClick={() => setAmount(Math.round(fromRials(price * q, unit)))}>{t('as.useLive').replace('{v}', formatMoney(Math.round(price * q), unit, lang))}</button>
-      )}
+      <PriceFields sum={sum} setSum={setSum} plan={deal} q={q} live={price} unitKey={asset?.unit ?? 'unit'} side={mode} error={form.err('amount')} />
       <div className="field">
         <span className="field-label">{t(mode === 'buy' ? 'as.payFrom' : 'as.payInto')}</span>
-        <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('as.payFrom')} />
+        <WalletField wallets={wallets.filter((w) => w.id === walletId || fits(w, asset?.w.asset?.group))} value={walletId} onChange={pickAccount} label={t(mode === 'buy' ? 'as.payFrom' : 'as.payInto')} cash={cash} />
         <FieldError text={form.err('wallet')} />
+        {mode === 'buy' && <CashLeft wallet={venue} cash={cash.get(walletId) ?? 0} needs={rials} />}
       </div>
+      <TradeFeeField sum={sum} setSum={setSum} plan={deal} at={trade} q={q} live={price} error={form.err('fee')} />
       {feeShown && <FeeField fee={fee} setFee={setFee} amount={amount} date={when.date} error={form.err('fee')} />}
       <WhenField when={when} />
       {sale && (

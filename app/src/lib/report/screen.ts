@@ -6,7 +6,7 @@
  *   gets a sensible row from `phoneOf()`, so a new report never falls back to a wide table.
  * Amounts in rials, dates ISO.
  */
-import type { Entry } from '../db';
+import { isMoney, type Entry } from '../db';
 import { rowAmount } from '../due';
 import { addDaysISO, finMonthOf, finMonthRange, isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
 import { assetMoves } from '../ledger';
@@ -352,7 +352,7 @@ function shownOnly(_ctx: RCtx, doc: ReportDoc, i: number, amount: (e: Entry) => 
 }
 
 function cashDays(ctx: RCtx, span: Span) {
-  const money = new Set(ctx.wallets.filter((w) => w.type !== 'asset' && w.type !== 'digital').map((w) => 'w:' + w.id));
+  const money = new Set(ctx.wallets.filter(isMoney).map((w) => 'w:' + w.id));
   const s = span.kind === 'month' ? span : { ...span, from: span.from === ALL_FROM ? ALL_FROM : span.from, to: span.to === ALL_TO ? ALL_TO : span.to };
   return ctx.entries.filter((e) => e.date >= s.from && e.date <= s.to).map((e) => {
     const net = sum(e.lines.filter((l) => money.has(l.a)).map((l) => l.dr - l.cr));

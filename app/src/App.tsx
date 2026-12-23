@@ -2,7 +2,8 @@ import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { appState, keepState, openWindows, whenSettled } from './lib/back';
+import { appState, goBack, keepState, openWindows, undoingBack, whenSettled } from './lib/back';
+import { backIsKeyboard } from './lib/keyboard';
 import { Guide, guideDone } from './components/Guide';
 import { useWelcomed } from './components/Onboarding';
 import { reducedMotion, useToast } from './components/ui';
@@ -70,7 +71,9 @@ const SHARED_SMS = takeSharedSms();
 function listenBackButton(leave: () => void): () => void {
   if (Capacitor.getPlatform() !== 'android') return () => undefined;
   const sub = CapApp.addListener('backButton', () => {
-    if (openWindows()) history.back();
+    // The keyboard's hide button is no Back (Shahab, 0.18.0).
+    if (backIsKeyboard()) return;
+    if (openWindows()) goBack();
     else if (readRoute() === 'home') CapApp.exitApp();
     else leave();
   });
@@ -159,7 +162,7 @@ export function App() {
   });
   /** The arrow of a screen: the screen before it, or its tab when the app was opened right on it. */
   const back = () => whenSettled(() => {
-    if (appState().asIndex) return history.back();
+    if (appState().asIndex) return goBack();
     history.replaceState({ asTab: readTab(readRoute()) }, '', '#' + (depth(readRoute()) ? readTab(readRoute()) : 'home'));
     show();
   });
@@ -167,7 +170,7 @@ export function App() {
   backRef.current = back;
 
   useEffect(() => {
-    const onHash = () => show(appState().asY);
+    const onHash = () => undoingBack() || show(appState().asY);
     window.addEventListener('hashchange', onHash);
     const offBack = listenBackButton(() => backRef.current());
     refreshDigitalWallets();

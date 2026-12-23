@@ -212,6 +212,7 @@ export function investSummary(ctx: RCtx, span: Span): ReportDoc {
   let ts = 0;
   let tr = 0;
   let ti = 0;
+  let tf = 0;
   const monthName = (y: number, m: number) => jalaliText(months.find((x) => x.y === y && x.m === m)!.from, ctx.lang).split('/').slice(0, 2).join('/');
   for (const mo of months) {
     let b = 0;
@@ -220,6 +221,7 @@ export function investSummary(ctx: RCtx, span: Span): ReportDoc {
     for (const { mv } of movesUpTo(ctx, mo.from, mo.to)) {
       if (mv.q > 0) b += mv.amount;
       else { s += mv.amount; r += mv.gain ?? 0; }
+      tf += mv.fee ?? 0;
     }
     const inc = investIncome(ctx, mo.from, mo.to);
     tb += b; ts += s; tr += r; ti += inc;
@@ -254,6 +256,8 @@ export function investSummary(ctx: RCtx, span: Span): ReportDoc {
       { label: t('rp.inv.netIn'), value: tb - ts, type: 'money' },
       { label: t('as.realized'), value: tr, type: 'money', tone: tr > 0 ? 'in' : tr < 0 ? 'out' : undefined },
       { label: t('rp.inv.income'), value: ti, type: 'money', tone: ti > 0 ? 'in' : undefined },
+      // Already inside bought / sold: shown so the user sees what brokers and exchanges took (0.18.0).
+      ...(tf ? [{ label: t('rp.inv.fees'), value: tf, type: 'money' as const, tone: 'out' as const }] : []),
     ],
     tables: [
       {

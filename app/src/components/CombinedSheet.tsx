@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import type { Entry, Leg } from '../lib/db';
-import { isCash, newId } from '../lib/db';
+import { isCash, isVenue, newId } from '../lib/db';
 import { formatNumber, fromRials, parseDecimal, toRials } from '../lib/money';
 import { costOf, qtyText, roundQty } from '../lib/assets';
+import { accountTotals, walletBalances } from '../lib/ledger';
+import { fits, lastKind, loadSum, newSum, sumForNet, tradePlan, type TradeAt, type TradePlan, type TradeSum } from '../lib/trade';
+import { CashLeft, PriceFields, TradeFeeField } from './TradeMoney';
 import { coinSale, coinSideOf, isCoinId } from '../lib/crypto/holdings';
 import { formatMoney } from '../lib/format';
 import { AssetField, readyAsset, useInvestables } from './AssetField';
@@ -22,9 +25,16 @@ import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 /** A leg as edited on screen: amount (and a source account's bank fee) in the display unit (Toman or Rial). */
 /** 'asset' (0.10.2, Ali): an asset bought (destination) or sold (source); saved as a wallet leg with a quantity. */
 type RowType = Leg['type'] | 'asset';
-type Row = Omit<Leg, 'amount' | 'fee' | 'feeType' | 'type' | 'q' | 'cost' | 'open' | 'openQ' | 'read'> & { type: RowType; value: number; fee: FeeState; qty?: string };
+type Row = Omit<Leg, 'amount' | 'fee' | 'feeType' | 'type' | 'q' | 'cost' | 'open' | 'openQ' | 'read' | 'tfee' | 'tkind'> & {
+  type: RowType;
+  /** The amount of the row; an asset row has `sum` instead (price, total and trading fee, 0.18.0). */
+  value: number;
+  fee: FeeState;
+  qty?: string;
+  sum?: TradeSum;
+};
 
-const blank = (side: Leg['side'], type: RowType = 'wallet', ref = ''): Row => ({ id: newId(), side, type, ref, value: 0, fee: newFee(), ...(type === 'asset' ? { qty: '' } : {}) });
+const blank = (side: Leg['side'], type: RowType = 'wallet', ref = ''): Row => ({ id: newId(), side, type, ref, value: 0, fee: newFee(), ...(type === 'asset' ? { qty: '', sum: newSum() } : {}) });
 /** Rows that are income or expense can carry their own project / event / member. */
 const canTag = (l: { type: RowType; side: Leg['side']; forCategory?: string }) => l.type === 'category' || (l.type === 'person' && l.side === 'to' && !!l.forCategory);
 
@@ -57,9 +67,11 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
     if (edit && edit.meta.form === 'combined') {
       // Entries from 0.5.0 had labels for the whole entry: give them to each row that can carry one.
       const old = !edit.meta.legs.some((l) => l.tags?.length) ? edit.tags : undefined;
-      const loaded: Row[] = edit.meta.legs.map(({ amount, fee: lf, feeType, q, cost: _c, open: _o, openQ: _oq, read: _r, ...l }) => ({
+      const loaded: Row[] = edit.meta.legs.map(({ amount, fee: lf, feeType, q, cost: _c, open: _o, openQ: _oq, read: _r, tfee, tkind, ...l }) => ({
         ...l,
-        ...(q ? { type: 'asset' as const, qty: String(q) } : {}),
+        // The total without the trading fee, and the fee as it was saved.
+        ...(q && !isCoinId(l.ref) ? { at: undefined } : {}), // a stock's broker is worked out again from the money row
+        ...(q ? { type: 'asset' as const, qty: String(q), sum: loadSum(amount + (l.side === 'to' ? -1 : 1) * (tfee ?? 0), unit, tfee ?? 0, tkind) } : {}),
         tags: l.tags ?? (old && canTag(l) ? old : undefined),
         value: fromRials(amount, unit),
         fee: loadFee(lf, feeType, unit),
@@ -102,8 +114,28 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
   };
   const placeOf = (r: Row) => (isCoinId(r.ref) ? inv.modeAt(r.ref, r.at ?? '', wasOf(r)) : 'hand');
 
+  /**
+   * The trading fee of an asset row (0.18.0): taken when the money of the other side is at an exchange (coins) or a broker
+   * (stocks); the first such account counts.
+   */
+  const tradeOf = (r: Row): TradeAt => {
+    const asset = r.ref ? inv.get(r.ref)?.w.asset : undefined;
+    const venue = rows.filter((x) => x.side !== r.side && x.type === 'wallet').map((x) => wallets.find((w) => w.id === x.ref)).find((w) => !!w && isVenue(w) && !!asset && fits(w, asset.group));
+    return { side: r.side === 'to' ? 'buy' : 'sell', date: when.date, asset, venue, last: r.ref ? lastKind(r.ref, others) : undefined };
+  };
+  const dealOf = (r: Row): TradePlan => tradePlan(r.sum ?? newSum(), parseDecimal(r.qty ?? ''), r.ref ? inv.get(r.ref)?.price ?? 0 : 0, unit, tradeOf(r));
+  /** What a row says (an asset row: price × quantity), and what it adds to its side's total. */
+  const valueOf = (r: Row) => (r.type === 'asset' ? fromRials(dealOf(r).gross, unit) : r.value);
+  const cash = useMemo(() => walletBalances(wallets, accountTotals(others)), [wallets, others]);
+
   // A source account's amount may already hold its bank fee (0.11.4): the two sides add up by the money sent.
-  const planOf = (r: Row) => feePlan(canFee(r) ? r.fee : newFee(), r.value || 0, unit, when.date);
+  const planOf = (r: Row) => {
+    if (r.type === 'asset') {
+      const net = fromRials(dealOf(r).net, unit);
+      return { inside: false, fee: 0, sent: net, total: net };
+    }
+    return feePlan(canFee(r) ? r.fee : newFee(), r.value || 0, unit, when.date);
+  };
   // One decimal of a toman is a rial: added up without the computer's own rounding (0.1 + 0.2).
   const tidy = (v: number) => Math.round(v * 10) / 10;
   const sum = (side: Leg['side']) => tidy(rows.filter((r) => r.side === side).reduce((s, r) => s + planOf(r).sent, 0));
@@ -122,7 +154,8 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
   const updateFee = (id: string, patch: Partial<FeeState>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, fee: { ...r.fee, ...patch } } : r)));
   const remove = (id: string) => setRows((rs) => rs.filter((r) => r.id !== id));
   const fillRest = (r: Row) => {
-    const other = tidy(r.side === 'from' ? totalTo - (totalFrom - planOf(r).sent) : totalFrom - (totalTo - r.value));
+    const other = tidy(r.side === 'from' ? totalTo - (totalFrom - planOf(r).sent) : totalFrom - (totalTo - planOf(r).sent));
+    if (other > 0 && r.type === 'asset') return update(r.id, { sum: sumForNet(r.sum ?? newSum(), toRials(other, unit), unit, tradeOf(r)) });
     // The rest is the money itself: a fee goes on top of it.
     if (other > 0) update(r.id, { value: other, ...(r.fee.on ? { fee: { ...r.fee, inside: false } } : {}) });
   };
@@ -132,7 +165,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
 
   // Rows that count (0.15.0, Ali): every row with something in it, so a half-filled row is asked for and never dropped
   // in silence. A side with nothing yet is asked for in its first row; other empty rows are left out.
-  const touched = (r: Row) => r.value > 0 || !!r.ref || !!r.qty || !!r.forCategory || !!r.note?.trim() || !!r.tags?.length;
+  const touched = (r: Row) => valueOf(r) > 0 || !!r.ref || !!r.qty || !!r.forCategory || !!r.note?.trim() || !!r.tags?.length;
   const used = (['from', 'to'] as const).flatMap((side) => {
     const mine = rows.filter((r) => r.side === side);
     const some = mine.filter(touched);
@@ -160,14 +193,15 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
       need(x && isCoinId(r.ref) && !r.at, r.id + '.at', t(r.side === 'to' ? 'coin.needKeep' : 'coin.needFrom')),
       need(x && !(q > 0), r.id + '.qty', t('as.needQty')),
       need(x && rest !== undefined && q > rest + 1e-9, r.id + '.qty', x ? t('as.tooMuch').replace('{q}', qtyText(rest ?? 0, x.unit, t, lang)) : ''),
-      need(!r.value, r.id + '.value', t(rows.filter((o) => o.side === r.side).length > 1 ? 'form.needRow' : 'form.needSide')),
+      need(!valueOf(r), r.id + '.value', t(rows.filter((o) => o.side === r.side).length > 1 ? 'form.needRow' : 'form.needSide')),
       need(r.value && canFee(r) && r.fee.on && !planOf(r).fee, r.id + '.fee', t('fee.need')),
-      need(r.value && planOf(r).sent <= 0, r.id + '.fee', t('fee.tooBig')),
+      need(r.type !== 'asset' && r.value && planOf(r).sent <= 0, r.id + '.fee', t('fee.tooBig')),
+      need(r.type === 'asset' && dealOf(r).gross && dealOf(r).net <= 0, r.id + '.fee', t('tr.feeTooBig')),
     ];
   };
   const form = useForm([open, edit, start], () => [
     ...used.flatMap(problemsOf),
-    need(diff !== 0 && used.every((r) => r.value > 0), 'balance', t('form.balance').replace('{v}', `${n(Math.abs(diff))} ${unitName}`)),
+    need(diff !== 0 && used.every((r) => valueOf(r) > 0), 'balance', t('form.balance').replace('{v}', `${n(Math.abs(diff))} ${unitName}`)),
   ]);
 
   const submit = form.save(async () => {
@@ -178,18 +212,20 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
       const q = parseDecimal(r.qty ?? '');
       const x = inv.get(r.ref)!;
       const h = left.get(r.ref) ?? { qty: x.qty, book: x.coin?.book ?? 0, cost: x.cost };
-      const s = isCoinId(r.ref) ? coinSale({ book: h.book, cost: h.cost, held: h.qty }, q, toRials(r.value, unit), placeOf(r)) : { cost: costOf(q, h.qty, h.cost), open: 0, openQ: 0 };
+      const s = isCoinId(r.ref) ? coinSale({ book: h.book, cost: h.cost, held: h.qty }, q, dealOf(r).net, placeOf(r)) : { cost: costOf(q, h.qty, h.cost), open: 0, openQ: 0 };
       sold.set(r.id, s);
       left.set(r.ref, { qty: h.qty - q, book: Math.max(0, h.book - q + s.openQ), cost: h.cost - s.cost });
     }
     const legs: Leg[] = used.map((row) => {
-      const { value: _v, fee: rf, qty, type, ...r } = row;
+      const { value: _v, fee: rf, qty, type, sum: _s, ...r } = row;
+      const deal = type === 'asset' ? dealOf(row) : undefined;
+      const venue = deal?.hasFee ? tradeOf(row).venue : undefined;
       const plan = planOf(row);
       const forCategory = type === 'person' ? r.forCategory : undefined;
       const fee = canFee(row) && rf.on ? toRials(plan.fee, unit) : undefined;
       const s = sold.get(r.id);
-      const asset = type === 'asset' ? { q: roundQty(parseDecimal(qty ?? '')), ...(s ? { cost: s.cost, ...(s.open ? { open: s.open } : {}) } : {}), at: undefined, ...(isCoinId(r.ref) ? coinSideOf(r.at!, placeOf(row), s?.openQ) : {}) } : { at: undefined };
-      const leg: Leg = { ...r, type: type === 'asset' ? 'wallet' : type, ...asset, amount: toRials(plan.sent, unit), forCategory, fee, feeType: fee ? rf.type : undefined };
+      const asset = type === 'asset' ? { q: roundQty(parseDecimal(qty ?? '')), ...(s ? { cost: s.cost, ...(s.open ? { open: s.open } : {}) } : {}), at: undefined, ...(isCoinId(r.ref) ? coinSideOf(r.at!, placeOf(row), s?.openQ) : venue ? { at: venue.id } : {}), ...(deal?.fee ? { tfee: deal.fee, tkind: deal.kind } : {}) } : { at: undefined };
+      const leg: Leg = { ...r, type: type === 'asset' ? 'wallet' : type, ...asset, amount: deal ? deal.net : toRials(plan.sent, unit), forCategory, fee, feeType: fee ? rf.type : undefined };
       leg.tags = canTag({ type, side: r.side, forCategory }) && r.tags?.length ? r.tags : undefined;
       leg.note = r.note?.trim() || undefined;
       return leg;
@@ -242,14 +278,14 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
         {list.map((r) => (
           <div key={r.id} className="cmb-row">
             <div className="cmb-row-top">
-              <Segmented<RowType> label={t('cmb.typeWallet')} value={r.type} onChange={(v) => update(r.id, { type: v, ref: '', at: undefined, forCategory: undefined, tags: undefined, fee: newFee(), qty: v === 'asset' ? '' : undefined })} options={typeOptions} />
+              <Segmented<RowType> label={t('cmb.typeWallet')} value={r.type} onChange={(v) => update(r.id, { type: v, ref: '', at: undefined, forCategory: undefined, tags: undefined, fee: newFee(), qty: v === 'asset' ? '' : undefined, sum: v === 'asset' ? newSum() : undefined })} options={typeOptions} />
               {list.length > 1 && (
                 <button type="button" className="icon-btn is-quiet" onClick={() => remove(r.id)} aria-label={t('cmb.remove')} title={t('cmb.remove')}>
                   <X size={18} />
                 </button>
               )}
             </div>
-            {r.type === 'wallet' && <WalletField wallets={wallets} value={r.ref} onChange={(v) => update(r.id, { ref: v })} label={t('cmb.typeWallet')} />}
+            {r.type === 'wallet' && <WalletField wallets={wallets} value={r.ref} onChange={(v) => update(r.id, { ref: v })} label={t('cmb.typeWallet')} cash={cash} />}
             {r.type === 'person' && <PersonField people={people} value={r.ref} onChange={(v) => update(r.id, { ref: v })} />}
             {r.type === 'category' && (
               <CategoryField cats={cats} kind={side === 'from' ? 'income' : 'expense'} value={r.ref || undefined} onChange={(v) => update(r.id, { ref: v })} path={categoryPath(cats, r.ref, lang)} />
@@ -259,8 +295,12 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
               const x = r.ref ? inv.get(r.ref) : undefined;
               const q = parseDecimal(r.qty ?? '');
               const have = x ? inv.have(r.ref, r.at ?? '', placeOf(r)) : 0;
-              const s = side === 'from' && x && q > 0 && r.value > 0 && (have === undefined || q <= have + 1e-9) ? inv.sale(x, q, toRials(r.value, unit), placeOf(r)) : undefined;
-              const g = s ? toRials(r.value, unit) - s.cost - s.open : 0;
+              const deal = dealOf(r);
+              const at = tradeOf(r);
+              const live = x?.price ?? 0;
+              const setSum = (v: TradeSum) => update(r.id, { sum: v });
+              const s = side === 'from' && x && q > 0 && deal.net > 0 && (have === undefined || q <= have + 1e-9) ? inv.sale(x, q, deal.net, placeOf(r)) : undefined;
+              const g = s ? deal.net - s.cost - s.open : 0;
               return (
                 <>
                   <AssetField
@@ -268,7 +308,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
                     entries={others}
                     side={side === 'to' ? 'buy' : 'sell'}
                     value={r.ref}
-                    onChange={(id) => update(r.id, { ref: id, at: undefined })}
+                    onChange={(id) => update(r.id, { ref: id, at: undefined, ...(id !== r.ref ? { sum: newSum() } : {}) })}
                     at={r.at ?? ''}
                     onAt={(id) => update(r.id, { at: id })}
                     qty={r.qty ?? ''}
@@ -277,6 +317,8 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
                     size={22}
                     err={(k) => form.err(`${r.id}.${k === 'asset' ? 'ref' : k}`)}
                   />
+                  <PriceFields sum={r.sum ?? newSum()} setSum={setSum} plan={deal} q={q} live={live} unitKey={x?.unit ?? 'unit'} side={at.side} error={form.err(r.id + '.value')} />
+                  <TradeFeeField sum={r.sum ?? newSum()} setSum={setSum} plan={deal} at={at} q={q} live={live} error={form.err(r.id + '.fee')} />
                   {s && (
                     <p className={'hint ' + (g > 0 ? 'is-in' : g < 0 ? 'is-out' : '')}>
                       {t('as.costOfSold').replace('{v}', formatMoney(s.cost, unit, lang))} · {g >= 0 ? t('as.profit') : t('as.loss')}: {formatMoney(Math.abs(g), unit, lang)}
@@ -286,7 +328,8 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
                 </>
               );
             })()}
-            <AmountInput value={r.value} onChange={(v) => update(r.id, { value: v })} tone={side === 'from' && r.type !== 'asset' ? 'expense' : undefined} label={r.type === 'asset' ? t(side === 'to' ? 'as.paid' : 'as.received') : t('tx.amount')} big={false} error={form.err(r.id + '.value')} />
+            {r.type !== 'asset' && <AmountInput value={r.value} onChange={(v) => update(r.id, { value: v })} tone={side === 'from' ? 'expense' : undefined} label={t('tx.amount')} big={false} error={form.err(r.id + '.value')} />}
+            {r.type === 'wallet' && side === 'from' && <CashLeft wallet={wallets.find((w) => w.id === r.ref && isVenue(w))} cash={cash.get(r.ref) ?? 0} needs={toRials(planOf(r).total, unit)} />}
             {diff !== 0 && (
               <button type="button" className="link-btn is-tiny" onClick={() => fillRest(r)}>{t('cmb.fill')}</button>
             )}

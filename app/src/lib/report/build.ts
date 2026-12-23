@@ -4,7 +4,7 @@
  */
 import { TRANSFER_FEE_CATEGORY } from '../../data/categories';
 import type { Budget, Category, Cheque, Entry, Line, Person, Plan, Recurring, Tag, TagKind, Wallet } from '../db';
-import { isMoney } from '../db';
+import { holdsCoins, isMoney } from '../db';
 import { coinKeyOf, qtyText } from '../assets';
 import type { Key, Lang } from '../i18n';
 import { addDaysISO, finMonthOf, finMonthRange, getMonthStart, jalaliMonthLength, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
@@ -86,7 +86,7 @@ export function acctName(ctx: RCtx, key: string): string {
 export function acctType(ctx: RCtx, key: string): string {
   if (key.startsWith('w:')) {
     const w = ctx.wallets.find((x) => x.id === key.slice(2));
-    return w?.type === 'bank' ? ctx.t('rp.typeBank') : w?.type === 'digital' ? ctx.t('rp.typeDigital') : w?.type === 'asset' ? ctx.t('rp.typeAsset') : ctx.t('rp.typeCash');
+    return w?.type === 'bank' ? ctx.t('rp.typeBank') : w?.type === 'digital' ? ctx.t('rp.typeDigital') : w?.type === 'exchange' ? ctx.t('ven.exchange') : w?.type === 'broker' ? ctx.t('ven.broker') : w?.type === 'asset' ? ctx.t('rp.typeAsset') : ctx.t('rp.typeCash');
   }
   if (key.startsWith('p:')) return ctx.t('rp.typePerson');
   if (key.startsWith('c:')) return ctx.catMap.get(key.slice(2))?.kind === 'income' ? ctx.t('rep.income') : ctx.t('rep.expense');
@@ -674,11 +674,12 @@ export function balanceSheet(ctx: RCtx, span: Span): ReportDoc {
     if (b > 0) { assets.push({ cells: { name: walletName(w, ctx.lang), type: acctType(ctx, 'w:' + w.id), amount: b } }); A += b; }
     else if (b < 0) { liabs.push({ cells: { name: walletName(w, ctx.lang), type: t('rp.overdrawn'), amount: -b } }); L -= b; }
   }
-  const digital = ctx.wallets.filter((w) => w.type === 'digital' && !w.archived);
+  // Digital wallets, and the coins on exchanges (their cash is a row of its own above, 0.18.0).
+  const digital = ctx.wallets.filter((w) => holdsCoins(w) && !w.archived);
   if (showDigital) {
     for (const w of digital) {
       const v = past ? past.get(w.id) ?? 0 : ctx.digitalValue!(w);
-      if (v > 0) { assets.push({ cells: { name: walletName(w, ctx.lang), type: t('rp.typeDigital'), amount: v } }); A += v; }
+      if (v > 0) { assets.push({ cells: { name: walletName(w, ctx.lang), type: t(w.type === 'exchange' ? 'as.g.crypto' : 'rp.typeDigital'), amount: v } }); A += v; }
     }
   }
   let rec = 0;

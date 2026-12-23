@@ -12,18 +12,22 @@ import { BANKS, bankByCard, bankByCode, bankFamily, defaultBankName } from '../d
 import { cleanCard, cleanSheba, groupCard, luhnOk, maskCard, shebaOk } from '../lib/card';
 import { accountTotals, feeFrom, statement, walletBalances } from '../lib/ledger';
 import { entryText, type Lookups } from '../components/TxRow';
-import { db, type Entry, type Wallet, type WalletType } from '../lib/db';
+import { db, isVenue, type Entry, type Wallet, type WalletType } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { fromRials, toRials, digitsOnly, localDigits } from '../lib/money';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { archiveWallet, digitalValue, saveWallet, useCategories, useEntries, usePeople, usePrices, useWallets, walletName } from '../lib/store';
+import { VenueForm } from '../components/Venue';
+import { BrokerHoldings, venueValue } from './Broker';
 import { DigitalWallet } from './Digital';
+import { ChartCandlestick } from 'lucide-react';
 
 // ---------------- list ----------------
 export function WalletsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id: string) => void }) {
   const { t, lang, unit, hideBalances } = useSettings();
   // Assets (0.9.7) live on their own screen.
-  const wallets = useWallets().filter((w) => w.type !== 'asset');
+  const all = useWallets();
+  const wallets = all.filter((w) => w.type !== 'asset');
   const entries = useEntries();
   const prices = usePrices();
   const balances = useMemo(() => walletBalances(wallets, accountTotals(entries)), [wallets, entries]);
@@ -41,7 +45,7 @@ export function WalletsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: 
     >
       <ul className="card list">
         {wallets.map((w) => {
-          const v = w.type === 'digital' ? digitalValue(w, prices, entries).rials : balances.get(w.id) ?? 0;
+          const v = w.type === 'digital' ? digitalValue(w, prices, entries).rials : (balances.get(w.id) ?? 0) + (isVenue(w) ? venueValue(w, all, entries, prices) : 0);
           const bank = bankByCode(w.bankCode);
           return (
             <li key={w.id}>
@@ -50,7 +54,7 @@ export function WalletsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: 
                 <span className="list-main">
                   <b>{walletName(w, lang)}</b>
                   <small>
-                    {w.type === 'bank' ? (lang === 'fa' ? bank?.fa : bank?.en) : w.type === 'digital' ? t('wallets.typeDigital') : t('wallets.cash')}
+                    {w.type === 'bank' ? (lang === 'fa' ? bank?.fa : bank?.en) : w.type === 'digital' ? t('wallets.typeDigital') : isVenue(w) ? `${t('ven.cash')}: ${hideBalances ? HIDDEN : formatMoney(balances.get(w.id) ?? 0, unit, lang)}` : t('wallets.cash')}
                     {lastDigits(w) ? ` · **${localDigits(lastDigits(w), lang)}` : ''}
                   </small>
                 </span>
@@ -74,6 +78,7 @@ function AddWalletSheet({ open, onClose, onCreated }: { open: boolean; onClose: 
   useEffect(() => {
     if (open) setType(null);
   }, [open]);
+  if (type === 'exchange') return <VenueForm open={open} onClose={onClose} onSaved={(id) => { onClose(); onCreated(id); }} />;
   if (type) return <WalletForm open={open} type={type} onClose={onClose} onSaved={(id) => { onClose(); onCreated(id); }} />;
   const opt = (k: WalletType, icon: ReactNode, title: string, cls: string) => (
     <button type="button" className={'choice ' + cls} onClick={() => setType(k)}>
@@ -86,6 +91,7 @@ function AddWalletSheet({ open, onClose, onCreated }: { open: boolean; onClose: 
       <div className="choices">
         {opt('bank', <Landmark size={22} />, t('wallets.typeBank'), 'is-income')}
         {opt('digital', <WalletIcon size={22} />, t('wallets.typeDigital'), 'is-transfer')}
+        {opt('exchange', <ChartCandlestick size={22} />, t('ven.type'), 'is-transfer')}
         {opt('cash', <Banknote size={22} />, t('wallets.typeCash'), 'is-neutral')}
       </div>
     </Sheet>
@@ -262,7 +268,9 @@ export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset, o
         <DigitalWallet w={w} onInvest={onInvest} onOpenCoin={onOpenAsset} />
       ) : (
         <>
-          <section className="card hero">
+          {w.type === 'exchange' && <DigitalWallet w={w} cash={bal} onInvest={onInvest} onOpenCoin={onOpenAsset} />}
+          {w.type === 'broker' && <BrokerHoldings w={w} cash={bal} onInvest={onInvest} onOpenAsset={onOpenAsset} />}
+          {!isVenue(w) && <section className="card hero">
             <p className="muted small">{t('wallets.balance')}</p>
             <p className={'balance-value' + (bal < 0 && !hideBalances ? ' is-out' : '')}>
               {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{bal < 0 ? '−' : ''}{formatMoney(bal, unit, lang)}</span> <span className="unit">{unitLabel(unit, lang)}</span></>}
@@ -275,7 +283,7 @@ export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset, o
                 <button type="button" className="chip" onClick={() => onSmsNumbers(w.id)}><Link2 size={14} /> {t('sms.nums.choose')}</button>
               </div>
             )}
-          </section>
+          </section>}
           <section className="card">
             <div className="card-head">
               <h2>{t('wallets.statement')}</h2>
@@ -317,7 +325,7 @@ export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset, o
           <Archive size={18} /> {t('wallets.archive')}
         </button>
       )}
-      <WalletForm open={editing} type={w.type} wallet={w} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
+      {isVenue(w) ? <VenueForm open={editing} wallet={w} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} /> : <WalletForm open={editing} type={w.type} wallet={w} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
       {report && <ReportScreen id="account" initial={{ walletId: w.id }} onClose={() => setReport(false)} onOpenEntry={onOpenEntry} />}
     </SubScreen>
   );

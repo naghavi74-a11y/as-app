@@ -99,6 +99,11 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `components/SyncKey.tsx`, `components/Account.tsx` (login card on top of More, never on Home (Shahab); account button, More row; `accountState()` out / locked / code / weak / on).
   Password rule (Shahab): 8+ with letter, number and sign: `passwordRules()` / `weakPassword()`. Test
   `npx tsx tests/vault.test.mts` (real server + the app's sync); run it after touching any of these or `server/src/`.
+- 0.18.0 (Shahab): **exchange and broker accounts** (`Wallet.type` 'exchange' / 'broker', `isVenue()`, `holdsCoins()` in db.ts): cash = the ledger
+  balance, coins as in a digital wallet, stocks = `heldAt()` in `lib/trade.ts` (`aq.at` or `asset.broker`). `data/venues.ts` (list, `public/venues/` logos),
+  `components/Venue.tsx` (list + form), `screens/Broker.tsx`. **Price, total and trading fee come only from `tradePlan()`** (`lib/trade.ts`;
+  fields in `components/TradeMoney.tsx`), rates by date in `lib/trade-fees.ts` (a new tariff = a new row on top). `lib/keyboard.ts`: a Back that only
+  hid the keyboard. db v17. Tests `tests/venues.test.mts`, `tests/trade-fees.test.mts`.
 - Assets (0.9.7, Ali): `lib/assets.ts` (quantity = `asset.qty0` + `entry.aq.q`; cost = the wallet's ledger balance;
   value = quantity × price; buy / sell entries; prices from tgju.org and tsetmc.com via `/x/`, on Pages/APK via the
   Liara server's `/x/`), `data/assets.ts` (presets and price keys), `screens/Assets.tsx`, `lib/i18n-assets.ts`. An asset
@@ -151,7 +156,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   numbers are never saved in the app or sent anywhere. Pasted SMS are the user's own choice and are read as before.
 - **Every bank SMS asks its kind** (Ali, 0.13.0), only the kinds its direction allows; a new kind of transaction must also be
   added to `smsKinds()` / `smsDraft()`. The entry itself is recorded at once (Shahab).
-- **A coin counts once** (Ali, 0.13.0): its value only in digital wallets, its cost only in `coin.<key>`; quantities shown by an
+- **A coin counts once** (Ali, 0.13.0): its value only in digital wallets and exchanges, its cost only in `coin.<key>`; quantities shown by an
   address are never added again.
 - **Amount and fee come only from `feePlan()`** (Ali, 0.11.4): any form with a bank fee shows and saves `plan.sent` / `plan.fee`,
   never the typed number or `fee.value`: the amount typed may already hold the fee. An entry's `amount` is without the fee.

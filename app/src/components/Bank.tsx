@@ -1,8 +1,9 @@
 import { Banknote, ChartLine, Coins, FileText, Gem, Layers, Shapes, Wallet as WalletIcon } from 'lucide-react';
 import { presetById } from '../data/assets';
 import { bankByCode } from '../data/banks';
+import { venueByCode } from '../data/venues';
 import { coinSym } from '../lib/crypto/coins';
-import type { Wallet } from '../lib/db';
+import { isVenue, type Wallet } from '../lib/db';
 import { localDigits } from '../lib/money';
 import { useSettings } from '../lib/settings';
 
@@ -26,6 +27,20 @@ export function BankBadge({ code, size = 36 }: { code?: string; size?: number })
   );
 }
 
+/** An exchange's or broker's logo (public/venues); one with no logo gets a quiet badge with its first letter. */
+export function VenueBadge({ code, name, size = 36 }: { code?: string; name?: string; size?: number }) {
+  const { lang } = useSettings();
+  const v = venueByCode(code);
+  if (v?.logo)
+    return (
+      <span className="bank-logo venue-logo" style={{ width: size, height: size }} aria-hidden="true">
+        <img src={`${import.meta.env.BASE_URL}venues/${v.code}.webp`} alt="" width={size} height={size} loading="lazy" />
+      </span>
+    );
+  const letter = [...((v && (lang === 'fa' ? v.fa : v.en)) || name || '؟')][0].toUpperCase();
+  return <span className="coin-mark venue-letter" style={{ width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">{letter}</span>;
+}
+
 const ASSET_ICON = { metal: Gem, coin: Coins, crypto: Coins, stock: ChartLine, fund: Layers, bond: FileText, other: Shapes, currency: Banknote };
 
 /** Icon for an asset (0.9.7): the currency sign, or the group's icon, on a gold badge. */
@@ -45,10 +60,11 @@ export function AssetMark({ w, size = 36 }: { w: Wallet; size?: number }) {
   );
 }
 
-/** Icon for any account: bank badge, cash note, digital wallet or asset. */
+/** Icon for any account: bank badge, exchange or broker logo, cash note, digital wallet or asset. */
 export function WalletMark({ w, size = 36 }: { w: Wallet; size?: number }) {
   if (w.type === 'bank') return <BankBadge code={w.bankCode} size={size} />;
   if (w.type === 'asset') return <AssetMark w={w} size={size} />;
+  if (isVenue(w)) return <VenueBadge code={w.venue} name={w.name} size={size} />;
   return (
     <span className="bank-badge" style={{ width: size, height: size, background: w.type === 'digital' ? 'var(--brand)' : 'var(--mint)' }} aria-hidden="true">
       {w.type === 'digital' ? <WalletIcon size={size * 0.5} /> : <Banknote size={size * 0.5} />}

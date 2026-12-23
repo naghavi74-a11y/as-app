@@ -1,11 +1,10 @@
 /**
  * Where a coin is kept (0.13.0): a digital wallet or an exchange. Used by the buy / sell form, combined rows and "add an
- * asset". An exchange is a digital wallet with a name and no address: its coins are counted in the app.
+ * asset". Exchanges are the user's exchange accounts (0.18.0, Shahab): one added here is in Accounts too, with its cash.
  */
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { CRYPTO_PLACES } from '../data/assets';
-import type { Entry, Wallet } from '../lib/db';
+import { holdsCoins, type Entry, type Wallet } from '../lib/db';
 import { qtyText } from '../lib/assets';
 import { coinSym } from '../lib/crypto/coins';
 import { placeMode, type CoinRow } from '../lib/crypto/holdings';
@@ -15,11 +14,12 @@ import { saveWallet, useWallets, walletName } from '../lib/store';
 import { WalletMark } from './Bank';
 import { FieldError, need, useForm } from './Form';
 import { PickField } from './PickField';
+import { VenueList, type VenuePick } from './Venue';
 import { Sheet } from './ui';
 
 export function CoinPlaceField({ coinKey, row, side, value, onChange, entries, exclude, error }: { coinKey: string; row?: CoinRow; side: 'buy' | 'sell'; value: string; onChange: (id: string) => void; entries: Entry[]; exclude?: string; error?: string }) {
   const { t, lang } = useSettings();
-  const wallets = useWallets().filter((w) => w.type === 'digital' && w.id !== exclude);
+  const wallets = useWallets().filter((w) => holdsCoins(w) && w.id !== exclude);
   const [adding, setAdding] = useState(false);
   const qtyAt = (id: string) => row?.places.find((p) => p.w.id === id)?.qty ?? 0;
   // Selling: where the coin is, and where it was put before (an address may already show it gone).
@@ -54,17 +54,15 @@ export function CoinPlaceField({ coinKey, row, side, value, onChange, entries, e
 
 /** A new exchange or wallet: a name is enough; an address can be added later on its own screen. */
 function NewPlaceSheet({ open, taken, onClose, onAdded }: { open: boolean; taken: Wallet[]; onClose: () => void; onAdded: (id: string) => void }) {
-  const { t, lang } = useSettings();
+  const { t } = useSettings();
   const [name, setName] = useState('');
   useEffect(() => setName(''), [open]);
-  const names = CRYPTO_PLACES.map((p) => p[lang]).filter((n) => !taken.some((w) => w.name === n));
   const add = async (n: string) => onAdded(await saveWallet({ type: 'digital', name: n.trim() }));
+  const addExchange = async (v: VenuePick) => onAdded(await saveWallet({ type: 'exchange', venue: v.code, name: v.name ?? '' }));
   const form = useForm([open], () => [need(!name.trim(), 'name', t('form.needName'))]);
   return (
     <Sheet open={open} onClose={onClose} title={t('coin.newPlace')} form={form} footer={<button type="button" className="btn-primary is-block" onClick={form.save(() => add(name))}>{t('save')}</button>}>
-      <div className="chips">
-        {names.map((n) => <button key={n} type="button" className="chip" onClick={() => add(n)}>{n}</button>)}
-      </div>
+      <VenueList kind="exchange" skip={taken.flatMap((w) => w.venue ?? [])} onPick={addExchange} />
       <label className="field">
         <span className="field-label">{t('coin.placeName')}</span>
         <input className="input" value={name} placeholder={t('coin.placePh')} onChange={(e) => setName(e.target.value)} />

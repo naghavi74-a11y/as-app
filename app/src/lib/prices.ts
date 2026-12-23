@@ -42,7 +42,7 @@ let running: Promise<{ ok: boolean; error?: string }> | null = null;
 
 /** Coins the user holds (read from wallets and typed by hand). */
 async function heldCoins(): Promise<{ keys: Set<string>; usdHints: Map<string, number> }> {
-  const wallets: Wallet[] = await db.wallets.where('type').equals('digital').toArray();
+  const wallets: Wallet[] = await db.wallets.where('type').anyOf('digital', 'exchange').toArray();
   const keys = new Set<string>(['usdt']);
   const usdHints = new Map<string, number>();
   for (const w of wallets) {

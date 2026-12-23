@@ -10,7 +10,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI sets AS_VERSION_CODE to the build number, so each test build can update the one before.
         versionCode = Integer.parseInt(System.getenv("AS_VERSION_CODE") ?: "1")
-        versionName = "0.17.0"
+        versionName = "0.18.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

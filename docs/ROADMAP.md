@@ -150,6 +150,8 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 
 ## Part 6 "Account and sync" (Shahab, 16 Dec)
 - 23 Dec (Shahab): the server syncs but must not be able to read anything: data is locked on the device with a sync password (plus a recovery code), 0.17.0. Both lost = the server's copy is lost (accepted). The login card is on top of More until the user is logged in; no login or "what is this app" card on Home (Shahab, 23 Dec).
+- 23 Dec (Shahab): **exchanges and brokers are accounts** holding cash and coins / stocks together (0.18.0). A trade's fee comes from their cash and is part
+  of the trade, not an expense. Price, total and fee are filled in but always changeable. Bank SMS rules don't apply to them.
 - 23 Dec (Shahab): a new visitor sees the app first; the login page comes after 45 seconds (30 to 60 asked), because the SMS company saw only a login page and refused the service.
 - Host: **Liara free plan** (Iran; keeps working when Iran cuts global internet). Supabase / Firebase block Iran.
 - Login: phone number (SMS code; Kavenegar or SMS.ir, paid per SMS, no free option) or Google; either opens the same

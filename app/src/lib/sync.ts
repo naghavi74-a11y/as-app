@@ -23,7 +23,7 @@
  *   app is updated, so an old app never damages newer data.
  */
 import type { Table, Transaction } from 'dexie';
-import { cashWallet, db, seedCategories } from './db';
+import { cashWallet, db, seedCategories, v17Wallet, type Wallet } from './db';
 import { accountState, ApiError, call, loggedIn, saveSession, session, type AccountUser } from './server';
 import { locker, makeVault, openWithCode, openWithPassword, weakPassword, withNewCode, withPassword, type DataKey, type Locker, type LockedRow, type Rec, type Vault } from './vault';
 
@@ -233,8 +233,8 @@ async function apply(list: Rec[]) {
       if (c.v === null) await db.table(c.t).delete(c.id);
       else {
         const { _v, ...rec } = c.v;
-        void _v;
-        await db.table(c.t).put(rec);
+        // Saved by an older version and not changed since: brought up to today's rules, like the database upgrade does.
+        await db.table(c.t).put(c.t === 'wallets' && Number(_v ?? 0) < 17 ? v17Wallet(rec as unknown as Wallet) : rec);
       }
     }
   });

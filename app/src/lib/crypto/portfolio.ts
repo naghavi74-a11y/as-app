@@ -1,7 +1,7 @@
 /**
  * Reading a digital wallet's addresses, and adding everything up into one portfolio.
  */
-import { db, newId, type CryptoCache, type CryptoSource, type Entry, type Holding, type Wallet } from '../db';
+import { db, holdsCoins, newId, type CryptoCache, type CryptoSource, type Entry, type Holding, type Wallet } from '../db';
 import { assetMoves } from '../ledger';
 import { refreshPrices, unitPrice, type PriceMap } from '../prices';
 import { coinName, coinSym } from './coins';
@@ -21,7 +21,7 @@ const queued = new Map<string, Promise<void>>();
 /** At app start: fresh prices, and balances of digital wallets read more than 3 minutes ago. */
 export async function refreshDigitalWallets(): Promise<void> {
   await refreshPrices(false);
-  const wallets = await db.wallets.where('type').equals('digital').toArray();
+  const wallets = await db.wallets.where('type').anyOf('digital', 'exchange').toArray();
   const stale = wallets.filter((w) => !w.archived && w.sources?.length && Date.now() - (w.crypto?.at ?? 0) > LIVE_READ_MS);
   await Promise.all(stale.map((w) => readWallet(w.id).catch(() => undefined)));
   if (stale.length) await refreshPrices(false);
@@ -71,7 +71,7 @@ export function readWallet(walletId: string, opts: { full?: boolean } = {}): Pro
   }
   const job = (async () => {
     const w = await db.wallets.get(walletId);
-    if (!w || w.type !== 'digital') return;
+    if (!w || !holdsCoins(w)) return;
     const prev: CryptoCache = w.crypto ?? { at: 0, fullAt: 0, bals: [], live: {}, checked: {}, fails: [] };
     const full = opts.full || Date.now() - prev.fullAt > FULL_READ_MS;
     const sources = w.sources ?? [];
@@ -254,7 +254,7 @@ export function walletPortfolio(w: Wallet, prices: PriceMap, lang: 'fa' | 'en', 
   return { total: Math.round(total), change24Rials, lines, others, missing };
 }
 
-/** Total value of a digital wallet in rials (for lists and Home). */
+/** Value of the coins in a digital wallet or on an exchange, in rials (for lists and Home). */
 export function digitalTotal(w: Wallet, prices: PriceMap, entries: Entry[]): { rials: number; missing: string[] } {
   const p = walletPortfolio(w, prices, 'en', entries);
   return { rials: p.total, missing: p.missing };

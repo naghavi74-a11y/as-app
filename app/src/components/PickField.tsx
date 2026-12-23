@@ -5,9 +5,10 @@
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
-import { isMoney, type Wallet } from '../lib/db';
+import { isMoney, isVenue, type Wallet } from '../lib/db';
 import { useBackClose } from '../lib/back';
-import { useSettings } from '../lib/settings';
+import { formatMoney } from '../lib/format';
+import { HIDDEN, useSettings } from '../lib/settings';
 import { walletName } from '../lib/store';
 import { BankBadge, CardTail, WalletMark } from './Bank';
 import { BANKS, bankByCode, defaultBankName } from '../data/banks';
@@ -117,16 +118,16 @@ export function PickField({ options, value, onChange, label, placeholder, action
   );
 }
 
-/** The user's cash and bank accounts. */
-export function WalletField({ wallets, value, onChange, label, exclude }: { wallets: Wallet[]; value: string; onChange: (id: string) => void; label: string; exclude?: string }) {
-  const { t, lang } = useSettings();
+/** The user's accounts with money in them: cash, banks, exchanges and brokers. */
+export function WalletField({ wallets, value, onChange, label, exclude, cash }: { wallets: Wallet[]; value: string; onChange: (id: string) => void; label: string; exclude?: string; /** Balances: shown for exchanges and brokers, whose cash is what a trade is paid from (0.18.0). */ cash?: Map<string, number> }) {
+  const { t, lang, unit, hideBalances } = useSettings();
   return (
     <PickField
       label={label}
       placeholder={t('cmb.pick')}
       value={value}
       onChange={onChange}
-      options={wallets.filter((w) => isMoney(w) && w.id !== exclude).map((w) => ({ id: w.id, name: walletName(w, lang), mark: <WalletMark w={w} size={28} />, end: <CardTail w={w} /> }))}
+      options={wallets.filter((w) => isMoney(w) && w.id !== exclude).map((w) => ({ id: w.id, name: walletName(w, lang), mark: <WalletMark w={w} size={28} />, end: isVenue(w) && cash ? <small className="num muted">{hideBalances ? HIDDEN : `${(cash.get(w.id) ?? 0) < 0 ? '−' : ''}${formatMoney(cash.get(w.id) ?? 0, unit, lang)}`}</small> : <CardTail w={w} /> }))}
     />
   );
 }

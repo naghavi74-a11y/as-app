@@ -11,7 +11,7 @@
  * A buy "into" a wallet whose address shows that coin only records the cost (`read`): the quantity comes from the
  * address. Coins whose cost was never told have no profit or loss until the user gives their cost.
  */
-import { db, newId, type CoinSide, type Entry, type Holding, type Wallet } from '../db';
+import { db, holdsCoins, newId, type CoinSide, type Entry, type Holding, type Wallet } from '../db';
 import { assetCost, coinKeyOf } from '../assets';
 import { assetMoves } from '../ledger';
 import type { PriceMap } from '../prices';
@@ -118,7 +118,7 @@ export function coinBook(w: Wallet, entries: Entry[]): number {
 /** Every coin the user holds or has traded, the most valuable first. */
 export function coinRows(wallets: Wallet[], entries: Entry[], totals: Map<string, number>, prices: PriceMap, lang: 'fa' | 'en'): CoinRow[] {
   const places = new Map<string, CoinPlace[]>();
-  for (const w of wallets.filter((x) => x.type === 'digital' && !x.archived)) {
+  for (const w of wallets.filter((x) => holdsCoins(x) && !x.archived)) {
     const p = walletPortfolio(w, prices, lang, entries);
     for (const l of p.lines) {
       if (l.unknown || l.coin.startsWith('tok:') || l.amount <= EPS) continue;

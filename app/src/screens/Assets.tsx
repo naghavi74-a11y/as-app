@@ -5,14 +5,15 @@
  * Buying moves money from an account into the asset; selling moves it back with the profit or loss (lib/assets.ts).
  */
 import { useEffect, useId, useMemo, useState } from 'react';
-import { Eye, EyeOff, FileDown, Minus, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
-import { ReportScreen, type ReportId } from './ReportCenter';
+import { Eye, EyeOff, Minus, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { WalletMark } from '../components/Bank';
 import { AmountInput, formatJalali } from '../components/Inputs';
 import { WalletField } from '../components/PickField';
 import { FieldError, FormAlert, need, useForm } from '../components/Form';
 import { PromptSheet, Segmented, Sheet, SubScreen, useToast, SwipeRow } from '../components/ui';
+import { CashLeft, PriceFields, TradeFeeField } from '../components/TradeMoney';
 import { useWhen, WhenField } from '../components/When';
+import { atBroker, fits, heldAt, newSum, tradePlan, type TradeAt, type TradeSum } from '../lib/trade';
 import { ASSET_GROUPS, ASSET_PRESETS, EXCHANGE_GROUPS, FUND_KINDS, GROUP_UNIT, OFFICIAL_NAME_GROUPS, presetById, type FundKind } from '../data/assets';
 import {
   addAsset, assetRow, buyAsset, isOwnAsset, lastPriceReport, priceKey, qtyText, quote, refreshAssetPrices, roundQty, faLetters, searchTse, setTypedPrice, unitWord,
@@ -24,7 +25,7 @@ import { CoinDetail } from './Coin';
 import { addOwned, coinRows, coinSideOf, coinWalletId, ensureCoinWallet, isCoinId, placeMode, setCoinCost } from '../lib/crypto/holdings';
 import { coinSym } from '../lib/crypto/coins';
 import { refreshPrices, unitPrice as coinPrice } from '../lib/prices';
-import { db, isMoney, type AssetInfo, type AssetSource, type Entry, type Wallet } from '../lib/db';
+import { db, holdsCoins, isMoney, isVenue, type AssetInfo, type AssetSource, type Entry, type Wallet } from '../lib/db';
 import type { Key } from '../lib/i18n';
 import { accountTotals, assetMoves, isUnlinkedInvestment, walletBalances, type AssetMove } from '../lib/ledger';
 import { formatMoney, formatUnitPrice, unitLabel } from '../lib/format';
@@ -45,7 +46,8 @@ export function useAssetData() {
     const balances = walletBalances(wallets, totals);
     const assets = wallets.filter(isOwnAsset).map((w) => assetRow(w, entries, totals, prices));
     const money = wallets.filter(isMoney).map((w) => ({ w, value: balances.get(w.id) ?? 0 }));
-    const crypto = wallets.filter((w) => w.type === 'digital').map((w) => ({ w, value: digitalValue(w, prices, entries).rials }));
+    // Digital wallets, and the coins on exchanges (their cash is in `money`, 0.18.0).
+    const crypto = wallets.filter(holdsCoins).map((w) => ({ w, value: digitalValue(w, prices, entries).rials }));
     // The same coins by coin (0.13.0): how many, what they cost, their profit. Their value is inside `crypto`.
     const coins = coinRows(wallets, entries, totals, prices, lang);
     const total = assets.reduce((s, a) => s + a.value, 0) + money.reduce((s, m) => s + m.value, 0) + crypto.reduce((s, c) => s + c.value, 0);
@@ -63,7 +65,6 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
   const d = useAssetData();
   const [adding, setAdding] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [reportId, setReport] = useState<ReportId | null>(null);
   const money = (r: number) => (hideBalances ? HIDDEN : `${r < 0 ? '−' : ''}${formatMoney(Math.abs(r), unit, lang)}`);
   const u = unitLabel(unit, lang);
   // Expenses recorded under "Investment" before 0.10.2: listed here so each can be linked to its asset.
@@ -133,19 +134,11 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
         <p className="balance-value">{loading && !d.total ? <span className="skeleton" aria-label={t('as.refresh')} /> : <><span className="num">{money(d.total)}</span> <span className="unit">{u}</span></>}</p>
       </section>
 
-      {/* Investment (0.10.2, Ali): buy / sell from here too, and its own reports. */}
+      {/* Investment (0.10.2, Ali): buy / sell from here too. Its reports are in Reports (Shahab, 0.18.0). */}
       <div className="range-row">
         <button type="button" className="btn-primary tone-transfer" onClick={() => onInvest('buy')}><Plus size={18} /> {t('inv.newBuy')}</button>
         <button type="button" className="btn-ghost" onClick={() => onInvest('sell')} disabled={!d.assets.some((a) => a.qty > 0) && !d.coins.some((c) => c.qty > 0)}><Minus size={18} /> {t('inv.newSell')}</button>
       </div>
-      <section className="card list">
-        <h2 className="list-title">{t('inv.reports')}</h2>
-        <div className="chips">
-          <button type="button" className="chip" onClick={() => setReport('portfolio')}><FileDown size={16} /> {t('rp.inv.portfolio')}</button>
-          <button type="button" className="chip" onClick={() => setReport('invTrades')}><FileDown size={16} /> {t('rp.inv.trades')}</button>
-          <button type="button" className="chip" onClick={() => setReport('invSummary')}><FileDown size={16} /> {t('rp.inv.summary')}</button>
-        </div>
-      </section>
       {unlinked.length > 0 && (
         <section className="card list">
           <h2 className="list-title">{t('inv.notLinked')}</h2>
@@ -219,7 +212,6 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
         </div>
       )}
       <AddAssetSheet open={adding} onClose={() => setAdding(false)} onAdded={(id) => onOpenAsset(id)} />
-      {reportId && <ReportScreen id={reportId} initialPeriod={{ kind: 'all' }} onClose={() => setReport(null)} onOpenEntry={onOpenEntry} />}
     </SubScreen>
   );
 }
@@ -274,7 +266,10 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
   const [unitKey, setUnitKey] = useState('unit');
   const [qty, setQty] = useState('');
   const [how, setHow] = useState<How>('buy');
-  const [paid, setPaid] = useState(0);
+  /** Price, total and trading fee: filled in from today's price until the user types (Shahab, 0.18.0). */
+  const [sum, setSum] = useState<TradeSum>(newSum);
+  /** Stocks owned before: the broker they are at. */
+  const [broker, setBroker] = useState('');
   const [walletId, setWalletId] = useState('');
   const [typed, setTyped] = useState(0);
   /** The exchange gave no price for the picked symbol: the user may type one. */
@@ -289,7 +284,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     setCoin(''); setAt('');
     const g0 = only?.[0] ?? 'metal';
     setGroup(g0); setPreset(ASSET_PRESETS.find((x) => x.group === g0)?.id ?? ''); setSub('fixed'); setName(''); setHit(null); setQuery(''); setFound(null); setQty(''); setHow('buy');
-    setPaid(0); setTyped(0); setUnitKey('unit'); setQuoteNow(null);
+    setSum(newSum()); setBroker(''); setTyped(0); setUnitKey('unit'); setQuoteNow(null);
     setWalletId(''); // Ali (0.10.4): no account chosen by default
     when.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -304,7 +299,22 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
   const nameBox = !crypto && !OFFICIAL_NAME_GROUPS.has(group);
   const finalName = exchange ? hit?.symbol ?? '' : p && !nameBox ? (lang === 'fa' ? p.fa : p.en) : name.trim() || (p ? (lang === 'fa' ? p.fa : p.en) : '');
   const q = parseDecimal(qty);
-  const live = quoteNow?.rials ?? 0;
+  /** Today's price: found, or typed by the user when there is none. */
+  const live = quoteNow?.rials ?? toRials(typed, unit);
+  const account = wallets.find((w) => w.id === walletId);
+  const venue = how === 'buy' && account && isVenue(account) ? account : undefined;
+  const info: Omit<AssetInfo, 'qty0'> = {
+    group, preset: p?.id ?? 'custom', unit: unitOf, src: crypto ? { kind: 'coin', key: coin } : src,
+    ...(group === 'fund' ? { sub } : {}),
+    ...(hit?.name ? { fullName: hit.name } : {}),
+    ...(hit?.market ? { market: hit.market } : {}),
+    ...(how === 'own' && broker && exchange ? { broker } : {}),
+    ...(typed ? { price: toRials(typed, unit), priceAt: Date.now() } : {}),
+  };
+  const trade: TradeAt = { side: 'buy', date: when.date, asset: { ...info, qty0: 0 }, venue };
+  const deal = tradePlan(sum, q, live, unit, trade);
+  const cash = useMemo(() => walletBalances(wallets, accountTotals(entries)), [wallets, entries]);
+  const brokers = wallets.filter((w) => w.type === 'broker');
 
   // Today's price of what was picked, to fill in the amount (and the cost of something owned before).
   useEffect(() => {
@@ -361,8 +371,13 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     setGroup(g);
     const first = ASSET_PRESETS.find((x) => x.group === g);
     setPreset(first?.id ?? '');
-    setHit(null); setFound(null); setQuery(''); form.reset(); setName(''); setCoin(''); setAt('');
+    setHit(null); setFound(null); setQuery(''); form.reset(); setName(''); setCoin(''); setAt(''); setSum(newSum()); setBroker('');
+    if (account && !fits(account, g)) setWalletId('');
   };
+  const isExchange = (id: string) => wallets.some((w) => w.id === id && w.type === 'exchange');
+  // Coins on an exchange are usually paid from its cash: one pick fills the other when it is empty.
+  const pickAccount = (id: string) => { setWalletId(id); if (crypto && !at && isExchange(id)) setAt(id); };
+  const pickPlace = (id: string) => { setAt(id); if (!walletId && isExchange(id)) setWalletId(id); };
 
   /** A coin: bought now, or owned before (then it is only added to its wallet, with a cost for its profit). */
   const submitCoin = async () => {
@@ -375,11 +390,11 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     const mode = placeMode(place, coin, entries);
     if (how === 'buy') {
       const { date, time } = when.commit();
-      await buyAsset(w, { qty: q, amount: toRials(paid, unit), walletId, date, time, coin: coinSideOf(at, mode) });
+      await buyAsset(w, { qty: q, amount: deal.gross, fee: deal.fee, feeKind: deal.kind, walletId, date, time, coin: coinSideOf(at, mode) });
     } else {
       if (mode === 'hand') await addOwned(place, coin, q);
-      // No cost given: today's value stands in for it, so profit counts from today (like any other asset).
-      const cost = toRials(paid, unit) || Math.round((quoteNow?.rials ?? 0) * q);
+      // No cost typed: today's value is in the box, so profit counts from today (like any other asset).
+      const cost = deal.gross;
       if (cost) await setCoinCost(coin, (w.asset!.qty0 ?? 0) + q, (w.initialBalance || 0) + cost);
     }
     refreshPrices(true);
@@ -396,26 +411,19 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     need(!crypto && !exchange && !finalName, 'name', t('form.needName')),
     need(more && crypto && !at, 'at', t('coin.needKeep')),
     need(more && !(q > 0), 'qty', t('as.needQty')),
-    need(more && how === 'buy' && !paid, 'paid', t('as.needPaid')),
+    need(more && how === 'buy' && !deal.gross, 'paid', t('as.needPaid')),
     need(more && how === 'buy' && !walletId, 'wallet', t('tx.needWallet')),
   ]);
   const submit = form.save(async () => {
     if (crypto) return submitCoin();
-    const info: Omit<AssetInfo, 'qty0'> = {
-      group, preset: p?.id ?? 'custom', unit: unitOf, src,
-      ...(group === 'fund' ? { sub } : {}),
-      ...(hit?.name ? { fullName: hit.name } : {}),
-      ...(typed ? { price: toRials(typed, unit), priceAt: Date.now() } : {}),
-    };
-    // Owned before with no cost given: today's value stands in for the cost, so profit counts from today.
-    const unitNow = live || (typed ? toRials(typed, unit) : 0);
-    const cost0 = how === 'own' ? toRials(paid, unit) || Math.round(unitNow * q) : 0;
+    // Owned before with no cost given: today's value stands in for the cost (it is in the box), so profit counts from today.
+    const cost0 = how === 'own' ? deal.gross : 0;
     const own = how === 'own' && !pickOnly;
     const w = await addAsset({ name: finalName, info: { ...info, ...(own && !cost0 ? { costTBD: true } : {}) }, qty0: own ? q : 0, cost0: own ? cost0 : 0 });
     if (quoteNow && priceKey(src)) await db.prices.put({ asset: priceKey(src)!, rials: quoteNow.rials, change24: quoteNow.change24, at: Date.now(), src: quoteNow.src });
     if (how === 'buy' && !pickOnly) {
       const { date, time } = when.commit();
-      await buyAsset(w, { qty: q, amount: toRials(paid, unit), walletId, date, time, note: `${t('as.bought')} ${finalName}` });
+      await buyAsset(w, { qty: q, amount: deal.gross, fee: deal.fee, feeKind: deal.kind, ...(venue ? { coin: { at: venue.id } } : {}), walletId, date, time, note: `${t('as.bought')} ${finalName}` });
     }
     refreshAssetPrices(true);
     toast(t('as.added'));
@@ -515,33 +523,34 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
       )}
 
       {!pickOnly && (!crypto || coin) && <>
-      {crypto && <CoinPlaceField coinKey={coin} side="buy" value={at} onChange={setAt} entries={entries} error={form.err('at')} />}
+      {crypto && <CoinPlaceField coinKey={coin} side="buy" value={at} onChange={pickPlace} entries={entries} error={form.err('at')} />}
       <QtyInput value={qty} onChange={setQty} label={t('as.qty')} unit={unitOf} error={form.err('qty')} />
 
       <div className="field">
         <span className="field-label">{t('as.how')}</span>
-        <Segmented<How> label={t('as.how')} value={how} onChange={setHow} options={[{ value: 'buy', label: t('as.howBuy') }, { value: 'own', label: t('as.howOwn') }]} />
+        <Segmented<How> label={t('as.how')} value={how} onChange={(v) => { setHow(v); setSum(newSum()); }} options={[{ value: 'buy', label: t('as.howBuy') }, { value: 'own', label: t('as.howOwn') }]} />
       </div>
       {how === 'buy' ? (
         <>
-          <div className="field">
-            <span className="field-label">{t('as.paid')}</span>
-            <AmountInput value={paid} onChange={setPaid} tone="transfer" label={t('as.paid')} big={false} error={form.err('paid')} />
-          </div>
-          {live > 0 && q > 0 && <button type="button" className="link-btn" onClick={() => setPaid(Math.round(fromRials(live * q, unit)))}>{t('as.useLive').replace('{v}', formatMoney(Math.round(live * q), unit, lang))}</button>}
+          <PriceFields sum={sum} setSum={setSum} plan={deal} q={q} live={live} unitKey={unitOf} side="buy" error={form.err('paid')} />
           <div className="field">
             <span className="field-label">{t('as.payFrom')}</span>
-            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('as.payFrom')} />
+            <WalletField wallets={wallets.filter((w) => fits(w, group))} value={walletId} onChange={pickAccount} label={t('as.payFrom')} cash={cash} />
             <FieldError text={form.err('wallet')} />
+            <CashLeft wallet={venue} cash={cash.get(walletId) ?? 0} needs={deal.net} />
           </div>
+          <TradeFeeField sum={sum} setSum={setSum} plan={deal} at={trade} q={q} live={live} />
           <WhenField when={when} />
         </>
       ) : (
         <>
-          <div className="field">
-            <span className="field-label">{t('as.cost0')} <small>({t('optional')})</small></span>
-            <AmountInput value={paid} onChange={setPaid} tone="transfer" label={t('as.cost0')} big={false} />
-          </div>
+          <PriceFields sum={sum} setSum={setSum} plan={deal} q={q} live={live} unitKey={unitOf} side="buy" label={t('as.cost0')} />
+          {exchange && brokers.length > 0 && (
+            <div className="field">
+              <span className="field-label">{t('ven.at')} <small>({t('optional')})</small></span>
+              <WalletField wallets={brokers} value={broker} onChange={setBroker} label={t('ven.at')} />
+            </div>
+          )}
         </>
       )}
       </>}
@@ -563,7 +572,7 @@ export function AssetDetail(p: DetailProps) {
   return isCoinId(p.id) ? <CoinDetail {...p} /> : <OneAsset {...p} />;
 }
 
-function OneAsset({ id, onBack, onInvest, onOpenEntry }: DetailProps) {
+function OneAsset({ id, onBack, onInvest, onOpenEntry, onOpenWallet }: DetailProps) {
   const { t, lang, unit, hideBalances } = useSettings();
   const toast = useToast();
   const d = useAssetData();
@@ -571,6 +580,7 @@ function OneAsset({ id, onBack, onInvest, onOpenEntry }: DetailProps) {
   const [priceOpen, setPriceOpen] = useState(false);
   const [rename, setRename] = useState(false);
   const [asking, setAsking] = useState(false);
+  const wallets = useWallets(true);
   useEffect(() => {
     refreshAssetPrices(false);
   }, [id]);
@@ -630,6 +640,8 @@ function OneAsset({ id, onBack, onInvest, onOpenEntry }: DetailProps) {
         </div>
       </section>
 
+      {atBroker(info.group) && a.qty > 0 && <BrokerCard w={w} entries={d.entries} wallets={wallets} onOpenWallet={onOpenWallet} />}
+
       <div className="range-row">
         <button type="button" className="btn-primary tone-transfer" onClick={() => onInvest('buy', id)}><Plus size={18} /> {t('as.buy')}</button>
         <button type="button" className="btn-ghost" onClick={() => onInvest('sell', id)} disabled={a.qty <= 0}><Minus size={18} /> {t('as.sell')}</button>
@@ -638,7 +650,7 @@ function OneAsset({ id, onBack, onInvest, onOpenEntry }: DetailProps) {
       <section className="card">
         <h2 className="list-title">{t('as.trades')}</h2>
         {info.qty0 > 0 && <p className="muted small">{t('as.ownedBefore').replace('{q}', qtyText(info.qty0, info.unit, t, lang))}</p>}
-        <TradeList trades={trades} unitKey={info.unit} onOpen={onOpenEntry} />
+        <TradeList trades={trades} unitKey={info.unit} onOpen={onOpenEntry} places={new Map(wallets.map((x) => [x.id, walletName(x, lang)]))} />
       </section>
 
       <div className="foot-row">
@@ -661,6 +673,38 @@ function OneAsset({ id, onBack, onInvest, onOpenEntry }: DetailProps) {
       </Sheet>
       <PromptSheet open={rename} onClose={() => setRename(false)} title={t('as.rename')} label={t('as.name')} initial={w.name} onSubmit={async (v) => { await db.wallets.update(w.id, { name: v }); setRename(false); }} />
     </SubScreen>
+  );
+}
+
+/** At which broker a stock is kept (0.18.0), and picking one for units that have none. */
+function BrokerCard({ w, entries, wallets, onOpenWallet }: { w: Wallet; entries: Entry[]; wallets: Wallet[]; onOpenWallet: (id: string) => void }) {
+  const { t, lang, hideBalances } = useSettings();
+  const at = heldAt(w, entries);
+  const brokers = wallets.filter((x) => x.type === 'broker' && !x.archived);
+  const known = wallets.filter((x) => at.has(x.id));
+  const loose = at.get('') ?? 0;
+  if (!known.length && !brokers.length) return null;
+  return (
+    <section className="card list">
+      <div className="card-head">
+        <h2 className="list-title">{t('ven.at')}</h2>
+        {/* Only what the user said about units with no trade at a broker can be changed; trades tell their own. */}
+        {w.asset!.broker && <button type="button" className="chip" onClick={() => db.wallets.update(w.id, { asset: { ...w.asset!, broker: undefined } })}>{t('ven.change')}</button>}
+      </div>
+      {known.map((x) => (
+        <button key={x.id} type="button" className="list-row" onClick={() => onOpenWallet(x.id)}>
+          <WalletMark w={x} size={32} />
+          <span className="list-main"><b>{walletName(x, lang)}</b></span>
+          <span className="num">{hideBalances ? HIDDEN : qtyText(at.get(x.id)!, w.asset!.unit, t, lang)}</span>
+        </button>
+      ))}
+      {loose > 0 && (
+        <div className="field">
+          <span className="field-label">{t('ven.noBroker')} ({qtyText(loose, w.asset!.unit, t, lang)})</span>
+          <WalletField wallets={brokers} value="" onChange={(id) => db.wallets.update(w.id, { asset: { ...w.asset!, broker: id } })} label={t('ven.at')} />
+        </div>
+      )}
+    </section>
   );
 }
 

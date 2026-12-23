@@ -17,7 +17,7 @@ import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { dataOwner } from './account';
-import { db, LOAN_IN_CATEGORY, ASSET_LOSS_CATEGORY, planEntryV9, v13Categories, v14Categories, v13Entry, v13Wallet, type Category, type Entry, type Plan, type Wallet } from './db';
+import { db, LOAN_IN_CATEGORY, ASSET_LOSS_CATEGORY, planEntryV9, v13Categories, v14Categories, v17Wallet, v13Entry, v13Wallet, type Category, type Entry, type Plan, type Wallet } from './db';
 
 export const BACKUP_FORMAT = 1;
 const ITER = 120_000;
@@ -156,6 +156,7 @@ export function upgradeTables(tables: Record<string, unknown[]>, schema: number)
     const paid = paidByPlan((tables.entries ?? []) as Entry[]);
     tables = { ...tables, plans: (tables.plans as Plan[]).map((p) => exactPlan(p, paid.get(p.id) ?? new Set())) };
   }
+  if (schema < 17) tables = { ...tables, wallets: ((tables.wallets ?? []) as Wallet[]).map(v17Wallet) }; // exchanges are accounts (0.18.0)
   return tables;
 }
 
