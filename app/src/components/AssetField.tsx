@@ -10,7 +10,7 @@ import type { AssetInfo, Entry, Wallet } from '../lib/db';
 import { accountTotals } from '../lib/ledger';
 import { useSettings } from '../lib/settings';
 import { usePrices, useWallets, walletName } from '../lib/store';
-import { AddAssetSheet, QtyInput } from '../screens/Assets';
+import { AssetForm, QtyInput } from './AssetForm';
 import { WalletMark } from './Bank';
 import { CoinPlaceField } from './CoinPlace';
 import { FieldError } from './Form';
@@ -122,7 +122,7 @@ export function AssetField({ inv, entries, side, value, onChange, at, onAt, qty,
       </div>
       {x && coin && <CoinPlaceField coinKey={keyOfId(x.id)} row={x.coin} side={side} value={at} onChange={onAt} entries={entries} error={err?.('at')} />}
       {x && <QtyInput value={qty} onChange={onQty} label={t('as.qty')} unit={x.unit} max={max} error={err?.('qty')} />}
-      <AddAssetSheet open={adding} onClose={() => setAdding(false)} onAdded={onChange} only={only} pickOnly />
+      <AssetForm open={adding} onClose={() => setAdding(false)} onSaved={onChange} only={only} pickOnly />
     </>
   );
 }

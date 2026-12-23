@@ -9,6 +9,7 @@ import { accountTotals, acctsOf, isBalanced, linesFor } from './ledger';
 import type { PriceMap } from './prices';
 import { digitalTotal } from './crypto/portfolio';
 import { coinName } from './crypto/coins';
+import { recostAfter } from './recost';
 
 // ---------------- names ----------------
 export function catName(c: Category | undefined, lang: Lang): string {
@@ -118,7 +119,8 @@ async function writeEntry(input: EntryInput) {
   const base = { kind: input.kind, date: input.date, time: input.time || undefined, note: input.note || undefined, meta: input.meta, lines, accts: acctsOf(lines), tags: input.tags?.length ? input.tags : undefined, ...(input.src ? { src: input.src } : {}), ...(input.aq ? { aq: input.aq } : {}) };
   if (input.id) {
     // The form is the whole entry: an asset trade that became something else keeps no quantity (0.13.0).
-    const { aq: _aq, ...old } = (await db.entries.get(input.id)) ?? ({ createdAt: now } as Entry);
+    const was = await db.entries.get(input.id);
+    const { aq: _aq, ...old } = was ?? ({ createdAt: now } as Entry);
     const next: Entry = { ...old, ...base, id: input.id, updatedAt: now };
     // An entry from a bank SMS: saving any form means the user said what it was (0.13.0), so it waits no more.
     if (!input.src && next.src?.kind === 'sms' && next.src.act) {
@@ -126,6 +128,7 @@ async function writeEntry(input: EntryInput) {
       next.src = src;
     }
     await db.entries.put(next);
+    await recostAfter(was, next);
     return input.id;
   }
   const id = newId();
@@ -136,10 +139,14 @@ async function writeEntry(input: EntryInput) {
 export async function deleteEntry(id: string): Promise<Entry | undefined> {
   const old = await db.entries.get(id);
   await db.entries.delete(id);
+  await recostAfter(old, undefined);
   return old;
 }
 
-export const restoreEntry = (e: Entry) => db.entries.put(e);
+export async function restoreEntry(e: Entry) {
+  await db.entries.put(e);
+  await recostAfter(undefined, e);
+}
 
 // ---------------- categories ----------------
 export async function addCategory(parentId: string | null, kind: Category['kind'], name: string, icon?: string) {

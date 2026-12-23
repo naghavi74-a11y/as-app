@@ -39,14 +39,14 @@ export function HitList({ hits, label }: { hits: Hit[]; label: string }) {
 }
 
 /** What was picked. `price`: rials for one `per` (0 = none yet). */
-export function PickedCard({ mark, name, sub, price = 0, per, change, note, again, onAgain }: { mark: ReactNode; name: string; sub?: string; price?: number; per?: string; change?: number; /** Said beside the price ("approximate"). */ note?: string; again: string; onAgain: () => void }) {
+export function PickedCard({ mark, name, sub, price = 0, per, change, note, again, onAgain }: { mark: ReactNode; name: string; sub?: string; price?: number; per?: string; change?: number; /** Said beside the price ("approximate"). */ note?: string; again: string; onAgain?: () => void }) {
   const { t, lang, unit } = useSettings();
   return (
     <div className="picked-card">
       <div className="picked-top">
         {mark}
         <span className="picked-name"><b>{name}</b>{sub && <small>{sub}</small>}</span>
-        <button type="button" className="link-btn" onClick={onAgain}>{again}</button>
+        {onAgain && <button type="button" className="link-btn" onClick={onAgain}>{again}</button>}
       </div>
       {price > 0 && (
         <div className="picked-price">

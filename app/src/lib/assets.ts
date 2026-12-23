@@ -55,6 +55,16 @@ export function assetCost(w: Wallet, totals: Map<string, number>): number {
   return (w.initialBalance || 0) + (totals.get('w:' + w.id) ?? 0);
 }
 
+/**
+ * What one unit cost on average, in rials (0 = not known). When a purchase price the user typed gives exactly this cost, that
+ * price itself: the total is whole rials, so dividing a tiny quantity back would show 899,999,595 for 900,000,000 (0.18.4).
+ */
+export function avgCost(w: Wallet, entries: Entry[], cost: number, qty: number): number {
+  if (!(qty > EPS) || !(cost > 0)) return 0;
+  const typed = [w.asset?.price0, ...entries.flatMap(assetMoves).filter((m) => m.w === w.id && m.q > 0).map((m) => m.price)];
+  return typed.find((p) => p && Math.abs(Math.round(p * qty) - cost) <= 1) ?? cost / qty;
+}
+
 export const priceKey = (s: AssetSource): string | null =>
   s.kind === 'tgju' ? `tgju:${s.key}${s.mul ? '@' + +s.mul.toFixed(6) : ''}` : s.kind === 'tgjuUsd' ? `tgjuUsd:${s.key}` : s.kind === 'tse' && s.insCode ? `tse:${s.insCode}` : null;
 

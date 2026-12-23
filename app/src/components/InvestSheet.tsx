@@ -14,7 +14,7 @@ import { feeSide, qtyText, roundQty, sellLegs } from '../lib/assets';
 import { coinSideOf, isCoinId } from '../lib/crypto/holdings';
 import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
 import { formatMoney, unitLabel } from '../lib/format';
-import { accountTotals, isUnlinkedInvestment, pricePer, walletBalances } from '../lib/ledger';
+import { accountTotals, isUnlinkedInvestment, walletBalances } from '../lib/ledger';
 import { fromRials, parseDecimal, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { deleteEntry, restoreEntry, saveEntry, useEntries, useWallets } from '../lib/store';
@@ -23,7 +23,7 @@ import { FieldError, need, useForm } from './Form';
 import { WalletField } from './PickField';
 import { TagFields } from './TagFields';
 import { CashLeft, PriceFields, TradeFeeField } from './TradeMoney';
-import { groupsAt, fits, lastKind, loadSum, newSum, tradePlan, type TradeAt, type TradeSum } from '../lib/trade';
+import { groupsAt, fits, lastKind, loadSum, newSum, pricePerUnit, tradePlan, type TradeAt, type TradeSum } from '../lib/trade';
 import { Segmented, Sheet, useSavedToast, useToast } from './ui';
 import { FeeField, useWhen, WhenField } from './When';
 
@@ -79,7 +79,7 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
         setAt(edit.aq.at ?? '');
         setQty(String(Math.abs(edit.aq.q)));
         const { fee: tf, feeKind } = edit.aq;
-        const load = (paid: number, account: string) => setSum(loadSum(paid + (sell ? 1 : -1) * (tf ?? 0), unit, tf ?? (wallets.some((w) => w.id === account && isVenue(w)) ? 0 : undefined), feeKind));
+        const load = (paid: number, account: string) => setSum(loadSum(paid + (sell ? 1 : -1) * (tf ?? 0), unit, tf ?? (wallets.some((w) => w.id === account && isVenue(w)) ? 0 : undefined), feeKind, { price: edit.aq!.price, q: Math.abs(edit.aq!.q) }));
         if (m.form === 'simple') {
           load(m.amount, m.walletId);
           setWalletId(m.walletId);
@@ -193,7 +193,7 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
     await readyAsset(asset.id);
     // Stocks bought or sold at a broker are kept there.
     const side = { ...(coin ? coinSideOf(at, placeIs, sale?.openQ) : venue ? { at: venue.id } : {}), ...feeSide(deal.fee, deal.kind) };
-    const each = pricePer(deal.hasFee ? deal.gross : rials, q);
+    const each = pricePerUnit(sum, deal, deal.hasFee ? deal.gross : rials, q);
     const res =
       mode === 'buy'
         ? await saveEntry({

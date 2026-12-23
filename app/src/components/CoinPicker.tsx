@@ -8,7 +8,7 @@ import { HitList, PickedCard, SearchBox } from './Picked';
 
 /** Search and pick a coin, like a stock (0.18.3). Coins are listed once something is typed (Shahab, 0.18.0).
  *  `coinsOnly`: no cash or gold (those are assets of their own). `price`: today's, for the card of the picked coin. */
-export function CoinPicker({ value, onChange, coinsOnly = false, error, price }: { value: string; onChange: (k: string) => void; coinsOnly?: boolean; error?: string; price?: { rials: number; change24?: number } | null }) {
+export function CoinPicker({ value, onChange, coinsOnly = false, fixed = false, error, price }: { value: string; onChange: (k: string) => void; coinsOnly?: boolean; /** It can't be another coin (an address shows it). */ fixed?: boolean; error?: string; price?: { rials: number; change24?: number } | null }) {
   const { t, lang } = useSettings();
   const [q, setQ] = useState('');
   const options = useMemo(() => {
@@ -37,7 +37,7 @@ export function CoinPicker({ value, onChange, coinsOnly = false, error, price }:
     <div className="field">
       <span className="field-label">{t(coinsOnly ? 'coin.which' : 'dwa.coin')}</span>
       {value ? (
-        <PickedCard mark={<CoinBadge coin={value} sym={sym} size={44} />} name={name} sub={name === sym ? undefined : sym} price={price?.rials} change={price?.change24} per={sym} again={t('coin.other')} onAgain={() => { onChange(''); setQ(''); }} />
+        <PickedCard mark={<CoinBadge coin={value} sym={sym} size={44} />} name={name} sub={name === sym ? undefined : sym} price={price?.rials} change={price?.change24} per={sym} again={t('coin.other')} onAgain={fixed ? undefined : () => { onChange(''); setQ(''); }} />
       ) : (
         <>
           <SearchBox value={q} onChange={setQ} placeholder={t(coinsOnly ? 'coin.search' : 'dwa.coinSearch')} />

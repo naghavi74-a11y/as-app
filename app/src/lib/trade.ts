@@ -9,7 +9,7 @@
 import { assetQty, isOwnAsset } from './assets';
 import type { AssetInfo, Entry, Wallet } from './db';
 import { isVenue } from './db';
-import { assetMoves, sortKey } from './ledger';
+import { assetMoves, pricePer, sortKey } from './ledger';
 import { fromRials, toRials } from './money';
 import type { Unit } from './settings';
 import { grossOf, kindOfAsset, tradeFee, tradeRate, type TradeKind, type TradeSide } from './trade-fees';
@@ -83,10 +83,18 @@ export interface TradeSum {
   kind?: TradeKind;
 }
 export const newSum = (): TradeSum => ({ by: 'live', price: 0, total: 0 });
-/** A saved trade: its total without the fee, and the fee, are kept as they are (no fee given = worked out again). */
-export const loadSum = (grossRials: number, unit: Unit, fee?: number, kind?: string): TradeSum => ({
-  by: 'total', price: 0, total: fromRials(grossRials, unit), fee: fee === undefined ? undefined : fromRials(fee, unit), kind: kind as TradeKind | undefined,
+/**
+ * A saved trade: its total without the fee, and the fee, are kept as they are (no fee given = worked out again). With the
+ * price it was saved with (`per`), the price leads when it gives exactly that total: a new quantity then changes the total.
+ */
+export const loadSum = (grossRials: number, unit: Unit, fee?: number, kind?: string, per?: { price?: number; q: number }): TradeSum => ({
+  ...(per?.price && Math.round(per.price * per.q) === grossRials
+    ? { by: 'price' as const, price: unit === 'toman' ? per.price / 10 : per.price, total: 0 }
+    : { by: 'total' as const, price: 0, total: fromRials(grossRials, unit) }),
+  fee: fee === undefined ? undefined : fromRials(fee, unit), kind: kind as TradeKind | undefined,
 });
+/** The price per unit that is saved with a trade: the one on the screen when it was typed or today's, else total ÷ quantity. */
+export const pricePerUnit = (s: TradeSum, plan: TradePlan, paid: number, q: number) => (s.by !== 'total' && plan.price && paid === plan.gross ? plan.price : pricePer(paid, q));
 
 export interface TradeAt {
   side: TradeSide;
