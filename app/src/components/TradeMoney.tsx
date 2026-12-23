@@ -66,7 +66,7 @@ export function PriceFields({ sum, setSum, plan, q, live, unitKey, side, label, 
   return (
     <>
       <NumBox
-        label={t('tr.price').replace('{u}', unitWord(unitKey, t))} unit={unitLabel(unit, lang)}
+        label={t('tr.price').replace('{u}', lang === 'en' && !unitKey.startsWith('sym:') ? unitWord(unitKey, t).replace(/s$/, '') : unitWord(unitKey, t))} unit={unitLabel(unit, lang)}
         value={p1} text={priceText}
         onChange={(price) => setSum({ ...sum, by: 'price', price, total: 0 })}
       />
