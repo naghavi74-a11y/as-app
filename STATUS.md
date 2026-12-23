@@ -4,6 +4,9 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
+- [Ali, 2026-12-23] SMS reader: only numbers the user linked to an account are recorded (chosen from the phone's SMS chats, like Poolaki); a new
+  engine tells bank SMS from others and only suggests numbers. **Shahab:** this replaces the senders, inbox and filter part of your Part 4 task
+  (Ali will tell you); reading the text of an SMS and "What was this?" stay as they are.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
