@@ -11,6 +11,7 @@
  * When no server answers, login says "the server isn't ready yet" and the app works on its own as before.
  */
 import { Capacitor } from '@capacitor/core';
+import type { DataKey } from './vault';
 
 /** Our server on Liara (app "as-app-server"). */
 export const LIVE_SERVER = 'https://as-app-server.liara.run';
@@ -33,6 +34,12 @@ interface Saved {
   token: string;
   user: AccountUser;
   since: number;
+  /** The account's data key, opened on this device with the sync password (vault.ts). Without it nothing is synced. */
+  key?: DataKey;
+  /** The recovery code was made but the user hasn't said it is kept yet. */
+  codeOpen?: boolean;
+  /** This phone's data is another account's: erased when the key is opened (the user already agreed). */
+  replace?: boolean;
 }
 
 export function session(): Saved | null {
@@ -44,6 +51,12 @@ export function session(): Saved | null {
   }
 }
 export const loggedIn = () => !!session();
+/** out = not logged in · locked = logged in, sync password still needed · code = recovery code not kept yet · on = all set. */
+export type AccountState = 'out' | 'locked' | 'code' | 'on';
+export function accountState(): AccountState {
+  const s = session();
+  return !s ? 'out' : !s.key ? 'locked' : s.codeOpen ? 'code' : 'on';
+}
 export const sessionUser = () => session()?.user ?? null;
 
 export function saveSession(s: Saved | null) {

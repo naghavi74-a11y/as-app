@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-23] 0.16.0 Synced data locked with the user's own sync password and a recovery code, so the server can't read it; login card on
+  Home until logged in, account button after. To test: the same number on the laptop, the phone's browser and the Android app.
 - [Shahab, 2026-12-23] 0.15.2 Five small fixes: smaller round bottom menu with the add button standing out, account before the date on Home,
   no principal / interest line when paying an instalment, two banks removed and two logos added, category dots at the start of the row.
 - [Ali, 2026-12-23] 0.15.1 A person's statement shows only their own note / category from a combined transaction, nothing else of it.

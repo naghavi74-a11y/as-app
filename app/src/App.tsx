@@ -241,7 +241,7 @@ export function App() {
     <div className="shell">
       <main className="content">
         {route === 'home' && (
-          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} onAsset={(id) => go(`asset:${id}`)} onAssets={() => go('assets')} />
+          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} onAsset={(id) => go(`asset:${id}`)} onAssets={() => go('assets')} onAccount={() => go('security')} />
         )}
         {route === 'due' && <DueScreen onBack={back} onOpenEntry={openEntry} />}
         {route === 'security' && <SecurityScreen onBack={back} />}

@@ -148,6 +148,7 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - The short guide for new users moved to the UI/UX stage (Part 7), whoever builds it.
 
 ## Part 6 "Account and sync" (Shahab, 16 Dec)
+- 23 Dec (Shahab): the server syncs but must not be able to read anything: data is locked on the device with a sync password (plus a recovery code), 0.16.0. He accepts that both lost = the server's copy is lost. The login card stays on Home until the user is logged in.
 - Host: **Liara free plan** (Iran; keeps working when Iran cuts global internet). Supabase / Firebase block Iran.
 - Login: phone number (SMS code; Kavenegar or SMS.ir, paid per SMS, no free option) or Google; either opens the same
   account once both are added. Logging in is needed for any backup (file, Drive or server).

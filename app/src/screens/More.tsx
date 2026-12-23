@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { CalendarClock, Tags, Gauge, Gem, ListTree, MessageSquareText, ShieldCheck, Sparkles, Users, Wallet } from 'lucide-react';
+import { AccountRow, LoginCard } from '../components/Account';
 import { Segmented, useToast } from '../components/ui';
 import { PickField } from '../components/PickField';
 import type { Lang } from '../lib/i18n';
@@ -34,6 +35,9 @@ export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onD
   return (
     <div className="screen">
       <h1 className="screen-title">{t('more.title')}</h1>
+
+      <LoginCard />
+      <AccountRow onOpen={onSecurity} />
 
       {/* Part 7: the tools in three small groups of tiles, so each one is found at a glance. */}
       {groups.map((g) => (

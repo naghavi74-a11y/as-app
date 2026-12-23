@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Cloud, CloudUpload, Download, KeyRound, LogOut, RefreshCw, RotateCcw, Upload, UserRound } from 'lucide-react';
+import { Cloud, CloudUpload, Download, KeyRound, LifeBuoy, LogOut, RefreshCw, RotateCcw, ShieldCheck, Upload, UserRound } from 'lucide-react';
 import { LockCard } from '../components/Lock';
 import { FieldError, need, useForm } from '../components/Form';
 import { Sheet, SubScreen, useToast } from '../components/ui';
 import { checkPassword, hasPassword, info, makeBackup, open as openBackup, restoreTables, setInfo, setPassword, type OpenError } from '../lib/backup';
 import { GoogleG } from '../components/GoogleSignIn';
 import { accountName, PhoneIcon, useLogin } from '../components/Login';
-import { sessionUser } from '../lib/server';
-import { logout, pendingCount, syncNow, syncState } from '../lib/sync';
+import { LoginCard, syncErrorKey, useAccount, whenText } from '../components/Account';
+import { useSyncKey } from '../components/SyncKey';
+import { logout, pendingCount, syncNow } from '../lib/sync';
 import { dataOwner, sameAccount } from '../lib/account';
 import { disconnectDrive, downloadBackup, driveAccount, driveAvailable, driveConnected, listBackups, uploadBackup, type DriveFile } from '../lib/google-drive';
-import { formatJalali } from '../components/Inputs';
 import { shareText } from '../lib/save-file';
 import { useSettings } from '../lib/settings';
 import { localDigits } from '../lib/money';
@@ -23,22 +23,12 @@ function useTick() {
     const f = () => set((n) => n + 1);
     window.addEventListener('as-lock-changed', f);
     window.addEventListener('as-backup-changed', f);
-    window.addEventListener('as-account-changed', f);
-    window.addEventListener('as-sync-changed', f);
     return () => {
       window.removeEventListener('as-lock-changed', f);
       window.removeEventListener('as-backup-changed', f);
-      window.removeEventListener('as-account-changed', f);
-      window.removeEventListener('as-sync-changed', f);
     };
   }, []);
 }
-
-const when = (ms: number, lang: 'fa' | 'en') => {
-  const d = new Date(ms);
-  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  return `${formatJalali(iso, lang, true, false)} ${d.toLocaleTimeString(lang === 'fa' ? 'fa-IR' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}`;
-};
 
 export function SecurityScreen({ onBack }: { onBack: () => void }) {
   const { t, lang } = useSettings();
@@ -49,8 +39,8 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
   const [driveList, setDriveList] = useState<DriveFile[] | null>(null);
   const [busy, setBusy] = useState(false);
   const login = useLogin();
-  const user = sessionUser();
-  const sync = syncState();
+  const key = useSyncKey();
+  const { state, user, sync } = useAccount();
   const [syncing, setSyncing] = useState(false);
   const [out, setOut] = useState(false);
   const canBackup = !!user || driveConnected();
@@ -149,30 +139,35 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
   return (
     <SubScreen title={t('sec.title')} onBack={onBack}>
       {/* ---------- account (Part 6) ---------- */}
-      <section className="card">
-        <h2><UserRound size={18} /> {t('acc2.title')}</h2>
-        {user ? (
-          <>
-            <p className="small">{t('acc2.as').replace('{a}', user.phone ? localDigits(user.phone, lang) : accountName(user))}{user.phone && user.email ? ` · ${user.email}` : ''}</p>
-            <p className="muted small">
-              {sync.last ? t('acc2.synced').replace('{d}', when(sync.last, lang)) : t('acc2.never')}
-              {pendingCount() > 0 && ` · ${t('acc2.pending').replace('{n}', String(pendingCount()))}`}
-            </p>
-            {sync.error && <p className="form-error">{t(sync.error === 'offline' ? 'acc2.err.offline' : sync.error === 'update' ? 'acc2.err.update' : 'acc2.err.other')}</p>}
-            <div className="bk-actions">
-              <button type="button" className="btn-ghost" disabled={syncing} onClick={async () => { setSyncing(true); await syncNow(); setSyncing(false); }}><RefreshCw size={18} /> {t('acc2.syncNow')}</button>
-              {!user.phone && <button type="button" className="btn-ghost" onClick={login.openPhone}><PhoneIcon /> {t('acc2.addPhone')}</button>}
-              {!user.email && <button type="button" className="btn-ghost" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc2.addGoogle')}</button>}
-              <button type="button" className="link-btn" onClick={() => setOut(true)}><LogOut size={16} /> {t('acc2.logout')}</button>
-            </div>
-          </>
-        ) : (
-          <>
-            <button type="button" className="btn-primary is-block" onClick={login.openPhone}><PhoneIcon /> {t('lg.phone')}</button>
-            <button type="button" className="btn-google is-block" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc.signIn')}</button>
-          </>
-        )}
-      </section>
+      <LoginCard />
+      {user && (
+        <section className="card">
+          <h2><UserRound size={18} /> {t('acc2.title')}</h2>
+          <p className="small">{t('acc2.as').replace('{a}', user.phone ? localDigits(user.phone, lang) : accountName(user))}{user.phone && user.email ? ` · ${user.email}` : ''}</p>
+          {state === 'locked' ? (
+            <p className="small is-warn">{t('acc2.locked')}</p>
+          ) : (
+            <p className="account-safe small"><ShieldCheck size={16} /> {t('acc2.safe')}</p>
+          )}
+          <p className="muted small">
+            {sync.last ? t('acc2.synced').replace('{d}', whenText(sync.last, lang)) : t('acc2.never')}
+            {pendingCount() > 0 && ` · ${t('acc2.pending').replace('{n}', localDigits(String(pendingCount()), lang))}`}
+          </p>
+          {sync.error && <p className="form-error">{t(syncErrorKey(sync.error))}</p>}
+          <div className="bk-actions">
+            {state !== 'locked' && (
+              <>
+                <button type="button" className="btn-ghost" disabled={syncing} onClick={async () => { setSyncing(true); await syncNow(); setSyncing(false); }}><RefreshCw size={18} /> {t('acc2.syncNow')}</button>
+                <button type="button" className="btn-ghost" disabled={key.busy} onClick={key.change}><KeyRound size={18} /> {t('key.change')}</button>
+                <button type="button" className="btn-ghost" disabled={key.busy} onClick={key.code}><LifeBuoy size={18} /> {t('key.newCode')}</button>
+              </>
+            )}
+            {!user.phone && <button type="button" className="btn-ghost" onClick={login.openPhone}><PhoneIcon /> {t('acc2.addPhone')}</button>}
+            {!user.email && <button type="button" className="btn-ghost" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc2.addGoogle')}</button>}
+            <button type="button" className="link-btn" onClick={() => setOut(true)}><LogOut size={16} /> {t('acc2.logout')}</button>
+          </div>
+        </section>
+      )}
 
       <LockCard />
 
@@ -182,7 +177,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
         {!canBackup ? (
           <p className="muted small">{t('bk.needLogin')}</p>
         ) : (<>
-        <p className="small">{b.last ? t('bk.last').replace('{d}', when(b.last, lang)) : t('bk.never')}</p>
+        <p className="small">{b.last ? t('bk.last').replace('{d}', whenText(b.last, lang)) : t('bk.never')}</p>
 
         <div className="bk-actions">
           <button type="button" className="btn-ghost" onClick={() => setPw({ a: '', b: '', old: '' })}><KeyRound size={18} /> {hasPassword() ? t('bk.changePw') : t('bk.setPw')}</button>
@@ -205,7 +200,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
               <span>{t('bk.auto')}</span>
             </label>
             {!hasPassword() && <p className="muted small">{t('bk.autoNeedsPw')}</p>}
-            {b.lastAuto && <p className="muted small">{t('bk.lastDrive').replace('{d}', when(b.lastAuto, lang))}</p>}
+            {b.lastAuto && <p className="muted small">{t('bk.lastDrive').replace('{d}', whenText(b.lastAuto, lang))}</p>}
             {b.lastAutoError && <p className="form-error">{t('bk.autoError')}</p>}
             <div className="bk-actions">
               <button type="button" className="btn-ghost" disabled={busy} onClick={toDrive}><CloudUpload size={18} /> {t('bk.driveNow')}</button>
@@ -221,16 +216,19 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
       </section>
 
       {login.ui}
+      {key.ui}
 
       {/* log out */}
       <Sheet open={out} onClose={() => setOut(false)} title={t('acc2.logout')}
         footer={
           <div className="foot-col">
             <button type="button" className="btn-primary is-block" onClick={() => doLogout(false)}>{t('acc2.logoutKeep')}</button>
-            <button type="button" className="btn-ghost is-block tone-expense" onClick={() => doLogout(true)}>{t('acc2.logoutErase')}</button>
+            {/* Before the sync password is entered this phone's data may be nowhere else: no erasing then. */}
+            {state !== 'locked' && <button type="button" className="btn-ghost is-block tone-expense" onClick={() => doLogout(true)}>{t('acc2.logoutErase')}</button>}
           </div>
         }>
         <p>{t('acc2.logoutText')}</p>
+        {pendingCount() > 0 && state !== 'locked' && <p className="form-error">{t('acc2.unsent').replace('{n}', localDigits(String(pendingCount()), lang))}</p>}
       </Sheet>
 
       {/* backup password */}
@@ -267,7 +265,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
             <li key={f.id}>
               <button type="button" className="list-row" onClick={() => fromDrive(f)}>
                 <span className="list-icon"><Cloud size={18} /></span>
-                <span className="list-main"><b>{when(Date.parse(f.createdTime), lang)}</b><small dir="ltr">{f.name}</small></span>
+                <span className="list-main"><b>{whenText(Date.parse(f.createdTime), lang)}</b><small dir="ltr">{f.name}</small></span>
               </button>
             </li>
           ))}

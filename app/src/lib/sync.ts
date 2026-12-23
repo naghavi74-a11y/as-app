@@ -15,12 +15,17 @@
  * - First login on a phone that already has data: its records are added to the account (each with the time it was
  *   made, so a newer edit on another device wins). If the phone's data was synced with ANOTHER account, the app asks
  *   first (switchAccount: erase this phone's copy and load the account).
+ * - Everything is locked on the device before it is sent (0.16.0, vault.ts): the server stores scrambled rows it can't
+ *   read. A device that is logged in but hasn't opened the account's key (sync password) sends and gets nothing; its
+ *   changes are noted and wait. Data synced before 0.16.0 is moved by the first device that opens the key (moveOld):
+ *   every readable row is fetched, locked, sent back, and only then deleted on the server.
  * - Records carry the app's database version (`_v`); a record from a newer app version stops syncing here until the
  *   app is updated, so an old app never damages newer data.
  */
 import type { Table, Transaction } from 'dexie';
 import { cashWallet, db, seedCategories } from './db';
 import { ApiError, call, loggedIn, saveSession, session, type AccountUser } from './server';
+import { locker, makeVault, openWithCode, openWithPassword, withNewCode, withPassword, type DataKey, type Locker, type LockedRow, type Rec, type Vault } from './vault';
 
 export const SYNCED = ['wallets', 'categories', 'entries', 'people', 'budgets', 'tags', 'recurring', 'plans', 'cheques'] as const;
 type T = (typeof SYNCED)[number];
@@ -99,8 +104,11 @@ export function installSyncHooks() {
   }
 }
 
-/** Time a record was last changed, as far as the record itself says (for records made before login). */
-const recTime = (r: Record<string, unknown>) => Number(r.updatedAt ?? r.createdAt ?? 0) || 0;
+/**
+ * Time a record was last changed, as far as the record itself says (for records made before login). The cash wallet every
+ * new phone starts with counts as older than anything: a second phone must not replace the account's own cash wallet.
+ */
+const recTime = (r: Record<string, unknown>) => (r.id === 'cash' && !r.name && !r.initialBalance ? 0 : Number(r.updatedAt ?? r.createdAt ?? 0) || 0);
 
 async function markAll() {
   for (const t of SYNCED) for (const r of (await db.table(t).toArray()) as Record<string, unknown>[]) dirty[t + SEP + String(r.id)] = Math.max(dirty[t + SEP + String(r.id)] ?? 0, recTime(r));
@@ -119,17 +127,11 @@ export function afterRestore(before: Record<string, string[]>, after: Record<str
 }
 
 // ---------------- one sync ----------------
-interface Change {
-  t: T;
-  id: string;
-  at: number;
-  v: Record<string, unknown> | null;
-}
 let running: Promise<void> | null = null;
 let again = false;
 
 export function syncNow(): Promise<void> {
-  if (!loggedIn()) return Promise.resolve();
+  if (!session()?.key) return Promise.resolve();
   if (running) {
     again = true;
     return running;
@@ -139,9 +141,10 @@ export function syncNow(): Promise<void> {
       do {
         again = false;
         await syncOnce();
-      } while (again && loggedIn());
+      } while (again && session()?.key);
       setState({ last: Date.now() });
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'vault-changed') return keyGone();
       const code = e instanceof ApiError ? (e.status === 0 ? 'offline' : e.code) : e instanceof Error ? e.message : 'error';
       setState({ ...syncState(), error: code });
     } finally {
@@ -151,13 +154,22 @@ export function syncNow(): Promise<void> {
   return running;
 }
 
+/** The account got a new key on another device ("start again"): this one needs the new password. Its data stays. */
+function keyGone() {
+  const s = session();
+  if (s) saveSession({ token: s.token, user: s.user, since: 0 });
+  setState({ last: syncState().last });
+}
+
 async function syncOnce() {
+  let lk: Locker | undefined;
   for (let page = 0; page < 200; page++) {
     const s = session();
-    if (!s) return;
+    if (!s?.key) return;
+    lk = lk?.kid === s.key.kid ? lk : locker(s.key);
     const keys = Object.keys(dirty).slice(0, CHUNK);
     const sentAt: Record<string, number> = {};
-    const changes: Change[] = [];
+    const changes: LockedRow[] = [];
     for (const k of keys) {
       const [t, id] = k.split(SEP) as [T, string];
       if (!(SYNCED as readonly string[]).includes(t)) {
@@ -166,21 +178,48 @@ async function syncOnce() {
       }
       sentAt[k] = dirty[k];
       const v = (await db.table(t).get(id)) as Record<string, unknown> | undefined;
-      changes.push({ t, id, at: dirty[k], v: v ? { ...v, _v: db.verno } : null });
+      changes.push(lk.lock({ t, id, at: dirty[k], v: v ? { ...v, _v: db.verno } : null }));
     }
-    const r = await call<{ seq: number; more: boolean; changes: Change[] }>('POST', '/api/sync', { since: s.since, changes });
+    const r = await call<{ seq: number; more: boolean; changes: LockedRow[]; old: boolean }>('POST', '/api/sync', { proof: lk.proof, since: s.since, changes });
     for (const k of Object.keys(sentAt)) if (dirty[k] === sentAt[k]) delete dirty[k];
     saveDirty(true);
-    await apply(r.changes);
+    await apply(opened(lk, r.changes));
     const cur = session();
-    if (!cur || cur.token !== s.token) return; // logged out meanwhile
+    if (!cur?.key || cur.token !== s.token || cur.key.kid !== lk.kid) return; // logged out meanwhile
     saveSession({ ...cur, since: r.seq });
-    if (!r.more && !Object.keys(dirty).length) return;
+    if (r.old) await moveOld(lk);
+    else if (!r.more && !Object.keys(dirty).length) return;
   }
 }
 
+/**
+ * Data synced before 0.16.0 is still readable on the server: each row is fetched, locked here with its own time, and sent
+ * back; the readable ones are deleted only after all of them arrived. Stopped halfway, it simply starts again.
+ */
+async function moveOld(lk: Locker) {
+  for (let since = 0, more = true; more; ) {
+    const r = await call<{ seq: number; more: boolean; changes: Rec[] }>('POST', '/api/old', { proof: lk.proof, since });
+    // `since` far ahead: these answers are not used, the next sync brings the rows.
+    if (r.changes.length) await call('POST', '/api/sync', { proof: lk.proof, since: Number.MAX_SAFE_INTEGER, changes: r.changes.map(lk.lock) });
+    ({ seq: since, more } = r);
+    if (!more) await call('POST', '/api/old/done', { proof: lk.proof, seq: since });
+  }
+}
+
+/** The server's rows, opened. One that can't be opened (damaged on the server) must not stop all the others. */
+function opened(lk: Locker, rows: LockedRow[]): Rec[] {
+  return rows.flatMap((r) => {
+    try {
+      return [lk.open(r)];
+    } catch (e) {
+      console.error('[sync] a row could not be opened', r.id, e);
+      return [];
+    }
+  });
+}
+
 /** Puts the server's changes into the app (without noting them as new changes). */
-async function apply(list: Change[]) {
+async function apply(list: Rec[]) {
   if (!list.length) return;
   if (list.some((c) => c.v && Number(c.v._v ?? 0) > db.verno)) throw new Error('update');
   await db.transaction('rw', SYNCED.map((t) => db.table(t)), async (tx) => {
@@ -208,15 +247,81 @@ export function loginKind(user: AccountUser): 'same' | 'fresh' | 'other' {
 }
 
 /**
- * Finishes a login: keeps the token, joins this phone's data to the account (or, `replace`, erases this phone's copy
- * first), then syncs.
+ * Logged in by SMS or Google: keeps the login. Nothing is synced until the account's key is opened (openAccount).
+ * `replace`: this phone's data is another account's and the user agreed to erase it; that happens when the key is opened.
  */
-export async function finishLogin(token: string, user: AccountUser, replace = false) {
-  if (replace) await eraseLocal();
-  localStorage.setItem(OWNER, user.id);
-  saveSession({ token, user, since: 0 });
-  if (!replace) await markAll();
+export function finishLogin(token: string, user: AccountUser, replace = false) {
+  saveSession({ token, user, since: 0, replace: replace || undefined });
+}
+
+/** The key is open on this device: joins this phone's data to the account (or erases it first) and syncs. */
+async function keyOpen(key: DataKey, codeOpen = false) {
+  const s = session();
+  if (!s) throw new ApiError(401, 'not-logged-in');
+  if (s.replace) await eraseLocal();
+  localStorage.setItem(OWNER, s.user.id);
+  if (!s.replace) await markAll();
+  saveSession({ token: s.token, user: s.user, since: 0, key, codeOpen: codeOpen || undefined });
   await syncNow();
+}
+
+/** The account's vault on the server; null = no sync password was ever chosen. */
+export const getVault = async () => (await call<{ vault: Vault | null }>('GET', '/api/vault')).vault;
+const putVault = (vault: Vault, key: DataKey) => call('PUT', '/api/vault', { vault, proof: locker(key).proof });
+
+/** First password of the account. Gives the recovery code. ApiError 'vault-exists': another device was faster. */
+export async function createPassword(password: string): Promise<string> {
+  const { vault, key, code } = await makeVault(password);
+  await putVault(vault, key);
+  await keyOpen(key, true);
+  return code;
+}
+/** false = wrong password. */
+export async function openAccount(vault: Vault, password: string): Promise<boolean> {
+  const key = await openWithPassword(vault, password);
+  if (key) await keyOpen(key);
+  return !!key;
+}
+/** The key opened with the recovery code; a new password is chosen next (recoverAccount). null = wrong code. */
+export const keyFromCode = (vault: Vault, code: string) => openWithCode(vault, code);
+export async function recoverAccount(vault: Vault, key: DataKey, password: string) {
+  await putVault(await withPassword(vault, key, password), key);
+  await keyOpen(key);
+}
+/** Password and code both lost: a new key. The server's copy is deleted; what is on this phone becomes the account's data. */
+export async function startAgain(password: string): Promise<string> {
+  const { vault, key, code } = await makeVault(password);
+  await call('POST', '/api/vault/reset', { vault, proof: locker(key).proof });
+  await keyOpen(key, true);
+  return code;
+}
+async function mine() {
+  const key = session()?.key;
+  const vault = await getVault();
+  if (!key || vault?.kid !== key.kid) {
+    keyGone();
+    throw new ApiError(409, 'vault-changed');
+  }
+  return { key, vault };
+}
+/** New password from a device where the account is open; other devices stay open. */
+export async function changePassword(password: string) {
+  const { key, vault } = await mine();
+  await putVault(await withPassword(vault, key, password), key);
+}
+/** New recovery code (the old one stops working). */
+export async function newCode(): Promise<string> {
+  const { key, vault } = await mine();
+  const r = withNewCode(vault, key);
+  await putVault(r.vault, key);
+  const s = session();
+  if (s) saveSession({ ...s, codeOpen: true });
+  return r.code;
+}
+/** The user said the code is kept. */
+export function codeKept() {
+  const s = session();
+  if (s) saveSession({ ...s, codeOpen: undefined });
 }
 
 /** This phone's copy of the data back to a new phone's (cash wallet + categories); used before loading another account. */

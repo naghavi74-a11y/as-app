@@ -88,6 +88,10 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `.github/workflows/server.yml`). App side: `lib/server.ts` (address, login token), `lib/sync.ts` (change notes via Dexie
   hooks, push/pull, newest wins, account switch), `components/Login.tsx`. A new synced table goes in `SYNCED` in both
   `sync.ts` and `server/src/api.ts`. The vite test server has the same `/api` (codes shown, data in `app/.data/`).
+- 0.16.0 (Shahab): **synced data is locked on the device** `lib/vault.ts` (data key; vault = that key locked with the sync password and with the
+  recovery code; `locker()` = rows + proof), `lib/sync.ts` (`createPassword`, `openAccount`, `recoverAccount`, `startAgain`, `moveOld`), steps in
+  `components/SyncKey.tsx`, `components/Account.tsx` (login card, account button, More row; `accountState()` out / locked / code / on). Test
+  `npx tsx tests/vault.test.mts` (real server + the app's sync); run it after touching any of these or `server/src/`.
 - Assets (0.9.7, Ali): `lib/assets.ts` (quantity = `asset.qty0` + `entry.aq.q`; cost = the wallet's ledger balance;
   value = quantity × price; buy / sell entries; prices from tgju.org and tsetmc.com via `/x/`, on Pages/APK via the
   Liara server's `/x/`), `data/assets.ts` (presets and price keys), `screens/Assets.tsx`, `lib/i18n-assets.ts`. An asset
@@ -132,6 +136,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **No form stays silent** (Ali, 0.15.0): every form uses `useForm()` (`components/Form.tsx`): Save is never `disabled` because something is
   missing; each `need(...)` has a `FieldError` at its field; `<Sheet form={form}>` (or `<FormAlert>`) shows the line above the button;
   the save runs inside `form.save()`, so a failure is shown too. Messages say what to do, never blame. Test: `npx tsx tests/forms.test.mts`.
+- **The server never gets readable user data** (Shahab, 0.16.0): whatever is synced goes through `locker()`; the sync password, the data key and the
+  recovery code are never sent or logged. A new server feature must work without reading the data. (SMS for the AI are masked and not stored.)
 - **A person's statement is sent to that person** (Ali, 0.15.1): of a combined transaction only what `personShare()` (`ledger.ts`) gives, on
   the person's page and in every export; never the whole note, other rows, accounts or people. A new field on a row stays out of it.
 - **Every bank SMS asks its kind** (Ali, 0.13.0), only the kinds its direction allows; a new kind of transaction must also be

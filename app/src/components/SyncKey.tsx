@@ -1,0 +1,198 @@
+/**
+ * The sync password (0.16.0, Shahab): after logging in, the account's data is opened with a password only the user knows
+ * (lib/vault.ts). One sheet, one step at a time:
+ *   new     first device: choose the password        → keep (the recovery code)
+ *   unlock  next devices: enter it                    → done · forgot → code
+ *   code    recovery code                             → fresh (a new password) · lost too → reset
+ *   reset   both lost: the server's copy is deleted, a new password → keep
+ *   change  a new password, from a device that is open
+ *   keep    the recovery code, shown once; closing without the tick leaves a card on Home that asks for it
+ */
+import { useState, type ReactNode } from 'react';
+import { Copy, Download, Eye, EyeOff } from 'lucide-react';
+import { ApiError, accountState, session } from '../lib/server';
+import { changePassword, codeKept, createPassword, getVault, keyFromCode, newCode, openAccount, recoverAccount, startAgain } from '../lib/sync';
+import { weakPassword, type DataKey, type Vault } from '../lib/vault';
+import { shareText } from '../lib/save-file';
+import { useSettings } from '../lib/settings';
+import { localDigits } from '../lib/money';
+import type { Key } from '../lib/i18n';
+import { FieldError, need, useForm } from './Form';
+import { accountName, loginErrorKey } from './Login';
+import { Sheet, useToast } from './ui';
+
+type Step =
+  | { k: 'new' | 'change' | 'reset' }
+  | { k: 'unlock' | 'code'; vault: Vault }
+  | { k: 'fresh'; vault: Vault; key: DataKey }
+  | { k: 'keep'; code: string };
+
+const TITLE: Record<Step['k'], Key> = { new: 'key.newTitle', change: 'key.changeTitle', reset: 'key.resetTitle', unlock: 'key.unlockTitle', code: 'key.codeTitle', fresh: 'key.changeTitle', keep: 'key.keepTitle' };
+const BUTTON: Record<Step['k'], Key> = { new: 'key.lock', change: 'save', reset: 'key.resetOk', unlock: 'key.unlock', code: 'key.next', fresh: 'key.lock', keep: 'key.finish' };
+
+/** `onDone`: the sheet was finished or closed. */
+export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; change: () => void; code: () => Promise<void>; busy: boolean; ui: ReactNode } {
+  const { t, lang } = useSettings();
+  const toast = useToast();
+  const [step, setStep] = useState<Step | null>(null);
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const [seen, setSeen] = useState(false);
+  const [kept, setKept] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const go = (s: Step | null) => {
+    setA('');
+    setB('');
+    setSeen(false);
+    setKept(false);
+    setCopied(false);
+    setStep(s);
+  };
+  const end = () => {
+    go(null);
+    onDone?.();
+  };
+  const user = session()?.user;
+  const name = localDigits(accountName(user), lang);
+  const choosing = !!step && ['new', 'change', 'reset', 'fresh'].includes(step.k);
+  const weak = weakPassword(a);
+  const form = useForm([step?.k], () => [
+    need(choosing && weak, 'a', t(`key.${weak ?? 'short'}` as Key)),
+    need(choosing && !weak && a !== b, 'b', t('key.mismatch')),
+    need(step?.k === 'unlock' && !a, 'pw', t('key.needPw')),
+    need(step?.k === 'code' && !a.trim(), 'code', t('key.codeBad')),
+    need(step?.k === 'keep' && !kept, 'kept', t('key.needKept')),
+  ]);
+
+  /** Errors of the server are said at the field; anything else goes to the form's own "couldn't save" line. */
+  const work = form.save(async () => {
+    if (!step) return;
+    setBusy(true);
+    try {
+      if (step.k === 'new') go({ k: 'keep', code: await createPassword(a) });
+      else if (step.k === 'reset') go({ k: 'keep', code: await startAgain(a) });
+      else if (step.k === 'change') {
+        await changePassword(a);
+        toast({ text: t('key.changed'), tone: 'ok' });
+        end();
+      } else if (step.k === 'fresh') {
+        await recoverAccount(step.vault, step.key, a);
+        toast({ text: t('key.open'), tone: 'ok' });
+        end();
+      } else if (step.k === 'unlock') {
+        if (!(await openAccount(step.vault, a))) return form.show('pw', t('key.wrong'));
+        toast({ text: t('key.open'), tone: 'ok' });
+        end();
+      } else if (step.k === 'code') {
+        const key = keyFromCode(step.vault, a);
+        if (!key) return form.show('code', t('key.codeBad'));
+        go({ k: 'fresh', vault: step.vault, key });
+      } else {
+        codeKept();
+        toast({ text: t('lg.done'), tone: 'ok' });
+        end();
+      }
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      // Another device chose the password a moment ago, or started again: ask for that one.
+      if (e.code === 'vault-exists' || e.code === 'vault-changed') return await open();
+      form.show(step.k === 'unlock' ? 'pw' : step.k === 'code' ? 'code' : 'a', t(loginErrorKey(e)));
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  const failed = (e: unknown) => {
+    toast({ text: t(loginErrorKey(e)), tone: 'warn' });
+    if (!step) onDone?.();
+  };
+  const code = async () => {
+    setBusy(true);
+    try {
+      go({ k: 'keep', code: await newCode() });
+    } catch (e) {
+      failed(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** Whatever the account still needs on this device. */
+  const open = async () => {
+    if (accountState() === 'code') return code();
+    setBusy(true);
+    try {
+      const vault = await getVault();
+      go(vault ? { k: 'unlock', vault } : { k: 'new' });
+    } catch (e) {
+      failed(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const field = (at: 'a' | 'b' | 'pw', label: Key, value: string, set: (v: string) => void) => (
+    <label className="field">
+      <span className="field-label">{t(label)}</span>
+      <span className="pw-box">
+        <input className="input" dir="auto" type={seen ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete={at === 'pw' ? 'current-password' : 'new-password'} value={value}
+          onChange={(e) => { set(e.target.value); form.clear(); }} onKeyDown={(e) => e.key === 'Enter' && work()} />
+        {at !== 'b' && <button type="button" className="icon-btn" onClick={() => setSeen(!seen)} aria-pressed={seen} aria-label={t(seen ? 'key.hide' : 'key.show')}>{seen ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
+      </span>
+      <FieldError text={at === 'a' ? form.err('a') : at === 'b' ? form.err('b') : form.err('pw')} />
+    </label>
+  );
+
+  const ui = (
+    <Sheet
+      open={!!step}
+      onClose={end}
+      title={step ? t(TITLE[step.k]) : ''}
+      form={form}
+      footer={step && <button type="button" className={'btn-primary is-block' + (step.k === 'reset' ? ' tone-expense' : '')} disabled={busy} onClick={work}>{t(BUTTON[step.k])}</button>}
+    >
+      {step?.k === 'new' && <p className="small">{t('key.newText')}</p>}
+      {step?.k === 'reset' && <p className="form-error">{t(session()?.replace ? 'key.resetOther' : 'key.resetText').replace(/\{a\}/g, name)}</p>}
+      {choosing && (
+        <>
+          {field('a', 'key.pw', a, setA)}
+          {field('b', 'key.again', b, setB)}
+        </>
+      )}
+      {step?.k === 'unlock' && (
+        <>
+          <p className="small">{t('key.unlockText').replace('{a}', name)}</p>
+          {field('pw', 'key.unlockPw', a, setA)}
+          <button type="button" className="link-btn" disabled={busy} onClick={() => go({ k: 'code', vault: step.vault })}>{t('key.forgot')}</button>
+        </>
+      )}
+      {step?.k === 'code' && (
+        <>
+          <p className="small">{t('key.codeText')}</p>
+          <label className="field">
+            <span className="field-label">{t('key.code')}</span>
+            <input className="input key-code-input" dir="ltr" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" value={a} onChange={(e) => { setA(e.target.value); form.clear(); }} onKeyDown={(e) => e.key === 'Enter' && work()} />
+            <FieldError text={form.err('code')} />
+          </label>
+          <button type="button" className="link-btn" onClick={() => go({ k: 'reset' })}>{t('key.noCode')}</button>
+        </>
+      )}
+      {step?.k === 'keep' && (
+        <>
+          <p className="small">{t('key.keepText')}</p>
+          <p className="key-code" dir="ltr">{step.code.split('-').map((g) => <span key={g}>{g}</span>)}</p>
+          <div className="bk-actions">
+            {!!navigator.clipboard?.writeText && <button type="button" className="btn-ghost" onClick={() => navigator.clipboard.writeText(step.code).then(() => setCopied(true), () => toast({ text: t('key.cantCopy'), tone: 'warn' }))}><Copy size={18} /> {t(copied ? 'key.copied' : 'key.copy')}</button>}
+            <button type="button" className="btn-ghost" onClick={() => shareText(`${t('key.fileText').replace('{a}', accountName(user))}\n${step.code}\n`, 'A&S-recovery-code.txt', t('key.keepTitle')).catch(() => toast({ text: t('form.badShare'), tone: 'warn' }))}><Download size={18} /> {t('key.save')}</button>
+          </div>
+          <div className="field">
+            <label className="check-row"><input type="checkbox" checked={kept} onChange={(e) => setKept(e.target.checked)} /><span>{t('key.kept')}</span></label>
+            <FieldError text={form.err('kept')} />
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+  return { open, change: () => go({ k: 'change' }), code, busy, ui };
+}
