@@ -248,6 +248,9 @@ export const FIAT: Record<string, CoinDef> = {
   coin_emami: c('Coin', 'سکه امامی', 'Emami gold coin'),
 };
 
+/** Banknotes, gold and gold coins: assets of their own, never kept at an exchange (Shahab, 0.18.3). */
+export const isCoinKey = (key: string) => !(key in FIAT);
+
 export const coinDef = (key: string): CoinDef | undefined => COINS[key] ?? FIAT[key];
 
 /** Display symbol for a coin key (tokens the app doesn't know carry their own symbol). */

@@ -2,12 +2,12 @@
  * One crypto coin as an asset (0.13.0): how many over all wallets, today's value, what they cost, the profit, where they
  * are, and every buy and sale. Coins owned before A&S get a cost here, so they have a profit too.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Minus, Pencil, Plus } from 'lucide-react';
 import { WalletMark } from '../components/Bank';
 import { AmountInput } from '../components/Inputs';
 import { need, useForm } from '../components/Form';
-import { Sheet, SubScreen, useToast } from '../components/ui';
+import { BigAmount, Sheet, SubScreen, useToast } from '../components/ui';
 import { qtyText } from '../lib/assets';
 import { coinName, coinSym } from '../lib/crypto/coins';
 import { keyOfId, setCoinCost } from '../lib/crypto/holdings';
@@ -64,8 +64,8 @@ export function CoinDetail({ id, onBack, onInvest, onOpenEntry, onOpenWallet }: 
     <SubScreen title={`${coinName(key, lang)} (${sym})`} onBack={onBack}>
       <section className="card balance-card hero">
         <p className="muted small">{t('as.value')}</p>
-        <p className="balance-value">{c?.price ? <><span className="num">{money(c.value)}</span> <span className="unit">{u}</span></> : <span className="muted">{t('as.noPrice')}</span>}</p>
-        <div className="tiles">
+        {c?.price ? <BigAmount value={money(c.value)} unit={u} /> : <p className="balance-value"><span className="muted">{t('as.noPrice')}</span></p>}
+        <div className="tiles" style={{ '--n': Math.max(14, money(c?.trackedCost ?? 0).length, money(realized).length + 1) } as CSSProperties}>
           <div className="tile"><small>{t('as.qty')}</small><b>{hideBalances ? HIDDEN : qtyText(qty, unitKey, t, lang)}</b></div>
           <div className="tile"><small>{t('as.cost')}</small><b className="num">{c?.trackedCost ? money(c.trackedCost) : '—'}</b></div>
           <div className="tile"><small>{t('as.avgCost')}</small><b className="num">{avg ? formatUnitPrice(avg, unit, lang) : '—'}</b><small>{t('as.perUnit').replace('{u}', sym)}</small></div>
@@ -85,7 +85,7 @@ export function CoinDetail({ id, onBack, onInvest, onOpenEntry, onOpenWallet }: 
         <div className="asset-price">
           <span>
             <small className="muted">{t('as.price').replace('{u}', sym)}</small>
-            <b className="num">{c?.price ? `${formatUnitPrice(c.price, unit, lang)} ${u}` : t('as.noPrice')}</b>
+            <b>{c?.price ? <><span className="num">{formatUnitPrice(c.price, unit, lang)}</span> {u}</> : t('as.noPrice')}</b>
             {!!c?.change24 && <small className={c.change24 > 0 ? 'is-in' : 'is-out'}>{localDigits(`${c.change24 > 0 ? '+' : '−'}${Math.abs(c.change24).toFixed(2)}%`, lang)}</small>}
           </span>
           <button type="button" className="chip" onClick={() => setPricing(true)}>{t('as.setPrice')}</button>

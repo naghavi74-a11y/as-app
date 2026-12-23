@@ -68,10 +68,10 @@ export function Home({
   const total = cashBank;
   const holdings = assets + digital.reduce((a, d) => a + d.v.rials, 0);
   const hasHoldings = digital.length > 0 || wallets.some(isOwnAsset);
-  // The accounts row: money accounts and digital wallets the user keeps on Home (eye on the Assets screen).
+  // The accounts row: every money account and digital wallet.
   // Always the highest balance first (Shahab, 23 Dec).
   const shownWallets = wallets
-    .filter((w) => w.type !== 'asset' && w.home !== false)
+    .filter((w) => w.type !== 'asset')
     .map((w) => ({ w, v: w.type === 'digital' ? digital.find((d) => d.w.id === w.id)!.v.rials : (balances.get(w.id) ?? 0) + (isVenue(w) ? venueValue(w, wallets, entries, prices) : 0) }))
     .sort((a, b) => b.v - a.v);
 

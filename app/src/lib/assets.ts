@@ -20,7 +20,7 @@ import { NO_PROXY, px } from './crypto/net';
 import { serverUrl } from './server';
 import { saveEntry } from './store';
 import { assetMoves, pricePer } from './ledger';
-import { presetById, type AssetPreset } from '../data/assets';
+import { presetById, type AssetPreset, type FundKind } from '../data/assets';
 import { TSE_NAMES } from '../data/tse-names';
 
 export type PriceMap = Map<string, Price>;
@@ -34,6 +34,8 @@ export const roundQty = (q: number) => Math.round(q * 1e8) / 1e8;
 
 /** The word for an asset's unit; a coin's is its symbol. */
 export const unitWord = (unit: string, t: (k: Key) => string) => (unit.startsWith('sym:') ? unit.slice(4) : t(`as.unit.${unit}` as Key));
+/** One of it, for "price per …": in English without the plural s. */
+export const unitOne = (unit: string, t: (k: Key) => string, lang: 'fa' | 'en') => (lang === 'en' && !unit.startsWith('sym:') ? unitWord(unit, t).replace(/s$/, '') : unitWord(unit, t));
 /** "2.5 grams", "0.00125 BTC". */
 export const qtyText = (q: number, unit: string, t: (k: Key) => string, lang: 'fa' | 'en') => `${formatNumber(q, lang, unit.startsWith('sym:') ? 8 : 4)} ${unitWord(unit, t)}`;
 
@@ -350,6 +352,24 @@ export function tseHits(j: unknown): TseHit[] {
 }
 
 export type TseSearch = { hits: TseHit[]; why?: FetchFail };
+
+/** What something on the exchange is: a share, a kind of fund, or a bond. */
+export type TseKind = 'stock' | FundKind | 'bond';
+/**
+ * Told by its name (0.18.3, Shahab: one "Stocks" button finds funds too), so a fund still gets its own unit, place in the
+ * list and fee. `undefined` = the name doesn't tell (a symbol typed by hand, a fund of an unusual kind): the form asks.
+ */
+export function tseKind(hit: { symbol: string; name: string }): TseKind | undefined {
+  const s = faLetters(hit.symbol);
+  const n = faLetters(hit.name) || (TSE_NAMES.find(([x]) => x === s)?.[1] ?? '');
+  if (/^(اخزا|اراد|گام|تسه|تملی|صکوک)[\s\d۰-۹]/.test(s + ' ') || /^(اسناد ?خزانه|اوراق|صکوک|مرابحه|مشارکت|اجاره|سلف|گواهی اعتبار|امتیاز تسهیلات)/.test(n)) return 'bond';
+  if (!n) return undefined;
+  if (!/^(واحدهای )?(صندوق|ص\. ?س)/.test(n)) return 'stock';
+  if (/ثابت|[-ـ] ?د$/.test(n)) return 'fixed';
+  if (/طلا|نقره|زعفران|کالا|سکه|شمش/.test(n)) return 'commodity';
+  if (/سهام|اهرم|مختلط|شاخص|بخشی|پالایش|واسطه|[-ـ] ?[سمب]$/.test(n)) return 'equity';
+  return undefined;
+}
 
 /** Known names that fit what was typed (symbol or part of the name), without the exchange's site. */
 export function knownTse(q: string): TseHit[] {

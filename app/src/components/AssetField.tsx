@@ -98,7 +98,7 @@ export function AssetField({ inv, entries, side, value, onChange, at, onAt, qty,
   /** The form's messages for 'asset', 'at' and 'qty'. */
   err?: (at: string) => string | undefined;
 }) {
-  const { t, lang } = useSettings();
+  const { t, lang, hideBalances } = useSettings();
   const [adding, setAdding] = useState(false);
   const choices = inv.options(side, value).filter((c) => c.id === value || !only || only.includes(c.w.asset!.group));
   const x = value ? inv.get(value) : undefined;
@@ -114,7 +114,7 @@ export function AssetField({ inv, entries, side, value, onChange, at, onAt, qty,
           placeholder={t('cmb.pick')}
           value={value}
           onChange={onChange}
-          options={choices.map((c) => ({ id: c.id, name: walletName(c.w, lang), mark: <WalletMark w={c.w} size={size} />, end: c.qty > EPS ? <small className="num muted">{qtyText(c.qty, c.unit, t, lang)}</small> : undefined }))}
+          options={choices.map((c) => ({ id: c.id, name: walletName(c.w, lang), mark: <WalletMark w={c.w} size={size} />, end: c.qty > EPS && !hideBalances ? <small className="num muted">{qtyText(c.qty, c.unit, t, lang)}</small> : undefined }))}
           action={side === 'buy' ? { label: t('as.newAsset'), icon: <Plus size={18} />, run: () => setAdding(true) } : undefined}
         />
         <FieldError text={err?.('asset')} />

@@ -1,22 +1,23 @@
 /**
  * Assets (0.9.7, Ali 18 Dec): everything the user owns in one place — cash and accounts, crypto (digital wallets),
  * gold and metals, gold coins, currencies, stocks, funds (commodity, fixed-income, equity), bonds and anything else.
- * Each item has an eye: it decides whether the item shows on Home under the accounts.
+ * Amounts are hidden with the one eye of the app, on Home (Shahab, 24 Dec); everything owned shows on Home.
  * Buying moves money from an account into the asset; selling moves it back with the profit or loss (lib/assets.ts).
  */
-import { useEffect, useId, useMemo, useState } from 'react';
-import { Eye, EyeOff, Minus, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
-import { WalletMark } from '../components/Bank';
+import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react';
+import { Minus, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { AssetMark, WalletMark } from '../components/Bank';
+import { HitList, PickedCard, SearchBox } from '../components/Picked';
 import { AmountInput, formatJalali } from '../components/Inputs';
 import { WalletField } from '../components/PickField';
 import { FieldError, FormAlert, need, useForm } from '../components/Form';
-import { PromptSheet, Sheet, SubScreen, useToast, SwipeRow } from '../components/ui';
+import { BigAmount, ConfirmPopup, DeleteButton, PromptSheet, Sheet, SubScreen, useToast, SwipeRow } from '../components/ui';
 import { PriceFields } from '../components/TradeMoney';
 import { atBroker, heldAt, newSum, tradePlan, type TradeAt, type TradeSum } from '../lib/trade';
 import { ASSET_GROUPS, ASSET_PRESETS, EXCHANGE_GROUPS, FUND_KINDS, GROUP_UNIT, OFFICIAL_NAME_GROUPS, presetById, type FundKind } from '../data/assets';
 import {
-  addAsset, assetRow, isOwnAsset, lastPriceReport, priceChange, priceKey, qtyText, quote, refreshAssetPrices, roundQty, faLetters, searchTse, setTypedPrice, unitWord,
-  type AssetRow, type Quote, type TseHit, type TseSearch,
+  addAsset, assetRow, isOwnAsset, lastPriceReport, priceChange, priceKey, qtyText, quote, refreshAssetPrices, roundQty, faLetters, searchTse, setTypedPrice, tseKind, unitOne, unitWord,
+  type AssetRow, type Quote, type TseHit, type TseKind, type TseSearch,
 } from '../lib/assets';
 import { CoinPicker } from '../components/CoinPicker';
 import { CoinPlaceField } from '../components/CoinPlace';
@@ -55,10 +56,6 @@ export function useAssetData() {
   }, [wallets, entries, prices, lang]);
 }
 
-/** Shown on Home? (missing = yes) */
-export const onHome = (w: Wallet) => w.home !== false;
-const toggleHome = (w: Wallet) => db.wallets.update(w.id, { home: !onHome(w) });
-
 export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOpenEntry }: { onBack: () => void; onOpenWallet: (id: string) => void; onOpenAsset: (id: string) => void; onInvest: (mode?: 'buy' | 'sell', assetId?: string) => void; onOpenEntry: (e: Entry) => void }) {
   const { t, lang, unit, hideBalances } = useSettings();
   const toast = useToast();
@@ -67,6 +64,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
   const [adding, setAdding] = useState(false);
   const [loading, setLoading] = useState(false);
   const money = (r: number) => (hideBalances ? HIDDEN : `${r < 0 ? '−' : ''}${formatMoney(Math.abs(r), unit, lang)}`);
+  const amount = (q: number, unitKey: string) => (hideBalances ? HIDDEN : qtyText(q, unitKey, t, lang));
   const u = unitLabel(unit, lang);
   // Expenses recorded under "Investment" before 0.10.2: listed here so each can be linked to its asset.
   const unlinked = d.entries.filter(isUnlinkedInvestment);
@@ -85,25 +83,16 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.assets.length]);
 
-  const Eye2 = ({ w }: { w: Wallet }) => (
-    <button type="button" className="icon-btn is-quiet" onClick={() => toggleHome(w)} aria-pressed={onHome(w)} aria-label={onHome(w) ? t('as.hideHome') : t('as.showHome')} title={onHome(w) ? t('as.hideHome') : t('as.showHome')}>
-      {onHome(w) ? <Eye size={18} /> : <EyeOff size={18} className="muted" />}
-    </button>
-  );
-
   const simple = (title: string, rows: { w: Wallet; value: number }[]) =>
     rows.length > 0 && (
       <section className="card list asset-group">
         <div className="asset-group-head"><h2 className="list-title">{title}</h2><b className="num">{money(rows.reduce((s, r) => s + r.value, 0))}</b></div>
         {rows.map(({ w, value }) => (
-          <div key={w.id} className="asset-row">
-            <button type="button" className="list-row" onClick={() => onOpenWallet(w.id)}>
-              <WalletMark w={w} size={36} />
-              <span className="list-main"><b>{walletName(w, lang)}</b></span>
-              <b className={'num' + (value < 0 && !hideBalances ? ' is-out' : '')}>{money(value)}</b>
-            </button>
-            <Eye2 w={w} />
-          </div>
+          <button key={w.id} type="button" className="list-row" onClick={() => onOpenWallet(w.id)}>
+            <WalletMark w={w} size={36} />
+            <span className="list-main"><b>{walletName(w, lang)}</b></span>
+            <b className={'num' + (value < 0 && !hideBalances ? ' is-out' : '')}>{money(value)}</b>
+          </button>
         ))}
       </section>
     );
@@ -132,7 +121,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
             <RefreshCw size={18} className={loading ? 'spin' : undefined} />
           </button>
         </div>
-        <p className="balance-value">{loading && !d.total ? <span className="skeleton" aria-label={t('as.refresh')} /> : <><span className="num">{money(d.total)}</span> <span className="unit">{u}</span></>}</p>
+        {loading && !d.total ? <p className="balance-value"><span className="skeleton" aria-label={t('as.refresh')} /></p> : <BigAmount value={money(d.total)} unit={u} />}
       </section>
 
       {/* Investment (0.10.2, Ali): buy / sell from here too. Its reports are in Reports (Shahab, 0.18.0). */}
@@ -162,7 +151,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
               <WalletMark w={c.w} size={36} />
               <span className="list-main">
                 <b>{c.name}</b>
-                <small>{[qtyText(c.qty, `sym:${c.sym}`, t, lang), c.price ? '' : t('as.noPrice')].filter(Boolean).join(' · ')}</small>
+                <small>{amount(c.qty, `sym:${c.sym}`)}</small>
               </span>
               <span className="asset-val">
                 <b className="num">{c.price ? money(c.value) : '—'}</b>
@@ -173,14 +162,11 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
           {!d.coins.some((c) => c.qty > 0 || c.unseen > 0) && <p className="hint">{t('coin.none')}</p>}
           <h3 className="coin-places-title">{t('coin.places')}</h3>
           {d.crypto.map(({ w, value }) => (
-            <div key={w.id} className="asset-row coin-place">
-              <button type="button" className="list-row" onClick={() => onOpenWallet(w.id)}>
-                <WalletMark w={w} size={28} />
-                <span className="list-main"><b>{walletName(w, lang)}</b></span>
-                <span className="num muted">{money(value)}</span>
-              </button>
-              <Eye2 w={w} />
-            </div>
+            <button key={w.id} type="button" className="list-row coin-place" onClick={() => onOpenWallet(w.id)}>
+              <WalletMark w={w} size={28} />
+              <span className="list-main"><b>{walletName(w, lang)}</b></span>
+              <span className="num muted">{money(value)}</span>
+            </button>
           ))}
         </section>
       )}
@@ -189,20 +175,18 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
         <section key={key} className="card list asset-group">
           <div className="asset-group-head"><h2 className="list-title">{title}</h2><b className="num">{money(rows.reduce((s, r) => s + r.value, 0))}</b></div>
           {rows.map((a) => (
-            <div key={a.w.id} className="asset-row">
-              <button type="button" className="list-row" onClick={() => onOpenAsset(a.w.id)}>
-                <WalletMark w={a.w} size={36} />
-                <span className="list-main">
-                  <b>{walletName(a.w, lang)}</b>
-                  <small>{[a.w.asset!.fullName, qtyText(a.qty, a.w.asset!.unit, t, lang), a.price.from === 'none' ? t('as.noPrice') : a.price.approx ? t('as.approx') : ''].filter(Boolean).join(' · ')}</small>
-                </span>
-                <span className="asset-val">
-                  <b className="num">{money(a.value)}</b>
-                  {a.gain !== 0 && !hideBalances && <small className={'num ' + (a.gain > 0 ? 'is-in' : 'is-out')}>{a.gain > 0 ? '+' : '−'}{formatMoney(Math.abs(a.gain), unit, lang)}</small>}
-                </span>
-              </button>
-              <Eye2 w={a.w} />
-            </div>
+            <button key={a.w.id} type="button" className="list-row" onClick={() => onOpenAsset(a.w.id)}>
+              <WalletMark w={a.w} size={36} />
+              {/* The name and how much, nothing more (Shahab, 24 Dec); the full name and the price are on its page. */}
+              <span className="list-main">
+                <b>{walletName(a.w, lang)}</b>
+                <small>{amount(a.qty, a.w.asset!.unit)}</small>
+              </span>
+              <span className="asset-val">
+                <b className="num">{money(a.value)}</b>
+                {a.gain !== 0 && !hideBalances && <small className={'num ' + (a.gain > 0 ? 'is-in' : 'is-out')}>{a.gain > 0 ? '+' : '−'}{formatMoney(Math.abs(a.gain), unit, lang)}</small>}
+              </span>
+            </button>
           ))}
         </section>
       ))}
@@ -255,7 +239,8 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
   const entries = useEntries();
   const [group, setGroup] = useState<Group>('metal');
   const [preset, setPreset] = useState('gold18');
-  const [sub, setSub] = useState<FundKind>('fixed');
+  /** What the picked symbol is, when its name doesn't tell and the user says it (0.18.3). */
+  const [said, setSaid] = useState<TseKind | ''>('');
   const [name, setName] = useState('');
   const [hit, setHit] = useState<TseHit | null>(null);
   const [query, setQuery] = useState('');
@@ -279,7 +264,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     if (!open) return;
     setCoin(''); setAt('');
     const g0 = only?.[0] ?? 'metal';
-    setGroup(g0); setPreset(ASSET_PRESETS.find((x) => x.group === g0)?.id ?? ''); setSub('fixed'); setName(''); setHit(null); setQuery(''); setFound(null); setQty('');
+    setGroup(g0); setPreset(ASSET_PRESETS.find((x) => x.group === g0)?.id ?? ''); setSaid(''); setName(''); setHit(null); setQuery(''); setFound(null); setQty('');
     setSum(newSum()); setBroker(''); setTyped(0); setUnitKey('unit'); setQuoteNow(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -288,7 +273,11 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
   const exchange = EXCHANGE_GROUPS.has(group);
   const crypto = group === 'crypto';
   const p = presets.length ? presetById(preset) : undefined;
-  const unitOf = crypto ? `sym:${coin ? coinSym(coin) : ''}` : p?.unit ?? (group === 'other' ? unitKey : GROUP_UNIT[group]);
+  // One "Stocks" button finds shares, funds and bonds (Shahab, 0.18.3); each is still kept as what it is.
+  const told = hit ? tseKind(hit) : undefined;
+  const kind: TseKind = said || told || (group === 'bond' ? 'bond' : hit?.name ? 'equity' : 'stock');
+  const is: Group = !exchange ? group : kind === 'stock' || kind === 'bond' ? kind : 'fund';
+  const unitOf = crypto ? `sym:${coin ? coinSym(coin) : ''}` : p?.unit ?? (group === 'other' ? unitKey : GROUP_UNIT[is]);
   const src: AssetSource = p ? p.src : hit ? { kind: 'tse', insCode: hit.insCode, symbol: hit.symbol } : { kind: 'none' };
   const nameBox = !crypto && !OFFICIAL_NAME_GROUPS.has(group);
   const finalName = exchange ? hit?.symbol ?? '' : p && !nameBox ? (lang === 'fa' ? p.fa : p.en) : name.trim() || (p ? (lang === 'fa' ? p.fa : p.en) : '');
@@ -296,8 +285,8 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
   /** Today's price: found, or typed by the user when there is none. */
   const live = quoteNow?.rials ?? toRials(typed, unit);
   const info: Omit<AssetInfo, 'qty0'> = {
-    group, preset: p?.id ?? 'custom', unit: unitOf, src: crypto ? { kind: 'coin', key: coin } : src,
-    ...(group === 'fund' ? { sub } : {}),
+    group: is, preset: p?.id ?? 'custom', unit: unitOf, src: crypto ? { kind: 'coin', key: coin } : src,
+    ...(is === 'fund' ? { sub: kind as FundKind } : {}),
     ...(hit?.name ? { fullName: hit.name } : {}),
     ...(hit?.market ? { market: hit.market } : {}),
     ...(broker && exchange ? { broker } : {}),
@@ -318,8 +307,8 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
       // A coin's price: Nobitex, Bitpin or the world price, like in the digital wallet.
       (async () => {
         await refreshPrices(false, coin).catch(() => undefined);
-        const r = coinPrice(coin, new Map((await db.prices.toArray()).map((x) => [x.asset, x]))).rials;
-        if (!stop && r) setQuoteNow({ rials: r, change24: 0, src: 'tgju' });
+        const r = coinPrice(coin, new Map((await db.prices.toArray()).map((x) => [x.asset, x])));
+        if (!stop && r.rials) setQuoteNow({ rials: r.rials, change24: r.change24 ?? 0, src: 'tgju' });
       })();
       return () => {
         stop = true;
@@ -362,7 +351,7 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     setGroup(g);
     const first = ASSET_PRESETS.find((x) => x.group === g);
     setPreset(first?.id ?? '');
-    setHit(null); setFound(null); setQuery(''); form.reset(); setName(''); setCoin(''); setAt(''); setSum(newSum()); setBroker('');
+    setHit(null); setSaid(''); setFound(null); setQuery(''); form.reset(); setName(''); setCoin(''); setAt(''); setSum(newSum()); setBroker('');
   };
 
   /** A coin owned before: it is only added to its wallet, with a cost for its profit. */
@@ -406,30 +395,30 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
     onAdded(w.id);
   });
 
+  // An exchange holds only coins, a broker only what the stock exchange has (0.18.3): one kind, nothing to choose.
+  const kinds = ASSET_GROUPS.filter((g) => g !== 'fund' && (!only || (only.includes(g) && !(g === 'bond' && only.includes('stock')))));
+  const typedHit = found && !found.hits.some((h) => h.symbol === query.trim()) ? { insCode: '', symbol: faLetters(query), name: '' } : null;
+  const markOf = (h: { symbol: string; name: string }, size: number) => {
+    const k = h === hit ? kind : tseKind(h) ?? 'stock';
+    return <AssetMark size={size} w={{ asset: { group: k === 'stock' || k === 'bond' ? k : 'fund', src: { kind: 'none' } } } as Wallet} />;
+  };
+
   const searchNote = found?.why ? t(`as.fail.${found.why}` as Key) : found && !found.hits.length ? t('as.noHits') : '';
 
   return (
     <Sheet open={open} onClose={onClose} title={t(pickOnly ? 'as.add' : 'as.addOwned')} full form={form} footer={<button type="button" className="btn-primary is-block" onClick={submit}>{t('save')}</button>}>
-      <div className="field">
-        <span className="field-label">{t('as.kind')}</span>
-        <div className="chips" role="radiogroup" aria-label={t('as.kind')}>
-          {ASSET_GROUPS.filter((g) => !only || only.includes(g)).map((g) => (
-            <button key={g} type="button" role="radio" aria-checked={group === g} className={'chip is-select' + (group === g ? ' is-on' : '')} onClick={() => pickGroup(g)}>{t(g === 'fund' ? 'as.g.fundChip' : (`as.g.${g}` as Key))}</button>
-          ))}
-        </div>
-      </div>
-
-      {group === 'fund' && (
+      {kinds.length > 1 && (
         <div className="field">
-          <span className="field-label">{t('as.fundKind')}</span>
-          <div className="chips" role="radiogroup" aria-label={t('as.fundKind')}>
-            {FUND_KINDS.map((k) => (
-              <button key={k} type="button" role="radio" aria-checked={sub === k} className={'chip is-select' + (sub === k ? ' is-on' : '')} onClick={() => setSub(k)}>{t(`as.fund.${k}` as Key)}</button>
+          <span className="field-label">{t('as.kind')}</span>
+          <div className="chips" role="radiogroup" aria-label={t('as.kind')}>
+            {kinds.map((g) => (
+              <button key={g} type="button" role="radio" aria-checked={group === g} className={'chip is-select' + (group === g ? ' is-on' : '')} onClick={() => pickGroup(g)}>{t(`as.g.${g}` as Key)}</button>
             ))}
           </div>
         </div>
       )}
-      {crypto && <CoinPicker coinsOnly value={coin} onChange={setCoin} error={form.err('coin')} />}
+
+      {crypto && <CoinPicker coinsOnly value={coin} onChange={(k) => { setCoin(k); setAt(''); setSum(newSum()); }} error={form.err('coin')} price={quoteNow} />}
 
       {presets.length > 0 && (
         <div className="field">
@@ -446,28 +435,30 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
         <div className="field">
           <span className="field-label">{t('as.symbol')}</span>
           {hit ? (
-            <div className="picked">
-              <span><b>{hit.symbol}</b>{hit.name && <small className="muted">{hit.name}</small>}</span>
-              <button type="button" className="link-btn" onClick={() => { setHit(null); setFound(null); setQuery(''); }}>{t('as.otherSymbol')}</button>
-            </div>
+            <PickedCard
+              mark={markOf(hit, 44)} name={hit.symbol} sub={hit.name} price={quoteNow?.rials} change={quoteNow?.change24} per={unitOne(unitOf, t, lang)}
+              again={t('as.otherSymbol')} onAgain={() => { setHit(null); setSaid(''); setFound(null); setQuery(''); setSum(newSum()); }}
+            />
           ) : (
             <>
-              <div className="search-row">
-                <Search size={18} className="muted" />
-                <input className="input" value={query} placeholder={t(group === 'stock' ? 'as.symbolPhStock' : group === 'bond' ? 'as.symbolPhBond' : (`as.fund.${sub}Ph` as Key))} onChange={(e) => setQuery(e.target.value)} />
-                {searching && <RefreshCw size={16} className="spin muted" />}
-              </div>
+              <SearchBox value={query} onChange={setQuery} busy={searching} placeholder={t(group === 'bond' ? 'as.symbolPhBond' : 'as.symbolPhStock')} />
               {found && (
-                <ul className="hit-list">
-                  {[...found.hits, ...(found.hits.some((h) => h.symbol === query.trim()) ? [] : [{ insCode: '', symbol: faLetters(query), name: t('as.addTyped') }])].map((h) => (
-                    <li key={h.insCode || h.symbol}><button type="button" className="list-row" onClick={() => { setHit(h.name === t('as.addTyped') ? { ...h, name: '' } : h); }}><span className="list-main"><b>{h.symbol}</b><small>{h.name}</small></span></button></li>
-                  ))}
-                </ul>
+                <HitList label={t('as.symbol')} hits={[...found.hits, ...(typedHit ? [typedHit] : [])].map((h) => ({ key: h.insCode || h.symbol, mark: markOf(h, 36), name: h.symbol, sub: h === typedHit ? t('as.addTyped') : h.name, pick: () => setHit(h) }))} />
               )}
               <FieldError text={form.err('symbol')} />
               {searchNote && <p className={'hint' + (found?.why ? ' is-warn' : '')}>{searchNote}</p>}
             </>
           )}
+        </div>
+      )}
+      {exchange && hit && !told && (
+        <div className="field">
+          <span className="field-label">{t('as.symbolIs')}</span>
+          <div className="chips" role="radiogroup" aria-label={t('as.symbolIs')}>
+            {(['stock', ...FUND_KINDS, 'bond'] as const).map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={kind === k} className={'chip is-select' + (kind === k ? ' is-on' : '')} onClick={() => setSaid(k)}>{t(k === 'stock' || k === 'bond' ? `as.g.${k}` : `as.fund.${k}Of`)}</button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -490,9 +481,9 @@ export function AddAssetSheet({ open, onClose, onAdded, only, pickOnly = false }
         </label>
       )}
 
-      {quoteNow && (
+      {quoteNow && !crypto && !exchange && (
         <p className="hint">
-          {t('as.todayPrice').replace('{u}', unitWord(unitOf, t))}: <b className="num">{formatMoney(quoteNow.rials, unit, lang)}</b> {unitLabel(unit, lang)}
+          {t('as.todayPrice').replace('{u}', unitOne(unitOf, t, lang))}: <b className="num">{formatMoney(quoteNow.rials, unit, lang)}</b> {unitLabel(unit, lang)}
           {quoteNow.src === 'approx' && ` (${t('as.approx')})`}
         </p>
       )}
@@ -563,20 +554,19 @@ function OneAsset({ id, onBack, onInvest, onOpenEntry, onOpenWallet }: DetailPro
   };
 
   return (
-    <SubScreen title={walletName(w, lang)} onBack={onBack}>
+    <SubScreen
+      title={walletName(w, lang)}
+      onBack={onBack}
+      action={canRename && <button type="button" className="icon-btn" onClick={() => setRename(true)} aria-label={t('as.rename')} title={t('as.rename')}><Pencil size={18} /></button>}
+    >
       {info.fullName && <p className="muted small">{info.fullName}</p>}
       <section className="card balance-card hero">
-        <div className="balance-top">
-          <p className="muted small">{t('as.value')}</p>
-          <button type="button" className="icon-btn is-quiet" onClick={() => toggleHome(w)} aria-pressed={onHome(w)} aria-label={onHome(w) ? t('as.hideHome') : t('as.showHome')} title={onHome(w) ? t('as.hideHome') : t('as.showHome')}>
-            {onHome(w) ? <Eye size={18} /> : <EyeOff size={18} />}
-          </button>
-        </div>
-        <p className="balance-value"><span className="num">{money(a.value)}</span> <span className="unit">{u}</span></p>
-        <div className="tiles">
-          <div className="tile"><small>{t('as.qty')}</small><b>{qtyText(a.qty, info.unit, t, lang)}</b></div>
+        <p className="muted small">{t('as.value')}</p>
+        <BigAmount value={money(a.value)} unit={u} />
+        <div className="tiles" style={{ '--n': Math.max(14, money(a.cost).length, money(realized).length + 1) } as CSSProperties}>
+          <div className="tile"><small>{t('as.qty')}</small><b>{hideBalances ? HIDDEN : qtyText(a.qty, info.unit, t, lang)}</b></div>
           <div className="tile"><small>{t('as.cost')}</small><b className="num">{money(a.cost)}</b></div>
-          <div className="tile"><small>{t('as.avgCost')}</small><b className="num">{money(Math.round(avg))}</b><small>{t('as.perUnit').replace('{u}', unitWord(info.unit, t))}</small></div>
+          <div className="tile"><small>{t('as.avgCost')}</small><b className="num">{money(Math.round(avg))}</b><small>{t('as.perUnit').replace('{u}', unitOne(info.unit, t, lang))}</small></div>
           <div className="tile"><small>{t('as.gain')}</small><b className={'num ' + (a.gain > 0 ? 'is-in' : a.gain < 0 ? 'is-out' : '')}>{a.price.rials ? `${a.gain > 0 ? '+' : a.gain < 0 ? '−' : ''}${hideBalances ? HIDDEN : formatMoney(Math.abs(a.gain), unit, lang)}` : '—'}</b>{pct !== 0 && <small className={pct > 0 ? 'is-in' : 'is-out'}>{formatNumber(pct, lang, 1)}٪</small>}</div>
           {sold && <div className="tile"><small>{t('as.realized')}</small><b className={'num ' + (realized > 0 ? 'is-in' : realized < 0 ? 'is-out' : '')}>{`${realized > 0 ? '+' : realized < 0 ? '−' : ''}${hideBalances ? HIDDEN : formatMoney(Math.abs(realized), unit, lang)}`}</b></div>}
         </div>
@@ -585,8 +575,8 @@ function OneAsset({ id, onBack, onInvest, onOpenEntry, onOpenWallet }: DetailPro
       <section className="card">
         <div className="asset-price">
           <span>
-            <small className="muted">{t('as.price').replace('{u}', unitWord(info.unit, t))}</small>
-            <b className="num">{a.price.rials ? `${formatMoney(a.price.rials, unit, lang)} ${u}` : t('as.noPrice')}</b>
+            <small className="muted">{t('as.price').replace('{u}', unitOne(info.unit, t, lang))}</small>
+            <b>{a.price.rials ? <><span className="num">{formatMoney(a.price.rials, unit, lang)}</span> {u}</> : t('as.noPrice')}</b>
             <small className="muted">
               {a.price.from === 'live' ? `${a.price.approx ? t('as.approx') : t('as.live')} · ${srcText}${a.price.at ? ' · ' + new Date(a.price.at).toLocaleTimeString(lang === 'fa' ? 'fa-IR' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}` : a.price.from === 'typed' ? t('as.typed') : info.src.kind === 'none' ? t('as.noSource') : t('as.liveMissing')}
             </small>
@@ -604,25 +594,19 @@ function OneAsset({ id, onBack, onInvest, onOpenEntry, onOpenWallet }: DetailPro
 
       <section className="card">
         <h2 className="list-title">{t('as.trades')}</h2>
-        {info.qty0 > 0 && <p className="muted small">{t('as.ownedBefore').replace('{q}', qtyText(info.qty0, info.unit, t, lang))}</p>}
+        {info.qty0 > 0 && !hideBalances && <p className="muted small">{t('as.ownedBefore').replace('{q}', qtyText(info.qty0, info.unit, t, lang))}</p>}
         <TradeList trades={trades} unitKey={info.unit} onOpen={onOpenEntry} places={new Map(wallets.map((x) => [x.id, walletName(x, lang)]))} />
       </section>
 
-      <div className="foot-row">
-        {asking ? (
-          <div className="confirm-box">
-            <span className="muted small">{t('as.deleteQ')}</span>
-            <button type="button" className="chip is-danger" onClick={removeAsset}>{t('delete')}</button>
-            <button type="button" className="chip" onClick={() => setAsking(false)}>{t('cancel')}</button>
-          </div>
-        ) : (
-          <>
-            <button type="button" className="btn-ghost is-danger" onClick={() => setAsking(true)} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
-            {canRename && <button type="button" className="btn-ghost" onClick={() => setRename(true)}>{t('as.rename')}</button>}
-          </>
-        )}
-      </div>
+      <DeleteButton label={t('as.deleteBtn')} onClick={() => setAsking(true)} />
 
+      <ConfirmPopup
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={t('deleteAsk').replace('{name}', walletName(w, lang))}
+        text={trades.length ? t('as.deleteTrades').replace('{n}', formatNumber(trades.length, lang)) : undefined}
+        yes={[{ label: t('delete'), run: removeAsset }]}
+      />
       <Sheet open={priceOpen} onClose={() => setPriceOpen(false)} title={t('as.setPrice')}>
         <PriceForm a={a} onDone={() => setPriceOpen(false)} />
       </Sheet>
@@ -684,7 +668,7 @@ export function TradeList({ trades, unitKey, onOpen, places }: { trades: TradeLi
         <li key={k} className="trade-row">
           <button type="button" className="trade-open" onClick={() => onOpen(e)}>
             <span className="trade-q">{mv.q > 0 ? '+' : '−'}{qtyText(Math.abs(mv.q), unitKey, t, lang)}</span>
-            <span className="muted small">{[formatJalali(e.date, lang), t(mv.q > 0 ? 'as.bought' : 'as.sold'), `${formatUnitPrice(mv.price, unit, lang)}/${unitWord(unitKey, t)}`, (mv.at && places?.get(mv.at)) || '', e.meta.form === 'combined' && !e.aq ? t('kind.combined') : ''].filter(Boolean).join(' · ')}</span>
+            <span className="muted small">{[formatJalali(e.date, lang), t(mv.q > 0 ? 'as.bought' : 'as.sold'), `${formatUnitPrice(mv.price, unit, lang)}/${unitOne(unitKey, t, lang)}`, (mv.at && places?.get(mv.at)) || '', e.meta.form === 'combined' && !e.aq ? t('kind.combined') : ''].filter(Boolean).join(' · ')}</span>
           </button>
           {mv.q < 0 && mv.gain !== undefined ? (
             <small className={'num trade-gain ' + (mv.gain > 0 ? 'is-in' : mv.gain < 0 ? 'is-out' : 'muted')}>{mv.gain >= 0 ? t('as.profit') : t('as.loss')} {mv.gain > 0 ? '+' : mv.gain < 0 ? '−' : ''}{hideBalances ? HIDDEN : formatMoney(Math.abs(mv.gain), unit, lang)}</small>
@@ -712,11 +696,11 @@ function PriceForm({ a, onDone }: { a: AssetRow; onDone: () => void }) {
   );
 }
 
-/** Home: the assets the user chose, under the accounts: the most valuable first, with today's price change instead of the value (Shahab, 23 Dec). */
+/** Home: the assets, under the accounts: the most valuable first, with today's price change instead of the value (Shahab, 23 Dec). */
 export function HomeAssets({ onOpen, onAll }: { onOpen: (id: string) => void; onAll: () => void }) {
-  const { t, lang } = useSettings();
+  const { t, lang, hideBalances } = useSettings();
   const d = useAssetData();
-  const shown = d.assets.filter((a) => onHome(a.w)).sort((a, b) => b.value - a.value);
+  const shown = [...d.assets].sort((a, b) => b.value - a.value);
   useEffect(() => {
     if (shown.length) refreshAssetPrices(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -734,7 +718,7 @@ export function HomeAssets({ onOpen, onAll }: { onOpen: (id: string) => void; on
           const text = change === undefined ? '—' : changeText(change, lang);
           return (
             <button key={a.w.id} type="button" className="wallet-tile" onClick={() => onOpen(a.w.id)}>
-              <span className="wallet-tile-top"><WalletMark w={a.w} size={28} /><small className="muted">{qtyText(a.qty, a.w.asset!.unit, t, lang)}</small></span>
+              <span className="wallet-tile-top"><WalletMark w={a.w} size={28} /><small className="muted">{hideBalances ? HIDDEN : qtyText(a.qty, a.w.asset!.unit, t, lang)}</small></span>
               <span className="wallet-tile-name">{walletName(a.w, lang)}</span>
               <b className={'num ' + (!change ? 'muted' : change > 0 ? 'is-in' : 'is-out')} aria-label={`${t('as.priceChange')}: ${text}`}>{text}</b>
             </button>

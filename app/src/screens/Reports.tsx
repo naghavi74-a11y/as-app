@@ -23,7 +23,7 @@ import {
   prevPeriod, rangeOf, rollup, stepPeriod, topExpenses, walletFlows, type Period,
 } from '../lib/reports';
 import { useKept } from '../lib/back';
-import { useSettings } from '../lib/settings';
+import { HIDDEN, useSettings } from '../lib/settings';
 import { catName, useCategories, useEntries, usePeople, useWallets, walletName, useTags } from '../lib/store';
 
 /** Chart colours: validated for colour-blind separation on both surfaces (see dataviz check). */
@@ -31,7 +31,7 @@ const IN = 'var(--chart-in)';
 const OUT = 'var(--chart-out)';
 
 export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPeople: () => void }) {
-  const { t, lang, unit, dir } = useSettings();
+  const { t, lang, unit, dir, hideBalances } = useSettings();
   const entries = useEntries();
   const cats = useCategories();
   const wallets = useWallets();
@@ -230,7 +230,7 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
                 <small className="flow-two"><span className="is-in">{t('rep.in')} <span className="num">{money(f.inn)}</span></span><span className="is-out">{t('rep.out')} <span className="num">{money(f.out)}</span></span></small>
                 {(f.inn > 0 || f.out > 0) && <span className="flow-bars" aria-hidden="true"><i style={{ width: `${(f.inn / flowMax) * 100}%`, background: IN }} /><i style={{ width: `${(f.out / flowMax) * 100}%`, background: OUT }} /></span>}
               </span>
-              <span className="flow-end"><small className="muted">{t('rep.end')}</small><b className={'num ' + (f.end < 0 ? 'is-out' : '')}>{f.end < 0 ? '−' : ''}{money(Math.abs(f.end))}</b></span>
+              <span className="flow-end"><small className="muted">{t('rep.end')}</small><b className={'num ' + (f.end < 0 && !hideBalances ? 'is-out' : '')}>{hideBalances ? HIDDEN : `${f.end < 0 ? '−' : ''}${money(Math.abs(f.end))}`}</b></span>
             </li>
           ))}
         </ul>
@@ -238,6 +238,8 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
 
       <section className="card">
         <h2>{t('rep.netWorth')}</h2>
+        {/* The eye on Home hides what the accounts and assets are worth here too (Shahab, 24 Dec). */}
+        {hideBalances ? <p className="balance-value num">{HIDDEN}</p> : (<>
         <Line ariaLabel={t('rep.netWorth')} labels={worth.map((w) => months[w.m - 1])} values={worth.map((w) => disp(w.total))} color="var(--brand)" format={fmtDisp} />
         <DataTable head={[t('rep.monthCol'), t('rep.netWorth')]} rows={worth.map((w) => [`${months[w.m - 1]} ${formatNumber(w.y, lang).replace(/٬|,/g, '')}`, shown(w.total)])} />
         {made.length > 1 && (<>
@@ -245,6 +247,7 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
           <DonutLegend slices={made} format={money} />
         </>)}
         {worthNow.parts.payable > 0 && <p className="worth-debt"><span>{t('worth.payable')}</span><b className="num is-out">−{money(worthNow.parts.payable)}</b></p>}
+        </>)}
       </section>
 
       {people.length > 0 && (

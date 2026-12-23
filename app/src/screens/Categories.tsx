@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronDown, Eye, EyeOff, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon';
 import { IconChooser } from '../components/Inputs';
 import { PromptSheet, Segmented, SubScreen, useToast } from '../components/ui';
@@ -207,7 +207,7 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
             <>
               <IconChooser value={icon} onChange={setIcon} />
               <button type="button" className="btn-ghost is-block" onClick={async () => { await hide(dialog.cat); setDialog(null); }}>
-                {dialog.cat.archived ? <Eye size={18} /> : <EyeOff size={18} />} {t(dialog.cat.archived ? 'cats.unhide' : 'cats.hide')}
+                {t(dialog.cat.archived ? 'cats.unhide' : 'cats.hide')}
               </button>
               <div className="cat-danger">
                 {blockReason(dialog.cat) ? (

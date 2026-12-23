@@ -150,5 +150,39 @@ const inv = investSummary(ctx, { kind: 'range', from: '2026-12-01', to: '2026-12
 ok(inv.summary.find((x) => x.label === 'Trading fees')?.value === 37_120 + 40_000 + 21_120, 'trading fees added up in the investment summary', inv.summary);
 ok(tradesReport(ctx, all).tables[0].rows.length === 5, 'every trade is in the report', tradesReport(ctx, all).tables[0].rows.length);
 
+// ---------------- 0.18.3: cash written by hand, and only cash and coins at an exchange ----------------
+const { setCashNow, makeExchange } = await import('../src/lib/store.ts');
+const { exchangeIn } = await import('../src/data/venues.ts');
+s = await state();
+const n0 = s.entries.length;
+for (const id of ['nob', mofid]) {
+  await setCashNow(id, 77_000_000);
+  s = await state();
+  ok(s.bal(id) === 77_000_000 && s.entries.length === n0, `the cash at ${id} is what was typed, no entry changed`, s.bal(id));
+}
+await setCashNow('nob', 0);
+ok((await state()).bal('nob') === 0, 'also zero');
+ok(exchangeIn('کیف پول نوبیتکس من')?.code === 'nobitex' && exchangeIn('My Nobitex')?.code === 'nobitex' && !exchangeIn('Trust Wallet') && !exchangeIn(''), 'an exchange inside a longer name is offered');
+await makeExchange(await get('nobaddr'), 'nobitex');
+ok((await get('nobaddr')).type === 'exchange' && (await get('nobaddr')).sources?.length === 1 && isMoney(await get('nobaddr')), 'a digital wallet turned into an exchange keeps its address and has cash');
+ok(T.groupsAt(s.w('nob')).join() === 'crypto' && !T.fits(s.w('nob'), 'coin') && !T.fits(s.w('nob'), 'currency') && !T.fits(s.w(mofid), 'metal') && !T.fits(s.w(mofid), 'crypto') && T.fits(s.w(mofid), 'fund'), 'an exchange pays only for coins, a broker only for stocks and funds');
+
+// Gold coins and dollars typed into an exchange before: to Assets and back.
+await db.wallets.update('nob', { holdings: [{ id: 'a', asset: 'usdt', amount: '20' }, { id: 'b', asset: 'coin_emami', amount: '2' }, { id: 'c', asset: 'coin_emami', amount: '1' }, { id: 'd', asset: 'usd', amount: '100' }] });
+const undo = await H.toAssets(await get('nob'), 'coin_emami', 'Emami', 300_000_000);
+const emami = () => db.wallets.filter((w) => w.asset?.preset === 'emami').toArray();
+let em = await emami();
+ok(em.length === 1 && em[0].asset!.qty0 === 3 && em[0].asset!.group === 'coin' && em[0].initialBalance === 300_000_000 && (await get('nob')).holdings!.map((h) => h.id).join() === 'a,d', 'three gold coins became an asset with today’s value as cost; the rest stays', em);
+await undo();
+ok(!(await emami()).length && (await get('nob')).holdings!.length === 4, 'undo puts them back');
+await H.toAssets(await get('nob'), 'coin_emami', 'Emami', 300_000_000);
+await db.wallets.update('nob', { holdings: [...(await get('nob')).holdings!, { id: 'e', asset: 'coin_emami', amount: '1' }] });
+const undo2 = await H.toAssets(await get('nob'), 'coin_emami', 'Emami', 100_000_000);
+em = await emami();
+ok(em.length === 1 && em[0].asset!.qty0 === 4 && em[0].initialBalance === 400_000_000, 'the next ones join the same asset', em);
+await undo2();
+em = await emami();
+ok(em[0].asset!.qty0 === 3 && em[0].initialBalance === 300_000_000, 'and undo takes only them out');
+
 console.log(fail ? `\n${fail} FAILED` : '\nall passed');
 process.exit(fail ? 1 : 0);

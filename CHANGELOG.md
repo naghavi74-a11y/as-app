@@ -2,6 +2,35 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-24 · Shahab · 0.18.3 — Exchanges hold cash and coins, brokers cash and stocks; new search and pick card
+- **Exchange and broker pages**: cash and coins / stocks are two lines with a bar of their shares, so an amount of any length stays on one line (the big
+  amount too, and on every account, asset and person page). Tap the cash line to write how much cash is there now; it works for exchanges as for brokers.
+- **Only cash and coins at an exchange, only cash and what the stock exchange has at a broker.** Gold, gold coins and banknotes can't be typed into an
+  exchange any more. Those typed in before still count and show under "These don't belong at an exchange", with a button that moves them to Assets (with undo).
+  In a combined transaction an exchange can't pay for a gold coin, nor a broker for a coin.
+- **A digital wallet named after an exchange** ("My Nobitex") offers to become that exchange, so it can have cash; its addresses and coins stay.
+- **Adding crypto looks like adding a stock**: one search box, then a card with logo, today's price and its change. Both have the new look.
+- **One "Stocks" button**: the "Funds" button is gone, the search finds both; a fund still gets its own kind and fee. The app asks only when a symbol's
+  name doesn't tell what it is.
+- **Fixed: scrolling with the keyboard open.** Windows now end above the keyboard, and lists inside a form have no scrolling of their own.
+- **For Ali:** no database change. `BigAmount` (`ui.tsx`) for the amount on top of a page, `VenueSplit` / `CashSheet` (`Venue.tsx`), `Picked.tsx`
+  (`SearchBox`, `HitList`, `PickedCard`), `tseKind()` (`assets.ts`), `setCashNow()` / `makeExchange()` (`store.ts`), `toAssets()` (`holdings.ts`).
+  Full-screen layers use `--vh` / `--vt`, never `100dvh` (`keyboard.ts`).
+
+## 2026-12-24 · Shahab · 0.18.2 — Asset and account pages cleaned up; real crypto logos
+- **"Delete account"** («حذف حساب») instead of "Archive account" everywhere. What it does is the same as before: the account leaves every list, its past
+  transactions stay (and still count in the reports and the net worth).
+- **Crypto logos**: 373 coins wear their real logo (Assets, coin lists, wallets and exchanges, the coin search). A coin with no logo keeps its letters.
+- **Asset page**: a pen at the top beside the name renames it (the "Rename" button is gone); "Delete asset" is a full-width button at the end of the page.
+- **Deleting asks in a small box in the middle of the screen**: assets, accounts, instalment plans, cheques and wallet addresses.
+- **One eye in the whole app, on Home**: it hides the amounts of every account and asset, on every page (also quantities, the balance after each
+  transaction, account balances and net worth in Reports). The eyes beside each account and asset are gone, so all of them show on Home.
+  A bank card's full number shows with a tap on the number.
+- **Lists**: only the curved line between rows (the straight one is gone); under an asset's name only how much of it.
+- **For Ali:** no database change. `Wallet.home` is no longer used. Ask before deleting with `ConfirmPopup`, a page's delete button is `DeleteButton`
+  (both in `ui.tsx`). Logos: `data/coin-logos.ts` + `public/coins/`, shown with `CoinBadge` (`Bank.tsx`), by coin key only, never by a token's symbol.
+  `archiveWallet` is now `removeWallet`.
+
 ## 2026-12-23 · Shahab · 0.18.1 — Tidier Home, transactions and assets (8 corrections)
 - **Home**: the account (person) button is gone. Accounts and assets are always sorted by balance, the highest first. An asset's box shows today's
   price change in percent (green up, red down) instead of its value; "—" when there is no live price (a typed or approximate one).

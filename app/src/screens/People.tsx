@@ -5,7 +5,7 @@ import { ReportScreen } from './ReportCenter';
 import { formatJalali } from '../components/Inputs';
 import type { PersonSheetState } from '../components/PersonOpSheet';
 import { FieldError, need, useForm } from '../components/Form';
-import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
+import { BigAmount, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import type { Entry, Person, PersonOp } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { accountTotals, personParts, personShare, statement, type PersonPartKind } from '../lib/ledger';
@@ -194,9 +194,7 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
     >
       <section className="card hero">
         <p className="muted small">{t('people.balance')}</p>
-        <p className={'balance-value ' + (balance > 0 ? 'is-in' : balance < 0 ? 'is-out' : '')}>
-          <span className="num">{money(Math.abs(balance))}</span> <span className="unit">{unitLabel(unit, lang)}</span>
-        </p>
+        <BigAmount value={money(Math.abs(balance))} unit={unitLabel(unit, lang)} tone={balance > 0 ? 'is-in' : balance < 0 ? 'is-out' : ''} />
         <BalanceTag value={balance} />
         {(parts.goods !== 0 || parts.opening !== 0) && (
           <dl className="part-sum">

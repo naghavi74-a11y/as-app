@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react';
 import { openWindows, useBackClose } from '../lib/back';
 import { useSettings } from '../lib/settings';
 import { failure, FieldError, FormAlert, isDataError, need, useForm, type FormState } from './Form';
@@ -70,6 +70,7 @@ export function Sheet({
   children,
   full = false,
   popup = false,
+  ask = false,
   footer,
   form,
   action,
@@ -82,6 +83,8 @@ export function Sheet({
   full?: boolean;
   /** A small box in the middle of the screen (picking a time). */
   popup?: boolean;
+  /** A question that needs an answer (ConfirmPopup): no header, `title` is only read out. */
+  ask?: boolean;
   footer?: ReactNode;
   /** The form in this sheet: its message comes just above the footer's button, always in view. */
   form?: FormState;
@@ -139,13 +142,13 @@ export function Sheet({
       <div
         ref={ref}
         className={'sheet' + (full ? ' is-full' : '') + (popup ? ' is-popup' : '')}
-        role="dialog"
+        role={ask ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
-        {full ? (
+        {ask ? null : full ? (
           <div className="sheet-head is-screen">
             <button type="button" className="icon-btn" onClick={onClose} aria-label={t('back')} title={t('back')}>
               {dir === 'rtl' ? <ChevronRight size={22} /> : <ChevronLeft size={22} />}
@@ -167,6 +170,33 @@ export function Sheet({
       </div>
     </div>,
     document.body,
+  );
+}
+
+// ---------------- Delete: the button at the end of a page, and its question ----------------
+/** The delete button of a page (Shahab, 24 Dec): the last thing on it, full width, says what it deletes. Never a lone icon. */
+export function DeleteButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return <button type="button" className="btn-ghost is-danger is-block page-delete" onClick={onClick}><Trash2 size={18} aria-hidden="true" /> {label}</button>;
+}
+
+/**
+ * "Delete this?" in a small box in the middle of the screen (Shahab, 24 Dec): the one way the app asks before deleting.
+ * `yes`: the answers that delete (usually one). Back, Escape and a tap outside mean no.
+ */
+export function ConfirmPopup({ open, title, text, yes, onClose }: { open: boolean; title: string; text?: string; yes: { label: string; run: () => unknown }[]; onClose: () => void }) {
+  const { t } = useSettings();
+  return (
+    <Sheet open={open} onClose={onClose} title={title} popup ask>
+      <div className="confirm">
+        <span className="confirm-icon" aria-hidden="true"><Trash2 size={24} /></span>
+        <h2>{title}</h2>
+        {text && <p>{text}</p>}
+        <div className={'confirm-acts' + (yes.length > 1 ? ' is-stack' : '')}>
+          {yes.map((y) => <button key={y.label} type="button" className="btn-primary tone-expense" onClick={() => { onClose(); y.run(); }}>{y.label}</button>)}
+          <button type="button" className="btn-ghost" onClick={onClose}>{t('cancel')}</button>
+        </div>
+      </div>
+    </Sheet>
   );
 }
 
@@ -308,6 +338,18 @@ export function useSavedToast() {
     }
     toast({ text: t('bud.overToast').replace('{name}', names.join('، ')), tone: 'warn' });
   };
+}
+
+/**
+ * The big amount on top of a page (Shahab, 0.18.3): the number and its unit always share one line; a longer number is
+ * written smaller. `--n` = how many characters there are (styles.css).
+ */
+export function BigAmount({ value, unit, tone = '' }: { value: string; unit?: string; tone?: string }) {
+  return (
+    <p className={'balance-value is-fit ' + tone} style={{ '--n': value.length + (unit ? unit.length + 2 : 0) } as CSSProperties}>
+      <span className="num">{value}</span>{unit && <> <span className="unit">{unit}</span></>}
+    </p>
+  );
 }
 
 /**

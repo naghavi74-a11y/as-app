@@ -1,6 +1,7 @@
 import { Banknote, ChartLine, Coins, FileText, Gem, Layers, Shapes, Wallet as WalletIcon } from 'lucide-react';
 import { presetById } from '../data/assets';
 import { bankByCode } from '../data/banks';
+import { coinLogo } from '../data/coin-logos';
 import { venueByCode } from '../data/venues';
 import { coinSym } from '../lib/crypto/coins';
 import { isVenue, type Wallet } from '../lib/db';
@@ -41,16 +42,25 @@ export function VenueBadge({ code, name, size = 36 }: { code?: string; name?: st
   return <span className="coin-mark venue-letter" style={{ width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">{letter}</span>;
 }
 
+/** A crypto coin: its logo (public/coins), or its symbol on a quiet badge when there is none. */
+export function CoinBadge({ coin, sym, size = 36 }: { coin?: string; sym: string; size?: number }) {
+  const logo = coinLogo(coin);
+  if (logo)
+    return (
+      <span className="coin-logo" style={{ width: size, height: size }} aria-hidden="true">
+        <img src={`${import.meta.env.BASE_URL}coins/${logo}`} alt="" width={size} height={size} loading="lazy" />
+      </span>
+    );
+  const s = sym.replace(/[^A-Za-z0-9₮]/g, '').slice(0, 4) || '?';
+  return <span className="coin-mark" style={{ width: size, height: size, fontSize: Math.max(8, size * (s.length > 3 ? 0.26 : 0.3)) }} aria-hidden="true">{s}</span>;
+}
+
 const ASSET_ICON = { metal: Gem, coin: Coins, crypto: Coins, stock: ChartLine, fund: Layers, bond: FileText, other: Shapes, currency: Banknote };
 
 /** Icon for an asset (0.9.7): the currency sign, or the group's icon, on a gold badge. */
 export function AssetMark({ w, size = 36 }: { w: Wallet; size?: number }) {
   const g = w.asset?.group ?? 'other';
-  if (w.asset?.src.kind === 'coin') {
-    // A crypto coin: its symbol, like in the digital wallet.
-    const s = coinSym(w.asset.src.key).replace(/[^A-Za-z0-9₮]/g, '').slice(0, 4) || '?';
-    return <span className="coin-mark" style={{ width: size, height: size, fontSize: Math.max(8, size * (s.length > 3 ? 0.26 : 0.3)) }} aria-hidden="true">{s}</span>;
-  }
+  if (w.asset?.src.kind === 'coin') return <CoinBadge coin={w.asset.src.key} sym={coinSym(w.asset.src.key)} size={size} />;
   const sign = g === 'currency' ? presetById(w.asset?.preset ?? '')?.badge : undefined;
   const Icon = ASSET_ICON[g];
   return (

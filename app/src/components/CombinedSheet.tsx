@@ -11,7 +11,7 @@ import { coinSale, coinSideOf, isCoinId } from '../lib/crypto/holdings';
 import { formatMoney } from '../lib/format';
 import { AssetField, readyAsset, useInvestables } from './AssetField';
 import { useSettings } from '../lib/settings';
-import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useEntries, usePeople, useWallets } from '../lib/store';
+import { walletName, categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useEntries, usePeople, useWallets } from '../lib/store';
 import { FieldError, need, useForm } from './Form';
 import { AmountInput, CategoryField, PersonField } from './Inputs';
 import { WalletField } from './PickField';
@@ -178,7 +178,16 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
     const above = used.slice(0, used.indexOf(r)).filter((x) => x.type === 'asset' && x.side === 'from' && spotOf(x) === spotOf(r));
     return have === undefined ? undefined : Math.max(0, have - above.reduce((n, x) => n + (parseDecimal(x.qty ?? '') || 0), 0));
   };
+  /** An exchange pays only for coins, a broker only for stocks (Shahab, 0.18.3): the one that doesn't fit, when nothing else on the other side can pay for this asset. */
+  const wrongVenue = (r: Row) => {
+    const group = r.type === 'asset' && r.ref ? inv.get(r.ref)?.w.asset?.group : undefined;
+    const other = used.filter((o) => o.side !== r.side && o.ref);
+    if (edit || !group || !other.length) return undefined;
+    const venues = other.map((o) => (o.type === 'wallet' ? wallets.find((w) => w.id === o.ref) : undefined));
+    return venues.every((w) => w && !fits(w, group)) ? venues[0] : undefined;
+  };
   const problemsOf = (r: Row) => {
+    const bad = wrongVenue(r);
     const x = r.type === 'asset' && r.ref ? inv.get(r.ref) : undefined;
     const q = parseDecimal(r.qty ?? '');
     const rest = x && r.side === 'from' ? restFor(r) : undefined;
@@ -190,6 +199,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
     };
     return [
       need(!r.ref, r.id + '.ref', pick[r.type]),
+      need(bad, r.id + '.ref', bad ? t(bad.type === 'exchange' ? 'ven.onlyCoins' : 'ven.onlyStocks').replace('{name}', walletName(bad, lang)) : ''),
       need(x && isCoinId(r.ref) && !r.at, r.id + '.at', t(r.side === 'to' ? 'coin.needKeep' : 'coin.needFrom')),
       need(x && !(q > 0), r.id + '.qty', t('as.needQty')),
       need(x && rest !== undefined && q > rest + 1e-9, r.id + '.qty', x ? t('as.tooMuch').replace('{q}', qtyText(rest ?? 0, x.unit, t, lang)) : ''),

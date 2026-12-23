@@ -9,7 +9,8 @@ import { accountTotals } from '../lib/ledger';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { digitalValue, useEntries, usePrices, useWallets, walletName } from '../lib/store';
 import { heldBy } from '../lib/trade';
-import { VenueTiles } from './Digital';
+import { VenueSplit } from '../components/Venue';
+import { BigAmount } from '../components/ui';
 
 /** One stock at a broker: how many, today's value and the profit on that part (its share of the average cost). */
 function brokerRows(brokerId: string, wallets: Wallet[], entries: Entry[], prices: PriceMap) {
@@ -53,8 +54,8 @@ export function BrokerHoldings({ w, cash, onInvest, onOpenAsset }: { w: Wallet; 
           <p className="muted small">{t('ven.total')}</p>
           <button type="button" className="icon-btn" onClick={() => refresh(true)} disabled={loading} aria-label={t('refresh')} title={t('refresh')}><RefreshCw size={18} className={loading ? 'spin' : ''} /></button>
         </div>
-        <p className="balance-value num-mixed">{hideBalances ? HIDDEN : show(cash + held)}</p>
-        <VenueTiles cash={cash} held={held} heldName={t('ven.stocks')} show={show} />
+        {hideBalances ? <BigAmount value={HIDDEN} /> : <BigAmount value={`${cash + held < 0 ? '−' : ''}${formatMoney(cash + held, unit, lang)}`} unit={u} />}
+        <VenueSplit w={w} cash={cash} held={held} heldName={t('ven.stocks')} show={show} />
       </section>
       <section className="card list">
         <div className="card-head"><h2>{t('ven.stocks')}</h2></div>
@@ -65,7 +66,7 @@ export function BrokerHoldings({ w, cash, onInvest, onOpenAsset }: { w: Wallet; 
         {rows.map((r) => (
           <button key={r.w.id} type="button" className="list-row" onClick={() => onOpenAsset(r.w.id)}>
             <WalletMark w={r.w} size={36} />
-            <span className="list-main"><b>{walletName(r.w, lang)}</b><small>{qtyText(r.qty, r.w.asset!.unit, t, lang)}</small></span>
+            <span className="list-main"><b>{walletName(r.w, lang)}</b><small>{hideBalances ? HIDDEN : qtyText(r.qty, r.w.asset!.unit, t, lang)}</small></span>
             <span className="asset-val">
               <b className="num">{hideBalances ? HIDDEN : formatMoney(r.value, unit, lang)}</b>
               {r.gain !== 0 && !hideBalances && <small className={'num ' + (r.gain > 0 ? 'is-in' : 'is-out')}>{r.gain > 0 ? '+' : '−'}{formatMoney(Math.abs(r.gain), unit, lang)}</small>}
@@ -80,7 +81,7 @@ export function BrokerHoldings({ w, cash, onInvest, onOpenAsset }: { w: Wallet; 
           {loose.map((r) => (
             <div key={r.w.id} className="list-row">
               <WalletMark w={r.w} size={32} />
-              <span className="list-main"><b>{walletName(r.w, lang)}</b><small>{qtyText(r.qty, r.w.asset!.unit, t, lang)}</small></span>
+              <span className="list-main"><b>{walletName(r.w, lang)}</b><small>{hideBalances ? HIDDEN : qtyText(r.qty, r.w.asset!.unit, t, lang)}</small></span>
               <button type="button" className="chip" onClick={() => db.wallets.update(r.w.id, { asset: { ...r.w.asset!, broker: w.id } })}><Plus size={16} aria-hidden="true" /> {t('ven.keepHere')}</button>
             </div>
           ))}

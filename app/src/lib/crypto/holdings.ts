@@ -12,7 +12,8 @@
  * address. Coins whose cost was never told have no profit or loss until the user gives their cost.
  */
 import { db, holdsCoins, newId, type CoinSide, type Entry, type Holding, type Wallet } from '../db';
-import { assetCost, coinKeyOf } from '../assets';
+import { addAsset, assetCost, coinKeyOf, unitPrice as assetPrice } from '../assets';
+import { presetById } from '../../data/assets';
 import { assetMoves } from '../ledger';
 import type { PriceMap } from '../prices';
 import { unitPrice } from '../prices';
@@ -182,6 +183,32 @@ export async function addOwned(at: Wallet, key: string, qty: number, note?: stri
   const h: Holding = { id: newId(), asset: key, amount: String(r8(qty)), note };
   const fresh = (await db.wallets.get(at.id)) ?? at;
   await db.wallets.update(at.id, { holdings: [...(fresh.holdings ?? []), h] });
+}
+
+/** Banknotes, gold and coins typed into a digital wallet or exchange → their asset (data/assets.ts). */
+const AS_ASSET: Record<string, string> = { usd: 'usd', eur: 'eur', aed: 'aed', try: 'try', gold18: 'gold18', coin_emami: 'emami' };
+/**
+ * Banknotes, gold or gold coins that were typed into an exchange before 0.18.3 become an asset of their own (added to the
+ * one the user already has). `rials` = their value today, taken as the cost, like anything owned before. Returns the undo.
+ */
+export async function toAssets(from: Wallet, key: string, name: string, rials: number): Promise<() => Promise<void>> {
+  const p = presetById(AS_ASSET[key] ?? '');
+  const w = await db.wallets.get(from.id);
+  const mine = (w?.holdings ?? []).filter((h) => h.asset === key);
+  const qty = r8(mine.reduce((s, h) => s + (Number(h.amount) || 0), 0));
+  if (!p || !w || !(qty > 0)) return async () => undefined;
+  return db.transaction('rw', db.wallets, db.prices, async () => {
+    await db.wallets.update(w.id, { holdings: w.holdings!.filter((h) => h.asset !== key) });
+    const have = (await db.wallets.toArray()).find((x) => x.type === 'asset' && !x.archived && x.asset?.preset === p.id);
+    const cost = Math.round(rials || (have ? assetPrice(have, new Map((await db.prices.toArray()).map((x) => [x.asset, x]))).rials * qty : 0));
+    const added = have ?? (await addAsset({ name, info: { group: p.group, preset: p.id, unit: p.unit, src: p.src, ...(cost ? {} : { costTBD: true }) }, qty0: 0, cost0: 0 }));
+    await db.wallets.update(added.id, { initialBalance: (added.initialBalance || 0) + cost, asset: { ...added.asset!, qty0: r8(added.asset!.qty0 + qty) } });
+    return async () => {
+      await db.wallets.update(w.id, { holdings: [...((await db.wallets.get(w.id))?.holdings ?? []), ...mine] });
+      if (have) await db.wallets.update(have.id, { initialBalance: have.initialBalance, asset: have.asset });
+      else await db.wallets.delete(added.id);
+    };
+  });
 }
 
 /** Coins sent from one wallet to another of the user's. A side whose address is read needs no change: it shows it. */

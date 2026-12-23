@@ -77,6 +77,8 @@ Motion answers the user, with one moment on load (the vault's sheen and the tota
 - Open: sheets spring up over a blurred backdrop. `details` sections open smoothly to their height.
 - Arrive: a new screen's parts settle in from top to bottom, 40ms apart. Screens slide forward or back (View Transitions).
 - Data: chart columns rise one after another, lines draw themselves, and bars grow to their value. Numbers being read show a shimmer (`.skeleton`).
+- Deleting: `ConfirmPopup` (a small box in the middle: red round icon, the question, what else goes with it, a red and a plain button of equal size);
+  a page's own delete button is the last thing on it, full width, with words (`DeleteButton`).
 - Confirm: toasts spring in. A successful save shows the turquoise tick (`tone: 'ok'`).
 - All of it is off under `prefers-reduced-motion`. No animation blocks a tap.
 

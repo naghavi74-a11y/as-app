@@ -229,6 +229,12 @@ export function venueByName(name: string, kind?: VenueKind): Venue | undefined {
   return k ? VENUES.find((v) => (!kind || v.kind === kind) && (venueKey(v.fa) === k || venueKey(v.en) === k)) : undefined;
 }
 
+/** The exchange a longer name speaks of ("My Nobitex wallet"): only to offer it, never to change anything by itself. */
+export function exchangeIn(name: string): Venue | undefined {
+  const k = venueKey(name);
+  return VENUES.find((v) => v.kind === 'exchange' && [v.fa, v.en].map(venueKey).some((x) => x.length > 4 && k.includes(x)));
+}
+
 export function searchVenues(q: string, kind: VenueKind): Venue[] {
   const k = venueKey(q);
   return VENUES.filter((v) => v.kind === kind && (!k || venueKey(v.fa).includes(k) || venueKey(v.en).includes(k)));
