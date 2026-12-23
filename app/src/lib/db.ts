@@ -163,7 +163,7 @@ export interface Wallet {
   tradeFee?: number;
   /** Asset wallets (type 'asset', 0.9.7): what is held and where its price comes from. */
   asset?: AssetInfo;
-  /** Shown on Home (0.9.7, chosen on the Assets screen). Missing = shown. */
+  /** Not used since 0.18.2: everything shows on Home (Shahab). Old data may still carry it. */
   home?: boolean;
   /** Before 0.4.0. Converted to `sources` by the v5 upgrade. */
   addresses?: { id: string; network: Network; address: string }[];

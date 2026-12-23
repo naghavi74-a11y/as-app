@@ -85,7 +85,7 @@ export function CoinDetail({ id, onBack, onInvest, onOpenEntry, onOpenWallet }: 
         <div className="asset-price">
           <span>
             <small className="muted">{t('as.price').replace('{u}', sym)}</small>
-            <b className="num">{c?.price ? `${formatUnitPrice(c.price, unit, lang)} ${u}` : t('as.noPrice')}</b>
+            <b>{c?.price ? <><span className="num">{formatUnitPrice(c.price, unit, lang)}</span> {u}</> : t('as.noPrice')}</b>
             {!!c?.change24 && <small className={c.change24 > 0 ? 'is-in' : 'is-out'}>{localDigits(`${c.change24 > 0 ? '+' : '−'}${Math.abs(c.change24).toFixed(2)}%`, lang)}</small>}
           </span>
           <button type="button" className="chip" onClick={() => setPricing(true)}>{t('as.setPrice')}</button>

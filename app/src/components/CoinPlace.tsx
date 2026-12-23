@@ -18,7 +18,7 @@ import { VenueList, type VenuePick } from './Venue';
 import { Sheet } from './ui';
 
 export function CoinPlaceField({ coinKey, row, side, value, onChange, entries, exclude, error }: { coinKey: string; row?: CoinRow; side: 'buy' | 'sell'; value: string; onChange: (id: string) => void; entries: Entry[]; exclude?: string; error?: string }) {
-  const { t, lang } = useSettings();
+  const { t, lang, hideBalances } = useSettings();
   const wallets = useWallets().filter((w) => holdsCoins(w) && w.id !== exclude);
   const [adding, setAdding] = useState(false);
   const qtyAt = (id: string) => row?.places.find((p) => p.w.id === id)?.qty ?? 0;
@@ -41,7 +41,7 @@ export function CoinPlaceField({ coinKey, row, side, value, onChange, entries, e
         placeholder={t('cmb.pick')}
         value={value}
         onChange={onChange}
-        options={list.map((w) => ({ id: w.id, name: walletName(w, lang), mark: <WalletMark w={w} size={28} />, end: qtyAt(w.id) > 0 ? <small className="num muted">{qtyText(qtyAt(w.id), `sym:${coinSym(coinKey)}`, t, lang)}</small> : undefined }))}
+        options={list.map((w) => ({ id: w.id, name: walletName(w, lang), mark: <WalletMark w={w} size={28} />, end: qtyAt(w.id) > 0 && !hideBalances ? <small className="num muted">{qtyText(qtyAt(w.id), `sym:${coinSym(coinKey)}`, t, lang)}</small> : undefined }))}
         action={side === 'buy' ? { label: t('coin.newPlace'), icon: <Plus size={18} />, run: () => setAdding(true) } : undefined}
       />
       <FieldError text={error} />

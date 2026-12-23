@@ -391,6 +391,7 @@ ul.list { padding: var(--s-1h) var(--s-4); }
 .card-number { font-size: var(--fs-xl); letter-spacing: 0.06em; font-weight: 700; }
 .bank-details { display: grid; gap: var(--s-1); margin-top: var(--s-2h); border-top: 1px solid var(--line); padding-top: var(--s-2h); }
 .bank-row { display: flex; align-items: center; gap: var(--s-2h); min-height: 40px; }
+.bank-val.is-tap { border: 0; background: none; padding: var(--s-2) 0; font: inherit; font-weight: 600; color: inherit; text-align: start; }
 .bank-val { flex: 1; font-weight: 600; letter-spacing: 0.03em; overflow-wrap: anywhere; }
 .bank-row .muted.small { min-width: 80px; }
 .time-row { display: flex; align-items: center; gap: var(--s-2); max-width: 220px; }
@@ -605,7 +606,9 @@ select.input { appearance: auto; }
 .asset-row { display: flex; align-items: center; gap: var(--s-3); width: 100%; text-align: start; border: 0; border-bottom: 1px solid var(--line); background: none; padding: var(--s-2h) 0; min-height: 60px; color: inherit; }
 .asset-list li:last-child .asset-row { border-bottom: 0; }
 .coin-mark { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--surface-2); color: var(--ink); font-size: var(--fs-xs); font-weight: 800; direction: ltr; letter-spacing: -0.02em; }
-.coin-mark.is-long { font-size: var(--fs-2xs); }
+/* A coin's logo (public/coins): always round; the white behind it carries logos drawn without a background. */
+.coin-logo { display: inline-grid; flex: none; border-radius: 50%; background: #fff; border: 1px solid var(--line); overflow: hidden; }
+.coin-logo img { width: 100%; height: 100%; object-fit: contain; }
 .asset-main { flex: 1; min-width: 0; display: grid; gap: var(--s-0h); }
 .asset-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .asset-main small { color: var(--muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -645,7 +648,6 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .net-links li { font-size: var(--fs-sm); border: 1px solid var(--line); border-radius: var(--r-pill); padding: var(--s-1) var(--s-2h); }
 .net-links a { color: var(--brand); display: inline-flex; align-items: center; gap: var(--s-1); text-decoration: none; }
 .chip.is-danger { color: var(--red); border-color: currentColor; }
-.confirm-box { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); width: 100%; }
 
 /* ---------- Reports, exports, analysis (0.5.0) ---------- */
 .period-pick { display: grid; gap: var(--s-2h); margin-bottom: var(--s-3); }
@@ -894,10 +896,10 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .stray + .stray { border-top: 1px solid var(--line); margin-top: var(--s-3); padding-top: var(--s-3); }
 
 /* ---------- Assets (0.9.7) ---------- */
-.asset-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); padding-inline-end: var(--s-3); }
+.asset-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); }
 .asset-group-head .num { font-size: var(--fs-sm); }
-.asset-row { display: flex; align-items: center; gap: var(--s-0h); }
-.asset-row > .list-row { flex: 1; min-width: 0; }
+/* One line between two rows: the curved edge of the row itself (Shahab, 24 Dec), under the last one too. */
+.asset-group > .list-row:last-child { border-bottom: 1px solid var(--line); }
 .asset-val { display: grid; justify-items: end; gap: var(--s-0h); }
 .asset-val small { font-size: var(--fs-xs); }
 .qty-row { display: flex; align-items: center; gap: var(--s-2); }
@@ -1134,6 +1136,16 @@ html[dir='ltr'] { @media (max-width: 899px) { .sheet.is-full { animation-name: s
 .sheet.is-popup .sheet-head::before { display: none; }
 .sheet.is-popup .sheet-foot { padding-bottom: var(--s-3h); }
 
+/* "Delete this?" (0.18.2): the question, what else goes with it, and two equal buttons. */
+.confirm { display: grid; justify-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-1) var(--s-1); text-align: center; }
+.confirm-icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: var(--s-1); border-radius: 50%; background: var(--red-soft); color: var(--red); }
+.confirm h2 { font-size: var(--fs-lg); font-weight: 700; overflow-wrap: anywhere; }
+.confirm p { color: var(--muted); font-size: var(--fs-sm); }
+.confirm-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2h); width: 100%; margin-top: var(--s-3h); }
+.confirm-acts.is-stack { grid-template-columns: 1fr; }
+/* The delete button of a page: its last thing, a step away from the rest. */
+.page-delete { margin-top: var(--s-2); }
+
 /* ---------- toast: springs in with a turquoise tick ---------- */
 .toast { background: var(--brand-deep); color: #fff; border-radius: var(--r-lg); padding: var(--s-3) var(--s-4h); box-shadow: var(--lift);
   transform: translateY(16px) scale(0.92); transition: opacity 200ms var(--ease), transform 420ms var(--spring); }
@@ -1215,6 +1227,7 @@ html[dir='ltr'] { @media (max-width: 899px) { .sheet.is-full { animation-name: s
 .hero .balance-value { font-family: var(--display); font-weight: 400; font-size: calc(38 * var(--u)); line-height: 1.3; }
 .hero .balance-value .unit { font-family: var(--font); }
 .hero .tile { background: var(--surface); border-color: transparent; }
+.hero .tile > .num { justify-self: start; } /* the amount sits under its label, not across from it */
 .hero .bank-details { border-top-color: color-mix(in srgb, var(--brand) 18%, transparent); }
 
 /* Disabled: neutral, never a faded brand colour */
@@ -1233,7 +1246,7 @@ button:disabled { transform: none !important; }
   }
   .nav-item:hover { color: #fff; }
 }
-.tx-row, .list-row, .stmt-row { padding-inline: var(--s-1h); margin-inline: calc(-1 * var(--s-1h)); width: calc(100% + 2 * var(--s-1h)); border-radius: var(--r-md); }
+.tx-row, .list-row, .stmt-row, .asset-row { padding-inline: var(--s-1h); margin-inline: calc(-1 * var(--s-1h)); width: calc(100% + 2 * var(--s-1h)); border-radius: var(--r-md); }
 
 /* Focus: always visible for keyboards, in the theme's focus colour */
 :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
@@ -1509,7 +1522,7 @@ input, textarea, select { font-size: max(var(--fs-field), 1em); }
 .sms-kind.is-combined .choice-icon { background: var(--brand-soft); color: var(--brand); }
 /* 0.13.0 (Ali): crypto coins as assets */
 .coin-places-title { margin: var(--s-3) 0 0; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
-.coin-place .list-row { min-height: 48px; padding-block: var(--s-2); }
+.list-row.coin-place { min-height: 48px; padding-block: var(--s-2); }
 .coin-acts { flex-wrap: wrap; }
 .dw-trade { margin-bottom: var(--s-2); }
 .dw-add { margin-top: var(--s-2); }

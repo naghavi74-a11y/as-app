@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Archive, Banknote, Copy, Eye, EyeOff, Landmark, Link2, Pencil, Plus, Wallet as WalletIcon } from 'lucide-react';
+import { Banknote, Copy, Landmark, Link2, Pencil, Plus, Wallet as WalletIcon } from 'lucide-react';
 import { FileDown } from 'lucide-react';
 import { isAndroidApp } from '../lib/sms-native';
 import { ReportScreen } from './ReportCenter';
@@ -7,7 +7,7 @@ import { BankBadge, lastDigits, WalletMark } from '../components/Bank';
 import { formatJalali } from '../components/Inputs';
 import { AmountInput } from '../components/Inputs';
 import { FieldError, need, useForm } from '../components/Form';
-import { Sheet, SubScreen, useToast } from '../components/ui';
+import { ConfirmPopup, DeleteButton, Sheet, SubScreen, useToast } from '../components/ui';
 import { BANKS, bankByCard, bankByCode, bankFamily, defaultBankName } from '../data/banks';
 import { cleanCard, cleanSheba, groupCard, luhnOk, maskCard, shebaOk } from '../lib/card';
 import { accountTotals, feeFrom, statement, walletBalances } from '../lib/ledger';
@@ -16,7 +16,7 @@ import { db, isVenue, type Entry, type Wallet, type WalletType } from '../lib/db
 import { formatMoney, unitLabel } from '../lib/format';
 import { fromRials, toRials, digitsOnly, localDigits } from '../lib/money';
 import { HIDDEN, useSettings } from '../lib/settings';
-import { archiveWallet, digitalValue, saveWallet, useCategories, useEntries, usePeople, usePrices, useWallets, walletName } from '../lib/store';
+import { digitalValue, removeWallet, saveWallet, useCategories, useEntries, usePeople, usePrices, useWallets, walletName } from '../lib/store';
 import { VenueForm } from '../components/Venue';
 import { BrokerHoldings, venueValue } from './Broker';
 import { DigitalWallet } from './Digital';
@@ -238,6 +238,7 @@ export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset, o
   const w = wallets.find((x) => x.id === id);
   const [editing, setEditing] = useState(false);
   const [report, setReport] = useState(false);
+  const [asking, setAsking] = useState(false);
   const rows = useMemo(() => statement(entries, 'w:' + id, w?.initialBalance ?? 0), [entries, id, w?.initialBalance]);
   const cats = useCategories();
   const people = usePeople(true);
@@ -248,9 +249,9 @@ export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset, o
   if (!w) return null;
   const bal = rows.length ? rows[rows.length - 1].balance : w.initialBalance;
 
-  const archive = async () => {
-    await archiveWallet(w.id);
-    toast({ text: t('wallets.archived'), action: { label: t('undo'), run: () => db.wallets.update(w.id, { archived: false }) } });
+  const remove = async () => {
+    await removeWallet(w.id);
+    toast({ text: t('wallets.deleted'), action: { label: t('undo'), run: () => db.wallets.update(w.id, { archived: false }) } });
     onBack();
   };
 
@@ -309,7 +310,7 @@ export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset, o
                         <span className="stmt-amt">
                           <b className={'num ' + (amt < 0 ? 'is-out' : amt > 0 ? 'is-in' : 'is-move')}>{amt < 0 ? '−' : amt > 0 ? '+' : ''}{formatMoney(Math.abs(amt), unit, lang)}</b>
                           {fee > 0 && <small className="num is-out">{t('tx.fee')} −{formatMoney(fee, unit, lang)}</small>}
-                          <small className="num muted">{formatMoney(r.balance, unit, lang)}</small>
+                          <small className="num muted">{hideBalances ? HIDDEN : formatMoney(r.balance, unit, lang)}</small>
                         </span>
                       </button>
                     </li>
@@ -321,10 +322,9 @@ export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset, o
         </>
       )}
       {w.builtin !== 'cash' && (
-        <button type="button" className="btn-ghost is-danger" onClick={archive}>
-          <Archive size={18} /> {t('wallets.archive')}
-        </button>
+        <DeleteButton label={t('wallets.delete')} onClick={() => setAsking(true)} />
       )}
+      <ConfirmPopup open={asking} onClose={() => setAsking(false)} title={t('deleteAsk').replace('{name}', walletName(w, lang))} text={t('wallets.deleteNote')} yes={[{ label: t('delete'), run: remove }]} />
       {isVenue(w) ? <VenueForm open={editing} wallet={w} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} /> : <WalletForm open={editing} type={w.type} wallet={w} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
       {report && <ReportScreen id="account" initial={{ walletId: w.id }} onClose={() => setReport(false)} onOpenEntry={onOpenEntry} />}
     </SubScreen>
@@ -355,10 +355,8 @@ function BankDetails({ w }: { w: Wallet }) {
       {w.cardNumber && (
         <div className="bank-row">
           <BankBadge code={w.bankCode} size={28} />
-          <span className="bank-val num">{localDigits(show ? groupCard(w.cardNumber) : maskCard(w.cardNumber), lang)}</span>
-          <button type="button" className="icon-btn is-quiet" onClick={() => setShow(!show)} aria-label={show ? t('wallets.hideNum') : t('wallets.show')} title={show ? t('wallets.hideNum') : t('wallets.show')}>
-            {show ? <EyeOff size={16} /> : <Eye size={16} />}
-          </button>
+          {/* A tap on the number shows all of it: the only eye in the app is on Home (Shahab, 24 Dec). */}
+          <button type="button" className="bank-val num is-tap" onClick={() => setShow(!show)} aria-pressed={show} title={show ? t('wallets.hideNum') : t('wallets.show')}>{localDigits(show ? groupCard(w.cardNumber) : maskCard(w.cardNumber), lang)}</button>
           <button type="button" className="icon-btn is-quiet" onClick={() => copy(w.cardNumber!)} aria-label={t('wallets.copy')} title={t('wallets.copy')}><Copy size={16} /></button>
         </div>
       )}

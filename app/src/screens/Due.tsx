@@ -13,7 +13,7 @@ import { ChequeSheet, PlanSheet, RecurringSheet, ScheduleTable, type ChequeSheet
 import { FieldError, FormAlert, need, useForm } from '../components/Form';
 import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from '../components/Inputs';
 import { WalletField } from '../components/PickField';
-import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
+import { ConfirmPopup, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { bankByCode, defaultBankName } from '../data/banks';
 import { db, type Cheque, type Entry, type Plan, type PlanRow, type Recurring } from '../lib/db';
 import {
@@ -231,6 +231,8 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
   const fmt = (r: number) => exactMoney(r, unit, lang);
   const u = unitLabel(unit, lang);
   const total = p.rows.length;
+  /** Instalments recorded in the app: deleting asks what happens to them. */
+  const paidHere = st.paid.size > 0;
   const who = lenderName(p, look);
 
   const status = (r: PlanRow) => {
@@ -266,20 +268,11 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
       title={p.name}
       full
       footer={
-        asking ? (
-          <div className="confirm-box">
-            <span className="muted small">{t('due.deletePlanQ')}</span>
-            <button type="button" className="chip is-danger" onClick={() => remove(false)}>{t('due.deletePlanOnly')}</button>
-            <button type="button" className="chip is-danger" onClick={() => remove(true)}>{t('due.deletePlanAll')}</button>
-            <button type="button" className="chip" onClick={() => setAsking(false)}>{t('cancel')}</button>
-          </div>
-        ) : (
-          <div className="foot-row">
-            <button type="button" className="btn-ghost is-danger" onClick={() => setAsking(true)} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
-            <button type="button" className="btn-ghost" onClick={() => onEdit(p)}>{t('edit')}</button>
-            {st.next && <button type="button" className="btn-primary is-block tone-expense" onClick={() => onRow(st.next!)}>{t('due.payNext')}</button>}
-          </div>
-        )
+        <div className="foot-row">
+          <button type="button" className="btn-ghost is-danger" onClick={() => setAsking(true)} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
+          <button type="button" className="btn-ghost" onClick={() => onEdit(p)}>{t('edit')}</button>
+          {st.next && <button type="button" className="btn-primary is-block tone-expense" onClick={() => onRow(st.next!)}>{t('due.payNext')}</button>}
+        </div>
       }
     >
       <p className="muted">
@@ -294,6 +287,13 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
       <span className="mini-bar is-big" aria-hidden="true"><span style={{ width: `${(st.done / total) * 100}%` }} /></span>
       {st.finished && <p className="hint is-in">{t('due.planDone')}</p>}
       <ScheduleTable rows={p.rows} status={status} onRow={onRow} />
+      <ConfirmPopup
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={t('deleteAsk').replace('{name}', p.name)}
+        text={paidHere ? t('due.deletePlanQ') : undefined}
+        yes={paidHere ? [{ label: t('due.deletePlanOnly'), run: () => remove(false) }, { label: t('due.deletePlanAll'), run: () => remove(true) }] : [{ label: t('delete'), run: () => remove(false) }]}
+      />
     </Sheet>
   );
 }
@@ -301,7 +301,7 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
 // =====================================================================================
 // Cheque details and actions
 // =====================================================================================
-type ChqAction = null | 'cash' | 'pass' | 'delete';
+type ChqAction = null | 'cash' | 'pass';
 
 function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: DueLook; onClose: () => void; onEdit: (c: Cheque) => void }) {
   const { t, lang, unit } = useSettings();
@@ -311,6 +311,7 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
   const cats = useCategories();
   const people = usePeople();
   const [action, setAction] = useState<ChqAction>(null);
+  const [asking, setAsking] = useState(false);
   const [date, setDate] = useState(todayISO());
   const [walletId, setWalletId] = useState('');
   const [toPerson, setToPerson] = useState('');
@@ -319,6 +320,7 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
   const c = id ? look.cheques.get(id) : undefined;
   useEffect(() => {
     setAction(null);
+    setAsking(false);
     if (!c) return;
     const today = todayISO();
     setDate(c.due < today ? c.due : today);
@@ -468,19 +470,10 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
       )}
 
       <div className="foot-row chq-foot">
-        {action === 'delete' ? (
-          <div className="confirm-box">
-            <span className="muted small">{t('due.chqDeleteQ')}</span>
-            <button type="button" className="chip is-danger" onClick={doDelete}>{t('delete')}</button>
-            <button type="button" className="chip" onClick={() => setAction(null)}>{t('cancel')}</button>
-          </div>
-        ) : (
-          <>
-            <button type="button" className="btn-ghost is-danger" onClick={() => setAction('delete')} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
-            <button type="button" className="btn-ghost" onClick={() => onEdit(c)}>{t('edit')}</button>
-          </>
-        )}
+        <button type="button" className="btn-ghost is-danger" onClick={() => setAsking(true)} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
+        <button type="button" className="btn-ghost" onClick={() => onEdit(c)}>{t('edit')}</button>
       </div>
+      <ConfirmPopup open={asking} onClose={() => setAsking(false)} title={t('due.chqDeleteQ')} yes={[{ label: t('delete'), run: doDelete }]} />
     </Sheet>
   );
 }

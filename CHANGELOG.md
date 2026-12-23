@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-24 · Shahab · 0.18.2 — Asset and account pages cleaned up; real crypto logos
+- **"Delete account"** («حذف حساب») instead of "Archive account" everywhere. What it does is the same as before: the account leaves every list, its past
+  transactions stay (and still count in the reports and the net worth).
+- **Crypto logos**: 373 coins wear their real logo (Assets, coin lists, wallets and exchanges, the coin search). A coin with no logo keeps its letters.
+- **Asset page**: a pen at the top beside the name renames it (the "Rename" button is gone); "Delete asset" is a full-width button at the end of the page.
+- **Deleting asks in a small box in the middle of the screen**: assets, accounts, instalment plans, cheques and wallet addresses.
+- **One eye in the whole app, on Home**: it hides the amounts of every account and asset, on every page (also quantities, the balance after each
+  transaction, account balances and net worth in Reports). The eyes beside each account and asset are gone, so all of them show on Home.
+  A bank card's full number shows with a tap on the number.
+- **Lists**: only the curved line between rows (the straight one is gone); under an asset's name only how much of it.
+- **For Ali:** no database change. `Wallet.home` is no longer used. Ask before deleting with `ConfirmPopup`, a page's delete button is `DeleteButton`
+  (both in `ui.tsx`). Logos: `data/coin-logos.ts` + `public/coins/`, shown with `CoinBadge` (`Bank.tsx`), by coin key only, never by a token's symbol.
+  `archiveWallet` is now `removeWallet`.
+
 ## 2026-12-23 · Shahab · 0.18.1 — Tidier Home, transactions and assets (8 corrections)
 - **Home**: the account (person) button is gone. Accounts and assets are always sorted by balance, the highest first. An asset's box shows today's
   price change in percent (green up, red down) instead of its value; "—" when there is no live price (a typed or approximate one).

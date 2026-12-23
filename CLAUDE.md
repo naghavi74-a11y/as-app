@@ -108,7 +108,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   value = quantity × price; buy / sell entries; prices from tgju.org and tsetmc.com via `/x/`, on Pages/APK via the
   Liara server's `/x/`), `data/assets.ts` (presets and price keys), `screens/Assets.tsx`, `lib/i18n-assets.ts`. An asset
   is a wallet of type `'asset'`: use `isMoney(w)` (db.ts) for any account picker so assets are never paid from.
-  `wallet.home === false` hides an item from Home. Test: `npx tsx tests/assets.test.mts`.
+  Test: `npx tsx tests/assets.test.mts`.
 - 0.10.1 (a tester, Ali): titles of lines come from `entryText()` in `components/TxRow.tsx` (category first, note under);
   report tables can set `mobile` (short phone list) and a column can be `under` another (fee under amount, `report/doc.ts`);
   `ledger.ts` `feeFrom(e, walletId)` and `personParts(e, personId)` (goods / money / from before, always = the balance);
@@ -145,6 +145,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.18.1 (Shahab): Transactions rows = `TxRow accountFirst`: account, time, instalment number; never the note, no day totals. Home: accounts and
   assets sorted by balance, asset boxes show `priceChange()` (tgju's `dp` has no sign, `dt` 'low' = down), due dates through `dueDay()`.
   `AddAssetSheet` records only what was owned before the app; every purchase goes through `InvestSheet`.
+- 0.18.2 (Shahab): coin logos `data/coin-logos.ts` + `public/coins/` through `CoinBadge` (`Bank.tsx`), by coin key only, never by a symbol read from a
+  network. `Wallet.home` is unused: every account and asset shows on Home.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
@@ -182,6 +184,10 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
   Logo (0.14.0, from Shahab's picture) = the M with a check mark on a steel-teal tile (`components/Logo.tsx`, `public/brand/`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
 - **Instalments are never rounded** (Shahab, 0.14.1): exact to the rial, shown with the last rial when there is one.
+- **One eye, on Home** (Shahab, 0.18.2): no other eye icon next to amounts, accounts or assets. Every page that shows what an account or asset holds
+  (value, quantity, running balance) shows `HIDDEN` when `hideBalances` is on.
+- **Deleting asks in the middle of the screen** (Shahab, 0.18.2): `ConfirmPopup`, never a question inside the page; a page's delete button is
+  `DeleteButton` (full width, with words). Rows are divided by one line only, the curved edge of `.list-row`.
 - **Back = one step back** (Shahab, 0.14.1), and the bottom tab stays on the section the user came from.
 - **Nothing scrolls sideways** (Shahab, 0.12.0): wide tables use `components/FitTable.tsx`. Only exception (Shahab, 0.14.0): Home's
   accounts row and assets row are swiped (`SwipeRow`). Sizes come from

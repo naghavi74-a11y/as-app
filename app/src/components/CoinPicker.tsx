@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { COINS, FIAT, coinName, coinSym } from '../lib/crypto/coins';
 import { marketList } from '../lib/prices';
 import { useSettings } from '../lib/settings';
+import { CoinBadge } from './Bank';
 import { FieldError } from './Form';
 
 /** Search and pick a coin. `coinsOnly`: no cash or gold (those are assets of their own), and only the search box: coins
@@ -37,7 +38,7 @@ export function CoinPicker({ value, onChange, coinsOnly = false, error }: { valu
       {(ql || !coinsOnly) && <div className="coin-pick" role="listbox" aria-label={t('dwa.coin')}>
         {shown.map((o) => (
           <button key={o.key} type="button" role="option" aria-selected={o.key === value} className={'chip is-select' + (o.key === value ? ' is-on' : '')} onClick={() => { onChange(o.key); if (coinsOnly) setQ(''); }}>
-            <span dir="ltr">{o.sym}</span>{o.name !== o.sym ? <small> {o.name}</small> : null}
+            <CoinBadge coin={o.key} sym={o.sym} size={22} /> <span dir="ltr">{o.sym}</span>{o.name !== o.sym ? <small> {o.name}</small> : null}
           </button>
         ))}
         {!shown.length && <p className="hint">{t('dwa.noCoin')}</p>}

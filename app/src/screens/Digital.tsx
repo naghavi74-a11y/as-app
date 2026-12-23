@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeftRight, ChartLine, ChevronDown, ChevronUp, ClipboardPaste, Copy, ExternalLink, EyeOff, Minus, Pencil, Plus, QrCode, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, Ban, ChartLine, ChevronDown, ChevronUp, ClipboardPaste, Copy, ExternalLink, Minus, Pencil, Plus, QrCode, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 import { FieldError, need, useForm } from '../components/Form';
-import { PromptSheet, Segmented, Sheet, useToast } from '../components/ui';
+import { CoinBadge } from '../components/Bank';
+import { ConfirmPopup, PromptSheet, Segmented, Sheet, useToast } from '../components/ui';
 import { PickField } from '../components/PickField';
 import { CoinPicker } from '../components/CoinPicker';
 import { CoinPlaceField } from '../components/CoinPlace';
@@ -46,11 +47,6 @@ const listNets = (nets: string[], lang: 'fa' | 'en', max = 3) => {
   const names = nets.map((n) => netName(n, lang));
   return names.length > max ? `${names.slice(0, max).join(lang === 'fa' ? '، ' : ', ')} +${localDigits(String(names.length - max), lang)}` : names.join(lang === 'fa' ? '، ' : ', ');
 };
-
-function CoinMark({ sym }: { sym: string }) {
-  const s = sym.replace(/[^A-Za-z0-9₮]/g, '').slice(0, 4) || '?';
-  return <span className={'coin-mark' + (s.length > 3 ? ' is-long' : '')} aria-hidden="true">{s}</span>;
-}
 
 // =====================================================================================
 // The digital wallet screen
@@ -133,18 +129,18 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
   const assetRow = (l: AssetLine) => (
     <li key={l.coin}>
       <button type="button" className="asset-row" onClick={() => setAssetOpen(l.coin)}>
-        <CoinMark sym={l.sym} />
+        <CoinBadge coin={l.coin} sym={l.sym} size={40} />
         <span className="asset-main">
           <b>{l.name}</b>
           <small>
-            <span className="num" dir="ltr">{formatAmount(l.amount, lang)} {l.sym}</span>
+            <span className="num" dir="ltr">{hideBalances ? HIDDEN : `${formatAmount(l.amount, lang)} ${l.sym}`}</span>
             {l.nets.length ? ` · ${listNets(l.nets, lang, 2)}` : ''}
           </small>
         </span>
         <span className="asset-value">
           {l.rials !== undefined ? (
             <>
-              <b className="num-mixed">{show(l.rials)}</b>
+              <b className="num-mixed">{hideBalances ? HIDDEN : show(l.rials)}</b>
               {!!l.change24 && <small className={l.change24 > 0 ? 'is-in' : 'is-out'}>{changeText(l.change24, lang)}</small>}
             </>
           ) : (
@@ -178,7 +174,7 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
         {cash !== undefined && <VenueTiles cash={cash} held={p.total} heldName={t('ven.coins')} show={show} />}
         {Math.abs(changePct) >= 0.01 && (
           <p className={'dw-change ' + (p.change24Rials > 0 ? 'is-in' : 'is-out')}>
-            {p.change24Rials > 0 ? '+' : '−'}{show(Math.abs(p.change24Rials))} ({changeText(changePct, lang)}) {t('dw.change24')}
+            {hideBalances ? changeText(changePct, lang) : <>{p.change24Rials > 0 ? '+' : '−'}{show(Math.abs(p.change24Rials))} ({changeText(changePct, lang)})</>} {t('dw.change24')}
           </p>
         )}
         <Segmented<'local' | 'usdt'>
@@ -217,10 +213,10 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
                     <li key={l.coin} className="other-row">
                       <span className="asset-main">
                         <b dir="auto">{l.name.slice(0, 40)}</b>
-                        <small><span className="num" dir="ltr">{formatAmount(l.amount, lang)} {l.sym.slice(0, 16)}</span> · {listNets(l.nets, lang, 1)}</small>
+                        <small><span className="num" dir="ltr">{hideBalances ? HIDDEN : formatAmount(l.amount, lang)} {l.sym.slice(0, 16)}</span> · {listNets(l.nets, lang, 1)}</small>
                       </span>
                       <button type="button" className="icon-btn is-quiet" onClick={() => hideToken(l.coin)} aria-label={t('dw.hide')} title={t('dw.hide')}>
-                        <EyeOff size={16} />
+                        <Ban size={16} />
                       </button>
                     </li>
                   ))}
@@ -719,8 +715,8 @@ function AssetSheet({
   const priceSrc = pr.manual ? t('dw.src.manual') : pr.src ? t(`dw.src.${pr.src}` as Key) : '';
   return (
     <Sheet open onClose={onClose} title={`${line.name} (${line.sym})`}>
-      <p className="balance-value num-mixed">{line.rials !== undefined ? show(line.rials) : t('dw.noPrice')}</p>
-      <p className="num" dir="ltr">{formatAmount(line.amount, lang)} {line.sym}</p>
+      <p className="balance-value num-mixed">{line.rials === undefined ? t('dw.noPrice') : hideBalances ? HIDDEN : show(line.rials)}</p>
+      <p className="num" dir="ltr">{hideBalances ? HIDDEN : formatAmount(line.amount, lang)} {line.sym}</p>
       {!line.unknown && (
         <div className="price-row">
           <span className="muted small">{t('dw.unitPrice')}</span>
@@ -751,7 +747,7 @@ function AssetSheet({
           return (
             <li key={part.src + (part.net ?? '') + i} className="holding">
               <span className="holding-main">
-                <b className="num" dir="ltr">{formatAmount(part.amount, lang)} {part.sym}</b>
+                <b className="num" dir="ltr">{hideBalances ? HIDDEN : formatAmount(part.amount, lang)} {part.sym}</b>
                 <small>
                   {part.net ? netName(part.net, lang) : ''}
                   {part.staked ? ` · ${t('dw.staked')}` : ''}
@@ -770,7 +766,7 @@ function AssetSheet({
       </ul>
       {line.unknown && (
         <>
-          <button type="button" className="chip" onClick={() => onHide(line.coin)}><EyeOff size={16} /> {t('dw.hide')}</button>
+          <button type="button" className="chip" onClick={() => onHide(line.coin)}><Ban size={16} /> {t('dw.hide')}</button>
         </>
       )}
     </Sheet>
@@ -877,16 +873,9 @@ function SourceSheet({ w, src, onClose }: { w: Wallet; src?: CryptoSource; onClo
         )}
         <div className="row-actions">
           <button type="button" className="chip" onClick={() => setRenaming(true)}><Pencil size={16} /> {t('dw.rename')}</button>
-          {!confirm ? (
-            <button type="button" className="chip is-danger" onClick={() => setConfirm(true)}><Trash2 size={16} /> {t('dw.remove')}</button>
-          ) : (
-            <span className="confirm-box">
-              <span className="small">{t('dw.removeAsk')}</span>
-              <button type="button" className="chip is-danger" onClick={remove}><Trash2 size={16} /> {t('delete')}</button>
-              <button type="button" className="chip" onClick={() => setConfirm(false)}>{t('cancel')}</button>
-            </span>
-          )}
+          <button type="button" className="chip is-danger" onClick={() => setConfirm(true)}><Trash2 size={16} /> {t('dw.remove')}</button>
         </div>
+        <ConfirmPopup open={confirm} onClose={() => setConfirm(false)} title={t('dw.removeAsk')} text={t('dw.removeNote')} yes={[{ label: t('delete'), run: remove }]} />
       </Sheet>
       <PromptSheet
         open={renaming}

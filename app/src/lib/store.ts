@@ -238,7 +238,8 @@ export async function saveWallet(w: Partial<Wallet> & Pick<Wallet, 'type'>) {
   return id;
 }
 
-export const archiveWallet = (id: string) => db.wallets.update(id, { archived: true });
+/** Deleting an account: it is gone from every list; its past transactions (and so the reports) stay as they were. */
+export const removeWallet = (id: string) => db.wallets.update(id, { archived: true });
 
 // ---------------- people ----------------
 export async function savePerson(p: Partial<Person> & Pick<Person, 'name'>) {
