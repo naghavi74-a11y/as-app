@@ -15,6 +15,7 @@ Format: `- [Name, date] task — short note`
 - [Ali, 2026-12-23] 0.16.0 SMS only from numbers linked to an account (chosen from the phone's SMS chats) + the engine that tells bank SMS from others
   (only suggests). To test on real Android phones: the list of chats, linking, and that nothing else is recorded. **Shahab:** this replaces the
   senders, inbox and filter part of your Part 4 task (Ali will tell you); your phone records nothing until you link your banks' numbers.
+  Version 0.16.0 is now taken on main: your sync password branch (also 0.16.0, not merged yet) becomes 0.17.0; only CHANGELOG and STATUS overlap.
 - [Shahab, 2026-12-23] 0.15.2 Five small fixes: smaller round bottom menu with the add button standing out, account before the date on Home,
   no principal / interest line when paying an instalment, two banks removed and two logos added, category dots at the start of the row.
 - [Ali, 2026-12-23] 0.15.1 A person's statement shows only their own note / category from a combined transaction, nothing else of it.
