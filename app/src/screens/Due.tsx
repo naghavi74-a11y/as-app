@@ -20,7 +20,7 @@ import {
   advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, deletePlan, doneToday, dueItems, needsAttention, notifyDue, notifyOn, notifySupported, NOTIFY_ON_KEY,
   passCheque, payInstalment, planStatus, recordRecurring, rowAmount, runAuto, setChequeState, type DueItem,
 } from '../lib/due';
-import { chequeName, chequeStatusKey, instalmentLabel, itemTitle, lenderName, lookMaps, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
+import { chequeName, chequeStatusKey, dueDay, instalmentLabel, itemTitle, lenderName, lookMaps, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
 import { share } from '../lib/export/share';
 import { exactMoney, unitLabel } from '../lib/format';
 import { todayISO } from '../lib/jalali';
@@ -68,15 +68,16 @@ const itemWalletId = (i: DueItem, look: DueLook) =>
 function DueRow({ i, look, onOpen, withAccount, plain }: { i: DueItem; look: DueLook; onOpen: (i: DueItem) => void; withAccount?: boolean; plain?: boolean }) {
   const { t, lang, unit } = useSettings();
   const kind = i.tone === 'out' ? 'kind-expense' : i.tone === 'in' ? 'kind-income' : 'kind-transfer';
-  const when = relDays(i.days, t, lang);
-  const sub = [formatJalali(i.date, lang, true, false), when];
+  // Home (`plain`) says the day once: "today", "tomorrow" or the date; a late one also says how late.
+  const sub = [plain ? dueDay(i.date, i.days, t, lang) : formatJalali(i.date, lang, true, false)];
+  if (i.done) sub.push(t(i.tone === 'out' ? 'due.paidDone' : 'due.doneToday'));
+  else if (!plain || i.days < 0) sub.push(relDays(i.days, t, lang));
   if (withAccount) {
     const wid = itemWalletId(i, look);
     const acc = wid ? walletName(look.wallets.get(wid), lang) : '';
     if (acc) sub.push(acc);
   }
-  if (i.done) sub.splice(1, 1, t(i.tone === 'out' ? 'due.paidDone' : 'due.doneToday'));
-  else if (i.auto) sub.push(t('due.autoShort'));
+  if (!i.done && i.auto) sub.push(t('due.autoShort'));
   return (
     <li>
       <button type="button" className={'tx-row' + (i.done ? ' is-done' : '')} onClick={() => onOpen(i)}>
@@ -565,7 +566,7 @@ export function HomeDueCard({ onSeeAll, onOpenEntry }: { onSeeAll: () => void; o
           </>
         )}
         <h3 className="due-sub">{t('due.comingUp')}</h3>
-        {soon.length ? list(soon) : <p className="muted small">{next ? t('due.nothingSoon').replace('{d}', formatJalali(next.date, lang, false, false)) : t('due.nothingAhead')}</p>}
+        {soon.length ? list(soon) : <p className="muted small">{next ? t('due.nothingSoon').replace('{d}', dueDay(next.date, next.days, t, lang)) : t('due.nothingAhead')}</p>}
         {hidden > 0 && <button type="button" className="link-btn" onClick={onSeeAll}>{t('due.more').replace('{n}', formatNumber(hidden, lang))}</button>}
       </section>
       {act.sheets}

@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-23 · Shahab · 0.18.1 — Tidier Home, transactions and assets (8 corrections)
+- **Home**: the account (person) button is gone. Accounts and assets are always sorted by balance, the highest first. An asset's box shows today's
+  price change in percent (green up, red down) instead of its value; "—" when there is no live price (a typed or approximate one).
+  Due dates say only "Today" or "Tomorrow"; any other day is "Wednesday 2nd Dey" («چهارشنبه ۲ دی»). A late one still says how many days late.
+- **Transactions**: no total beside each day. Under each title: the account, then the time, and for an instalment its number; never the note
+  (it is still in the entry, and the search still finds it). A transfer's title is "Transfer", its two accounts are under it.
+- **More**: the box with the phone number and the sync state is gone. Account, sync state and log out are in Security & backup. The login card
+  (log in / one step left) stays on top of More until everything is set.
+- **Assets**: "Add" is only for things owned before using the app: no "Buying now", account, fee or date. New purchases: "Buy an asset".
+- **Fixed on the way**: tgju gives the day's change without a sign, so a fall in gold, coins or currencies was kept as a rise. Things priced in
+  dollars (platinum, copper) now count the dollar's change too.
+- **For Ali:** no database change. `TxRow` has `accountFirst` (Transactions only; reports and SMS lists still show the note), `dueDay()` in
+  `due-text.ts`, `priceChange()` in `assets.ts`, `changeText()` in `format.ts`. `AccountChip` and `AccountRow` are removed.
+
 ## 2026-12-23 · Shahab · 0.18.0 — Exchange and broker accounts; price, total and fee filled in
 **1. "Exchange & broker" in Add account** («صرافی و کارگزاری»)
 - First which one (exchange = coins, broker = stocks, funds, bonds), then a searchable list with logos: 41 Iranian and 35 global exchanges and 116

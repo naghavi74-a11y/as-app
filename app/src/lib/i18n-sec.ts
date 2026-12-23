@@ -202,7 +202,6 @@ export const SEC_FA = {
   'card.weak': 'رمز همگام‌سازی را قوی‌تر کن',
   'card.weakBtn': 'انتخاب رمز تازه',
   'card.codeBtn': 'گرفتن کد بازیابی',
-  'card.chip': 'حساب {a}',
   'acc2.locked': 'همگام‌سازی تا زدن رمز همگام‌سازی متوقف است.',
   'acc2.safe': 'داده‌های روی سرور با رمز خودت قفل است.',
 } as const;
@@ -410,7 +409,6 @@ export const SEC_EN: Record<keyof typeof SEC_FA, string> = {
   'card.weak': 'Make your sync password stronger',
   'card.weakBtn': 'Choose a new password',
   'card.codeBtn': 'Get the recovery code',
-  'card.chip': 'Account {a}',
   'acc2.locked': 'Sync is paused until you enter your sync password.',
   'acc2.safe': 'Your data on the server is locked with your own password.',
 };

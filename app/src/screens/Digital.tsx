@@ -9,7 +9,7 @@ import { QtyInput } from './Assets';
 import { db, type CryptoSource, type Entry, type Holding, type Wallet } from '../lib/db';
 import { coinRows, coinWalletId, moveCoins, placeMode, undoMove } from '../lib/crypto/holdings';
 import { accountTotals } from '../lib/ledger';
-import { formatMoney, unitLabel } from '../lib/format';
+import { changeText, formatMoney, unitLabel } from '../lib/format';
 import { isKey, type Key } from '../lib/i18n';
 import { digitsOnly, formatAmount, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
 import { refreshPrices, setManualPrice, unitPrice } from '../lib/prices';
@@ -23,7 +23,6 @@ import { recognizeMany, type Recognition } from '../lib/crypto/recognize';
 
 type T = (k: Key) => string;
 const short = (v: string) => (v.length > 22 ? `${v.slice(0, 10)}…${v.slice(-8)}` : v);
-const pct = (n: number, lang: 'fa' | 'en') => localDigits(`${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(Math.abs(n) < 10 ? 2 : 1)}%`, lang);
 
 /** What an address is, in words. */
 function describe(what: string, nets: string[], extra: string | undefined, t: T, lang: 'fa' | 'en'): string {
@@ -146,7 +145,7 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
           {l.rials !== undefined ? (
             <>
               <b className="num-mixed">{show(l.rials)}</b>
-              {!!l.change24 && <small className={l.change24 > 0 ? 'is-in' : 'is-out'}>{pct(l.change24, lang)}</small>}
+              {!!l.change24 && <small className={l.change24 > 0 ? 'is-in' : 'is-out'}>{changeText(l.change24, lang)}</small>}
             </>
           ) : (
             <small className="is-warn-text">{t('dw.noPrice')}</small>
@@ -179,7 +178,7 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
         {cash !== undefined && <VenueTiles cash={cash} held={p.total} heldName={t('ven.coins')} show={show} />}
         {Math.abs(changePct) >= 0.01 && (
           <p className={'dw-change ' + (p.change24Rials > 0 ? 'is-in' : 'is-out')}>
-            {p.change24Rials > 0 ? '+' : '−'}{show(Math.abs(p.change24Rials))} ({pct(changePct, lang)}) {t('dw.change24')}
+            {p.change24Rials > 0 ? '+' : '−'}{show(Math.abs(p.change24Rials))} ({changeText(changePct, lang)}) {t('dw.change24')}
           </p>
         )}
         <Segmented<'local' | 'usdt'>
@@ -726,7 +725,7 @@ function AssetSheet({
         <div className="price-row">
           <span className="muted small">{t('dw.unitPrice')}</span>
           <span className="num-mixed">{pr.rials ? `${formatMoney(pr.rials, unit, lang)} ${unitLabel(unit, lang)}` : '—'}</span>
-          {!!pr.change24 && <small className={pr.change24 > 0 ? 'is-in' : 'is-out'}>{pct(pr.change24, lang)}</small>}
+          {!!pr.change24 && <small className={pr.change24 > 0 ? 'is-in' : 'is-out'}>{changeText(pr.change24, lang)}</small>}
           {priceSrc && <small className="muted">{priceSrc}</small>}
           <button type="button" className="chip" onClick={() => { onClose(); onPrice(line.coin); }}><Pencil size={14} /> {pr.rials ? t('dw.setPrice') : t('dw.setPrice')}</button>
         </div>

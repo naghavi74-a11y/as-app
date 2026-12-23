@@ -24,6 +24,11 @@ const { presetById } = await import('../src/data/assets.ts');
 const file = { current: { geram18: { p: '251,408,000', dp: 0.4 }, price_dollar_rl: { p: '2,865,000' }, platinum: { p: '1,302.60' }, sekee: { p: '2,539,750,000' } } };
 ok(A.tgjuPrice(file, { kind: 'tgju', key: 'geram18' })?.rials === 251408000, 'tgju: gold 18k per gram in rials');
 ok(A.tgjuPrice(file, { kind: 'tgju', key: 'nope' }) === null, 'tgju: unknown key → no price');
+// tgju's percent has no sign: `dt` says up or down (0.18.1).
+const moved = { current: { geram18: { p: '100', dp: 1.5, dt: 'low' }, sekee: { p: '100', dp: 2, dt: 'high' }, price_dollar_rl: { p: '1,000', dp: 1, dt: 'low' }, platinum: { p: '10', dp: 2, dt: 'high' } } };
+ok(A.tgjuPrice(moved, { kind: 'tgju', key: 'geram18' })?.change24 === -1.5 && A.tgjuPrice(moved, { kind: 'tgju', key: 'sekee' })?.change24 === 2, 'tgju: a fall is a minus');
+ok(Math.abs(A.tgjuPrice(moved, presetById('platinum')!.src as never)!.change24 - 0.98) < 1e-9, 'tgju: an ounce price moves with the dollar too');
+ok(A.priceChange({ rials: 5, from: 'live', change24: -1 }) === -1 && A.priceChange({ rials: 5, from: 'typed' }) === undefined && A.priceChange({ rials: 5, from: 'live', approx: true, change24: 0 }) === undefined, 'price change: only of a real live price');
 const pl = A.tgjuPrice(file, presetById('platinum')!.src as never)!;
 ok(Math.abs(pl.rials - (1302.6 * 2865000) / 31.1034768) < 2, 'platinum: ounce in dollars → rials per gram', pl);
 ok(A.tseHits({ instrumentSearch: [{ insCode: '46348559193224090', lVal18AFC: 'فولاد', lVal30: 'فولاد مباركه اصفهان' }, { insCode: 'x', lVal18AFC: 'bad' }] })[0]?.name === 'فولاد مبارکه اصفهان', 'tsetmc search: Arabic letters → Persian, bad rows skipped');

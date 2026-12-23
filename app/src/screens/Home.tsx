@@ -4,7 +4,6 @@ import { SwipeRow, useCountUp } from '../components/ui';
 import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
-import { AccountChip } from '../components/Account';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { holdsCoins, isMoney, isVenue, type Entry } from '../lib/db';
 import { venueValue } from './Broker';
@@ -30,7 +29,6 @@ export function Home({
   onSms,
   onAsset,
   onAssets,
-  onAccount,
 }: {
   onSeeAll: () => void;
   onOpen: (e: Entry) => void;
@@ -41,7 +39,6 @@ export function Home({
   onSms: () => void;
   onAsset: (id: string) => void;
   onAssets: () => void;
-  onAccount: () => void;
 }) {
   const { t, lang, unit, hideBalances, set } = useSettings();
   const wallets = useWallets();
@@ -72,7 +69,11 @@ export function Home({
   const holdings = assets + digital.reduce((a, d) => a + d.v.rials, 0);
   const hasHoldings = digital.length > 0 || wallets.some(isOwnAsset);
   // The accounts row: money accounts and digital wallets the user keeps on Home (eye on the Assets screen).
-  const shownWallets = wallets.filter((w) => w.type !== 'asset' && w.home !== false);
+  // Always the highest balance first (Shahab, 23 Dec).
+  const shownWallets = wallets
+    .filter((w) => w.type !== 'asset' && w.home !== false)
+    .map((w) => ({ w, v: w.type === 'digital' ? digital.find((d) => d.w.id === w.id)!.v.rials : (balances.get(w.id) ?? 0) + (isVenue(w) ? venueValue(w, wallets, entries, prices) : 0) }))
+    .sort((a, b) => b.v - a.v);
 
   const [jy, jm] = finMonthOf(todayISO());
   const [from, to] = finMonthRange(jy, jm);
@@ -92,10 +93,7 @@ export function Home({
         <div>
           <h1 className="hello home-date">{todayJalali(lang)}</h1>
         </div>
-        <div className="home-head-end">
-          <AccountChip onOpen={onAccount} />
-          <CoinTip mood={entries.length ? 'wink' : 'hopeful'} text={t('home.mascotLine')} />
-        </div>
+        <CoinTip mood={entries.length ? 'wink' : 'hopeful'} text={t('home.mascotLine')} />
       </header>
 
       {/* Part 7: on wide screens the money (left) and what needs attention (right) sit side by side. */}
@@ -145,16 +143,13 @@ export function Home({
           <button type="button" className="link-btn" onClick={onWallets}>{t('home.seeAll')}</button>
         </div>
         <SwipeRow label={t('home.wallets')}>
-          {shownWallets.map((w) => {
-            const v = w.type === 'digital' ? digital.find((d) => d.w.id === w.id)!.v.rials : (balances.get(w.id) ?? 0) + (isVenue(w) ? venueValue(w, wallets, entries, prices) : 0);
-            return (
-              <button key={w.id} type="button" className="wallet-tile" onClick={() => onWallet(w.id)}>
-                <span className="wallet-tile-top"><WalletMark w={w} size={28} /><CardTail w={w} /></span>
-                <span className="wallet-tile-name">{walletName(w, lang)}</span>
-                <b className={'num' + (v < 0 && !hideBalances ? ' is-out' : '')}>{hideBalances ? HIDDEN : `${v < 0 ? '−' : ''}${money(v)}`}</b>
-              </button>
-            );
-          })}
+          {shownWallets.map(({ w, v }) => (
+            <button key={w.id} type="button" className="wallet-tile" onClick={() => onWallet(w.id)}>
+              <span className="wallet-tile-top"><WalletMark w={w} size={28} /><CardTail w={w} /></span>
+              <span className="wallet-tile-name">{walletName(w, lang)}</span>
+              <b className={'num' + (v < 0 && !hideBalances ? ' is-out' : '')}>{hideBalances ? HIDDEN : `${v < 0 ? '−' : ''}${money(v)}`}</b>
+            </button>
+          ))}
           <button type="button" className="wallet-tile is-add" onClick={onWallets}>
             <Plus size={18} />
             <span className="wallet-tile-name">{t('home.addWallet')}</span>

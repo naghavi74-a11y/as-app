@@ -3,7 +3,7 @@ import type { Category, Cheque, ChequeStatus, Person, Plan, Recurring, Repeat, W
 import { BANKS, bankByCode, defaultBankName } from '../data/banks';
 import type { DueItem } from './due';
 import type { Key, Lang } from './i18n';
-import { isoToJalali } from './jalali';
+import { isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA, weekdayOf } from './jalali';
 import { formatNumber, localDigits } from './money';
 import { catName, walletName } from './store';
 
@@ -66,6 +66,14 @@ export function relDays(days: number, t: (k: Key) => string, lang: Lang): string
   if (days === 1) return t('due.tomorrow');
   if (days === -1) return t('yesterday');
   return fill(t(days > 0 ? 'due.inDays' : 'due.daysLate'), { n: Math.abs(days) }, lang);
+}
+
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+/** Home's due dates (Shahab, 23 Dec): "today", "tomorrow", any other day by its date: "Wednesday 2nd Dey". */
+export function dueDay(iso: string, days: number, t: (k: Key) => string, lang: Lang): string {
+  if (days === 0 || days === 1) return relDays(days, t, lang);
+  const [, m, d] = isoToJalali(iso);
+  return lang === 'fa' ? `${weekdayOf(iso, lang)} ${localDigits(String(d), lang)} ${JALALI_MONTHS_FA[m - 1]}` : `${weekdayOf(iso, lang)} ${ordinal(d)} ${JALALI_MONTHS_EN[m - 1]}`;
 }
 
 export function repeatText(r: Repeat, t: (k: Key) => string, lang: Lang): string {

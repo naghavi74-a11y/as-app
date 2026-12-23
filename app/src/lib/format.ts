@@ -1,4 +1,5 @@
 import type { Lang } from './i18n';
+import { localDigits } from './money';
 import type { Unit } from './settings';
 
 const locale = (lang: Lang) => (lang === 'fa' ? 'fa-IR' : 'en-US');
@@ -26,6 +27,9 @@ export function formatUnitPrice(rials: number, unit: Unit, lang: Lang): string {
   const v = unit === 'toman' ? rials / 10 : rials;
   return v >= 100 || !v ? formatMoney(rials, unit, lang) : new Intl.NumberFormat(locale(lang), { maximumSignificantDigits: 4 }).format(v);
 }
+
+/** A price change in percent: "+1.25%", "−0.40%". */
+export const changeText = (n: number, lang: Lang) => localDigits(`${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(Math.abs(n) < 10 ? 2 : 1)}%`, lang);
 
 export function unitLabel(unit: Unit, lang: Lang): string {
   if (lang === 'fa') return unit === 'toman' ? 'تومان' : 'ریال';

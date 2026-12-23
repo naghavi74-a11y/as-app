@@ -81,6 +81,9 @@ export function unitPrice(w: Wallet, prices: PriceMap): UnitPrice {
   return { rials: 0, from: 'none' };
 }
 
+/** How much the price moved today, in percent. Unknown (undefined) for a typed or back-up price: those come without it. */
+export const priceChange = (p: UnitPrice): number | undefined => (p.from === 'live' && !p.approx ? p.change24 : undefined);
+
 export interface AssetRow {
   w: Wallet;
   qty: number;
@@ -259,7 +262,8 @@ export const tgjuNumber = (s: unknown): number => {
 };
 
 export interface TgjuFile {
-  current?: Record<string, { p?: string; dp?: number | string } | undefined>;
+  /** `dp` = the day's change in percent, always without a sign; `dt` says which way: 'high' (up) or 'low' (down). */
+  current?: Record<string, { p?: string; dp?: number | string; dt?: string } | undefined>;
 }
 
 /** Rials per unit for a tgju source, from tgju's price file. */
@@ -267,11 +271,13 @@ export function tgjuPrice(file: TgjuFile, s: Extract<AssetSource, { kind: 'tgju'
   const row = file.current?.[s.key];
   const p = tgjuNumber(row?.p);
   if (!p) return null;
-  const change24 = tgjuNumber(row?.dp);
+  const dayChange = (r?: { dp?: number | string; dt?: string }) => (r?.dt === 'low' ? -1 : 1) * Math.abs(tgjuNumber(r?.dp)) || 0;
+  const change24 = dayChange(row);
   if (s.kind === 'tgju') return { rials: Math.round(p * (s.mul ?? 1)), change24 };
   const usd = tgjuNumber(file.current?.price_dollar_rl?.p);
   if (!usd) return null;
-  return { rials: Math.round(p * usd * s.mul), change24 };
+  // Priced in dollars: its rial price moves with the dollar too.
+  return { rials: Math.round(p * usd * s.mul), change24: ((1 + change24 / 100) * (1 + dayChange(file.current?.price_dollar_rl) / 100) - 1) * 100 };
 }
 
 /** The world prices behind the back-up: rials per troy ounce of fine gold / silver, rials per US dollar, and
