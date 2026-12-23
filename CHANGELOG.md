@@ -16,12 +16,12 @@ Newest first. Each entry: date · who · version — what changed, and notes for
   then deleted on the server (the database file is rewritten too). Until the password is entered nothing is synced; changes wait on the device.
 - Logging in by SMS alone gives no data: the server also asks for a proof that the device has opened the account's key.
 **2. The login card**
-- On Home (above the balance), More and Security for as long as the user is not logged in; the same card shows what is left (password, recovery
+- On top of More, and on Security, for as long as the user is not logged in; the same card shows what is left (password, recovery
   code). After that: a round account button at the top of Home (green dot = synced, orange = needs attention) and a row on top of More.
 **3. The app first, then the login page** (the SMS company saw only the login page and refused the service)
 - A new visitor lands in the app itself. The login page comes after 45 seconds and still has "Not now". It waits while a form or another window
-  is open or something is being typed, and doesn't come if the user has already logged in with the card on Home.
-- Until then Home has a card on top that says what the app is. The page's title and description say it too, in Persian, also without JavaScript.
+  is open or something is being typed, and doesn't come if the user has already logged in with the card in More.
+- The page's title and description say what the app is, in Persian, also without JavaScript.
 - The short guide and Android's questions (SMS, notifications) come after the login page, as before.
 **4. Fixed on the way**
 - A second device's empty cash wallet and untouched categories could replace the account's own ones at its first login. Not any more.

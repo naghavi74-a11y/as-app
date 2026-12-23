@@ -4,8 +4,7 @@ import { SwipeRow, useCountUp } from '../components/ui';
 import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
-import { AccountChip, LoginCard } from '../components/Account';
-import { AboutCard } from '../components/Onboarding';
+import { AccountChip } from '../components/Account';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { isMoney, type Entry } from '../lib/db';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
@@ -96,9 +95,6 @@ export function Home({
           <CoinTip mood={entries.length ? 'wink' : 'hopeful'} text={t('home.mascotLine')} />
         </div>
       </header>
-
-      <AboutCard />
-      <LoginCard />
 
       {/* Part 7: on wide screens the money (left) and what needs attention (right) sit side by side. */}
       <div className="home-cols">

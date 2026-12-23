@@ -13,7 +13,7 @@ Format: `- [Name, date] task — short note`
 
 ## Waiting for test
 - [Shahab, 2026-12-23] 0.17.0 Synced data locked with the user's own sync password and a recovery code, so the server can't read it; login card on
-  Home until logged in, account button after. To test: the same number on the laptop, the phone's browser and the Android app.
+  top of More until logged in, account button on Home after. To test: the same number on the laptop, the phone's browser and the Android app.
   Also: a new visitor sees the app first and the login page after 45 seconds (for the SMS company's review).
 - [Ali, 2026-12-23] 0.16.0 SMS only from numbers linked to an account (chosen from the phone's SMS chats) + the engine that tells bank SMS from others
   (only suggests). To test on real Android phones: the list of chats, linking, and that nothing else is recorded. **Shahab:** this replaces the

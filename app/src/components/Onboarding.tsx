@@ -1,10 +1,10 @@
 /**
  * The login page of a new user (0.8.1, Shahab; Part 6): login with a phone number or Google, why (backup and sync across
- * devices), and "Not now". It never blocks the app; logging in stays possible from the card on Home and from More.
+ * devices), and "Not now". It never blocks the app; logging in stays possible from the card on top of More.
  *
  * 0.17.0 (Shahab): the app comes first. A new visitor (also the SMS company that reviews the link) lands in the app, and
  * this page comes over it after SHOW_AFTER seconds. It waits while a window is open or something is being typed, and
- * doesn't come at all once the user has logged in with the card on Home.
+ * doesn't come at all once the user has logged in with the card in More.
  *
  * After it: the short guide (Guide.tsx), and in the Android app the question for SMS access.
  * Shown once per phone (`as.onboard.v1`).
@@ -97,20 +97,5 @@ function LoginPage({ onDone }: { onDone: (skipped: boolean) => void }) {
       </div>
       {login.ui}
     </div>
-  );
-}
-
-/** On top of Home until the login page is answered: what this app is, for someone who sees it for the first time. */
-export function AboutCard() {
-  const { t } = useSettings();
-  if (useWelcomed()) return null;
-  return (
-    <section className="card about-card">
-      <LogoMark size={48} />
-      <div>
-        <h2>{t('onb.aboutTitle')}</h2>
-        <p className="muted small">{t('onb.aboutText')}</p>
-      </div>
-    </section>
   );
 }

@@ -1778,8 +1778,3 @@ p.is-warn, .list-main small.is-warn { color: var(--warn); }
 .pw-rules { display: flex; flex-wrap: wrap; gap: var(--s-1h) var(--s-3h); margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--fs-sm); }
 .pw-rules li { display: inline-flex; align-items: center; gap: var(--s-1); }
 .pw-rules .is-ok { color: var(--mint); font-weight: 600; }
-
-/* ---------- 0.17.0: what the app is, for a new visitor ---------- */
-.about-card { display: flex; align-items: center; gap: var(--s-3); }
-.about-card h2, .about-card p { margin: 0; }
-.about-card p { line-height: 1.8; }
