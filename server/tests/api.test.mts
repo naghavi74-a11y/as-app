@@ -1,5 +1,5 @@
 /**
- * Server API: phone login, Google login (checked by a stand-in), linking, sync of apps before 0.16.0 with "newest wins", encrypted card
+ * Server API: phone login, Google login (checked by a stand-in), linking, sync of apps before 0.17.0 with "newest wins", encrypted card
  * numbers, logout, limits. Run: npm test (inside server/)
  */
 import { createServer } from 'node:http';
@@ -28,7 +28,7 @@ const api = makeApi({
   },
   store,
   sms,
-  oldApps: true, // the sync tests below are apps from before 0.16.0; locked data: app/tests/vault.test.mts
+  oldApps: true, // the sync tests below are apps from before 0.17.0; locked data: app/tests/vault.test.mts
   secret: 'test-secret',
   googleClients: ['web-client'],
   googleCheck: async (t) => (t === 'good' ? { aud: 'web-client', email: 'Someone@Gmail.com', email_verified: 'true' } : t === 'other-app' ? { aud: 'x', email: 'a@b.c', email_verified: 'true' } : null),
@@ -118,7 +118,7 @@ ok(r.j.changes.length === 0 && r.j.user === undefined, "another account can't se
 r = await call('POST', '/api/auth/google', { accessToken: 'good' }, tokOther);
 ok(r.status === 409, 'a Google account already used elsewhere is not moved');
 
-// 0.16.0: by default the server refuses readable data, also from an account with no sync password yet
+// 0.17.0: by default the server refuses readable data, also from an account with no sync password yet
 {
   const strict = makeApi({ store, sms, secret: 'test-secret', googleClients: [] });
   const s2 = createServer(async (q, a) => void ((await strict(q, a)) || a.end())).listen(0);

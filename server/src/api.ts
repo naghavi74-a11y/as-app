@@ -11,15 +11,15 @@
  *   PUT  /api/vault           { vault, proof }             → first key, or the same key locked with a new password / code
  *   POST /api/vault/reset     { vault, proof }             → a new key; data locked with the old one is deleted
  *   POST /api/sync            { proof, since, changes[] }  → { seq, changes[], more, old }  changes = { id, at, d } (locked)
- *   POST /api/old             { proof, since }             → { seq, changes[], more } readable data from before 0.16.0
+ *   POST /api/old             { proof, since }             → { seq, changes[], more } readable data from before 0.17.0
  *   POST /api/old/done        { proof, seq }               → it was moved: deleted here
  *   DELETE /api/account                                    → the account and all its data are deleted
  *   POST /api/ai/sms          { text, from }               → { result } the AI's checked reading of one SMS (ai.ts)
  *
  * A device sends `Authorization: Bearer <token>`. When it is already logged in, logging in with the other kind (phone
  * or Google) adds it to the same account, so both lead to the same data.
- * Since 0.16.0 (Shahab) the data is locked on the device before it is sent (app/src/lib/vault.ts): the server keeps
- * scrambled text and has no key for it. Apps from before 0.16.0 send readable data: an account with a key refuses it
+ * Since 0.17.0 (Shahab) the data is locked on the device before it is sent (app/src/lib/vault.ts): the server keeps
+ * scrambled text and has no key for it. Apps from before 0.17.0 send readable data: an account with a key refuses it
  * with "update" (those apps then say "update the app"); an account without one too, unless `oldApps` is on.
  */
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
@@ -44,11 +44,11 @@ const MAX_LOCKED = 1 << 20;
 export interface ApiOptions {
   store: Store;
   sms: SmsSender | null;
-  /** Server secret: signs codes (and opens card numbers stored before 0.16.0). */
+  /** Server secret: signs codes (and opens card numbers stored before 0.17.0). */
   secret: string;
   /** OAuth client IDs whose Google tokens are accepted (the Web client and the Android client). */
   googleClients: string[];
-  /** Accounts with no key yet may still sync readable data from an app before 0.16.0 (only while people update). */
+  /** Accounts with no key yet may still sync readable data from an app before 0.17.0 (only while people update). */
   oldApps?: boolean;
   /** Test server only: the code is also returned in the answer. */
   showCodes?: boolean;
@@ -352,7 +352,7 @@ export function makeApi(o: ApiOptions) {
       const list = Array.isArray(b.changes) ? (b.changes as Json[]) : [];
       if (list.length > MAX_CHANGES) throw new Fail(413, 'too-many-changes');
       if (b.proof === undefined) {
-        // An app from before 0.16.0: it would send and expect readable data.
+        // An app from before 0.17.0: it would send and expect readable data.
         if (!o.oldApps || o.store.vault(u.id)) throw new Fail(426, 'update');
         const key = fieldKey(o.secret, u.id);
         const changes = list.map((c) => {

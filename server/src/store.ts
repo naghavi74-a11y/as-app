@@ -6,13 +6,13 @@
  * - users     one row per account; logging in with a phone number or a Google email finds or makes the user.
  * - codes     the login code last sent to a phone (only a hash), its expiry and tries.
  * - sessions  one row per logged-in device (only a hash of its token).
- * - vaults    one row per account (0.16.0): the account's data key, itself locked with the user's sync password and
+ * - vaults    one row per account (0.17.0): the account's data key, itself locked with the user's sync password and
  *             with the recovery code (app/src/lib/vault.ts). The server can't open it. `proof` is the hash of a value only a
  *             device that has opened the key can make.
  * - locked    the synced data: one row per app record, under a scrambled id. `data` is locked on the device, so table names,
  *             ids, amounts, names and notes can't be read here. Readable: the device time of the change (`at`, newest
  *             wins) and a server counter (`seq`) that devices use to ask "what's new since…".
- * - rows      data synced before 0.16.0, readable. A device moves its account's rows to `locked` and they are deleted here.
+ * - rows      data synced before 0.17.0, readable. A device moves its account's rows to `locked` and they are deleted here.
  */
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
@@ -168,11 +168,11 @@ export class Store {
     return this.db.prepare('SELECT id, data, at, seq FROM locked WHERE user = ? AND seq > ? ORDER BY seq LIMIT ?').all(user, since, limit) as unknown as LockedRow[];
   }
 
-  // ---------------- readable rows from before 0.16.0 ----------------
+  // ---------------- readable rows from before 0.17.0 ----------------
   hasReadable(user: string): boolean {
     return !!this.db.prepare('SELECT 1 FROM rows WHERE user = ? LIMIT 1').get(user);
   }
-  /** Accounts that still have readable rows (their owner hasn't opened 0.16.0 yet). */
+  /** Accounts that still have readable rows (their owner hasn't opened 0.17.0 yet). */
   readableAccounts(): number {
     return (this.db.prepare('SELECT count(DISTINCT user) n FROM rows').get() as { n: number }).n;
   }
@@ -195,7 +195,7 @@ export class Store {
     }
   }
 
-  // ---------------- synced rows (before 0.16.0) ----------------
+  // ---------------- synced rows (before 0.17.0) ----------------
   /**
    * Saves a device's changes. A change wins when it is as new as, or newer than, what the server has (by the
    * device's time `at`); an older change is ignored (the device then gets the newer one back).

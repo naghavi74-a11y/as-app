@@ -8,8 +8,8 @@
  *   PORT            port to listen on (Liara: 3000)
  *   DATA_DIR        folder for the database (default: /data when it exists, the Liara disk, so data survives
  *                   redeploys; otherwise ./data)
- *   SERVER_SECRET   long random text; signs login codes, and opens card numbers stored before 0.16.0. Keep it.
- *   OLD_APPS        1 = accounts without a sync password may still sync from apps before 0.16.0 (readable data).
+ *   SERVER_SECRET   long random text; signs login codes, and opens card numbers stored before 0.17.0. Keep it.
+ *   OLD_APPS        1 = accounts without a sync password may still sync from apps before 0.17.0 (readable data).
  *                   Only for the days in which people update; take it away afterwards.
  *   SMS_PROVIDER, SMS_API_KEY, SMS_TEMPLATE   the SMS service for login codes (sms.ts)
  *   GOOGLE_CLIENT_IDS  comma-separated OAuth client IDs (Web + Android) from docs/GOOGLE-SETUP.md
@@ -80,7 +80,7 @@ export function startServer() {
     ai: aiFromEnv(),
     oldApps: process.env.OLD_APPS === '1',
   });
-  console.log(`[as] accounts with readable data from before 0.16.0: ${store.readableAccounts()}`);
+  console.log(`[as] accounts with readable data from before 0.17.0: ${store.readableAccounts()}`);
   const pub = process.env.PUBLIC_DIR || './public';
   const server = createServer(async (req, res) => {
     try {

@@ -1,5 +1,5 @@
 /**
- * The account's data lock (0.16.0, Shahab: "the server still syncs, but the stored data is scrambled and nobody can read
+ * The account's data lock (0.17.0, Shahab: "the server still syncs, but the stored data is scrambled and nobody can read
  * it without the user's own password"). Everything here runs on the device.
  *
  * - Data key: 32 random bytes made on the first device. It locks every record before it is sent. It never leaves a

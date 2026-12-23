@@ -2,7 +2,7 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
-## 2026-12-23 · Shahab · 0.16.0 — Synced data is locked with the user's own password; the login card
+## 2026-12-23 · Shahab · 0.17.0 — Synced data is locked with the user's own password; the login card
 **1. Nobody can read a user's data on the server, us included**
 - After logging in (phone code or Google) the user chooses a **sync password** on the first device and enters it on every new one. Records are
   locked on the device before they are sent. The server keeps scrambled text only: no amounts, names, notes, table names or record ids.
@@ -18,12 +18,37 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 **2. The login card**
 - On Home (above the balance), More and Security for as long as the user is not logged in; the same card shows what is left (password, recovery
   code). After that: a round account button at the top of Home (green dot = synced, orange = needs attention) and a row on top of More.
-**3. Fixed on the way**
+**3. The app first, then the login page** (the SMS company saw only the login page and refused the service)
+- A new visitor lands in the app itself. The login page comes after 45 seconds and still has "Not now". It waits while a form or another window
+  is open or something is being typed, and doesn't come if the user has already logged in with the card on Home.
+- Until then Home has a card on top that says what the app is. The page's title and description say it too, in Persian, also without JavaScript.
+- The short guide and Android's questions (SMS, notifications) come after the login page, as before.
+**4. Fixed on the way**
 - A second device's empty cash wallet and untouched categories could replace the account's own ones at its first login. Not any more.
 - Logging out with changes that are not sent yet says so before erasing.
 - **For Ali:** no database change on the device. New: `lib/vault.ts` (the lock), `components/SyncKey.tsx`, `components/Account.tsx`; server tables
-  `vaults` and `locked` (`rows` = old readable data, emptied account by account). Apps before 0.16.0 can't sync an account that has a sync
+  `vaults` and `locked` (`rows` = old readable data, emptied account by account). Apps before 0.17.0 can't sync an account that has a sync
   password: they say "update the app". Test: `npx tsx tests/vault.test.mts`.
+
+## 2026-12-23 · Ali · 0.16.0 — Bank SMS only from the numbers you link to your accounts
+**Why unrelated SMS were recorded:** since 0.9.7 one word (مانده, موجودی, واریز, بانک…) in one SMS made its sender a bank for good. Phone operators,
+taxis, shops and brokers all write those words.
+- **Only linked numbers are recorded** (Android). More → Bank SMS → "Choose from the phone's SMS" opens the phone's SMS by number. Open one, tap
+  "Link to an account", choose the account (or several of the same bank) and from when: only from now on, last 7, 30 or 90 days. Also from the
+  account's own page ("SMS number"). An account can have several numbers. Unlink any time.
+- **New engine** that tells a bank SMS from others by points: account or card number, balance after the amount, date and time, the bank's layout
+  against data packages, wallets, orders, brokers, links… It marks the numbers that look like a bank and suggests them; it never records by itself.
+- **After the update nothing is recorded until a number is linked.** Home says so, and the numbers that look like a bank are ready to link. A bank
+  the user had marked by hand, with one account of that bank in the app, is linked already.
+- What was wrongly recorded before is on the Bank SMS screen by number: link the number, or delete all of them together (with undo).
+  Transactions the user has completed are not listed.
+- SMS of other numbers are no longer kept in the app; the ones kept before without a transaction are removed.
+- With two accounts on one number, the account number in the SMS decides; without one the user is asked.
+- The notification with the app closed comes only for linked numbers.
+- iPhone and the web version can't read SMS; pasting works as before.
+- **For Shahab:** replaces the senders, inbox and filter part of your Part 4 task. db v16 (`Wallet.smsFrom`, synced and in backups; `smsSenders` is now only
+  suggestions and "not my bank"). New: `lib/sms-judge.ts`, `screens/SmsChats.tsx`, `SenderKey.java`. Removed: `BANK_KEYWORDS`, `setSender()`, the
+  senders card. No new Android permission. Rules in CLAUDE.md. Reading the text of an SMS and "What was this?" are unchanged.
 
 ## 2026-12-23 · Shahab · 0.15.2 — Smaller bottom menu, account on Home's transactions, two bank logos, category dots
 - The bottom menu is smaller and fully round; half of the add button stands out above it.

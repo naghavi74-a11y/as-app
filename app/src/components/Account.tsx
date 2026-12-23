@@ -1,5 +1,5 @@
 /**
- * The account on the screens (0.16.0, Shahab: "as long as the user is not logged in, show the login card").
+ * The account on the screens (0.17.0, Shahab: "as long as the user is not logged in, show the login card").
  * - LoginCard: on Home, More and Security until everything is set: log in → sync password → recovery code kept (and a password that follows the rules).
  * - AccountChip: the round button at the top of Home once logged in; its dot tells how the sync is doing.
  * - AccountRow: the first row of More: the number and the last sync.

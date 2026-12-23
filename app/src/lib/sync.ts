@@ -15,9 +15,9 @@
  * - First login on a phone that already has data: its records are added to the account (each with the time it was
  *   made, so a newer edit on another device wins). If the phone's data was synced with ANOTHER account, the app asks
  *   first (switchAccount: erase this phone's copy and load the account).
- * - Everything is locked on the device before it is sent (0.16.0, vault.ts): the server stores scrambled rows it can't
+ * - Everything is locked on the device before it is sent (0.17.0, vault.ts): the server stores scrambled rows it can't
  *   read. A device that is logged in but hasn't opened the account's key (sync password) sends and gets nothing; its
- *   changes are noted and wait. Data synced before 0.16.0 is moved by the first device that opens the key (moveOld):
+ *   changes are noted and wait. Data synced before 0.17.0 is moved by the first device that opens the key (moveOld):
  *   every readable row is fetched, locked, sent back, and only then deleted on the server.
  * - Records carry the app's database version (`_v`); a record from a newer app version stops syncing here until the
  *   app is updated, so an old app never damages newer data.
@@ -195,7 +195,7 @@ async function syncOnce() {
 }
 
 /**
- * Data synced before 0.16.0 is still readable on the server: each row is fetched, locked here with its own time, and sent
+ * Data synced before 0.17.0 is still readable on the server: each row is fetched, locked here with its own time, and sent
  * back; the readable ones are deleted only after all of them arrived. Stopped halfway, it simply starts again.
  */
 async function moveOld(lk: Locker) {

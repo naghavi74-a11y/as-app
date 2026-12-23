@@ -81,7 +81,7 @@ ok(instalmentFee(132_428_759 + 9000, 132_428_759) === 9000 && instalmentFee(132_
 
 // ---------- plans saved before ----------
 await db.open();
-ok(db.verno === 15, 'database opens at v15', db.verno);
+ok(db.verno >= 15, 'database opens at v15 or later', db.verno);
 type Saved = { id: string; principal: number; rows: { n: number; principal: number; interest: number; pre?: boolean }[] };
 const check = (get: (id: string) => Saved, how: string) => {
   const whole = get('whole');

@@ -1,5 +1,5 @@
 /**
- * 0.16.0: the data is locked on the device (lib/vault.ts, lib/sync.ts) and the server can't read it. A real server
+ * 0.17.0: the data is locked on the device (lib/vault.ts, lib/sync.ts) and the server can't read it. A real server
  * (server/src) runs here with the app's own sync code as device A; device B is played with the same lock.
  * Run: npx tsx tests/vault.test.mts
  */
@@ -51,7 +51,7 @@ const throws = (f: () => unknown) => { try { f(); return false; } catch { return
 ok(throws(() => lk.open({ ...row, at: 6 })) && throws(() => lk.open({ ...row, id: lk.lock({ t: 'entries', id: 'e2', at: 5, v: null }).id })), 'a changed time or a swapped id is noticed');
 ok(lk.lock({ t: 'entries', id: 'e1', at: 5, v: null }).d.length === row.d.length, 'a deleted record looks like a small one');
 
-// ---------------- a real server with data from before 0.16.0
+// ---------------- a real server with data from before 0.17.0
 const { makeApi } = await import('../../server/src/api.ts');
 const { Store } = await import('../../server/src/store.ts');
 const dir = mkdtempSync(join(tmpdir(), 'as-vault-'));
@@ -91,7 +91,7 @@ await call('POST', '/api/sync', { since: 0, changes: [
   { t: 'entries', id: 'gone', at: 3001, v: null }, ...filler ] }, old.token);
 ok(inDisk('حساب حقوق'), 'before: the server can read the data');
 
-// device A was logged in with the app before 0.16.0; it has one change that was never sent
+// device A was logged in with the app before 0.17.0; it has one change that was never sent
 mem.set('as.sync.owner.v1', old.user.id);
 saveSession({ token: old.token, user: old.user, since: 0 });
 await db.table('people').add({ id: 'mine', name: 'فقط روی گوشی', role: 'other', archived: false, createdAt: 9 });

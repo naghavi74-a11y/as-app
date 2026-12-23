@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Ban, CheckCircle2, ClipboardPaste, Copy, MessageSquareText, Radio, Smartphone, Sparkles, TriangleAlert } from 'lucide-react';
+import { Ban, CheckCircle2, ClipboardPaste, Copy, Link2, MessageSquareText, Radio, Smartphone, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { formatJalali } from '../components/Inputs';
-import { BankField, WalletField } from '../components/PickField';
+import { BankBadge, WalletMark } from '../components/Bank';
+import { WalletField } from '../components/PickField';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { FieldError, FormAlert, need, useForm } from '../components/Form';
 import { Segmented, SubScreen, useToast } from '../components/ui';
@@ -13,12 +14,12 @@ import type { Key } from '../lib/i18n';
 import { useSettings } from '../lib/settings';
 import { splitSms, type ParsedSms } from '../lib/sms';
 import { smsTodo } from '../lib/sms-record';
-import { autoStatus, importRecent, isAndroidApp, onSmsChanged, turnOn } from '../lib/sms-native';
-import { confirmReview, ingest, processOne, setReview, setSender, smsId, WAIT_SENDER } from '../lib/sms-pipeline';
-import { personalNumber, senderKey } from '../lib/sms-senders';
+import { autoStatus, isAndroidApp, onSmsChanged, turnOn } from '../lib/sms-native';
+import { confirmReview, deleteStray, fixBalance, ingest, NOT_LINKED, processOne, setReview, smsId, strays } from '../lib/sms-pipeline';
+import { linkedKeys } from '../lib/sms-senders';
 import { bankByCode, defaultBankName } from '../data/banks';
 import type { SmsRecord } from '../lib/db';
-import { useCategories, usePeople, useWallets } from '../lib/store';
+import { useCategories, usePeople, useWallets, walletName } from '../lib/store';
 
 /** Entries recorded from SMS that still wait for their details (live). */
 export const useSmsTodo = () => useLiveQuery(() => smsTodo(), []) ?? [];
@@ -27,7 +28,6 @@ export const useSmsTodo = () => useLiveQuery(() => smsTodo(), []) ?? [];
 export const useSmsList = (status: SmsRecord['status'] | SmsRecord['status'][]) =>
   useLiveQuery(() => db.smsInbox.where('status').anyOf(Array.isArray(status) ? status : [status]).reverse().sortBy('at'), [String(status)]) ?? [];
 
-/** Home card: how many SMS transactions wait for details. */
 /** Android app: whether automatic reading is on, and the SMS that wait for an account (live). */
 export function useAutoSms() {
   const [state, setState] = useState({ on: false, permission: false });
@@ -45,11 +45,13 @@ export function useAutoSms() {
   return state;
 }
 
+/** Home card: turn reading on, link the bank's number, or how many SMS transactions wait for details. */
 export function SmsHomeCard({ onOpen }: { onOpen: () => void }) {
   const { t, lang } = useSettings();
   const todo = useSmsTodo();
   const auto = useAutoSms();
   const review = useSmsList('review');
+  const { linked, suggested } = useSmsNumbers();
   if (isAndroidApp() && !auto.on)
     return (
       <button type="button" className="card sms-card" onClick={onOpen}>
@@ -58,11 +60,41 @@ export function SmsHomeCard({ onOpen }: { onOpen: () => void }) {
       </button>
     );
   const n = todo.length + review.length;
-  if (!n) return null;
+  return (
+    <>
+      {n > 0 && (
+        <button type="button" className="card sms-card" onClick={onOpen}>
+          <MessageSquareText size={20} />
+          <span>{t('sms.homeCard').replace('{n}', formatNumber(n, lang))}</span>
+        </button>
+      )}
+      {auto.on && !!linked && suggested > 0 && (
+        <button type="button" className="card sms-card" onClick={onOpen}>
+          <Link2 size={20} />
+          <span>{t('sms.homeSuggest').replace('{n}', formatNumber(suggested, lang))}</span>
+        </button>
+      )}
+    </>
+  );
+}
+
+/** How many numbers are linked and how many only look like a bank (live; undefined while reading). */
+function useSmsNumbers() {
+  const linked = useLiveQuery(async () => linkedKeys(await db.wallets.toArray()).length, []);
+  const suggested = useLiveQuery(() => db.smsSenders.where('status').equals('suggest').count(), []) ?? 0;
+  return { linked, suggested };
+}
+
+/** Top of Home while reading is on but no number is linked: nothing is recorded until the user links one (0.16.0). */
+export function SmsLinkPrompt({ onOpen }: { onOpen: () => void }) {
+  const { t, lang } = useSettings();
+  const auto = useAutoSms();
+  const { linked, suggested } = useSmsNumbers();
+  if (!auto.on || linked !== 0) return null;
   return (
     <button type="button" className="card sms-card" onClick={onOpen}>
-      <MessageSquareText size={20} />
-      <span>{t('sms.homeCard').replace('{n}', formatNumber(n, lang))}</span>
+      <Link2 size={20} />
+      <span>{suggested ? t('sms.homeSuggest').replace('{n}', formatNumber(suggested, lang)) : t('sms.homeLink')}</span>
     </button>
   );
 }
@@ -76,7 +108,7 @@ interface Item {
   rec?: SmsRecord;
 }
 
-export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => void; onOpenEntry: (e: Entry) => void; incoming?: string }) {
+export function SmsScreen({ onBack, onOpenEntry, onChats, onChat, incoming }: { onBack: () => void; onOpenEntry: (e: Entry) => void; onChats: () => void; onChat: (key: string) => void; incoming?: string }) {
   const { t, lang, unit } = useSettings();
   const wallets = useWallets();
   const cats = useCategories();
@@ -93,14 +125,6 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
     () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])) }),
     [cats, wallets, people],
   );
-  /** An amount with its sign kept in place in right-to-left text. */
-  const money = (r: number, sign?: '+' | '−') => (
-    <span className="sms-amt"><bdi className="num" dir="ltr">{sign ?? (r < 0 ? '−' : '')}{formatMoney(Math.abs(r), unit, lang)}</bdi> <small>{unitLabel(unit, lang)}</small></span>
-  );
-  /** A text with {name} places filled by elements. */
-  const fill = (tpl: string, parts: Record<string, ReactNode>) =>
-    tpl.split(/(\{\w+\})/).map((x, k) => <Fragment key={k}>{/^\{\w+\}$/.test(x) ? parts[x.slice(1, -1)] : x}</Fragment>);
-
   const run = async (all: string) => {
     setBusy(true);
     const out: Item[] = [];
@@ -132,34 +156,14 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming]);
 
-  /** Makes the account's balance in A&S equal the bank's at this SMS, by changing its opening balance. */
-  const fixBalance = async (r: SmsRecord) => {
-    if (r.balanceDiff === undefined || !r.entryId) return;
-    const e = await db.entries.get(r.entryId);
-    const walletId = e?.meta.form === 'simple' ? e.meta.walletId : undefined;
-    const w = walletId ? await db.wallets.get(walletId) : undefined;
-    if (!w) return;
-    await db.wallets.update(w.id, { initialBalance: (w.initialBalance || 0) - r.balanceDiff });
-    await db.smsInbox.update(r.id, { balanceDiff: undefined });
-    setItems((list) => list.map((x) => (x.rec?.id === r.id ? { ...x, rec: { ...x.rec, balanceDiff: undefined } } : x)));
-    toast(t('sms.fixedBalance'));
-  };
-
   const [denied, setDenied] = useState(false);
   const enableAuto = async () => {
-    if (!(await turnOn())) {
-      setDenied(true);
-      toast({ text: t('sms.autoDenied'), tone: 'warn' });
-    }
-  };
-  const importOld = async () => {
-    setBusy(true);
-    const n = await importRecent(30);
-    setBusy(false);
-    toast(t('sms.imported').replace('{n}', formatNumber(n, lang)));
+    if (await turnOn()) return onChats(); // straight to choosing the bank's number
+    setDenied(true);
+    toast({ text: t('sms.autoDenied'), tone: 'warn' });
   };
   const review = useSmsList('review');
-  const setAside = useSmsList(['ignored', 'rejected']).slice(0, 30);
+  const setAside = useSmsList(['ignored', 'rejected']).filter((x) => x.why !== NOT_LINKED).slice(0, 30);
   const waitAi = useSmsList('wait');
   const catLabel = (r: SmsRecord) => t((r.status === 'rejected' ? 'sms.cat.rejected' : `sms.cat.${r.category ?? 'other'}`) as never);
 
@@ -198,10 +202,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
         <section className="card">
           <h2><Radio size={18} /> {t('sms.autoTitle')}</h2>
           {auto.on ? (
-            <>
-              <p className="small is-in">{t('sms.autoOn')}</p>
-              <button type="button" className="link-btn" disabled={busy} onClick={importOld}>{t('sms.import30')}</button>
-            </>
+            <p className="small is-in">{t('sms.autoOn')}</p>
           ) : (
             <>
               <p className="muted small">{t('sms.autoText')}</p>
@@ -212,15 +213,16 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
         </section>
       )}
 
+      {android && auto.permission && <NumbersCard onChats={onChats} onChat={onChat} />}
+      {android && <StrayCard look={look} onOpenEntry={onOpenEntry} onChat={onChat} />}
+
       {review.length > 0 && (
         <section className="card sms-results">
           <h2>{t('sms.reviewTitle')}</h2>
           {review.map((r) => <ReviewItem key={r.id} r={r} banks={banks} onRecorded={openSaved} />)}
         </section>
       )}
-      {waitAi.filter((r) => r.why !== WAIT_SENDER).length > 0 && <p className="muted small">{t('sms.wait')}: {formatNumber(waitAi.filter((r) => r.why !== WAIT_SENDER).length, lang)}</p>}
-
-      {android && <SendersCard waiting={waitAi.filter((r) => r.why === WAIT_SENDER)} />}
+      {waitAi.length > 0 && <p className="muted small">{t('sms.wait')}: {formatNumber(waitAi.length, lang)}</p>}
 
       {/* Paste box: kept for now (Shahab, 15 Dec); later only in the iPhone version. Android reads SMS by itself. */}
       <section className="card">
@@ -249,7 +251,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
                 ) : (
                   <>
                     <div className="sms-line">
-                      {p && <b className={p.dir === 'out' ? 'is-out' : 'is-in'}>{money(p.amount, p.dir === 'out' ? '−' : '+')}</b>}
+                      {p && <b className={p.dir === 'out' ? 'is-out' : 'is-in'}><Amt rials={p.amount} sign={p.dir === 'out' ? '−' : '+'} /></b>}
                       {r.status === 'recorded' && r.entryId && (
                         <button type="button" className="link-btn" onClick={() => openSaved(r.entryId!)}>
                           {r.why === 'already recorded' ? <><Copy size={14} /> {t('sms.duplicate')}</> : <><CheckCircle2 size={16} /> {t(p?.dir === 'in' ? 'sms.saved.income' : 'sms.saved.expense')}</>}
@@ -259,12 +261,7 @@ export function SmsScreen({ onBack, onOpenEntry, incoming }: { onBack: () => voi
                       {r.status === 'wait' && <span className="muted small">{t('sms.wait')}</span>}
                     </div>
                     {p && <p className="small muted sms-read">{readLine(p)}</p>}
-                    {r.status === 'recorded' && r.balanceDiff !== undefined && p?.balance !== undefined && (
-                      <p className="small sms-diff">
-                        <TriangleAlert size={14} /> <span>{fill(t('sms.balanceDiff'), { bank: money(p.balance), app: money(p.balance + r.balanceDiff) })}</span>
-                        <button type="button" className="link-btn" onClick={() => fixBalance(r)}>{t('sms.fixBalance')}</button>
-                      </p>
-                    )}
+                    {r.status === 'recorded' && r.balanceDiff !== undefined && <BalanceLine rec={r} onFixed={() => setItems((l) => l.map((x) => (x.rec?.id === r.id ? { ...x, rec: { ...x.rec, balanceDiff: undefined } } : x)))} />}
                   </>
                 )}
               </div>
@@ -341,80 +338,107 @@ function ReviewItem({ r, banks, onRecorded }: { r: SmsRecord; banks: import('../
   );
 }
 
-/** Senders: which are banks (and which bank), which aren't, and which wait to be checked. The user can change any. */
-function SendersCard({ waiting }: { waiting: SmsRecord[] }) {
-  const { t, lang } = useSettings();
-  const senders = useLiveQuery(() => db.smsSenders.toArray(), []) ?? [];
-  const banks = senders.filter((s) => s.status === 'bank').sort((a, b) => a.id.localeCompare(b.id));
-  const others = senders.filter((s) => s.status === 'other').sort((a, b) => b.updatedAt - a.updatedAt);
-  // Unchecked senders, one row each, with one of their SMS.
-  const unchecked = [...new Map(waiting.map((r) => [senderKey(r.from), r])).entries()];
-  const bankName = (code?: string) => {
-    const b = bankByCode(code);
-    return b ? defaultBankName(b, lang) : '';
-  };
-  const byText = (s: { by: string; id: string }) => ((s.by === 'rules' || s.by === 'keywords') && personalNumber(s.id) ? t('sms.personal') : t(`sms.by.${s.by}` as never));
-  if (!senders.length && !unchecked.length) return null;
-  return (
-    <details className="card sms-senders" open={unchecked.length > 0}>
-      <summary>{t('sms.sendersTitle')} ({formatNumber(senders.length + unchecked.length, lang)})</summary>
-      {unchecked.length > 0 && (
-        <>
-          <h3 className="small">{t('sms.sendersWait')}</h3>
-          <ul className="list">
-            {unchecked.map(([key, r]) => (
-              <SenderRow key={key} id={key} sample={r.body}>
-                <BankPick onPick={(code) => setSender(key, 'bank', code)} />
-                <button type="button" className="link-btn" onClick={() => setSender(key, 'other')}>{t('sms.notBank')}</button>
-              </SenderRow>
-            ))}
-          </ul>
-        </>
-      )}
-      {banks.length > 0 && (
-        <>
-          <h3 className="small">{t('sms.sendersBank')}</h3>
-          <ul className="list">
-            {banks.map((s) => (
-              <SenderRow key={s.id} id={s.id} sample={s.sample} note={[bankName(s.bank), byText(s)].filter(Boolean).join(' · ')}>
-                <BankPick value={s.bank} onPick={(code) => setSender(s.id, 'bank', code)} />
-                <button type="button" className="link-btn" onClick={() => setSender(s.id, 'other')}>{t('sms.notBank')}</button>
-              </SenderRow>
-            ))}
-          </ul>
-        </>
-      )}
-      {others.length > 0 && (
-        <>
-          <h3 className="small">{t('sms.sendersOther')}</h3>
-          <ul className="list">
-            {others.slice(0, 60).map((s) => (
-              <SenderRow key={s.id} id={s.id} sample={personalNumber(s.id) ? undefined : s.sample} note={byText(s)}>
-                <BankPick onPick={(code) => setSender(s.id, 'bank', code)} label={t('sms.isBank')} />
-              </SenderRow>
-            ))}
-          </ul>
-        </>
-      )}
-    </details>
-  );
+/** An amount with its sign kept in place in right-to-left text. */
+function Amt({ rials, sign }: { rials: number; sign?: '+' | '−' }) {
+  const { lang, unit } = useSettings();
+  return <span className="sms-amt"><bdi className="num" dir="ltr">{sign ?? (rials < 0 ? '−' : '')}{formatMoney(Math.abs(rials), unit, lang)}</bdi> <small>{unitLabel(unit, lang)}</small></span>;
 }
 
-function SenderRow({ id, sample, note, children }: { id: string; sample?: string; note?: string; children: ReactNode }) {
-  return (
-    <li className="sms-result sms-sender">
-      <div className="sms-line">
-        <b dir="ltr" className="num">{id}</b>
-        {note && <small className="muted">{note}</small>}
-      </div>
-      {sample && <small className="sms-snippet">{sample.slice(0, 90)}</small>}
-      <div className="foot-row">{children}</div>
-    </li>
-  );
-}
-
-/** "Which bank?" list; choosing one (or "don't know") marks the sender as a bank. */
-function BankPick({ value, onPick, label }: { value?: string; onPick: (code?: string) => void; label?: string }) {
+/** "The bank says …, A&S says …": one tap makes them equal (by the opening balance). */
+export function BalanceLine({ rec, onFixed }: { rec: SmsRecord; onFixed?: () => void }) {
   const { t } = useSettings();
-  return <BankField label={t('sms.whichBank')} placeholder={label ?? t('sms.whichBank')} value={value ?? ''} onChange={(c) => onPick(c === '-' ? undefined : c)} first={{ id: '-', name: t('sms.bankUnknown') }} />;
+  const toast = useToast();
+  const bank = rec.parsed?.balance;
+  if (bank === undefined || rec.balanceDiff === undefined) return null;
+  const parts: Record<string, ReactNode> = { bank: <Amt rials={bank} />, app: <Amt rials={bank + rec.balanceDiff} /> };
+  const fix = async () => {
+    if (!(await fixBalance(rec))) return;
+    onFixed?.();
+    toast(t('sms.fixedBalance'));
+  };
+  return (
+    <p className="small sms-diff">
+      <TriangleAlert size={14} /> <span>{t('sms.balanceDiff').split(/(\{\w+\})/).map((x, k) => <Fragment key={k}>{/^\{\w+\}$/.test(x) ? parts[x.slice(1, -1)] : x}</Fragment>)}</span>
+      <button type="button" className="link-btn" onClick={fix}>{t('sms.fixBalance')}</button>
+    </p>
+  );
+}
+
+/** The bank's numbers (0.16.0, Ali): the linked ones by account, the ones that look like a bank, and the way to the phone's chats. */
+function NumbersCard({ onChats, onChat }: { onChats: () => void; onChat: (key: string) => void }) {
+  const { t, lang } = useSettings();
+  const wallets = useWallets().filter((w) => w.type === 'bank');
+  const suggested = useLiveQuery(() => db.smsSenders.where('status').equals('suggest').toArray(), []) ?? [];
+  const linked = wallets.filter((w) => w.smsFrom?.length);
+  return (
+    <section className="card">
+      <h2><Link2 size={18} /> {t('sms.nums.title')}</h2>
+      {linked.length ? (
+        <ul className="nums">
+          {linked.map((w) => (
+            <li key={w.id}>
+              <WalletMark w={w} size={36} />
+              <span className="list-main">
+                <b>{walletName(w, lang)}</b>
+                <span className="nums-keys">{w.smsFrom!.map((k) => <button key={k} type="button" className="chip" onClick={() => onChat(k)}><bdi dir="ltr">{localDigits(k, lang)}</bdi></button>)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">{t('sms.nums.none')}</p>
+      )}
+      {suggested.length > 0 && (
+        <>
+          <h3 className="small">{t('sms.nums.suggest')}</h3>
+          <ul className="nums">
+            {suggested.map((s) => {
+              const b = bankByCode(s.bank);
+              return (
+                <li key={s.id}>
+                  {b ? <BankBadge code={s.bank} size={36} /> : <span className="avatar"><MessageSquareText size={18} /></span>}
+                  <span className="list-main"><b><bdi dir="ltr">{localDigits(s.id, lang)}</bdi></b>{b && <small>{defaultBankName(b, lang)}</small>}</span>
+                  <button type="button" className="chip" onClick={() => onChat(s.id)}>{t('sms.nums.check')}</button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      <button type="button" className={(linked.length ? 'btn-ghost' : 'btn-primary') + ' is-block'} onClick={onChats}><MessageSquareText size={18} /> {t('sms.nums.pick')}</button>
+    </section>
+  );
+}
+
+/** What the old keyword check let in from numbers that aren't linked: link the number, or delete them all (with undo). */
+function StrayCard({ look, onOpenEntry, onChat }: { look: Lookups; onOpenEntry: (e: Entry) => void; onChat: (key: string) => void }) {
+  const { t, lang } = useSettings();
+  const toast = useToast();
+  const list = useLiveQuery(() => strays(), []) ?? [];
+  if (!list.length) return null;
+  return (
+    <section className="card">
+      <h2><TriangleAlert size={18} /> {t('sms.stray.title')}</h2>
+      {list.map((s) => (
+        <div key={s.key} className="stray">
+          <div className="sms-line">
+            <b><bdi dir="ltr" className="num">{localDigits(s.from, lang)}</bdi></b>
+            <button type="button" className="link-btn" onClick={() => onChat(s.key)}>{t('sms.nums.check')}</button>
+          </div>
+          <small className="sms-snippet">{s.entries[0].rec.body.slice(0, 120)}</small>
+          <ul className="tx-list">{s.entries.slice(0, 3).map((x) => <TxRow key={x.entry.id} entry={x.entry} look={look} onOpen={onOpenEntry} showDate />)}</ul>
+          <button
+            type="button"
+            className="btn-ghost is-danger"
+            onClick={async () => {
+              const undo = await deleteStray(s);
+              toast({ text: t('sms.stray.deleted').replace('{n}', formatNumber(s.entries.length, lang)), action: { label: t('undo'), run: undo } });
+            }}
+          >
+            <Trash2 size={16} /> {t('sms.stray.delete').replace('{n}', formatNumber(s.entries.length, lang))}
+          </button>
+        </div>
+      ))}
+    </section>
+  );
 }

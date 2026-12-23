@@ -5,6 +5,7 @@ import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
 import { AccountChip, LoginCard } from '../components/Account';
+import { AboutCard } from '../components/Onboarding';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { isMoney, type Entry } from '../lib/db';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
@@ -15,7 +16,7 @@ import { budgetStatus } from '../lib/reports';
 import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName, useTags } from '../lib/store';
 import { BudgetBar } from './Budgets';
 import { HomeDueCard } from './Due';
-import { SmsHomeCard } from './Sms';
+import { SmsHomeCard, SmsLinkPrompt } from './Sms';
 import { HomeAssets } from './Assets';
 import { assetValue, isOwnAsset } from '../lib/assets';
 
@@ -96,6 +97,7 @@ export function Home({
         </div>
       </header>
 
+      <AboutCard />
       <LoginCard />
 
       {/* Part 7: on wide screens the money (left) and what needs attention (right) sit side by side. */}
@@ -127,6 +129,8 @@ export function Home({
           {income > 0 && <span className="vault-track"><span style={{ width: `${Math.min(100, spentPct)}%` }} /></span>}
         </div>
       </section>
+
+      <SmsLinkPrompt onOpen={onSms} />
       {hasHoldings && (
         <button type="button" className="card holdings-box" onClick={onAssets}>
           <span className="holdings-main">

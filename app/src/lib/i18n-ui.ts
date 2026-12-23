@@ -11,9 +11,9 @@ export const UI_FA = {
   'ui.guideStart': 'شروع کن',
   'ui.guideStep': 'قدم {n} از {all}',
   'ui.guide1Title': 'هر خرج و درآمد را با یک لمس ثبت کن',
-  'ui.guide1Text': 'دکمهٔ زرد پایین صفحه، یا دکمه‌های هزینه، درآمد و انتقال روی خانه. هزینه‌ها همیشه قرمزند و درآمدها سبز.',
+  'ui.guide1Text': 'دکمهٔ + پایین صفحه را بزن و هزینه، درآمد یا انتقال را انتخاب کن. هزینه‌ها همیشه قرمزند و درآمدها سبز.',
   'ui.guide2Title': 'پیامک بانک خودش ثبت می‌شود',
-  'ui.guide2Text': 'در گوشی اندروید، پیامک بانک خوانده و تراکنش فوراً ثبت می‌شود؛ دسته‌بندی را بعداً اضافه کن. در آیفون متن پیامک را در صفحهٔ پیامک بچسبان.',
+  'ui.guide2Text': 'در گوشی اندروید، شمارهٔ پیامک بانکت را به حسابت وصل کن تا تراکنش‌ها خودشان ثبت شوند؛ دسته‌بندی را بعداً اضافه کن. در آیفون متن پیامک را در صفحهٔ پیامک بچسبان.',
   'ui.guide3Title': 'ببین پولت کجا می‌رود',
   'ui.guide3Text': 'گزارش‌ها، بودجه و سررسیدها نشان می‌دهند این ماه چقدر خرج کردی و چه پرداختی در راه است.',
 } as const;
@@ -30,9 +30,9 @@ export const UI_EN: Record<keyof typeof UI_FA, string> = {
   'ui.guideStart': 'Start',
   'ui.guideStep': 'Step {n} of {all}',
   'ui.guide1Title': 'Record any spending or income in one tap',
-  'ui.guide1Text': 'Use the yellow button at the bottom, or Expense, Income and Transfer on Home. Expenses are always red, income green.',
+  'ui.guide1Text': 'Tap the + button at the bottom and choose Expense, Income or Transfer. Expenses are always red, income green.',
   'ui.guide2Title': 'Bank SMS record themselves',
-  'ui.guide2Text': 'On Android, a bank SMS is read and its transaction recorded at once; add the category later. On iPhone, paste the SMS text on the SMS screen.',
+  'ui.guide2Text': 'On Android, link your bank’s SMS number to your account and its transactions are recorded at once; add the category later. On iPhone, paste the SMS text on the SMS screen.',
   'ui.guide3Title': 'See where your money goes',
   'ui.guide3Text': 'Reports, budgets and What’s due show how much you spent this month and which payments are coming up.',
 };

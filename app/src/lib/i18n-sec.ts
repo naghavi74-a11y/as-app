@@ -93,6 +93,8 @@ export const SEC_FA = {
   'onb.googleTitle': 'ورود با حساب Google',
   'onb.googleText': 'با شماره موبایل یا حساب Google وارد شو تا از داده‌هایت پشتیبان گرفته شود و روی هر گوشی دیگری با همین حساب، آخرین تغییرات را ببینی. داده‌ها با رمز خودت قفل می‌شوند و کسی روی سرور نمی‌تواند آن‌ها را بخواند. بدون ورود هم برنامه کار می‌کند، ولی پشتیبانی گرفته نمی‌شود.',
   'onb.notNow': 'الان نه',
+  'onb.aboutTitle': 'A&S؛ برنامهٔ حسابداری شخصی',
+  'onb.aboutText': 'خرج و درآمد، حساب‌های بانکی، قسط و چک، طلب و بدهی، بودجه و گزارش؛ با تومان و تقویم شمسی.',
   'onb.skipped': 'هر وقت خواستی از «بیشتر ← امنیت و پشتیبان» وارد شو.',
   'bk.restoreOther': 'این پشتیبان مال حساب {a} است. با برگرداندنش داده‌های این گوشی با داده‌های آن حساب عوض می‌شود. اگر مطمئنی، دوباره بزن.',
   'lg.title': 'ورود به حساب',
@@ -145,7 +147,7 @@ export const SEC_FA = {
   'acc2.loggedOut': 'از حساب خارج شدی.',
   'bk.needLogin': 'برای پشتیبان‌گیری اول وارد حساب شو (شماره موبایل یا Google).',
   'onb.loginTitle': 'پشتیبان و همگام‌سازی',
-  // ---- sync password (0.16.0): the account's data is locked on the device
+  // ---- sync password (0.17.0): the account's data is locked on the device
   'key.newTitle': 'رمز همگام‌سازی',
   'key.newText': 'داده‌هایت پیش از فرستادن با این رمز قفل می‌شود؛ روی سرور هیچ‌کس، حتی ما، نمی‌تواند آن را بخواند. روی هر دستگاه تازه همین رمز را می‌خواهیم.',
   'key.pw': 'رمز',
@@ -301,6 +303,8 @@ export const SEC_EN: Record<keyof typeof SEC_FA, string> = {
   'onb.googleTitle': 'Sign in with Google',
   'onb.googleText': 'Log in with your phone number or Google account so your data is backed up and every phone with this account shows the latest changes. Your data is locked with your own password, so nobody can read it on the server. The app works without logging in, but nothing is backed up.',
   'onb.notNow': 'Not now',
+  'onb.aboutTitle': 'A&S, a personal accounting app',
+  'onb.aboutText': 'Spending and income, bank accounts, instalments and cheques, debts, budgets and reports, in Toman with the Jalali calendar.',
   'onb.skipped': 'You can sign in any time from More → Security & backup.',
   'bk.restoreOther': "This backup belongs to {a}. Restoring it replaces the data on this phone with that account's data. If you are sure, tap again.",
   'lg.title': 'Log in',
@@ -353,7 +357,7 @@ export const SEC_EN: Record<keyof typeof SEC_FA, string> = {
   'acc2.loggedOut': 'Logged out.',
   'bk.needLogin': 'Log in first to back up (phone number or Google).',
   'onb.loginTitle': 'Backup and sync',
-  // ---- sync password (0.16.0)
+  // ---- sync password (0.17.0)
   'key.newTitle': 'Sync password',
   'key.newText': "Your data is locked with this password before it is sent, so nobody can read it on the server, not even us. You'll need it on every new device.",
   'key.pw': 'Password',

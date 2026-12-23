@@ -101,7 +101,7 @@ export function FieldError({ text }: { text?: string }) {
   useEffect(() => {
     if (!on) return;
     // Its control: the nearest one before the message.
-    const kinds = 'input, textarea, .picker-btn, .when-btn, [role=radiogroup]';
+    const kinds = 'input, textarea, .picker-btn, .when-btn, .link-accounts, [role=radiogroup]';
     let el: Element | null | undefined;
     for (let box = ref.current?.previousElementSibling; box && !el; box = box.previousElementSibling) el = box.matches(kinds) ? box : box.querySelector(kinds);
     el?.setAttribute('aria-invalid', 'true');

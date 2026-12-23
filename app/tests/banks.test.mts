@@ -16,7 +16,7 @@ const ok = (cond: boolean, msg: string) => {
 
 const { existsSync } = await import('node:fs');
 const { findBank } = await import('../src/lib/sms.ts');
-const { bankFromName } = await import('../src/lib/sms-senders.ts');
+const { bankFromName } = await import('../src/lib/sms-judge.ts');
 const { BANKS, bankByCard, bankByCode, bankFamily, defaultBankName } = await import('../src/data/banks.ts');
 
 // ---------- card prefixes ----------

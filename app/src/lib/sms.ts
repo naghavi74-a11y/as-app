@@ -174,6 +174,18 @@ const BANK_RX: [RegExp, string][] = SMS_BANKS
     return [new RegExp(names.join('|'), 'im'), b.code] as [RegExp, string];
   });
 
+/**
+ * One key per sender, however the phone writes it: digits / letters only, lower case; "+98" / "0098" / "98" in front of a
+ * number dropped; a mobile number always "09…". The same rule is in android/…/SenderKey.java: change both together.
+ */
+export function senderKey(from: string): string {
+  const f = normalizeSms(from ?? '').replace(/[\s\-()]+/g, '').toLowerCase();
+  const mobile = /^(?:\+98|0098|98|0)?(9\d{9})$/.exec(f);
+  if (mobile) return '0' + mobile[1];
+  const n = f.replace(/^\+/, '').replace(/^00/, '');
+  return /^98\d{5,}$/.test(n) ? n.slice(2) : n;
+}
+
 export function findBank(s: string): string | undefined {
   const t = normalizeSms(s).replace(/\u200c/g, '');
   for (const [re, code] of BANK_RX) if (re.test(t)) return code;

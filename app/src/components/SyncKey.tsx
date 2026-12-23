@@ -1,5 +1,5 @@
 /**
- * The sync password (0.16.0, Shahab): after logging in, the account's data is opened with a password only the user knows
+ * The sync password (0.17.0, Shahab): after logging in, the account's data is opened with a password only the user knows
  * (lib/vault.ts). One sheet, one step at a time:
  *   new     first device: choose the password        → keep (the recovery code)
  *   unlock  next devices: enter it                    → done · forgot → code
