@@ -2,6 +2,26 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-23 · Ali · 0.16.0 — Bank SMS only from the numbers you link to your accounts
+**Why unrelated SMS were recorded:** since 0.9.7 one word (مانده, موجودی, واریز, بانک…) in one SMS made its sender a bank for good. Phone operators,
+taxis, shops and brokers all write those words.
+- **Only linked numbers are recorded** (Android). More → Bank SMS → "Choose from the phone's SMS" opens the phone's SMS by number. Open one, tap
+  "Link to an account", choose the account (or several of the same bank) and from when: only from now on, last 7, 30 or 90 days. Also from the
+  account's own page ("SMS number"). An account can have several numbers. Unlink any time.
+- **New engine** that tells a bank SMS from others by points: account or card number, balance after the amount, date and time, the bank's layout
+  against data packages, wallets, orders, brokers, links… It marks the numbers that look like a bank and suggests them; it never records by itself.
+- **After the update nothing is recorded until a number is linked.** Home says so, and the numbers that look like a bank are ready to link. A bank
+  the user had marked by hand, with one account of that bank in the app, is linked already.
+- What was wrongly recorded before is on the Bank SMS screen by number: link the number, or delete all of them together (with undo).
+  Transactions the user has completed are not listed.
+- SMS of other numbers are no longer kept in the app; the ones kept before without a transaction are removed.
+- With two accounts on one number, the account number in the SMS decides; without one the user is asked.
+- The notification with the app closed comes only for linked numbers.
+- iPhone and the web version can't read SMS; pasting works as before.
+- **For Shahab:** replaces the senders, inbox and filter part of your Part 4 task. db v16 (`Wallet.smsFrom`, synced and in backups; `smsSenders` is now only
+  suggestions and "not my bank"). New: `lib/sms-judge.ts`, `screens/SmsChats.tsx`, `SenderKey.java`. Removed: `BANK_KEYWORDS`, `setSender()`, the
+  senders card. No new Android permission. Rules in CLAUDE.md. Reading the text of an SMS and "What was this?" are unchanged.
+
 ## 2026-12-23 · Shahab · 0.15.2 — Smaller bottom menu, account on Home's transactions, two bank logos, category dots
 - The bottom menu is smaller and fully round; half of the add button stands out above it.
 - Home, last transactions: the account is written before the date ("Mellat · 2 Dey", "from ← to" for a transfer). A long name is cut, never the date.

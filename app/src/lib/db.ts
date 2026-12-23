@@ -7,6 +7,7 @@ import type { Bal, CustomToken } from './crypto/readers';
 import type { FailKind } from './crypto/net';
 import type { TransferType } from './bank-fees';
 import { exactPlan, paidByPlan } from './plan-exact';
+import { senderKey } from './sms';
 
 /** 'asset' (0.9.7): something owned that has a market price (gold, coins, currencies, stocks, funds, bonds…). */
 export type WalletType = 'cash' | 'bank' | 'digital' | 'asset';
@@ -141,6 +142,8 @@ export interface Wallet {
    * an SMS ('a:<account number>' or 'c:<last 4 card digits>'). No index, so no schema change.
    */
   smsKeys?: string[];
+  /** 0.16.0 (Ali): the bank's SMS numbers the user linked to this account (`senderKey()`); only these are recorded. */
+  smsFrom?: string[];
   /** Asset wallets (type 'asset', 0.9.7): what is held and where its price comes from. */
   asset?: AssetInfo;
   /** Shown on Home (0.9.7, chosen on the Assets screen). Missing = shown. */
@@ -501,18 +504,17 @@ export interface SmsRecord {
 }
 
 /**
- * One SMS sender and whether it is a bank (0.9.6, Shahab 18 Dec; sms-senders.ts). Checked once, by its name, its
- * number or the AI; SMS from senders that aren't banks are not read. On this device only (not synced, not in backups).
+ * A number that is not linked to an account (0.16.0, Ali; sms-senders.ts): suggested because its SMS look like a bank's, or
+ * set aside by the user. The linked numbers are on the accounts (`Wallet.smsFrom`). On this device only.
  */
 export interface SmsSender {
   /** senderKey(): the short code / number / name, normalised. */
   id: string;
-  status: 'bank' | 'other';
+  status: 'suggest' | 'other';
   /** Bank code (data/banks.ts) when known. */
   bank?: string;
-  /** Who decided: 'keywords' (0.9.7: bank keywords in its name / SMS), 'rules' (name / personal number, 0.9.6),
-   *  'ai' (0.9.6 only, re-checked by keywords in v12), or 'user' (never changed by the app). */
-  by: 'keywords' | 'rules' | 'ai' | 'user';
+  /** The engine (sms-judge.ts), or the user (never changed by the app). */
+  by: 'engine' | 'user';
   why?: string;
   /** Start of one SMS from this sender, to show on the senders list. */
   sample?: string;
@@ -818,7 +820,7 @@ export class ASDatabase extends Dexie {
         const aiSenders = new Set<string>();
         await tx
           .table('smsSenders')
-          .filter((s: SmsSender) => s.by === 'ai')
+          .filter((s: { id: string; by: string }) => s.by === 'ai')
           .each((s: SmsSender) => void aiSenders.add(s.id));
         if (aiSenders.size) await tx.table('smsSenders').bulkDelete([...aiSenders]);
         await tx
@@ -922,6 +924,45 @@ export class ASDatabase extends Dexie {
         const paid = paidByPlan((await tx.table('entries').toArray()) as Entry[]);
         const next = plans.map((p) => exactPlan(p, paid.get(p.id) ?? new Set())).filter((p, i) => p !== plans[i]);
         if (next.length) await tx.table('plans').bulkPut(next);
+      });
+    // v16 (0.16.0, Ali): SMS only from numbers linked to an account. The keyword verdicts on senders go; numbers the user
+    // had marked as a bank are linked when they have one account there; what the user refused stays refused. SMS of other
+    // numbers that were only set aside are deleted (they are still in the phone); recorded ones and their entries stay.
+    this.version(16)
+      .stores({
+        wallets: 'id, type, order',
+        categories: 'id, parentId, kind, order',
+        txs: 'id, date, kind, walletId, toWalletId, categoryId, createdAt',
+        entries: 'id, date, kind, *accts, *tags, createdAt',
+        people: 'id, name',
+        budgets: 'id',
+        prices: 'asset',
+        tags: 'id, kind, order',
+        recurring: 'id, next',
+        plans: 'id',
+        cheques: 'id, due, status',
+        smsInbox: 'id, status, at',
+        smsSenders: 'id, status',
+      })
+      .upgrade(async (tx) => {
+        const senders = (await tx.table('smsSenders').toArray()) as { id: string; status: string; bank?: string; by: string; firstAt?: number }[];
+        const wallets = ((await tx.table('wallets').toArray()) as Wallet[]).filter((w) => w.type === 'bank' && !w.archived);
+        const linked = new Set<string>();
+        await tx.table('smsSenders').clear();
+        for (const s of senders.filter((x) => x.by === 'user')) {
+          const own = s.status === 'bank' && s.bank ? wallets.filter((w) => w.bankCode === s.bank) : [];
+          if (own.length === 1) {
+            own[0].smsFrom = [...new Set([...(own[0].smsFrom ?? []), senderKey(s.id)])]; // the key drops the 98 since 0.16.0
+            await tx.table('wallets').update(own[0].id, { smsFrom: own[0].smsFrom });
+            linked.add(senderKey(s.id));
+          } else if (s.status === 'other') await tx.table('smsSenders').put({ id: senderKey(s.id), status: 'other', by: 'user', firstAt: s.firstAt ?? Date.now(), updatedAt: Date.now() });
+        }
+        await tx.table('smsInbox').toCollection().modify((r: SmsRecord, ref: { value?: SmsRecord }) => {
+          if (!r.from || linked.has(senderKey(r.from))) return;
+          if (r.status === 'ignored' && r.by !== 'user') delete ref.value;
+          else if (r.status === 'review' || r.status === 'new' || r.status === 'wait') Object.assign(r, { status: 'ignored', category: 'other', by: 'rules', why: 'not linked', updatedAt: Date.now() });
+          else if (r.status === 'recorded' && !r.why) r.why = 'not linked'; // the old check's own choice: shown to the user to keep or delete
+        });
       });
     this.on('populate', (tx) => {
       tx.table('wallets').add(cashWallet());

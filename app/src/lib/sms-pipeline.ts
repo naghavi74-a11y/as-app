@@ -1,13 +1,12 @@
 /**
  * Reading bank SMS, step by step (Shahab, 16 Dec — hybrid rules + AI):
  *
- *   1. Receive   ingest(): every SMS is saved first in `smsInbox` with an id (sender + text fingerprint); the same
+ *   1. Receive   ingest(): an SMS is saved first in `smsInbox` with an id (sender + text fingerprint); the same
  *                SMS from the inbox and from the live receiver is saved once, and processed once.
  *   2. Filter    prefilter() (sms-filter.ts): codes, second passwords, login messages, adverts and SMS without an
  *                amount are set aside ('ignored', with their category). They never become transactions.
- *   3. Read      the text rules (sms.ts). A clear bank transaction (amount, in/out, and a bank / balance / account /
- *                card or a bank sender) is taken as is. Anything less clear goes to the AI through our server
- *                (masked text, see sms-ai.ts), when the user is logged in and the server has an AI set up.
+ *   3. Read      the text rules (sms.ts, judged by sms-judge.ts). A clear bank transaction is taken as is.
+ *                Anything less clear goes to the AI through our server (masked text, see sms-ai.ts), when the user is logged in and the server has an AI set up.
  *   4. Check     validateAi(): the AI's JSON must follow the schema and its amount must be in the SMS; unsure or
  *                incomplete answers go to the user.
  *   5. Show      a clear transaction is recorded (sms-record.ts: at once, details later) → 'recorded' with its
@@ -17,20 +16,22 @@
  * The AI being offline never loses an SMS: it stays 'wait' and is tried again on the next run; after 3 failed tries
  * it goes to review.
  *
- * Before all of this: the SENDER (sms-senders.ts). 0.9.7 (Ali, 18 Dec): by bank KEYWORDS, no AI. A sender already
- * known as "not a bank" → the SMS is set aside unread. A sender seen for the first time is checked once: its name and
- * all its SMS the app has are searched for bank keywords; found → bank sender (its SMS are used), not found → not a
- * bank for good. Pasted SMS (no sender) skip this step. From a bank sender, the rules record an SMS by themselves only
- * when it clearly says money moved; anything else goes to the review list (or the AI, web version only).
+ * Before all of this: the NUMBER it came from (sms-senders.ts, 0.16.0, Ali). Only SMS from numbers the user linked to an
+ * account are saved and recorded, on that account. The others are judged on the phone (sms-judge.ts), never saved, and a
+ * number whose SMS look like a bank's is suggested to the user (`sortIncoming`). Pasted SMS have no number: the user chose
+ * them, so they are read as before.
  */
-import { db, type SmsRecord } from './db';
+import { db, type Entry, type SmsRecord } from './db';
 import { type ParsedSms, parseSms, smsKey } from './sms';
 import { aiToParsed, maskForAi, validateAi, type AiSmsResult } from './sms-ai';
 import { bankLike, stamp } from './sms-classify';
-import { bankSender, doneTx, prefilter } from './sms-filter';
-import { getSender, saveSender, senderByKeywords, senderKey } from './sms-senders';
-import { recordSms } from './sms-record';
+import { prefilter } from './sms-filter';
+import { judgeChat, judgeSms } from './sms-judge';
+import { linkedKeys, linkedWallets, personalNumber, senderKey, suggestSender } from './sms-senders';
+import { accountFor, recordSms } from './sms-record';
 import { ApiError, call, loggedIn, serverHealth } from './server';
+
+export { senderKey };
 
 export interface IncomingSms {
   from: string;
@@ -68,8 +69,8 @@ export type AiReader = (text: string, from: string) => Promise<unknown | null>;
  * Unclear SMS go to the "To review" list there instead. The web version keeps the AI step.
  */
 export const SMS_AI = import.meta.env?.VITE_SMS_AI !== 'off';
-/** Why an SMS waited for its sender to be checked (0.9.6 only; such SMS are read again in v12). */
-export const WAIT_SENDER = 'sender not checked yet';
+/** Why an SMS is set aside: its number is not linked to an account. On a recorded one: recorded so before 0.16.0. */
+export const NOT_LINKED = 'not linked';
 
 /** Default: our server's /api/ai/sms (needs login and an AI set up on the server). Throws when offline. */
 export const serverAi: AiReader = async (text, from) => {
@@ -82,8 +83,6 @@ export const serverAi: AiReader = async (text, from) => {
 
 let ai: AiReader = serverAi;
 export const setAiReader = (f: AiReader) => (ai = f);
-
-const usable = (p: ParsedSms | null, from: string) => !!p && (bankLike(p) || bankSender(from));
 
 /** Asks the AI about one SMS. 'later' = not reachable now (try again); null = no AI here. */
 async function askAi(r: SmsRecord): Promise<unknown | null | 'later'> {
@@ -103,35 +102,31 @@ export async function processOne(r: SmsRecord): Promise<SmsRecord> {
     return next;
   };
   const key = senderKey(r.from);
-  // Stage 0: the sender, by bank keywords in its name and in every SMS of it the app has (decided once, no AI).
-  let answer: unknown | null | undefined;
-  let bank: string | undefined;
-  if (key) {
-    let sender = await getSender(key);
-    if (!sender) {
-      const bodies = (await db.smsInbox.toArray()).filter((x) => senderKey(x.from) === key).map((x) => x.body);
-      if (!bodies.includes(r.body)) bodies.push(r.body);
-      const v = senderByKeywords(key, bodies);
-      const sample = v.status === 'bank' ? bodies.find((b) => b && prefilter(b).category === 'candidate') ?? r.body : undefined;
-      sender = await saveSender(key, v, 'keywords', sample);
-    }
-    if (sender.status === 'other') return done({ status: 'ignored', category: 'other', by: sender.by === 'user' ? 'user' : 'rules', why: 'not a bank sender' });
-    bank = sender.bank;
-  }
+  // Stage 0: only numbers linked to an account.
+  const linked = key ? linkedWallets(key, await db.wallets.toArray()) : [];
+  if (key && !linked.length) return done({ status: 'ignored', category: 'other', by: 'rules', why: NOT_LINKED });
 
+  const j = judgeSms(r.body);
+  if (j.kind !== 'money' && j.kind !== 'other') return done({ status: 'ignored', category: j.kind, by: 'rules', why: 'not a transaction' });
   const f = prefilter(r.body);
   if (f.category !== 'candidate') return done({ status: 'ignored', category: f.category, by: 'rules', why: f.reason });
 
+  let answer: unknown | null | undefined;
   const fill = (p: ParsedSms) => {
     const at = stamp(r.at);
     if (!p.date) p.date = at.date;
     if (!p.time) p.time = at.time;
-    if (!p.bank && bank) p.bank = bank;
     return p;
   };
-  const rules = parseSms(r.body);
-  // Stage 3a: a clear transaction by the rules. From a known bank sender the SMS must also say the money moved.
-  if (rules && usable(rules, r.from) && (!key || doneTx(r.body))) return record(fill(rules), 'rules', done);
+  const rules = j.tx ?? parseSms(r.body);
+  // Stage 3a: a clear transaction by the rules. From a linked number it must say the money moved; a pasted one must look
+  // like a bank's (its account, its balance or its name).
+  if (rules && (key ? j.moved : bankLike(rules))) {
+    const p = fill(rules);
+    if (!key) return record(p, 'rules', done);
+    const w = accountFor(p, linked);
+    return w ? record(p, 'rules', done, w.id) : done({ status: 'review', category: 'bank_transaction', by: 'rules', parsed: p, why: 'needWallet' });
+  }
 
   // Stage 3b: the AI.
   if (answer === undefined) {
@@ -159,26 +154,69 @@ export async function processOne(r: SmsRecord): Promise<SmsRecord> {
 }
 
 /**
- * The user says what a sender is (SMS screen). Its SMS are read again: a bank's set-aside / waiting ones from the
- * start; a non-bank's waiting / review ones are set aside.
+ * New SMS of the phone (0.16.0): the ones from linked numbers are saved to be read; the others are only looked at, here on
+ * the phone, and a number that looks like a bank is suggested. Returns how many were saved.
  */
-export async function setSender(key: string, status: 'bank' | 'other', bank?: string) {
-  await saveSender(key, { status, bank, why: 'user' }, 'user');
-  const mine = (await db.smsInbox.toArray()).filter((r) => senderKey(r.from) === key);
-  for (const r of mine) {
-    if (r.by === 'user' && (r.status === 'recorded' || r.status === 'rejected')) continue;
-    if (status === 'other' && (r.status === 'new' || r.status === 'wait' || r.status === 'review'))
-      await db.smsInbox.put({ ...r, status: 'ignored', category: 'other', by: 'user', why: 'not a bank sender', updatedAt: Date.now() });
-    if (status === 'bank' && (r.status === 'wait' || (r.status === 'ignored' && r.why === 'not a bank sender')))
-      await db.smsInbox.put({ ...r, status: 'new', why: undefined, tries: 0, updatedAt: Date.now() });
+export async function sortIncoming(list: IncomingSms[]): Promise<number> {
+  const keys = new Set(linkedKeys(await db.wallets.toArray()));
+  const mine: IncomingSms[] = [];
+  const rest = new Map<string, IncomingSms[]>();
+  for (const m of list) {
+    const key = senderKey(m.from);
+    if (keys.has(key)) mine.push(m);
+    else if (key && !personalNumber(key)) rest.set(key, [m, ...(rest.get(key) ?? [])]);
   }
-  await processPending();
-  window.dispatchEvent(new Event('as-sms-changed'));
+  for (const [key, msgs] of rest) {
+    const v = judgeChat(msgs[0].from, msgs.map((m) => m.body));
+    if (v.bank) await suggestSender(key, { bank: v.code, sample: v.sample });
+  }
+  return (await ingest(mine)).length;
+}
+
+/** After a number was linked: its SMS since then that waited, or were set aside for not being linked, are read again. */
+export async function readAgain(key: string, since: number) {
+  for (const r of await db.smsInbox.toArray())
+    if (senderKey(r.from) === key && r.at >= since && ((r.status === 'ignored' && r.why === NOT_LINKED) || (r.status === 'review' && r.by !== 'user'))) await db.smsInbox.put({ ...r, status: 'new', why: undefined, tries: 0, updatedAt: Date.now() });
+}
+
+export interface Stray { key: string; from: string; entries: { rec: SmsRecord; entry: Entry }[] }
+/**
+ * Transactions the keyword check of 0.9.7 recorded from numbers that are still not linked to an account, and that the user has
+ * not completed yet, by number: the user links the number or deletes them. (Marked by the v16 upgrade, so the ones of a
+ * number the user unlinks later never show up here.)
+ */
+export async function strays(): Promise<Stray[]> {
+  const keys = new Set(linkedKeys(await db.wallets.toArray()));
+  const recs = (await db.smsInbox.where('status').equals('recorded').toArray()).filter((r) => r.entryId && r.from && r.why === NOT_LINKED && !keys.has(senderKey(r.from)));
+  const entries = await db.entries.bulkGet(recs.map((r) => r.entryId!));
+  const by = new Map<string, Stray>();
+  recs.forEach((rec, i) => {
+    const entry = entries[i];
+    if (!entry || entry.src?.kind !== 'sms' || entry.src.act !== 'todo') return;
+    const key = senderKey(rec.from);
+    const s = by.get(key) ?? { key, from: rec.from, entries: [] };
+    s.entries.push({ rec, entry });
+    by.set(key, s);
+  });
+  return [...by.values()].sort((a, b) => b.entries.length - a.entries.length);
+}
+/** Deletes them; the returned function brings them back. */
+export async function deleteStray(s: Stray): Promise<() => Promise<void>> {
+  await db.transaction('rw', db.entries, db.smsInbox, async () => {
+    await db.entries.bulkDelete(s.entries.map((x) => x.entry.id));
+    await db.smsInbox.bulkPut(s.entries.map((x) => ({ ...x.rec, status: 'rejected' as const, by: 'user', updatedAt: Date.now() })));
+  });
+  return async () => {
+    await db.transaction('rw', db.entries, db.smsInbox, async () => {
+      await db.entries.bulkPut(s.entries.map((x) => x.entry));
+      await db.smsInbox.bulkPut(s.entries.map((x) => x.rec));
+    });
+  };
 }
 
 /** Stage 5: records a clear transaction. */
-async function record(p: ParsedSms, by: string, done: (x: Partial<SmsRecord>) => Promise<SmsRecord>) {
-  const res = await recordSms(p);
+async function record(p: ParsedSms, by: string, done: (x: Partial<SmsRecord>) => Promise<SmsRecord>, walletId?: string) {
+  const res = await recordSms(p, walletId);
   if (res.status === 'saved') return done({ status: 'recorded', category: 'bank_transaction', by, parsed: p, entryId: res.id, balanceDiff: res.balanceDiff });
   if (res.status === 'duplicate') return done({ status: 'recorded', category: 'bank_transaction', by, parsed: p, entryId: res.id, why: 'already recorded' });
   return done({ status: 'review', category: 'bank_transaction', by, parsed: p, why: 'needWallet' });
@@ -201,6 +239,18 @@ export function processPending(): Promise<{ recorded: number; review: number }> 
       return { recorded, review };
     })().finally(() => (running = null));
   return running;
+}
+
+/** Makes the account's balance in A&S equal the bank's at this SMS, by changing its opening balance. */
+export async function fixBalance(r: SmsRecord): Promise<boolean> {
+  if (r.balanceDiff === undefined || !r.entryId) return false;
+  const e = await db.entries.get(r.entryId);
+  const walletId = e?.meta.form === 'simple' ? e.meta.walletId : undefined;
+  const w = walletId ? await db.wallets.get(walletId) : undefined;
+  if (!w) return false;
+  await db.wallets.update(w.id, { initialBalance: (w.initialBalance || 0) - r.balanceDiff });
+  await db.smsInbox.update(r.id, { balanceDiff: undefined });
+  return true;
 }
 
 /** The user confirms an SMS under review (with the fields they checked). Returns its entry, to be asked for its kind. */

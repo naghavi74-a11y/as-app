@@ -11,8 +11,8 @@ import java.util.regex.Pattern;
 /**
  * Wakes up when an SMS arrives (even with the app closed), only while automatic reading is on in the app
  * (SmsReaderPlugin.setAuto). It keeps nothing and sends nothing: the SMS stays in the phone's inbox, where the app
- * reads it on the device. If the app is on screen it is told to read now; otherwise, for an SMS that clearly reports
- * a finished bank transaction (an amount + "withdrawn / deposited / balance"), a notification opens the app.
+ * reads it on the device. If the app is on screen it is told to read now; otherwise, for an SMS from a number the user
+ * linked to an account (0.16.0) that reports a finished transaction, a notification opens the app.
  *
  * 0.9.5 (Shahab, 18 Dec: Google Play Protect called the 0.9.4 APK harmful): no word lists for codes and no
  * copies of SMS text here any more. All sorting of codes, adverts and reminders happens in the app (sms-filter.ts).
@@ -48,6 +48,12 @@ public class SmsReceiver extends BroadcastReceiver {
         return DONE_TX.matcher(s).find() && MONEY.matcher(s).find() && AMOUNT.matcher(s.replaceAll("\\d{1,2}:\\d{2}", "")).find();
     }
 
+    /** The number is linked to one of the user's accounts. */
+    private static boolean linked(Context ctx, String from) {
+        java.util.Set<String> keys = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet("keys", null);
+        return keys != null && keys.contains(SenderKey.of(from));
+    }
+
     static boolean autoOn(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("auto", false);
     }
@@ -70,7 +76,7 @@ public class SmsReceiver extends BroadcastReceiver {
             return;
         }
         SmsMessage[] parts = Telephony.Sms.Intents.getMessagesFromIntent(intent);
-        if (parts == null || parts.length == 0) return;
+        if (parts == null || parts.length == 0 || parts[0] == null || !linked(ctx, parts[0].getDisplayOriginatingAddress())) return;
         StringBuilder body = new StringBuilder();
         for (SmsMessage p : parts) if (p != null && p.getDisplayMessageBody() != null) body.append(p.getDisplayMessageBody());
         if (transaction(body.toString())) notifyUser(ctx);

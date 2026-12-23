@@ -14,7 +14,7 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 | 1 Record money | Wallets, transactions, categories, digital wallets; 1b: card detection, time, combined transactions, double-entry people ledgers; bank logos from Ali | Done (fixes in 0.6.2) |
 | 2 Where it went | Reports, charts, budgets; 0.5.0: reports centre (16 reports, analysis, PDF/Excel/CSV/picture export), projects/events/members | Done |
 | 3 What's due | Recurring, installments, cheques, reminders (debts now done in 1b) | Done (0.6.0, fixes in 0.6.2) |
-| 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Debugging (Shahab, 15 Dec): built in 0.7.0; 0.9.1 (16 Dec) reads in steps: codes set aside, review list, AI via server (AvalAI proposed); not yet proven on real phones |
+| 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Debugging (Shahab, 15 Dec): built in 0.7.0; 0.9.1 (16 Dec) reads in steps: codes set aside, review list, AI via server (AvalAI proposed); not yet proven on real phones. 0.16.0 (Ali, 23 Dec): only numbers linked to an account |
 | 5 Safe and tidy | PIN/fingerprint lock, hide balances, encrypted backup (file + Google Drive, automatic), Excel/PDF (done in Part 2) | Built in 0.8.0; waiting for test |
 | 6 Account and sync | Mobile OTP login (Shahab: also Google sign-in), server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs. **Last step (Shahab, 16 Dec): Google Cloud setup** (docs/GOOGLE-SETUP.md) so Google sign-in and Drive backup work; Claude reminds the team | Built in 0.9.0 (16 Dec); waiting for Liara + SMS setup (docs/SERVER-SETUP.md), then test |
 | 7 Fun layer and UI/UX | Mascot reactions, streaks, badges, goals; UI/UX polish incl. the **short guide for new users** (moved here from Part 5 by Shahab — whoever builds this part, Ali or Shahab, must include it) | UI/UX first pass built in 0.10.0 (Shahab, 19 Dec): new look "Lapis & Saffron" (60-30-10 colours), quick add, More as tiles, motion, the short guide for new users; then the full pass: design system (docs/DESIGN.md), new "&" coin logo and Android icons, every screen; approved by Shahab and on main (20 Dec). Streaks, badges, goals not started |
@@ -52,6 +52,7 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 - 0.9.2 (Shahab, 17 Dec): with the fee ticked, the user picks the transfer type (Card-to-Card, Paya, Satna, Pol); it fills in the default fee from Shahab's fee file (`lib/bank-fees.ts`), which the user can change.
 - 0.11.3 (Ali, 22 Dec): the default fee follows the **Central Bank's tariff of the entry's date** (`lib/fee-rules.ts`: 1405 tariff from 1405/05/24, 1404 before). A new tariff = one new item at the top of `FEE_TARIFFS`. The default is the highest fee allowed (banks may take up to 30% less); the form shows the rule used.
 - 0.11.4 (Ali, 22 Dec): the amount typed may already hold the fee (the sum the bank took). The fee box has "The fee is already inside this amount", ticked by itself when the number is clearly a round amount + its fee; `amount` is always saved without the fee. Splitting fees out of SMS waits for the banks' full SMS formats. The newest APK is always on GitHub Releases (`android-latest`).
+- 0.16.0 (Ali, 23 Dec): **an SMS is recorded only from a number the user linked to an account** (like Poolaki); the engine that recognises bank SMS only suggests numbers.
 - 0.15.1 (Ali, 23 Dec): **a person's statement is made to be sent to them**: only their own part of a combined transaction is in it.
 - 0.15.0 (Ali, 23 Dec): **no form stays silent**: Save is always on, and every missing or wrong field has its own message.
 - 0.13.0 (Ali, 22 Dec): **a bank SMS never decides by itself what it was**: the money is recorded at once, then the user picks the kind (only the kinds its direction allows) and completes that form. Exceptions the app is sure of: transfers between recognised own accounts, loan instalments.
@@ -159,7 +160,7 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 
 ## Ali's corrections and Assets (0.9.7, 2026-12-18, Ali)
 - Login code valid 10 minutes; no countdown on screen.
-- Bank senders by **keywords, no AI** (replaces 0.9.6): bank words in a new sender's name or SMS → a bank sender,
+- (Replaced in 0.16.0 by numbers linked by the user.) Bank senders by **keywords, no AI** (replaces 0.9.6): bank words in a new sender's name or SMS → a bank sender,
   its SMS used; none → not a bank for good. The APK sends no SMS text to the AI (`VITE_SMS_AI=off`).
 - What's due makes no project / event / member labels.
 - **Assets** (More → دارایی‌ها): cash, accounts, crypto, gold & metals, gold coins, currencies, stocks, funds (commodity,

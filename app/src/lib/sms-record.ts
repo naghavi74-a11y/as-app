@@ -86,6 +86,26 @@ export function matchWallet(p: ParsedSms, wallets: Wallet[]): Wallet | undefined
   return !exact.length && family.length === 1 ? family[0].w : undefined;
 }
 
+/**
+ * The account of an SMS from a number the user linked (0.16.0): one of the linked accounts only. The number says the bank,
+ * so the bank's name in the text (often the other side's) does not count. One linked account: that one, unless the SMS
+ * names another account number than the one known for it; several: the one its numbers fit, else the user picks.
+ */
+export function accountFor(p: ParsedSms, linked: Wallet[]): Wallet | undefined {
+  const hit = matchWallet({ ...p, bank: undefined }, linked);
+  if (hit) return hit;
+  if (linked.length !== 1) return undefined;
+  const [w] = linked;
+  const clash = (mine: string | undefined, theirs: string | undefined) => !!mine && !!theirs && mine.length === theirs.length && mine !== theirs;
+  const keys = w.smsKeys ?? [];
+  const learned = (k: string) => keys.filter((x) => x.startsWith(k + ':')).map((x) => x.slice(2));
+  // Its own number is known and the SMS has a different one: another account of the same bank.
+  if (p.account && (clash(digits(w.accountNumber), p.account) || (learned('a').length > 0 && !learned('a').includes(p.account) && learned('a').some((x) => clash(x, p.account))))) return undefined;
+  if (p.sheba && !p.sheba.includes('*') && clash((w.sheba ?? '').replace(/\s/g, '').toUpperCase(), p.sheba)) return undefined;
+  if (p.cardTail && !p.account && digits(w.cardNumber) && !digits(w.cardNumber).endsWith(p.cardTail) && !learned('c').includes(p.cardTail)) return undefined;
+  return w;
+}
+
 /** Another of the user's own accounts on the other side of the SMS (money between their own accounts). */
 export function otherOwnWallet(p: ParsedSms, wallets: Wallet[], self: Wallet): Wallet | undefined {
   const others = wallets.filter((w) => w.id !== self.id && !w.archived && w.type === 'bank');
@@ -115,7 +135,7 @@ const nowHM = () => {
 };
 const near = (a: string, b: string) => a >= addDaysISO(b, -1) && a <= addDaysISO(b, 1);
 
-/** Records one read SMS. `walletId` = the account the user picked (when it couldn't be told). */
+/** Records one read SMS. `walletId` = the account the user picked (when it couldn't be told), or the one linked to its number (0.16.0). */
 export async function recordSms(p: ParsedSms, walletId?: string): Promise<SmsResult> {
   await ensureUnsorted();
   const key = smsKey(p.raw);

@@ -762,7 +762,6 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .when-btn.is-empty { color: var(--muted); }
 .repeat-row { display: grid; grid-template-columns: auto 72px 1fr; gap: var(--s-2); align-items: start; }
 .repeat-row > span { line-height: 56px; }
-.sms-sender .foot-row .pick { flex: 1; }
 .repeat-row > span { color: var(--muted); }
 .repeat-n { min-height: 56px; border-radius: var(--r-lg); text-align: center; }
 .repeat-box { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-1) var(--s-3); }
@@ -811,6 +810,8 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .sms-source pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: var(--s-2) 0 0; }
 .sms-amt small { font-weight: 400; color: var(--muted); }
 .sms-diff { display: flex !important; align-items: flex-start; gap: var(--s-1); }
+.sms-diff > span { flex: 1; min-width: 60%; }
+.sms-diff > svg { flex: none; margin-top: var(--s-1); }
 .balance-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 .balance-top p { margin: 0; }
 
@@ -864,10 +865,33 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .foot-row > .segmented button { flex: 1 0 calc(64 * var(--u)); }
 .sms-aside summary { cursor: pointer; display: flex; align-items: center; gap: var(--s-1h); font-weight: 600; }
 .sms-aside .list li { display: grid; gap: var(--s-1); padding: var(--s-2) 0; }
-/* 0.9.6: SMS senders list */
-.sms-senders summary { font-weight: 700; cursor: pointer; }
-.sms-senders h3 { margin: var(--s-3h) 0 var(--s-1); }
-.sms-sender .sms-line { gap: var(--s-2); }
+/* 0.16.0: the bank's SMS numbers, the phone's chats and one chat */
+.nums { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: grid; gap: var(--s-3); }
+.nums li { display: flex; align-items: center; gap: var(--s-3); }
+.nums li > .chip { flex: none; }
+.nums-keys { display: flex; flex-wrap: wrap; gap: var(--s-1h); margin-top: var(--s-1); }
+.chat-row .list-main b, .chat-row .list-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-row .chat-linked { color: var(--mint); font-weight: 600; }
+.chat-linked svg { vertical-align: -2px; }
+.chat-side { display: grid; justify-items: end; gap: var(--s-1); flex: none; }
+.chat-side .tag { font-style: normal; background: var(--brand-soft); color: var(--brand); }
+.chat-accounts { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: grid; gap: var(--s-2); }
+.chat-accounts li { display: flex; align-items: center; gap: var(--s-2h); }
+.chat-refuse { display: inline-flex; align-items: center; gap: var(--s-1); margin-top: var(--s-1); padding-inline: 0; }
+.chat { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2h); }
+.chat-msg { justify-self: start; max-width: 92%; background: var(--surface-2); border-radius: var(--r-lg); border-end-start-radius: var(--r-xs); padding: var(--s-2h) var(--s-3h); }
+.chat-msg.is-tx { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.chat-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); line-height: 1.7; }
+.chat-msg small { display: flex; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-1); }
+.chat-from { margin: 0 0 var(--s-3); font-weight: 700; font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.link-accounts { display: grid; gap: var(--s-2); }
+.link-account { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 60px; text-align: start; font: inherit; color: inherit; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); padding: var(--s-2) var(--s-3); }
+.link-account .list-main small { justify-self: start; }
+.link-account.is-on { border-color: var(--brand); background: var(--brand-soft); }
+.link-account.is-on > svg:last-child { color: var(--brand); }
+.link-accounts[aria-invalid='true'] > * { border-color: var(--red); }
+.stray { display: grid; gap: var(--s-2); }
+.stray + .stray { border-top: 1px solid var(--line); margin-top: var(--s-3); padding-top: var(--s-3); }
 
 /* ---------- Assets (0.9.7) ---------- */
 .asset-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); padding-inline-end: var(--s-3); }

@@ -33,9 +33,10 @@ import { Transactions } from './screens/Transactions';
 import { TagDetail, TagsScreen } from './screens/Tags';
 import { WalletDetail, WalletsScreen } from './screens/Wallets';
 import { AssetDetail, AssetsScreen } from './screens/Assets';
+import { SmsChatScreen, SmsChatsScreen } from './screens/SmsChats';
 
 /** Routes live in the address hash; Back is in lib/back.ts. */
-type Route = Tab | 'wallets' | 'categories' | 'people' | 'budgets' | 'tags' | 'due' | 'sms' | 'security' | 'assets' | `asset:${string}` | `wallet:${string}` | `person:${string}` | `tag:${string}`;
+type Route = Tab | 'wallets' | 'categories' | 'people' | 'budgets' | 'tags' | 'due' | 'sms' | 'security' | 'assets' | `asset:${string}` | `wallet:${string}` | `person:${string}` | `tag:${string}` | 'smschats' | `smschat:${string}`;
 const TABS: Tab[] = ['home', 'transactions', 'reports', 'more'];
 const SUB = ['wallets', 'categories', 'people', 'budgets', 'tags', 'due', 'sms', 'security', 'assets'];
 
@@ -78,7 +79,7 @@ function listenBackButton(leave: () => void): () => void {
 }
 
 /** How deep a screen is: the tabs 0, their screens 1, one item (an account, a person…) 2. Decides the slide direction. */
-const depth = (r: Route) => (TABS.includes(r as Tab) ? 0 : SUB.includes(r) ? 1 : 2);
+const depth = (r: Route) => (TABS.includes(r as Tab) ? 0 : SUB.includes(r) ? 1 : r.startsWith('smschat:') ? 3 : 2);
 
 const readRoute = (): Route => {
   let h = window.location.hash.replace('#', '');
@@ -87,7 +88,7 @@ const readRoute = (): Route => {
   } catch {
     /* keep it as it is */
   }
-  if (TABS.includes(h as Tab) || SUB.includes(h) || h.startsWith('wallet:') || h.startsWith('asset:') || h.startsWith('person:') || h.startsWith('tag:')) return h as Route;
+  if (TABS.includes(h as Tab) || SUB.includes(h) || h.startsWith('wallet:') || h.startsWith('asset:') || h.startsWith('person:') || h.startsWith('tag:') || ((h === 'smschats' || h.startsWith('smschat:')) && isAndroidApp())) return h as Route;
   return 'home';
 };
 
@@ -121,6 +122,12 @@ export function App() {
   const toast = useToast();
   /** The budgets screen opened to add one. */
   const [newBudget, setNewBudget] = useState(false);
+  /** The account whose page asked for its bank's SMS number (0.16.0). */
+  const [linkFor, setLinkFor] = useState<string | undefined>();
+  const openChats = (walletId?: string) => {
+    setLinkFor(walletId);
+    go('smschats');
+  };
 
   /** Shows the screen the address says. */
   const show = (y = 0) => {
@@ -245,7 +252,9 @@ export function App() {
         )}
         {route === 'due' && <DueScreen onBack={back} onOpenEntry={openEntry} />}
         {route === 'security' && <SecurityScreen onBack={back} />}
-        {route === 'sms' && <SmsScreen onBack={back} onOpenEntry={openEntry} incoming={SHARED_SMS} />}
+        {route === 'sms' && <SmsScreen onBack={back} onOpenEntry={openEntry} onChats={() => openChats()} onChat={(k) => { setLinkFor(undefined); go(`smschat:${k}`); }} incoming={SHARED_SMS} />}
+        {route === 'smschats' && <SmsChatsScreen onBack={back} onOpen={(k) => go(`smschat:${k}`)} />}
+        {route.startsWith('smschat:') && <SmsChatScreen id={route.slice(8)} forWallet={linkFor} onBack={back} onAccounts={() => go('wallets')} />}
         {route === 'transactions' && <Transactions onAdd={openNew} onOpen={openEntry} />}
         {route === 'reports' && <Reports onOpen={openEntry} onPeople={() => go('people')} />}
         {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} onDue={() => go('due')} onSms={() => go('sms')} onSecurity={() => go('security')} onAssets={() => go('assets')} onGuide={() => setGuide(true)} />}
@@ -257,7 +266,7 @@ export function App() {
         {route === 'wallets' && <WalletsScreen onBack={back} onOpen={(id) => go(`wallet:${id}`)} />}
         {route === 'categories' && <CategoriesScreen onBack={back} />}
         {route === 'people' && <PeopleScreen onBack={back} onOpen={(id) => go(`person:${id}`)} />}
-        {route.startsWith('wallet:') && <WalletDetail id={route.slice(7)} onBack={back} onOpenEntry={openEntry} onInvest={openInvest} onOpenAsset={(id) => go(`asset:${id}`)} />}
+        {route.startsWith('wallet:') && <WalletDetail id={route.slice(7)} onBack={back} onOpenEntry={openEntry} onInvest={openInvest} onOpenAsset={(id) => go(`asset:${id}`)} onSmsNumbers={openChats} />}
         {route.startsWith('person:') && (
           <PersonDetail id={route.slice(7)} onBack={back} onRecord={(s) => setPersonSheet({ open: true, ...s })} onOpenEntry={openEntry} />
         )}

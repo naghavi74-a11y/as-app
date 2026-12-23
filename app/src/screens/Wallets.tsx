@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Archive, Banknote, Copy, Eye, EyeOff, Landmark, Pencil, Plus, Wallet as WalletIcon } from 'lucide-react';
+import { Archive, Banknote, Copy, Eye, EyeOff, Landmark, Link2, Pencil, Plus, Wallet as WalletIcon } from 'lucide-react';
 import { FileDown } from 'lucide-react';
+import { isAndroidApp } from '../lib/sms-native';
 import { ReportScreen } from './ReportCenter';
 import { BankBadge, lastDigits, WalletMark } from '../components/Bank';
 import { formatJalali } from '../components/Inputs';
@@ -223,7 +224,7 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
 }
 
 // ---------------- detail ----------------
-export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset }: { id: string; onBack: () => void; onOpenEntry: (e: Entry) => void; onInvest: (mode?: 'buy' | 'sell', assetId?: string, at?: string) => void; onOpenAsset: (id: string) => void }) {
+export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset, onSmsNumbers }: { id: string; onBack: () => void; onOpenEntry: (e: Entry) => void; onInvest: (mode?: 'buy' | 'sell', assetId?: string, at?: string) => void; onOpenAsset: (id: string) => void; onSmsNumbers: (walletId: string) => void }) {
   const { t, lang, unit, hideBalances } = useSettings();
   const toast = useToast();
   const wallets = useWallets(true);
@@ -267,6 +268,13 @@ export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset }:
               {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{bal < 0 ? '−' : ''}{formatMoney(bal, unit, lang)}</span> <span className="unit">{unitLabel(unit, lang)}</span></>}
             </p>
             {w.type === 'bank' && <BankDetails w={w} />}
+            {w.type === 'bank' && isAndroidApp() && (
+              <div className="bank-row">
+                <span className="muted small">{t('sms.nums.short')}</span>
+                <span className="bank-val num" dir="ltr">{w.smsFrom?.map((k) => localDigits(k, lang)).join(' · ')}</span>
+                <button type="button" className="chip" onClick={() => onSmsNumbers(w.id)}><Link2 size={14} /> {t('sms.nums.choose')}</button>
+              </div>
+            )}
           </section>
           <section className="card">
             <div className="card-head">

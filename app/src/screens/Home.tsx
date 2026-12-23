@@ -14,7 +14,7 @@ import { budgetStatus } from '../lib/reports';
 import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName, useTags } from '../lib/store';
 import { BudgetBar } from './Budgets';
 import { HomeDueCard } from './Due';
-import { SmsHomeCard } from './Sms';
+import { SmsHomeCard, SmsLinkPrompt } from './Sms';
 import { HomeAssets } from './Assets';
 import { assetValue, isOwnAsset } from '../lib/assets';
 
@@ -119,6 +119,8 @@ export function Home({
           {income > 0 && <span className="vault-track"><span style={{ width: `${Math.min(100, spentPct)}%` }} /></span>}
         </div>
       </section>
+
+      <SmsLinkPrompt onOpen={onSms} />
       {hasHoldings && (
         <button type="button" className="card holdings-box" onClick={onAssets}>
           <span className="holdings-main">

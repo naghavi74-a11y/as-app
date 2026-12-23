@@ -68,7 +68,13 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   (`loan_in`), instalments / fees / down payments = expenses; no person debt for plans. `e:opening` = opening-balance account.
 - 0.9.1 SMS steps: `lib/sms-pipeline.ts` (save first in `smsInbox` → `sms-filter.ts` codes/ads/logins → rules → AI via
   server `/api/ai/sms` (`sms-ai.ts` mask, prompt, `validateAi`) → record or review list). Test: `npx tsx tests/sms-pipeline.test.mts`.
-  Senders first (`lib/sms-senders.ts`, table `smsSenders`; **0.9.7, Ali: by bank KEYWORDS, no AI**): each sender checked once by its name and all its SMS (`BANK_KEYWORDS`); keywords → bank sender, its SMS used; none → not a bank for good, its SMS never read; personal numbers never banks; the user's verdict wins. The APK is built with `VITE_SMS_AI=off`. `SmsReceiver.java` keeps nothing and has no code/password word lists; no installer check or "restricted settings" guide in the APK (Play Protect, Shahab 18 Dec). Android builds also make an `-check` APK (other app id + key) for Play Protect tests. Test: `npx tsx tests/sms-senders.test.mts`. AI provider set on the server only (`server/src/ai.ts`).
+  Numbers first (0.16.0, Ali; replaces the bank keywords of 0.9.7): see the 0.16.0 line below. The APK is built with `VITE_SMS_AI=off`. `SmsReceiver.java` keeps nothing and has no code/password word lists; no installer check or "restricted settings" guide in the APK (Play Protect, Shahab 18 Dec). Android builds also make an `-check` APK (other app id + key) for Play Protect tests. Test: `npx tsx tests/sms-senders.test.mts`. AI provider set on the server only (`server/src/ai.ts`).
+- 0.16.0 (Ali): **SMS only from linked numbers.** `Wallet.smsFrom` = the bank's numbers of an account (`senderKey()`; the same rule in
+  `SenderKey.java`: change both), `lib/sms-senders.ts` (link / unlink / suggest / dismiss), `sms-pipeline.ts` `sortIncoming()` (linked → saved
+  and recorded on `accountFor()`; others judged, never saved), `strays()` (what the old check let in). `lib/sms-judge.ts` = the engine: points
+  for what only a bank writes, minus points for others (`judgeSms`, `judgeChat`); it only marks and suggests. `screens/SmsChats.tsx` = the phone's
+  chats and linking (Android only), `sms-native.ts` `phoneChats()` / `readLinked()` / `tellReceiver()`. A wrong guess = a new line in
+  `tests/sms-judge.test.mts` (made-up text), then the points. db v16. Tests: `sms-judge`, `sms-senders` (has a stand-in for the phone).
 - `app/src/lib/sms-classify.ts` — every incoming SMS is classified here first (banking or not, bank, account,
   transaction); an AI classifier plugs in with `useClassifier()`. Manual entry: only the paste box on the SMS screen (Shahab, 15 Dec: kept for now, later only in the iPhone
   version); no other manual path.
@@ -134,6 +140,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   the save runs inside `form.save()`, so a failure is shown too. Messages say what to do, never blame. Test: `npx tsx tests/forms.test.mts`.
 - **A person's statement is sent to that person** (Ali, 0.15.1): of a combined transaction only what `personShare()` (`ledger.ts`) gives, on
   the person's page and in every export; never the whole note, other rows, accounts or people. A new field on a row stays out of it.
+- **An SMS is recorded only from a number the user linked to an account** (Ali, 0.16.0). The engine may only suggest a number; SMS of other
+  numbers are never saved in the app or sent anywhere. Pasted SMS are the user's own choice and are read as before.
 - **Every bank SMS asks its kind** (Ali, 0.13.0), only the kinds its direction allows; a new kind of transaction must also be
   added to `smsKinds()` / `smsDraft()`. The entry itself is recorded at once (Shahab).
 - **A coin counts once** (Ali, 0.13.0): its value only in digital wallets, its cost only in `coin.<key>`; quantities shown by an

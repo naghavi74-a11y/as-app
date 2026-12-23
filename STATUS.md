@@ -4,9 +4,6 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-23] SMS reader: only numbers the user linked to an account are recorded (chosen from the phone's SMS chats, like Poolaki); a new
-  engine tells bank SMS from others and only suggests numbers. **Shahab:** this replaces the senders, inbox and filter part of your Part 4 task
-  (Ali will tell you); reading the text of an SMS and "What was this?" stay as they are.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
@@ -15,6 +12,9 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Ali, 2026-12-23] 0.16.0 SMS only from numbers linked to an account (chosen from the phone's SMS chats) + the engine that tells bank SMS from others
+  (only suggests). To test on real Android phones: the list of chats, linking, and that nothing else is recorded. **Shahab:** this replaces the
+  senders, inbox and filter part of your Part 4 task (Ali will tell you); your phone records nothing until you link your banks' numbers.
 - [Shahab, 2026-12-23] 0.15.2 Five small fixes: smaller round bottom menu with the add button standing out, account before the date on Home,
   no principal / interest line when paying an instalment, two banks removed and two logos added, category dots at the start of the row.
 - [Ali, 2026-12-23] 0.15.1 A person's statement shows only their own note / category from a combined transaction, nothing else of it.

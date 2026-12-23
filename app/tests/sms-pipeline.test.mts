@@ -22,14 +22,15 @@ const { ApiError } = await import('../src/lib/server.ts');
 await db.open();
 const W = (id: string, bankCode: string, extra = {}) => ({ id, type: 'bank' as const, name: id, bankCode, initialBalance: 0, archived: false, order: 1, createdAt: 1, ...extra });
 await db.wallets.bulkAdd([
-  W('melli', 'melli'),
-  W('mellat', 'mellat', { accountNumber: '1234567890' }),
-  W('blu', 'blu'),
-  W('saman', 'saman'),
-  W('tejarat', 'tejarat', { cardNumber: '6037000000005678' }),
-  W('sepah', 'sepah'),
-  W('pasargad', 'pasargad'),
-  W('wepod', 'wepod'),
+  // Each account with its bank's SMS number (0.16.0: only linked numbers are recorded).
+  W('melli', 'melli', { smsFrom: ['30001'] }),
+  W('mellat', 'mellat', { accountNumber: '1234567890', smsFrom: ['bankmellat'] }),
+  W('blu', 'blu', { smsFrom: ['30003'] }),
+  W('saman', 'saman', { smsFrom: ['30004'] }),
+  W('tejarat', 'tejarat', { cardNumber: '6037000000005678', smsFrom: ['30005'] }),
+  W('sepah', 'sepah', { smsFrom: ['30006'] }),
+  W('pasargad', 'pasargad', { smsFrom: ['30007'] }),
+  W('wepod', 'wepod', { smsFrom: ['30008'] }),
 ]);
 
 // ---------------- Stage 2: the filter, message by message ----------------
@@ -84,9 +85,10 @@ let aiCalls = 0;
 setAiReader(async () => null); // no AI first
 const now = Date.now();
 const all = [...notTx.map(([, , t]) => t), ...txs.map(([, t]) => t)];
-const ids = await ingest(all.map((body, i) => ({ from: i === notTx.length + 1 ? 'Bank Mellat' : 'Bank', body, at: now + i })));
+const numbers = ['30001', 'Bank Mellat', '30003', '30004', '30005', '30006', '30007', '30008'];
+const ids = await ingest(all.map((body, i) => ({ from: i < notTx.length ? '30001' : numbers[i - notTx.length], body, at: now + i })));
 ok(ids.length === all.length, 'stage 1: every SMS saved first');
-ok((await ingest([{ from: 'Bank', body: all[0], at: now + 999 }])).length === 0, 'the same SMS again (from the inbox) is not saved twice');
+ok((await ingest([{ from: '30001', body: all[0], at: now + 999 }])).length === 0, 'the same SMS again (from the inbox) is not saved twice');
 let r = await processPending();
 const rows = await db.smsInbox.toArray();
 const byBody = (t: string) => rows.find((x) => x.body === t)!;
@@ -94,17 +96,18 @@ ok(notTx.every(([, , t]) => byBody(t).status === 'ignored'), 'codes, logins, adv
 ok(txs.every(([, t]) => byBody(t).status === 'recorded' && !!byBody(t).entryId), 'all 8 bank transactions recorded with their entry', txs.map(([n, t]) => [n, byBody(t).status, byBody(t).why]));
 ok(r.recorded === 8, 'count recorded', r);
 const entries = await db.entries.toArray();
+ok(txs.every(([, t], i) => entries.find((e) => e.id === byBody(t).entryId)?.accts.includes(`w:${['melli', 'mellat', 'blu', 'saman', 'tejarat', 'sepah', 'pasargad', 'wepod'][i]}`)), 'each on the account its number is linked to');
 ok(entries.length === 8 && txs.every(([, t]) => entries.some((e) => e.id === byBody(t).entryId)), 'every "recorded" SMS points to a real entry');
 const wep = entries.find((e) => e.id === byBody(txs[7][1]).entryId)!;
 ok(wep.kind === 'income' && wep.meta.form === 'simple' && wep.meta.amount === 5_000_000, 'toman converted to rials (500,000 T = 5,000,000 R)', wep.meta);
 ok((await processPending()).recorded === 0 && (await db.entries.count()) === 8, 'running again records nothing twice');
 
-// SMS from a new sender with no bank keywords → not a bank, set aside for good (0.9.7: keywords, no AI).
+// SMS from a number that is not linked → set aside (0.16.0).
 const unclear = 'مبلغ 300,000 ریال کسر شد';
 await ingest([{ from: 'Unknown', body: unclear, at: now }]);
 await processPending();
 let u = (await db.smsInbox.toArray()).find((x) => x.body === unclear)!;
-ok(u.status === 'ignored' && u.why === 'not a bank sender', 'new sender without bank keywords → set aside (not a bank)', u);
+ok(u.status === 'ignored' && u.why === 'not linked', 'a number that is not linked → set aside', u);
 // The same SMS pasted (no sender) → review, with what the rules read.
 const pasted = 'مبلغ 410,000 ریال کسر شد';
 await ingest([{ from: '', body: pasted, at: now }]);
