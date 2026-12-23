@@ -5,7 +5,10 @@
      the screen, so every size below keeps the same proportions on a small, normal or large phone. Tablets and computers
      use the plain size. --nav-h follows the height, so the dock takes the same share of a short and of a tall phone. */
   --u: clamp(0.9px, 0.25641vw, 1.1px);
-  --nav-h: clamp(62px, 8.6dvh, 80px);
+  --nav-h: clamp(54px, 7.2dvh, 66px);
+  /* The add button of the dock: its middle sits on the dock's top edge, so half of it stands out (--nav-out). */
+  --nav-add: calc(56 * var(--u));
+  --nav-out: calc(var(--nav-add) / 2);
   /* The parts of the screen the phone keeps for itself (camera, rounded corners, gesture bar). Our Android app gets the
      exact numbers from Capacitor (--safe-area-inset-*); browsers give them through env(). */
   --sa-t: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));

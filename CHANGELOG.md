@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-23 · Shahab · 0.15.2 — Smaller bottom menu, account on Home's transactions, two bank logos, category dots
+- The bottom menu is smaller and fully round; half of the add button stands out above it.
+- Home, last transactions: the account is written before the date ("Mellat · 2 Dey", "from ← to" for a transfer). A long name is cut, never the date.
+- Paying an instalment (opened from Home's due card or from What's due) no longer shows the principal / interest line.
+- Banks: Abank (آبانک) and Banket (بانکت) are off every list. Accounts, cheques and loans saved with them stay as they are and show the mother
+  bank's logo (Melli, Mehr Iran): `REMOVED_BANKS` in `data/banks.ts`, read through `bankByCode()`; their SMS are still understood.
+- Logos from Shahab for مؤسسه اعتباری ملل and مؤسسه اعتباری نور. Their account name no longer starts with "بانک".
+- Categories: the six dots for moving stand before the icon and the name.
+- **For Ali:** no database change. Dock sizes are tokens now (`--nav-h`, `--nav-add`, `--nav-out`).
+
 ## 2026-12-23 · Ali · 0.15.1 — A person's statement keeps the rest of a combined transaction private
 - Ali sends the statement to the person. For a combined transaction it showed every category, every row's note, the note of the whole
   transaction and the names of the other accounts and people. Now it shows only that person's part: the note on their own row and the

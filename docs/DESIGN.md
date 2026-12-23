@@ -122,3 +122,8 @@ The coin ties it to money and to Coin, the mascot. Files are in `app/public/bran
 ## Boxes and small windows (0.14.1)
 - Every choice from a list is a `PickField` (accounts `WalletField`, banks `BankField`), never the phone's own list.
 - A small choice (time) opens a small window in the middle, not a page.
+
+## The dock (0.15.2)
+- Smaller and pill-shaped (`--nav-h`, `--r-pill`). The add button is a circle whose middle sits on the dock's top edge, so half of it stands out
+  (`--nav-out`), with a ring in the page's colour. Content and toasts keep clear of it. On a phone on its side and on computers it sits inside.
+- A row that can be moved has its handle at the start, before the icon; the actions stay at the end.

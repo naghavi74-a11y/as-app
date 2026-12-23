@@ -140,7 +140,6 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
     toast({ text: t('due.skipped'), action: { label: t('undo'), run: () => db.recurring.update(rec.id, { next: rec.next }) } });
     onClose();
   };
-  const principal = row ? Math.min(rials, row.principal) : 0;
 
   return (
     <Sheet
@@ -159,11 +158,6 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
         {t('due.dueOn')} {formatJalali(i.date, lang, true)}{lang === 'fa' ? '، ' : ', '}<span className={i.days < 0 ? 'is-out' : undefined}>{relDays(i.days, t, lang)}</span>
       </p>
       <AmountInput value={amount} onChange={setAmount} tone={tone} label={t('tx.amount')} error={form.err('amount')} />
-      {row && (
-        <p className="hint">
-          {t('due.principalPart')}: <span className="num">{exactMoney(principal, unit, lang)}</span> · {t('due.interestPart')}: <span className="num">{exactMoney(Math.max(0, rials - principal), unit, lang)}</span> {unitLabel(unit, lang)}
-        </p>
-      )}
       <div className="field">
         <span className="field-label">{t('tx.date')}</span>
         <button type="button" className="when-btn" onClick={() => setPick(true)}>{formatJalali(date, lang, true)}</button>

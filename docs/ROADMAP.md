@@ -222,3 +222,8 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - The user's own category order is the order in every form.
 - Names: "Debts and credits" (not "People, …") and "Tags" / «برچسب‌ها» (for projects, events and members).
 - Reports: the picture that fits the question (heat map, asset map, waterfall, timeline…), one row design, no sideways scrolling.
+
+## Shahab's 5 fixes (0.15.2, 2026-12-23)
+- Bank list: Abank and Banket are off the list (accounts saved with them show the mother bank); Melal and Noor have their logos.
+- Home's last transactions name the account before the date. Paying an instalment shows no principal / interest split (the loan's report still does).
+- The bottom menu is smaller and round, with the add button standing out above it.

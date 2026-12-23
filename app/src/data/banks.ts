@@ -57,21 +57,19 @@ export const BANKS: Bank[] = [
   { code: 'noor', fa: 'مؤسسه اعتباری نور', en: 'Noor', short: 'نور', abbr: 'NUR', color: '#f9a825', bins: ['507677'] },
   // ---- Neo-banks (digital banks of a mother bank) ----
   // Sources (Dec 2026): Blu 6219-86-19 / 6219-86-18 and Wepod 5022-29-15 (given by Shahab, 0.6.2). The others share
-  // the mother bank's cards with no public product code yet. Abank's mother bank Ayandeh is now Melli.
+  // the mother bank's cards with no public product code yet.
   { code: 'blu', fa: 'بلوبانک', en: 'Blu Bank', short: 'بلو', abbr: 'BLU', color: '#004b87', bins: [], prefixes8: ['62198619', '62198618'], parent: 'saman' },
   { code: 'wepod', fa: 'ویپاد', en: 'Wepod', short: 'ویپاد', abbr: 'WPD', color: '#0e7490', bins: [], prefixes8: ['50222915'], parent: 'pasargad' },
   { code: 'bankino', fa: 'بانکینو', en: 'Bankino', short: 'بانکینو', abbr: 'BKN', color: '#4f46e5', bins: [], parent: 'khavarmianeh' },
   { code: 'tobank', fa: 'توبانک', en: 'Tobank', short: 'توبانک', abbr: 'TOB', color: '#0284c7', bins: [], parent: 'gardeshgari' },
   { code: 'omidbank', fa: 'امیدبانک', en: 'Omid Bank', short: 'امید', abbr: 'OMD', color: '#1e3a8a', bins: [], parent: 'sepah' },
-  { code: 'abank', fa: 'آبانک', en: 'Abank', short: 'آبانک', abbr: 'ABK', color: '#7c3aed', bins: [], parent: 'melli' },
-  { code: 'banket', fa: 'بانکت', en: 'Banket', short: 'بانکت', abbr: 'BKT', color: '#231f20', bins: [], parent: 'mehr_iran' },
   { code: 'baran', fa: 'باران', en: 'Baran', short: 'باران', abbr: 'BRN', color: '#2e7d32', bins: [], parent: 'keshavarzi' },
   { code: 'other', fa: 'سایر', en: 'Other', short: 'بانک', abbr: 'BNK', color: '#6d6887', bins: [] },
 ];
 
-const WITH_LOGO = new Set(["abank", "bankino", "banket", "baran", "blu", "dey", "eghtesad_novin", "gardeshgari", "iranzamin", "karafarin", "keshavarzi", "khavarmianeh", "maskan", "mehr_iran", "mellat", "melli", "omidbank", "parsian", "pasargad", "postbank", "refah", "resalat", "saderat", "saman", "sanat_madan", "sarmayeh", "sepah", "shahr", "sina", "tejarat", "tobank", "tosee_saderat", "tosee_taavon", "wepod"]);
-/** Neo-bank logos sent by Shahab as pictures (0.6.2), made into 128×128 PNG files. */
-const PNG_LOGO = new Set(['abank', 'banket', 'baran', 'omidbank', 'tobank', 'wepod']);
+const WITH_LOGO = new Set(["bankino", "baran", "blu", "dey", "eghtesad_novin", "gardeshgari", "iranzamin", "karafarin", "keshavarzi", "khavarmianeh", "maskan", "mehr_iran", "mellat", "melal", "melli", "noor", "omidbank", "parsian", "pasargad", "postbank", "refah", "resalat", "saderat", "saman", "sanat_madan", "sarmayeh", "sepah", "shahr", "sina", "tejarat", "tobank", "tosee_saderat", "tosee_taavon", "wepod"]);
+/** Logos sent by Shahab as pictures (neo-banks 0.6.2, Melal and Noor 0.15.2), made into 128×128 PNG files. */
+const PNG_LOGO = new Set(['baran', 'melal', 'noor', 'omidbank', 'tobank', 'wepod']);
 for (const b of BANKS) {
   b.logo = WITH_LOGO.has(b.code);
   if (b.logo) b.logoFile = `${b.code}.${PNG_LOGO.has(b.code) ? 'png' : 'svg'}`;
@@ -90,8 +88,17 @@ export const MERGED_NAMES: Record<string, { fa: string; en: string }> = {
   kosar: { fa: 'کوثر', en: 'Kosar' }, mehr_eghtesad: { fa: 'مهر اقتصاد', en: 'Mehr Eghtesad' }, ayandeh: { fa: 'آینده', en: 'Ayandeh' },
 };
 
+/**
+ * Neo-banks taken off the list (0.15.2, Shahab): no longer offered anywhere. An account, cheque or loan saved with one
+ * keeps its name and amounts and shows its mother bank's logo; an SMS that names one still finds that account.
+ */
+export const REMOVED_BANKS = [
+  { code: 'abank', fa: 'آبانک', parent: 'melli' },
+  { code: 'banket', fa: 'بانکت', parent: 'mehr_iran' },
+];
+
 export const bankByCode = (code?: string) => {
-  const c = code && MERGED_BANKS[code] ? MERGED_BANKS[code] : code;
+  const c = code ? MERGED_BANKS[code] ?? REMOVED_BANKS.find((b) => b.code === code)?.parent ?? code : code;
   return BANKS.find((b) => b.code === c);
 };
 
@@ -117,5 +124,5 @@ export function bankFamily(code?: string): Bank[] {
   return kids.length && mother ? [mother, ...kids] : [];
 }
 
-/** Default account name: "بانک ملت" / "Mellat Bank", but neo-banks by their own name ("بلوبانک", "Wepod"). */
-export const defaultBankName = (b: Bank, lang: 'fa' | 'en') => (b.parent ? (lang === 'fa' ? b.fa : b.en) : lang === 'fa' ? `بانک ${b.fa}` : `${b.en} Bank`);
+/** Default account name: "بانک ملت" / "Mellat Bank", but neo-banks and credit institutions by their own name ("بلوبانک", "مؤسسه اعتباری ملل"). */
+export const defaultBankName = (b: Bank, lang: 'fa' | 'en') => (b.parent || b.fa.startsWith('مؤسسه') ? (lang === 'fa' ? b.fa : b.en) : lang === 'fa' ? `بانک ${b.fa}` : `${b.en} Bank`);

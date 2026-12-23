@@ -96,7 +96,7 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
   const toast = useToast();
   const [name, setName] = useState(wallet ? walletName(wallet, lang) : '');
   const [card, setCard] = useState(wallet?.cardNumber ?? '');
-  const [manualBank, setManualBank] = useState(wallet?.bankCode ?? '');
+  const [manualBank, setManualBank] = useState(bankByCode(wallet?.bankCode)?.code ?? '');
   const [accountNumber, setAccountNumber] = useState(wallet?.accountNumber ?? '');
   const [sheba, setSheba] = useState(wallet?.sheba ?? '');
   const [opening, setOpening] = useState(wallet ? fromRials(wallet.initialBalance, unit) : 0);
