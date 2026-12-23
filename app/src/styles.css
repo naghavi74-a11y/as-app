@@ -829,7 +829,7 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .btn-google.is-block, .btn-ghost.is-block { width: 100%; }
 .btn-google:disabled { opacity: 0.6; }
 .card h2 svg { vertical-align: -3px; }
-.onboard { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg); display: grid; place-items: center; padding: calc(20px + var(--sa-t)) var(--gutter) calc(20px + var(--sa-b)); }
+.onboard { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); display: grid; place-items: center; padding: calc(20px + var(--sa-t)) var(--gutter) calc(20px + var(--sa-b)); }
 .onboard-body { width: 100%; max-width: 440px; display: grid; gap: var(--s-4); justify-items: center; text-align: center; }
 .onboard-logo { border-radius: var(--r-lg); }
 .onboard h1 { margin: 0; font-size: var(--fs-2xl); }
@@ -1757,3 +1757,24 @@ ul.viz { list-style: none; margin: 0; padding: 0; user-select: auto; -webkit-use
 .crash { min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: var(--s-3); padding: var(--s-6) var(--gutter); text-align: center; }
 .crash > svg { color: var(--red); }
 .crash h1 { font-family: var(--display); font-weight: 400; font-size: var(--fs-2xl); }
+
+/* ---------- 0.17.0: the account, the login card, the sync password ---------- */
+.home-head-end { display: flex; align-items: center; gap: var(--s-2h); flex: none; }
+.account-chip { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); cursor: pointer; }
+.account-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.account-dot { position: absolute; inset-block-end: 0; inset-inline-end: 0; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg); background: var(--mint); }
+.account-dot.is-warn { background: var(--warn); }
+.login-card { display: grid; gap: var(--s-3); border-color: var(--brand); }
+.login-card h2 { display: flex; align-items: center; gap: var(--s-2h); margin: 0; }
+.login-card .btn-primary, .login-card .btn-google { margin: 0; }
+.account-row { display: flex; align-items: center; gap: var(--s-3); width: 100%; text-align: start; color: inherit; font: inherit; cursor: pointer; }
+p.is-warn, .list-main small.is-warn { color: var(--warn); }
+.account-safe { display: flex; align-items: center; gap: var(--s-1h); color: var(--mint); }
+.pw-box { display: flex; align-items: center; gap: var(--s-2); }
+.pw-box .input { flex: 1; min-width: 0; }
+.pw-box .icon-btn { width: 48px; height: 48px; }
+.key-code { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2) var(--s-3); margin: var(--s-3) 0; padding: var(--s-4); border-radius: var(--r-lg); background: var(--surface-2); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--fs-xl); font-weight: 700; letter-spacing: 0.08em; user-select: all; }
+.key-code-input { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
+.pw-rules { display: flex; flex-wrap: wrap; gap: var(--s-1h) var(--s-3h); margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--fs-sm); }
+.pw-rules li { display: inline-flex; align-items: center; gap: var(--s-1); }
+.pw-rules .is-ok { color: var(--mint); font-weight: 600; }

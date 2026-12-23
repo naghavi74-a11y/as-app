@@ -5,6 +5,7 @@
  * Google: the Google account is picked with the existing Google sign-in (GoogleSignIn.tsx, which also connects
  * Google Drive), then its token is checked by our server. If our server isn't reachable, Google sign-in still
  * connects Google Drive backups as before.
+ * After the login the account's data is opened with the sync password (SyncKey.tsx); nothing is synced before that.
  * If this phone's data was synced with a different account, the user is asked before it is replaced.
  */
 import { useEffect, useState, type ReactNode } from 'react';
@@ -14,6 +15,7 @@ import { ApiError, call, deviceName, saveSession, session, type AccountUser } fr
 import { finishLogin, loginKind, syncNow } from '../lib/sync';
 import { useSettings } from '../lib/settings';
 import { useGoogleSignIn } from './GoogleSignIn';
+import { useSyncKey } from './SyncKey';
 import { FieldError } from './Form';
 import { Sheet, useToast } from './ui';
 import type { Key } from '../lib/i18n';
@@ -38,6 +40,7 @@ export const accountName = (u: AccountUser | null | undefined) => (u ? u.phone ?
 export function useLogin(onDone?: () => void): { openPhone: () => void; google: () => Promise<void>; busy: boolean; ui: ReactNode } {
   const { t, lang } = useSettings();
   const toast = useToast();
+  const key = useSyncKey(onDone);
   const [step, setStep] = useState<Step>(null);
   const [busy, setBusy] = useState(false);
   const [other, setOther] = useState<Login | null>(null);
@@ -64,9 +67,8 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
       return setOther(r);
     }
     setStep(null);
-    await finishLogin(r.token, r.user);
-    toast(t('lg.done'));
-    onDone?.();
+    finishLogin(r.token, r.user);
+    await key.open();
   };
 
   const sendCode = async (phone: string) => {
@@ -177,22 +179,20 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
         footer={
           <button type="button" className="btn-primary is-block tone-expense" disabled={busy} onClick={async () => {
             if (!other) return;
-            setBusy(true);
-            await finishLogin(other.token, other.user, true);
-            setBusy(false);
+            finishLogin(other.token, other.user, true);
             setOther(null);
-            toast(t('lg.done'));
-            onDone?.();
+            await key.open();
           }}>{t('lg.otherOk')}</button>
         }
       >
         {other && <p>{t('lg.otherText').replace(/\{a\}/g, fmt(accountName(other.user)))}</p>}
       </Sheet>
       {g.sheet}
+      {key.ui}
     </>
   );
 
-  return { openPhone: () => setStep({ kind: 'phone', phone: '' }), google: g.signIn, busy: busy || g.busy, ui };
+  return { openPhone: () => setStep({ kind: 'phone', phone: '' }), google: g.signIn, busy: busy || g.busy || key.busy, ui };
 }
 
 export const PhoneIcon = () => <Smartphone size={18} />;

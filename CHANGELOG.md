@@ -2,6 +2,34 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-23 · Shahab · 0.17.0 — Synced data is locked with the user's own password; the login card
+**1. Nobody can read a user's data on the server, us included**
+- After logging in (phone code or Google) the user chooses a **sync password** on the first device and enters it on every new one. Records are
+  locked on the device before they are sent. The server keeps scrambled text only: no amounts, names, notes, table names or record ids.
+- The password needs 8 characters or more with a letter, a number and a sign (@ # !); the form ticks them off while typing. Well-known ones
+  (Password1!, the user's own phone number) are refused. A password chosen before this rule still opens the data, and a card asks for a stronger one.
+- A **recovery code** (25 letters and digits) is shown once and must be kept; it opens the data when the password is forgotten. A new password can
+  also be set on any device that is already open (Security & backup). Password and code both lost: the server's copy can't be opened by anyone;
+  "Start again" deletes it and uses what is on the device.
+- The server still sees: the phone number or Google email, how many records there are, their rough size and when each was changed.
+- **Accounts that synced before**: the app asks for a password once, then moves the readable data: every row is fetched, locked, sent back, and only
+  then deleted on the server (the database file is rewritten too). Until the password is entered nothing is synced; changes wait on the device.
+- Logging in by SMS alone gives no data: the server also asks for a proof that the device has opened the account's key.
+**2. The login card**
+- On top of More, and on Security, for as long as the user is not logged in; the same card shows what is left (password, recovery
+  code). After that: a round account button at the top of Home (green dot = synced, orange = needs attention) and a row on top of More.
+**3. The app first, then the login page** (the SMS company saw only the login page and refused the service)
+- A new visitor lands in the app itself. The login page comes after 45 seconds and still has "Not now". It waits while a form or another window
+  is open or something is being typed, and doesn't come if the user has already logged in with the card in More.
+- The page's title and description say what the app is, in Persian, also without JavaScript.
+- The short guide and Android's questions (SMS, notifications) come after the login page, as before.
+**4. Fixed on the way**
+- A second device's empty cash wallet and untouched categories could replace the account's own ones at its first login. Not any more.
+- Logging out with changes that are not sent yet says so before erasing.
+- **For Ali:** no database change on the device. New: `lib/vault.ts` (the lock), `components/SyncKey.tsx`, `components/Account.tsx`; server tables
+  `vaults` and `locked` (`rows` = old readable data, emptied account by account). Apps before 0.17.0 can't sync an account that has a sync
+  password: they say "update the app". Test: `npx tsx tests/vault.test.mts`.
+
 ## 2026-12-23 · Ali · 0.16.0 — Bank SMS only from the numbers you link to your accounts
 **Why unrelated SMS were recorded:** since 0.9.7 one word (مانده, موجودی, واریز, بانک…) in one SMS made its sender a bank for good. Phone operators,
 taxis, shops and brokers all write those words.

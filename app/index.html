@@ -4,11 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#171c1f" />
-    <meta name="description" content="A&S — personal money tracker" />
+    <!-- What the app is, for anyone who opens or shares the link without using it (0.17.0). -->
+    <meta name="description" content="A&amp;S برنامهٔ حسابداری شخصی است: ثبت خرج و درآمد، حساب‌های بانکی، قسط و چک، طلب و بدهی، بودجه و گزارش، با تومان و تقویم شمسی." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="A&amp;S | حسابداری شخصی" />
+    <meta property="og:description" content="ثبت خرج و درآمد، حساب‌های بانکی، قسط و چک، طلب و بدهی، بودجه و گزارش، با تومان و تقویم شمسی." />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%brand/favicon.svg" />
     <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
-    <title>A&amp;S</title>
+    <title>A&amp;S | حسابداری شخصی</title>
     <!-- The start-up motion (0.14.0, Shahab): his logo draws itself, first the M, then the check. It is here, not in the
          app's code, so it plays from the first moment; lib/intro.ts takes it away when it is done. Once per visit. -->
     <style>
@@ -41,6 +45,12 @@
     <script>
       try { if (sessionStorage.getItem('as.intro')) document.getElementById('intro').remove(); else sessionStorage.setItem('as.intro', '1'); } catch (e) {}
     </script>
+    <noscript>
+      <style>#intro { display: none; } body { font-family: sans-serif; margin: 24px; line-height: 1.9; }</style>
+      <h1>A&amp;S؛ برنامهٔ حسابداری شخصی</h1>
+      <p>خرج و درآمد، حساب‌های بانکی، قسط و چک، طلب و بدهی، بودجه و گزارش را با تومان و تقویم شمسی ثبت می‌کنی و می‌بینی پولت کجا می‌رود.</p>
+      <p>برای باز شدن برنامه، جاوااسکریپت مرورگر را روشن کن.</p>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

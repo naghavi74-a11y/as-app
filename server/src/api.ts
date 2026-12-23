@@ -7,14 +7,20 @@
  *   POST /api/auth/google     { accessToken, device }      → { token, user }
  *   GET  /api/me                                           → { user }
  *   POST /api/logout                                       → this device's token stops working
- *   POST /api/sync            { since, changes[] }         → { seq, changes[], more }
+ *   GET  /api/vault                                        → { vault, old } the account's locked key; old = readable data to move
+ *   PUT  /api/vault           { vault, proof }             → first key, or the same key locked with a new password / code
+ *   POST /api/vault/reset     { vault, proof }             → a new key; data locked with the old one is deleted
+ *   POST /api/sync            { proof, since, changes[] }  → { seq, changes[], more, old }  changes = { id, at, d } (locked)
+ *   POST /api/old             { proof, since }             → { seq, changes[], more } readable data from before 0.17.0
+ *   POST /api/old/done        { proof, seq }               → it was moved: deleted here
  *   DELETE /api/account                                    → the account and all its data are deleted
  *   POST /api/ai/sms          { text, from }               → { result } the AI's checked reading of one SMS (ai.ts)
  *
  * A device sends `Authorization: Bearer <token>`. When it is already logged in, logging in with the other kind (phone
  * or Google) adds it to the same account, so both lead to the same data.
- * Card numbers, account numbers and Sheba numbers are stored encrypted (fieldKey); the rest of a record is stored as
- * the device sent it (it reaches the server over HTTPS only).
+ * Since 0.17.0 (Shahab) the data is locked on the device before it is sent (app/src/lib/vault.ts): the server keeps
+ * scrambled text and has no key for it. Apps from before 0.17.0 send readable data: an account with a key refuses it
+ * with "update" (those apps then say "update the app"); an account without one too, unless `oldApps` is on.
  */
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -31,14 +37,19 @@ const CODE_LIFE = 10 * 60_000;
 const RESEND_GAP = 60_000;
 const MAX_TRIES = 5;
 const PAGE = 1000;
+const MAX_CHANGES = 5000;
+const MAX_VAULT = 4096;
+const MAX_LOCKED = 1 << 20;
 
 export interface ApiOptions {
   store: Store;
   sms: SmsSender | null;
-  /** Server secret: signs codes and encrypts card numbers. */
+  /** Server secret: signs codes (and opens card numbers stored before 0.17.0). */
   secret: string;
   /** OAuth client IDs whose Google tokens are accepted (the Web client and the Android client). */
   googleClients: string[];
+  /** Accounts with no key yet may still sync readable data from an app before 0.17.0 (only while people update). */
+  oldApps?: boolean;
   /** Test server only: the code is also returned in the answer. */
   showCodes?: boolean;
   /** The AI that reads unclear SMS (ai.ts), or null. */
@@ -187,6 +198,27 @@ export function makeApi(o: ApiOptions) {
     }
     return startSession(o.store.findOrMake(kind, value, newId()), device);
   };
+  /** Only a device that has opened the account's key can read or write its data (a login by SMS alone can't). */
+  const mustProve = (u: User, proof: unknown) => {
+    const v = o.store.vault(u.id);
+    if (!v || typeof proof !== 'string' || !timingSafeEqual(Buffer.from(sha(proof)), Buffer.from(v.proof))) throw new Fail(409, 'vault-changed');
+  };
+  const vaultOf = (b: Json) => {
+    const text = b.vault && typeof b.vault === 'object' && !Array.isArray(b.vault) ? JSON.stringify(b.vault) : '';
+    if (!text || text.length > MAX_VAULT || typeof b.proof !== 'string' || b.proof.length < 40 || b.proof.length > 100) throw new Fail(400, 'bad-vault');
+    return { text, proof: b.proof };
+  };
+  const sinceOf = (b: Json) => (Number.isFinite(b.since) ? Math.max(0, Number(b.since)) : 0);
+  const readablePage = (u: User, since: number) => {
+    const key = fieldKey(o.secret, u.id);
+    const rows = o.store.since(u.id, since, PAGE + 1);
+    const page = rows.slice(0, PAGE);
+    return {
+      seq: page.length ? page[page.length - 1].seq : since,
+      more: rows.length > PAGE,
+      changes: page.map((r) => ({ t: r.t, id: r.id, at: r.at, v: r.data === null ? null : deviceForm(r.t, r.data, key) })),
+    };
+  };
   const codeHash = (phone: string, code: string) => createHmac('sha256', o.secret).update(`code:${phone}:${code}`).digest();
 
   const routes: Record<string, (req: IncomingMessage) => Promise<[number, Json]>> = {
@@ -276,34 +308,79 @@ export function makeApi(o: ApiOptions) {
       return [200, { ok: true }];
     },
 
+    'GET /api/vault': async (req) => {
+      const u = mustUser(req);
+      const v = o.store.vault(u.id);
+      return [200, { vault: v ? (JSON.parse(v.data) as Json) : null, old: o.store.hasReadable(u.id) }];
+    },
+
+    'PUT /api/vault': async (req) => {
+      const u = mustUser(req);
+      const { text, proof } = vaultOf(await body(req, 8192));
+      if (o.store.addVault(u.id, text, sha(proof))) return [200, { ok: true }];
+      if (!timingSafeEqual(Buffer.from(sha(proof)), Buffer.from(o.store.vault(u.id)!.proof))) throw new Fail(409, 'vault-exists');
+      o.store.setVault(u.id, text);
+      return [200, { ok: true }];
+    },
+
+    'POST /api/vault/reset': async (req) => {
+      const u = mustUser(req);
+      const { text, proof } = vaultOf(await body(req, 8192));
+      o.store.resetVault(u.id, text, sha(proof));
+      return [200, { ok: true }];
+    },
+
+    'POST /api/old': async (req) => {
+      const u = mustUser(req);
+      const b = await body(req, 4096);
+      mustProve(u, b.proof);
+      return [200, readablePage(u, sinceOf(b))];
+    },
+
+    'POST /api/old/done': async (req) => {
+      const u = mustUser(req);
+      const b = await body(req, 4096);
+      mustProve(u, b.proof);
+      if (!Number.isFinite(b.seq) || !o.store.dropReadable(u.id, Number(b.seq))) throw new Fail(409, 'not-moved');
+      return [200, { ok: true }];
+    },
+
     'POST /api/sync': async (req) => {
       const u = mustUser(req);
       const b = await body(req);
-      const key = fieldKey(o.secret, u.id);
-      const since = Number.isFinite(b.since) ? Math.max(0, Number(b.since)) : 0;
-      const list = Array.isArray(b.changes) ? b.changes : [];
-      if (list.length > 5000) throw new Fail(413, 'too-many-changes');
-      const changes: { t: string; id: string; data: string | null; at: number }[] = [];
-      for (const c of list as Json[]) {
-        const t = c.t as string;
-        const id = c.id;
-        if (!(SYNCED as readonly string[]).includes(t) || typeof id !== 'string' || !id || id.length > 200) throw new Fail(400, 'bad-change');
-        const at = Number(c.at);
-        if (!Number.isFinite(at)) throw new Fail(400, 'bad-change');
-        const v = c.v;
-        if (v !== null && (typeof v !== 'object' || Array.isArray(v))) throw new Fail(400, 'bad-change');
-        changes.push({ t, id, at, data: v === null ? null : storeForm(t, v as Json, key) });
+      const since = sinceOf(b);
+      const list = Array.isArray(b.changes) ? (b.changes as Json[]) : [];
+      if (list.length > MAX_CHANGES) throw new Fail(413, 'too-many-changes');
+      if (b.proof === undefined) {
+        // An app from before 0.17.0: it would send and expect readable data.
+        if (!o.oldApps || o.store.vault(u.id)) throw new Fail(426, 'update');
+        const key = fieldKey(o.secret, u.id);
+        const changes = list.map((c) => {
+          const at = Number(c.at);
+          if (!(SYNCED as readonly unknown[]).includes(c.t) || typeof c.id !== 'string' || !c.id || c.id.length > 200 || !Number.isFinite(at)) throw new Fail(400, 'bad-change');
+          if (c.v !== null && (typeof c.v !== 'object' || Array.isArray(c.v))) throw new Fail(400, 'bad-change');
+          return { t: c.t as string, id: c.id, at, data: c.v === null ? null : storeForm(c.t as string, c.v as Json, key) };
+        });
+        if (changes.length) o.store.put(u.id, changes);
+        return [200, readablePage(u, since)];
       }
-      if (changes.length) o.store.put(u.id, changes);
-      const rows = o.store.since(u.id, since, PAGE + 1);
-      const more = rows.length > PAGE;
+      mustProve(u, b.proof);
+      const changes = list.map((c) => {
+        const at = Number(c.at);
+        // Only the locked form is accepted: a scrambled id and base64 text.
+        if (typeof c.id !== 'string' || !/^[\w-]{43}$/.test(c.id) || !Number.isFinite(at) || typeof c.d !== 'string' || c.d.length > MAX_LOCKED || !/^[A-Za-z0-9+/]+=*$/.test(c.d) || Object.keys(c).length !== 3) throw new Fail(400, 'bad-change');
+        return { id: c.id, at, data: c.d };
+      });
+      if (changes.length) o.store.putLocked(u.id, changes);
+      const rows = o.store.lockedSince(u.id, since, PAGE + 1);
       const page = rows.slice(0, PAGE);
       return [
         200,
         {
           seq: page.length ? page[page.length - 1].seq : since,
-          more,
-          changes: page.map((r) => ({ t: r.t, id: r.id, at: r.at, v: r.data === null ? null : deviceForm(r.t, r.data, key) })),
+          more: rows.length > PAGE,
+          changes: page.map((r) => ({ id: r.id, at: r.at, d: r.data })),
+          old: o.store.hasReadable(u.id),
         },
       ];
     },
@@ -315,7 +392,7 @@ export function makeApi(o: ApiOptions) {
     if (!path.startsWith('/api/')) return false;
     res.setHeader('Access-Control-Allow-Origin', '*');
     if (req.method === 'OPTIONS') {
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
       res.setHeader('Access-Control-Max-Age', '86400');
       res.statusCode = 204;

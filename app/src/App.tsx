@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { appState, keepState, openWindows, whenSettled } from './lib/back';
 import { Guide, guideDone } from './components/Guide';
+import { useWelcomed } from './components/Onboarding';
 import { reducedMotion, useToast } from './components/ui';
 import { BottomNav, type Tab } from './components/BottomNav';
 import { CombinedSheet, type CombinedStart } from './components/CombinedSheet';
@@ -115,8 +116,10 @@ export function App() {
   /** A bank SMS waiting to be told what it was (0.13.0). */
   const [asking, setAsking] = useState<Entry | undefined>();
   const [dueCount, setDueCount] = useState(0);
-  // Part 7: the short guide, once, the first time the app opens after the welcome screen.
-  const [guide, setGuide] = useState(() => !guideDone());
+  // Part 7: the short guide, once, after the login page (which comes a while after the app: Onboarding.tsx).
+  const welcomed = useWelcomed();
+  const [guide, setGuide] = useState(false);
+  useEffect(() => { if (welcomed && !guideDone()) setGuide(true); }, [welcomed]);
   const current = useRef(route);
   const { t, lang } = useSettings();
   const toast = useToast();
@@ -240,7 +243,7 @@ export function App() {
   // Android keeps the menu's names, the user's language and the number still waiting for the evening reminder.
   const waiting = useSmsTodo().length;
   useEffect(() => { tellPhone(lang, t); }, [lang, waiting]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!guide) askOnce(); }, [guide]);
+  useEffect(() => { if (welcomed && !guide && guideDone()) askOnce(); }, [welcomed, guide]);
 
   const closeTx = useCallback(() => setTxSheet((s) => ({ ...s, open: false, edit: undefined })), []);
 
@@ -248,7 +251,7 @@ export function App() {
     <div className="shell">
       <main className="content">
         {route === 'home' && (
-          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} onAsset={(id) => go(`asset:${id}`)} onAssets={() => go('assets')} />
+          <Home onSeeAll={() => go('transactions')} onOpen={openEntry} onWallets={() => go('wallets')} onWallet={(id) => go(`wallet:${id}`)} onBudgets={() => go('budgets')} onDue={() => go('due')} onSms={() => go('sms')} onAsset={(id) => go(`asset:${id}`)} onAssets={() => go('assets')} onAccount={() => go('security')} />
         )}
         {route === 'due' && <DueScreen onBack={back} onOpenEntry={openEntry} />}
         {route === 'security' && <SecurityScreen onBack={back} />}

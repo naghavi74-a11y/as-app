@@ -8,8 +8,9 @@
  *   PORT            port to listen on (Liara: 3000)
  *   DATA_DIR        folder for the database (default: /data when it exists, the Liara disk, so data survives
  *                   redeploys; otherwise ./data)
- *   SERVER_SECRET   long random text; signs login codes and encrypts card numbers. Keep it; changing it makes
- *                   saved card numbers unreadable on the server (phones still have them).
+ *   SERVER_SECRET   long random text; signs login codes, and opens card numbers stored before 0.17.0. Keep it.
+ *   OLD_APPS        1 = accounts without a sync password may still sync from apps before 0.17.0 (readable data).
+ *                   Only for the days in which people update; take it away afterwards.
  *   SMS_PROVIDER, SMS_API_KEY, SMS_TEMPLATE   the SMS service for login codes (sms.ts)
  *   GOOGLE_CLIENT_IDS  comma-separated OAuth client IDs (Web + Android) from docs/GOOGLE-SETUP.md
  *   AI_API_KEY, AI_BASE_URL, AI_MODEL          the AI that reads unclear bank SMS (ai.ts)
@@ -77,7 +78,9 @@ export function startServer() {
     secret: secretFrom(dataDir),
     googleClients: (process.env.GOOGLE_CLIENT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
     ai: aiFromEnv(),
+    oldApps: process.env.OLD_APPS === '1',
   });
+  console.log(`[as] accounts with readable data from before 0.17.0: ${store.readableAccounts()}`);
   const pub = process.env.PUBLIC_DIR || './public';
   const server = createServer(async (req, res) => {
     try {

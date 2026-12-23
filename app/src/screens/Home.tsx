@@ -4,6 +4,7 @@ import { SwipeRow, useCountUp } from '../components/ui';
 import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
+import { AccountChip } from '../components/Account';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { isMoney, type Entry } from '../lib/db';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
@@ -28,6 +29,7 @@ export function Home({
   onSms,
   onAsset,
   onAssets,
+  onAccount,
 }: {
   onSeeAll: () => void;
   onOpen: (e: Entry) => void;
@@ -38,6 +40,7 @@ export function Home({
   onSms: () => void;
   onAsset: (id: string) => void;
   onAssets: () => void;
+  onAccount: () => void;
 }) {
   const { t, lang, unit, hideBalances, set } = useSettings();
   const wallets = useWallets();
@@ -87,7 +90,10 @@ export function Home({
         <div>
           <h1 className="hello home-date">{todayJalali(lang)}</h1>
         </div>
-        <CoinTip mood={entries.length ? 'wink' : 'hopeful'} text={t('home.mascotLine')} />
+        <div className="home-head-end">
+          <AccountChip onOpen={onAccount} />
+          <CoinTip mood={entries.length ? 'wink' : 'hopeful'} text={t('home.mascotLine')} />
+        </div>
       </header>
 
       {/* Part 7: on wide screens the money (left) and what needs attention (right) sit side by side. */}

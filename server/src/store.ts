@@ -6,8 +6,13 @@
  * - users     one row per account; logging in with a phone number or a Google email finds or makes the user.
  * - codes     the login code last sent to a phone (only a hash), its expiry and tries.
  * - sessions  one row per logged-in device (only a hash of its token).
- * - rows      the synced data: one row per app record (table + id), the record as JSON, the device time of the
- *             change (`at`, newest wins) and a server counter (`seq`) that devices use to ask "what's new since…".
+ * - vaults    one row per account (0.17.0): the account's data key, itself locked with the user's sync password and
+ *             with the recovery code (app/src/lib/vault.ts). The server can't open it. `proof` is the hash of a value only a
+ *             device that has opened the key can make.
+ * - locked    the synced data: one row per app record, under a scrambled id. `data` is locked on the device, so table names,
+ *             ids, amounts, names and notes can't be read here. Readable: the device time of the change (`at`, newest
+ *             wins) and a server counter (`seq`) that devices use to ask "what's new since…".
+ * - rows      data synced before 0.17.0, readable. A device moves its account's rows to `locked` and they are deleted here.
  */
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
@@ -27,6 +32,13 @@ export interface Row {
   seq: number;
 }
 
+export interface LockedRow {
+  id: string;
+  data: string;
+  at: number;
+  seq: number;
+}
+
 export class Store {
   db: DatabaseSync;
 
@@ -36,11 +48,15 @@ export class Store {
     this.db.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA busy_timeout = 5000;
+      PRAGMA secure_delete = ON;
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, phone TEXT UNIQUE, email TEXT UNIQUE, created INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS codes (phone TEXT PRIMARY KEY, hash TEXT NOT NULL, exp INTEGER NOT NULL, tries INTEGER NOT NULL, sent INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user TEXT NOT NULL, created INTEGER NOT NULL, last INTEGER NOT NULL, device TEXT);
       CREATE TABLE IF NOT EXISTS rows (user TEXT NOT NULL, t TEXT NOT NULL, id TEXT NOT NULL, data TEXT, at INTEGER NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (user, t, id));
       CREATE INDEX IF NOT EXISTS rows_seq ON rows (user, seq);
+      CREATE TABLE IF NOT EXISTS vaults (user TEXT PRIMARY KEY, data TEXT NOT NULL, proof TEXT NOT NULL, updated INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS locked (user TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (user, id));
+      CREATE INDEX IF NOT EXISTS locked_seq ON locked (user, seq);
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL);
       INSERT OR IGNORE INTO meta (k, v) VALUES ('seq', 0);
     `);
@@ -113,7 +129,73 @@ export class Store {
     this.db.prepare('DELETE FROM sessions WHERE hash = ?').run(hash);
   }
 
-  // ---------------- synced rows ----------------
+  // ---------------- the account's locked key ----------------
+  vault(user: string): { data: string; proof: string } | undefined {
+    return this.db.prepare('SELECT data, proof FROM vaults WHERE user = ?').get(user) as never;
+  }
+  /** First key of an account. false = it already has one (another device was faster). */
+  addVault(user: string, data: string, proof: string): boolean {
+    return this.db.prepare('INSERT OR IGNORE INTO vaults (user, data, proof, updated) VALUES (?, ?, ?, ?)').run(user, data, proof, Date.now()).changes > 0;
+  }
+  /** The same key, locked with a new password or recovery code. */
+  setVault(user: string, data: string) {
+    this.db.prepare('UPDATE vaults SET data = ?, updated = ? WHERE user = ?').run(data, Date.now(), user);
+  }
+  /** Password and recovery code both lost: a new key; the data locked with the old one can never be opened and goes. */
+  resetVault(user: string, data: string, proof: string) {
+    this.tx(() => {
+      this.db.prepare('DELETE FROM locked WHERE user = ?').run(user);
+      this.db.prepare('INSERT OR REPLACE INTO vaults (user, data, proof, updated) VALUES (?, ?, ?, ?)').run(user, data, proof, Date.now());
+    });
+  }
+
+  // ---------------- locked rows ----------------
+  /** Saves a device's locked changes. The newer change wins; with the same time, the one already here stays. */
+  putLocked(user: string, changes: { id: string; data: string; at: number }[]) {
+    this.tx(() => {
+      const get = this.db.prepare('SELECT at FROM locked WHERE user = ? AND id = ?');
+      const up = this.db.prepare('INSERT OR REPLACE INTO locked (user, id, data, at, seq) VALUES (?, ?, ?, ?, ?)');
+      let seq = (this.db.prepare("SELECT v FROM meta WHERE k = 'seq'").get() as { v: number }).v;
+      for (const c of changes) {
+        const old = get.get(user, c.id) as { at: number } | undefined;
+        if (old && old.at >= c.at) continue;
+        up.run(user, c.id, c.data, c.at, ++seq);
+      }
+      this.db.prepare("UPDATE meta SET v = ? WHERE k = 'seq'").run(seq);
+    });
+  }
+  lockedSince(user: string, since: number, limit: number): LockedRow[] {
+    return this.db.prepare('SELECT id, data, at, seq FROM locked WHERE user = ? AND seq > ? ORDER BY seq LIMIT ?').all(user, since, limit) as unknown as LockedRow[];
+  }
+
+  // ---------------- readable rows from before 0.17.0 ----------------
+  hasReadable(user: string): boolean {
+    return !!this.db.prepare('SELECT 1 FROM rows WHERE user = ? LIMIT 1').get(user);
+  }
+  /** Accounts that still have readable rows (their owner hasn't opened 0.17.0 yet). */
+  readableAccounts(): number {
+    return (this.db.prepare('SELECT count(DISTINCT user) n FROM rows').get() as { n: number }).n;
+  }
+  /**
+   * Deletes an account's readable rows up to `seq`, once a device has moved them. false = refused: fewer locked rows
+   * than readable ones, so something was not moved. The file is then rewritten, so nothing readable stays in its unused parts.
+   */
+  dropReadable(user: string, seq: number): boolean {
+    const n = (q: string, ...a: (string | number)[]) => (this.db.prepare(q).get(...a) as { n: number }).n;
+    if (n('SELECT count(*) n FROM locked WHERE user = ?', user) < n('SELECT count(*) n FROM rows WHERE user = ? AND seq <= ?', user, seq)) return false;
+    this.db.prepare('DELETE FROM rows WHERE user = ? AND seq <= ?').run(user, seq);
+    this.scrub();
+    return true;
+  }
+  private scrub() {
+    try {
+      this.db.exec('VACUUM; PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch (e) {
+      console.error('[store] rewriting the file failed:', e instanceof Error ? e.message : e);
+    }
+  }
+
+  // ---------------- synced rows (before 0.17.0) ----------------
   /**
    * Saves a device's changes. A change wins when it is as new as, or newer than, what the server has (by the
    * device's time `at`); an older change is ignored (the device then gets the newer one back).
@@ -142,6 +224,8 @@ export class Store {
   dropUser(user: string) {
     this.tx(() => {
       this.db.prepare('DELETE FROM rows WHERE user = ?').run(user);
+      this.db.prepare('DELETE FROM locked WHERE user = ?').run(user);
+      this.db.prepare('DELETE FROM vaults WHERE user = ?').run(user);
       this.db.prepare('DELETE FROM sessions WHERE user = ?').run(user);
       this.db.prepare('DELETE FROM users WHERE id = ?').run(user);
     });

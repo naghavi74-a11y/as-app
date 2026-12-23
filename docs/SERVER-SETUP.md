@@ -79,7 +79,13 @@ Check: open `https://as-app.liara.run/api/health` → `{"ok":true,"sms":true,...
 docs/GOOGLE-SETUP.md, then on Liara `GOOGLE_CLIENT_IDS` = the Web and Android client IDs. Until then Google login says
 "not set up yet" and phone login works.
 
-## What the server keeps
-Per account: the phone number and/or Google email, and the app's records (wallets, entries, people, plans…). Card,
-account and Sheba numbers are stored encrypted with `SERVER_SECRET`. Login codes are kept only as a hash for 3
-minutes. Each device's login is a random token (only its hash is stored); logging out ends it.
+## What the server keeps (0.17.0)
+- Per account, readable: the phone number and/or Google email, when each record was changed, how many there are and their rough size.
+- Per account, locked: every record of the app. It is locked on the user's device with a key that only the user's sync password or recovery code opens
+  (`app/src/lib/vault.ts`: scrypt, XChaCha20-Poly1305). Nobody with the server, its disk or its backups can read it, and we can't reset it.
+- Login codes only as a hash, for 10 minutes. Each device's login is a random token (only its hash is stored); logging out ends it.
+- Accounts that synced before 0.17.0 keep their old readable rows until their owner opens the new app and chooses a password; then the rows are
+  moved and deleted. The server prints how many such accounts are left each time it starts (Liara → Logs). Backups of the disk made before
+  that still hold the old rows: delete them in Liara when the number is 0.
+- `OLD_APPS=1` lets accounts without a sync password still sync from older apps (readable). Only while people update.
+- The web version is delivered by the same server, so its users trust us to deliver the real app; the Android app doesn't have this limit.
