@@ -147,3 +147,11 @@ The coin ties it to money and to Coin, the mascot. Files are in `app/public/bran
 - **Cheque page** (`.chq-paper`): laid out like the paper cheque: bank and status, amount, words, who, when, Sayad ID. A red or green top edge says pay or receive.
   Under it one main button, the rarer ones smaller, then details, history and Delete.
 - **Returned** = the whole row / card on `--red-soft`, a filled red warning sign and the heading "Returned cheques": never colour alone.
+
+## Actions, budgets and alerts (0.20.0, Shahab)
+- **List of actions** (`.act-list` + `ActRow`): never a pile of outlined buttons. Icon on a soft disc, words, an arrow when it opens something. Red only for deleting and
+  leaving, always last. What can't be done now stays there, grey, with the reason in a few words.
+- **A card about a state** (lock, backup): badge + title + state in one line, one main button, then the list of actions.
+- **Overall limit** (`.budget-total`): the only dial in Budgets; categories keep their bars. Turquoise, red from 85%; the mark on the dial is the 85%.
+- **Badge** (`.budget-badge`): a filled red pill with a sign and words, only for "Limit reached".
+- **Message on top** (`.budget-pop`): for something that happened and matters now; over every window, 9 seconds, closes with X, a tap opens the page. Everything else stays a toast.

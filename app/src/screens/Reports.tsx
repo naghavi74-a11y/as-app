@@ -17,7 +17,7 @@ import { useWorthInput } from '../lib/use-worth';
 import { worthSeries, type WorthKind } from '../lib/worth';
 import { MonthName } from '../components/MonthName';
 import { addDaysISO, finMonthOf, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO } from '../lib/jalali';
-import { fromRials, formatNumber } from '../lib/money';
+import { fromRials, formatNumber, whole } from '../lib/money';
 import {
   categoryTotals, dailyExpense, daysBetween, debtSummary, descendants, income_expense, monthlySeries,
   prevPeriod, rangeOf, rollup, stepPeriod, topExpenses, walletFlows, type Period,
@@ -35,7 +35,8 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
   const entries = useEntries();
   const cats = useCategories();
   const wallets = useWallets();
-  const people = usePeople();
+  const everyone = usePeople(true);
+  const people = useMemo(() => everyone.filter((p) => !p.archived), [everyone]);
   const tags = useTags();
   const [ty, tm] = finMonthOf(todayISO());
   const [period, setPeriod] = useKept<Period>('rep.period', { kind: 'month', y: ty, m: tm });
@@ -50,8 +51,8 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
 
   const catMap = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats]);
   const look: Lookups = useMemo(
-    () => ({ cats: catMap, wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])), tags: new Map(tags.map((x) => [x.id, x])) }),
-    [catMap, wallets, people, tags],
+    () => ({ cats: catMap, wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(everyone.map((p) => [p.id, p])), tags: new Map(tags.map((x) => [x.id, x])) }),
+    [catMap, wallets, everyone, tags],
   );
   const [from, to] = rangeOf(period);
   const prev = prevPeriod(period);
@@ -72,7 +73,7 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
   const money = (r: number) => formatMoney(r, unit, lang);
   const shown = (r: number) => `${r < 0 ? '−' : ''}${formatMoney(r, unit, lang)} ${unitLabel(unit, lang)}`;
   const disp = (r: number) => fromRials(r, unit);
-  const fmtDisp = (v: number) => `${formatNumber(Math.round(v), lang)} ${unitLabel(unit, lang)}`;
+  const fmtDisp = (v: number) => `${formatNumber(whole(v), lang)} ${unitLabel(unit, lang)}`;
   const months = lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN;
   const pct = (v: number) => pctOf(v, lang);
 
@@ -333,7 +334,7 @@ function CategoryDetail({
           labels={trend.map((s) => months[s.m - 1])}
           series={[{ key: 'v', name: catName(c, lang), color }]}
           values={trend.map((s) => [fromRials(s.expense, unit)])}
-          format={(v) => `${formatNumber(Math.round(v), lang)} ${unitLabel(unit, lang)}`}
+          format={(v) => `${formatNumber(whole(v), lang)} ${unitLabel(unit, lang)}`}
           height={170}
         />
       </div>

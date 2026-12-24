@@ -1,14 +1,14 @@
 import type { Lang } from './i18n';
-import { localDigits, numberFormat } from './money';
+import { localDigits, numberFormat, whole } from './money';
 import type { Unit } from './settings';
 
 /**
  * All money in the app is an integer number of rials, and is worked out to the rial.
- * This turns it into text for the screen, in Toman or Rial. In Toman always a whole number, everywhere (0.19.0, Shahab):
- * 132,428,759 rials = 13,242,876 Toman.
+ * This turns it into text for the screen, in Toman or Rial. In Toman always a whole number, everywhere (0.19.0, Shahab), and
+ * the last rial digit is dropped, not rounded (0.20.0, Shahab): 132,428,759 rials = 13,242,875 Toman.
  */
 export function formatMoney(rials: number, unit: Unit, lang: Lang): string {
-  const value = unit === 'toman' ? Math.round(rials / 10) : rials;
+  const value = unit === 'toman' ? whole(rials / 10) : rials;
   return numberFormat(lang, { maximumFractionDigits: 0 }).format(Math.abs(value));
 }
 

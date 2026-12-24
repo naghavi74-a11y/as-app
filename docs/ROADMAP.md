@@ -244,3 +244,8 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - A due day is "Today", "Tomorrow" or "Saturday, 5 Dey", everywhere.
 - A returned cheque is never hidden: red, with a warning sign, until it is paid, cancelled or deleted. It is in no sum.
 - A cleared cheque moves the account's balance once, and follows an edit of the cheque.
+
+## Shahab's 8 changes (0.20.0, 2026-12-24)
+- Toman amounts are cut, not rounded. Instalments: interest cut to whole rials each month, the last instalment pays the exact rest (from Shahab's example of a real loan).
+- A budget is "near" from 85% (red, told once) and "full" at 100% (badge, told once more), every financial month anew. Phone notifications name no amounts.
+- People in "Debts and credits" and their records can be deleted; what else carries the name (combined transactions, cheques, loans) stays.

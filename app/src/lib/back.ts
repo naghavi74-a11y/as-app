@@ -29,10 +29,11 @@ let own = false;
 /** A Back that only hid the keyboard is being taken back: the screen must not move. */
 let undoing = false;
 export const undoingBack = () => undoing;
-/** Back asked for by the app: always a real one. */
+/** Back asked for by the app: always a real one. Guards of windows that just closed are passed too, or a page that leaves
+ *  right after its "Delete this?" box would stay where it is (0.20.0). */
 export function goBack() {
   own = true;
-  history.back();
+  history.go(-1 - Math.max(0, depth() - windows.length));
 }
 
 /** Makes the number of guards the same as the number of open windows. */

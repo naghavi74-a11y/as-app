@@ -4,7 +4,7 @@ import type { Category, Person } from '../lib/db';
 import {
   addDaysISO, isoToJalali, jalaliMonthLength, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO, weekdayOf,
 } from '../lib/jalali';
-import { amountInWords, digitsOnly, formatNumber, localDigits } from '../lib/money';
+import { amountInWords, digitsOnly, formatNumber, localDigits, whole } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { addCategory, catName, childrenOf, savePerson } from '../lib/store';
 import { notPickable } from '../data/categories';
@@ -20,7 +20,7 @@ import { PromptSheet, Sheet, useToast } from './ui';
  */
 export function ZerosButton({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const { t, lang } = useSettings();
-  const next = (value < 1 ? value : Math.round(value)) * 1000;
+  const next = (value < 1 ? value : whole(value)) * 1000;
   return (
     <button type="button" className="zeros num" aria-label={t('tx.zeros')} title={t('tx.zeros')} disabled={!value || next >= 1e15} onPointerDown={(e) => e.preventDefault()} onClick={() => onChange(next)}>
       {localDigits('000', lang)}
@@ -46,7 +46,7 @@ export function AmountInput({
 }) {
   const { t, lang, unit } = useSettings();
   // Only whole numbers are shown and typed (0.19.0). An amount with rials under a Toman keeps them until it is changed here.
-  const shown = value ? formatNumber(value, lang) : '';
+  const shown = value ? formatNumber(whole(value), lang) : '';
   const set = (raw: string) => onChange(Number(digitsOnly(raw.split(/[.٫]/)[0]).slice(0, 15)) || 0);
   return (
     <div className={'amount' + (big ? ' is-big' : '') + (tone ? ' tone-' + tone : '')}>

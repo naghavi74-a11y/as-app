@@ -26,7 +26,50 @@ function parts(P: number, n: number, rate: number | undefined, old: boolean): [n
   }
   return out;
 }
+/** The schedule as the app made it from 0.14.1 to 0.19.0: every instalment the same, also the last one. */
 export const exactParts = (P: number, n: number, rate?: number) => parts(P, n, rate, false);
+
+/**
+ * Equal instalments the way the bank's table has them (Shahab, 0.20.0: 2,000,000,000 rials, 18 months, 23% = 17 x 132,428,759
+ * and a last one of 132,428,751): the debt itself is followed without any rounding, each month's interest counts in whole
+ * rials (what is under one rial is dropped), and the last instalment is what is left of the loan and that interest.
+ * Before, the last one was simply made equal to the others, which hid that difference. `r` = the rate of one period.
+ */
+export function bankParts(P: number, n: number, r: number): [principal: number, interest: number][] {
+  const exact = annuity(P, r, n);
+  const A = Math.round(exact);
+  const out: [number, number][] = [];
+  let debt = P; // exact, with its fractions
+  let left = P; // in whole rials, as the rows say
+  for (let i = 0; i < n; i++) {
+    const interest = Math.floor(debt * r + 1e-6); // 1e-6: 19,999,999.9999999 is a 20,000,000 the computer wrote badly
+    const principal = i === n - 1 ? left : Math.min(left, Math.max(0, A - interest));
+    out.push([principal, interest]);
+    left -= principal;
+    debt = Math.max(0, debt * (1 + r) - exact);
+  }
+  return out;
+}
+
+/**
+ * A plan saved by 0.14.1 - 0.19.0 whose last instalment is still open gets the last instalment of `bankParts`; nothing else
+ * of it changes. The same object when there is nothing to do (typed or changed amounts, last one paid, already done).
+ */
+export function lastExact(p: Plan, paid: Set<number>): Plan {
+  const last = p.rows?.[p.rows.length - 1];
+  if (!p.rate || !last || last.pre || paid.has(last.n)) return p;
+  const debt = (rows: PlanRow[]) => rows.reduce((s, r) => s + r.principal, 0);
+  const made = (rows: PlanRow[]) => {
+    const was = exactParts(debt(rows), rows.length, p.rate);
+    return rows.every((r, k) => r.principal === was[k][0] && r.interest === was[k][1]);
+  };
+  // The whole loan, or (edited later) what was left of it.
+  const rows = [p.rows, p.rows.filter((r) => !r.pre && !paid.has(r.n))].find(made);
+  if (!rows) return p;
+  const [principal, interest] = bankParts(debt(rows), rows.length, p.rate / 1200)[rows.length - 1];
+  const next = Math.max(0, principal + interest - last.principal);
+  return next === last.interest ? p : { ...p, rows: [...p.rows.slice(0, -1), { ...last, interest: next }] };
+}
 
 /** The plan with exact open instalments, or the same object when there is nothing to change. `paid` = numbers with an entry. */
 export function exactPlan(p: Plan, paid: Set<number>): Plan {

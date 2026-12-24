@@ -13,7 +13,7 @@ import { coinRows, coinWalletId, toAssets, undoMove } from '../lib/crypto/holdin
 import { accountTotals } from '../lib/ledger';
 import { changeText, formatMoney, unitLabel } from '../lib/format';
 import { isKey, type Key } from '../lib/i18n';
-import { digitsOnly, formatAmount, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
+import { digitsOnly, formatAmount, fromRials, localDigits, parseDecimal, toRials, whole } from '../lib/money';
 import { refreshPrices, setManualPrice, unitPrice } from '../lib/prices';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { useEntries, usePrices, useWallets } from '../lib/store';
@@ -891,7 +891,7 @@ export function PriceSheet({ asset, onClose }: { asset: string | null; onClose: 
       open
       title={`${t('dw.unitPrice')} · ${coinSym(asset)}`}
       label={`${t('dw.unitPrice')} (${unitLabel(unit, lang)})`}
-      initial={current.rials ? String(Math.round(fromRials(current.rials, unit))) : ''}
+      initial={current.rials ? String(whole(fromRials(current.rials, unit))) : ''}
       onClose={onClose}
       check={(v) => !Number(digitsOnly(v)) && t('form.needPrice')}
       onSubmit={async (v) => {

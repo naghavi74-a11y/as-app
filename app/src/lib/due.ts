@@ -8,6 +8,7 @@ import {
   db, type Cheque, type ChequeStatus, type Entry, type EntrySource, type Leg, type Plan, type PlanRow, type Recurring, type Repeat,
 } from './db';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliToISO, todayISO } from './jalali';
+import { bankParts, lastExact, paidByPlan } from './plan-exact';
 import { deleteEntry, saveEntry } from './store';
 
 // =====================================================================================
@@ -68,8 +69,8 @@ export const daysBetween = (from: string, to: string) => Math.round((Date.parse(
  * - Without a rate: `amount` per instalment (or principal ÷ count); anything above the principal is the
  *   markup/fee, spread evenly over the instalments.
  * Nothing is rounded to a toman (0.14.1, Shahab): with a rate every instalment is the bank formula's amount to the
- * rial (200,000,000 toman, 23%, 18 months = 132,428,759 rials each, the last one too). The principal parts always
- * add up exactly to the loan; without a rate the rials that can't be divided are on the last one.
+ * rial and the last one is what is left (0.20.0, Shahab: 200,000,000 toman, 23%, 18 months = 17 of 132,428,759 rials and
+ * a last one of 132,428,751; `bankParts()` in plan-exact.ts). The principal parts always add up exactly to the loan; without a rate the rials that can't be divided are on the last one.
  */
 export function buildSchedule(o: { principal: number; count: number; first: string; rate?: number; amount?: number; repeat?: Repeat }): PlanRow[] {
   const n = Math.max(1, Math.floor(o.count));
@@ -81,16 +82,7 @@ export function buildSchedule(o: { principal: number; count: number; first: stri
   if (o.rate && o.rate > 0) {
     const perYear = rep.unit === 'month' ? 12 / rep.n : rep.unit === 'week' ? 52 / rep.n : rep.unit === 'year' ? 1 / rep.n : 365 / rep.n;
     const r = o.rate / 100 / perYear;
-    const A = Math.round((P * r * (1 + r) ** n) / ((1 + r) ** n - 1));
-    let bal = P;
-    for (let i = 0; i < n; i++) {
-      const last = i === n - 1;
-      const interest = last ? Math.max(0, A - bal) : Math.round(bal * r);
-      const principal = last ? bal : Math.min(bal, Math.max(0, A - interest));
-      rows.push({ n: i + 1, due: dates[i], principal, interest });
-      bal -= principal;
-    }
-    return rows;
+    return bankParts(P, n, r).map(([principal, interest], i) => ({ n: i + 1, due: dates[i], principal, interest }));
   }
   if (!(o.amount && o.amount > 0)) {
     // Principal ÷ count, no markup: the same each, the rials left over on the last one.
@@ -502,7 +494,17 @@ export function startPlans(today = todayISO()): Promise<number> {
   if (running) return running;
   running = (async () => {
     let made = 0;
-    for (const p of await db.plans.toArray()) {
+    const plans = await db.plans.toArray();
+    // Loans saved before 0.20.0: the last instalment as the bank has it (plan-exact.ts). Here, not in a database upgrade, so
+    // that it also reaches plans that come later from another device or an old backup.
+    if (plans.some((p) => p.rate)) {
+      const paid = paidByPlan(await db.entries.toArray());
+      for (const p of plans) {
+        const next = lastExact(p, paid.get(p.id) ?? new Set());
+        if (next !== p) await db.plans.update(p.id, { rows: next.rows });
+      }
+    }
+    for (const p of plans) {
       const ps = p.pendingStart;
       if (!ps || ps.date > today) continue;
       await db.plans.update(p.id, { pendingStart: undefined });
@@ -573,6 +575,20 @@ export const NOTIFY_ON_KEY = 'as.notify.on';
 export const notifySupported = () => typeof window !== 'undefined' && 'Notification' in window && window.isSecureContext;
 export const notifyOn = () => notifySupported() && Notification.permission === 'granted' && localStorage.getItem(NOTIFY_ON_KEY) === '1';
 
+/** One notification of the installed web app; false when the browser doesn't show it. */
+export async function webNote(i: { key: string; title: string; body: string }): Promise<boolean> {
+  if (!notifyOn()) return false;
+  const opts = { body: i.body, tag: i.key, icon: ICON, badge: ICON, lang: document.documentElement.lang, dir: document.documentElement.dir as NotificationDirection };
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration().catch(() => undefined) : undefined;
+    if (reg) await reg.showNotification(i.title, opts);
+    else new Notification(i.title, opts);
+    return true;
+  } catch {
+    return false; // not allowed here
+  }
+}
+
 /** Shows a notification for each item that needs attention and wasn't shown today. */
 export async function notifyDue(list: { key: string; title: string; body: string }[]) {
   if (!notifyOn() || !list.length) return;
@@ -585,15 +601,8 @@ export async function notifyDue(list: { key: string; title: string; body: string
   }
   const fresh = list.filter((i) => seen[i.key] !== today);
   if (!fresh.length) return;
-  const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration().catch(() => undefined) : undefined;
   for (const i of fresh.slice(0, 5)) {
-    const opts = { body: i.body, tag: i.key, icon: ICON, badge: ICON, lang: document.documentElement.lang, dir: document.documentElement.dir as NotificationDirection };
-    try {
-      if (reg) await reg.showNotification(i.title, opts);
-      else new Notification(i.title, opts);
-    } catch {
-      /* not allowed here */
-    }
+    await webNote(i);
     seen[i.key] = today;
   }
   for (const k of Object.keys(seen)) if (seen[k] < addDaysISO(today, -30)) delete seen[k];

@@ -23,6 +23,7 @@ import { More } from './screens/More';
 import { PeopleScreen, PersonDetail } from './screens/People';
 import { BudgetsScreen } from './screens/Budgets';
 import { DueScreen, DueWatcher } from './screens/Due';
+import { BudgetWatcher } from './components/BudgetAlert';
 import { SmsScreen, useSmsTodo } from './screens/Sms';
 import { SecurityScreen } from './screens/Security';
 import { startAutoBackup } from './lib/auto-backup';
@@ -232,6 +233,7 @@ export function App() {
       go('budgets');
       return setNewBudget(true);
     }
+    if (x === 'budgets') return go('budgets');
     if (x !== 'sms') return addKind(x === 'add:invest' ? 'invest' : 'expense');
     go('sms');
     if (isAndroidApp()) await checkInbox().catch(() => 0);
@@ -280,6 +282,7 @@ export function App() {
       </main>
       <BottomNav tab={tab} onTab={go} onAdd={openNew} badge={{ home: dueCount }} />
       <DueWatcher onCount={setDueCount} />
+      <BudgetWatcher onOpen={() => target.current('budgets')} />
       <TxSheet
         state={txSheet}
         onClose={closeTx}

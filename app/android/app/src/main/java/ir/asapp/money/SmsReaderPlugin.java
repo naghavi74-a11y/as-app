@@ -63,7 +63,7 @@ public class SmsReaderPlugin extends Plugin {
         visible = false;
     }
 
-    /** Called by SmsReceiver while the app is on screen. */
+    /** Called by SmsReceiver while the app runs. */
     void newSms() {
         notifyListeners("sms", new JSObject(), true);
     }

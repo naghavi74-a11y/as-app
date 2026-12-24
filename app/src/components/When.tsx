@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CalendarDays, Clock, RotateCcw } from 'lucide-react';
 import { addDaysISO, todayISO } from '../lib/jalali';
 import { feePlan, TRANSFER_TYPES, typeLimit, type FeeState, type TransferType } from '../lib/bank-fees';
-import { formatNumber, fromRials, localDigits, toRials } from '../lib/money';
+import { formatNumber, fromRials, localDigits, toRials, whole } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { defaultWhen, isOtherThanNow, nowTime, rememberWhen } from '../lib/when';
 import { AmountInput, formatJalali, JalaliCalendar } from './Inputs';
@@ -142,7 +142,7 @@ export function FeeField({
   const unitName = t(unit === 'toman' ? 'unit.toman' : 'unit.rial');
   const n = (v: number) => formatNumber(v, lang);
   // The rule behind the default, in the user's unit: so the number can be checked against the bank's.
-  const money = (rials: number) => n(Math.round(fromRials(rials, unit))) + ' ' + unitName;
+  const money = (rials: number) => n(whole(fromRials(rials, unit))) + ' ' + unitName;
   // Two accounts of one bank: usually free, and the limits between banks do not apply.
   const limit = sameBank ? undefined : typeLimit(fee.type, toRials(plan.sent, unit), date);
   return (

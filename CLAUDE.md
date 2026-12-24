@@ -141,7 +141,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   overlay must do the same (`Sheet` does it by itself) and a screen is opened with App's `go()`, never by writing `location.hash`. **Reports on
   the phone** `lib/report/screen.ts` (`lookOf()`: big number, pictures, row look) + `components/Visuals.tsx` + `components/ReportRows.tsx`, texts
   `lib/i18n-viz.ts`; a new report adds its look there. `components/TimeWheel.tsx`. Category order = `category.order`, set by dragging. db v15
-  `lib/plan-exact.ts` (instalments exact to the rial; never round them). Test `tests/exact-instalments.test.mts`.
+  `lib/plan-exact.ts` (instalments exact to the rial; the last one pays the exact rest, `bankParts()`, 0.20.0). Test `tests/exact-instalments.test.mts`.
 - 0.18.1 (Shahab): Transactions rows = `TxRow accountFirst`: account, time, instalment number; never the note, no day totals. Home: accounts and
   assets sorted (order: see 0.18.4), asset boxes show `priceChange()` in the corner (tgju's `dp` has no sign, `dt` 'low' = down), due dates through `dueDay()`.
   The add form of Assets (`AssetForm`) records only what was owned before the app; every purchase goes through `InvestSheet`.
@@ -158,6 +158,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.19.0 (Shahab): `startPlans()` (was `runAuto()`) records only a loan's / purchase's start on its day; `Plan.walletId` = where a loan's money came in, `Recurring.walletId`
   optional; `payInstalment()` / `recordRecurring()` need the account. A due day is written by `dueDay()` only. Cheques: `saveCheque()` for edits (a cleared one's entry follows).
   `AmountInput` / `.money-box` with `ZerosButton` ("000") for every amount box; `RemindField`; `SumRows`. A bank SMS near an instalment = match 'plan' in `sms-kind.ts`.
+- 0.20.0 (Shahab): budgets: `BudgetStatus.level` (1 from `NEAR_LIMIT` 85%, 2 at the limit), who is told what = `lib/budget-alerts.ts`, shown by `components/BudgetAlert.tsx` (message on
+  top, or `budgetNote()` in `phone.ts` when the app isn't on the screen; no amounts there). `deletePerson()` / `personUse()` (store.ts). Rows of actions = `ActRow` (ui.tsx), never
+  a pile of buttons. Test `npx tsx tests/budget-people.test.mts`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed
@@ -198,7 +201,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   Titles and big amounts use `var(--display)` (Lalezar); body Vazirmatn. Motion respects reduced-motion.
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
   Logo (0.14.0, from Shahab's picture) = the M with a check mark on a steel-teal tile (`components/Logo.tsx`, `public/brand/`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
-- **Calculated to the rial, shown in whole tomans** (Shahab, 0.19.0; instalments 0.14.1): never round a stored amount, never show a decimal in Toman
+- **Calculated to the rial, shown in whole tomans, cut and never rounded** (Shahab, 0.20.0: 132,428,759 rials = 13,242,875 Toman; `whole()`): never round a stored amount, never show a decimal in Toman
   (`formatMoney()`; only a unit price under 1 Toman keeps decimals, `formatUnitPrice()`).
 - **Nothing due is recorded by itself** (Shahab, 0.19.0): reminders only; the account is asked when it is paid, never a default for instalments.
 - **A returned cheque is never hidden** (Shahab, 0.19.0): red with a warning sign in every list of cheques or due items (`returnedCheques()`), in no sum.

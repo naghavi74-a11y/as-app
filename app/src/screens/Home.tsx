@@ -58,7 +58,7 @@ export function Home({
   const wallets = useWallets();
   const entries = useEntries();
   const cats = useCategories();
-  const people = usePeople();
+  const people = usePeople(true); // names of old records, also of a deleted person
   const tags = useTags();
   const prices = usePrices();
   const budgets = useBudgets();
@@ -97,7 +97,7 @@ export function Home({
   const [from, to] = finMonthRange(jy, jm);
   const { income, expense } = useMemo(() => periodTotals(entries, look.cats, from, to), [entries, look.cats, from, to]);
 
-  const over = useMemo(() => budgetStatus(budgets, entries, cats, jy, jm).filter((b) => b.over), [budgets, entries, cats, jy, jm]);
+  const over = useMemo(() => budgetStatus(budgets, entries, cats, jy, jm).filter((b) => b.level === 2), [budgets, entries, cats, jy, jm]);
 
   // The vault: the bar shows how much of this month's income is spent.
   const spentPct = income > 0 ? Math.round((expense / income) * 100) : 0;

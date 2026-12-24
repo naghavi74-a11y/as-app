@@ -5,13 +5,13 @@ import { ReportScreen } from './ReportCenter';
 import { formatJalali } from '../components/Inputs';
 import type { PersonSheetState } from '../components/PersonOpSheet';
 import { FieldError, need, useForm } from '../components/Form';
-import { BigAmount, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
+import { BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import type { Entry, Person, PersonOp } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { accountTotals, personParts, personShare, statement, type PersonPartKind } from '../lib/ledger';
-import { digitsOnly, localDigits } from '../lib/money';
+import { digitsOnly, formatNumber, localDigits } from '../lib/money';
 import { useSettings } from '../lib/settings';
-import { catName, savePerson, useCategories, useEntries, usePeople, useWallets, walletName } from '../lib/store';
+import { catName, deletePerson, personUse, savePerson, useCategories, useCheques, useEntries, usePeople, usePlans, useWallets, walletName } from '../lib/store';
 
 function BalanceTag({ value }: { value: number }) {
   const { t, lang, unit } = useSettings();
@@ -149,6 +149,11 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
   const cats = useCategories();
   const [editing, setEditing] = useState<Partial<Person> | null>(null);
   const [report, setReport] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const toast = useToast();
+  const cheques = useCheques();
+  const plans = usePlans();
+  const use = useMemo(() => personUse(id, entries, cheques, plans), [id, entries, cheques, plans]);
   const p = people.find((x) => x.id === id);
   const rows = useMemo(() => statement(entries, 'p:' + id), [entries, id]);
   // Goods & services, money and from-before: their sum is the balance (a tester, 20 Dec; Ali: in every report).
@@ -160,6 +165,11 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
   if (!p) return null;
   const balance = rows.length ? rows[rows.length - 1].balance : 0;
   const money = (r: number) => formatMoney(r, unit, lang);
+  const remove = async (withRecords: boolean) => {
+    const undo = await deletePerson(id, withRecords);
+    toast({ text: t('people.deleted'), action: { label: t('undo'), run: undo } });
+    onBack();
+  };
   const walletMap = new Map(wallets.map((w) => [w.id, w]));
   const catMap = new Map(cats.map((c) => [c.id, c]));
 
@@ -275,6 +285,16 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
         )}
         <p className="hint stmt-wide">{t('people.dr')}: {t('people.receivable')} ↑ · {t('people.cr')}: {t('people.payable')} ↑</p>
       </section>
+      <DeleteButton label={t('people.delete')} onClick={() => setAsking(true)} />
+      <ConfirmPopup
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={t('deleteAsk').replace('{name}', p.name)}
+        text={[use.own.length ? t('people.delText') : '', use.own.length && balance ? t('people.delBalance') : '', use.linked ? t('people.delLinked').replace('{n}', formatNumber(use.linked, lang)) : ''].filter(Boolean).join(' ') || undefined}
+        yes={use.own.length
+          ? [{ label: t('people.delAll').replace('{n}', formatNumber(use.own.length, lang)), run: () => remove(true) }, { label: t('people.delKeep'), run: () => remove(false) }]
+          : [{ label: t('delete'), run: () => remove(false) }]}
+      />
       <PersonForm person={editing} onClose={() => setEditing(null)} onSaved={() => setEditing(null)} />
       {report && <ReportScreen id="person" initial={{ personId: id }} initialPeriod={{ kind: 'all' }} onClose={() => setReport(false)} onOpenEntry={onOpenEntry} />}
     </SubScreen>

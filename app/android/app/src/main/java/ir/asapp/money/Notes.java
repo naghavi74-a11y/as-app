@@ -12,7 +12,7 @@ import androidx.core.content.ContextCompat;
 
 /** The app's notifications (0.14.0): a bank transaction to record, and the evening reminder. A tap opens the right form. */
 final class Notes {
-    /** What to open in the app: "sms", "add:expense", "add:invest", "add:budget" (App.tsx openTarget). */
+    /** What to open in the app: "sms", "add:expense", "add:invest", "add:budget", "budgets" (App.tsx openTarget). */
     static final String OPEN_EXTRA = "as_open";
 
     private Notes() {}

@@ -9,7 +9,7 @@ import { FieldError, FormAlert, need, useForm } from '../components/Form';
 import { Segmented, SubScreen, useToast } from '../components/ui';
 import { db, type Entry } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
-import { formatNumber, fromRials, localDigits, toRials } from '../lib/money';
+import { formatNumber, fromRials, localDigits, toRials, whole } from '../lib/money';
 import type { Key } from '../lib/i18n';
 import { useSettings } from '../lib/settings';
 import { splitSms, type ParsedSms } from '../lib/sms';
@@ -321,7 +321,7 @@ function ReviewItem({ r, banks, onRecorded }: { r: SmsRecord; banks: import('../
       <small className="sms-snippet">{r.body.slice(0, 160)}</small>
       <div className="foot-row">
         <span className="money-box">
-        <input className="input num-input" dir="ltr" inputMode="numeric" aria-label={t('sms.amount')} placeholder={unitLabel(unit, lang)} value={amount ? formatNumber(Number(amount), lang) : ''} onChange={(e) => setAmount(e.target.value.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/\D/g, ''))} />
+        <input className="input num-input" dir="ltr" inputMode="numeric" aria-label={t('sms.amount')} placeholder={unitLabel(unit, lang)} value={amount ? formatNumber(whole(Number(amount)), lang) : ''} onChange={(e) => setAmount(e.target.value.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/\D/g, ''))} />
         <ZerosButton value={Number(amount)} onChange={(v) => setAmount(String(v))} />
         </span>
         <Segmented<'out' | 'in'>
