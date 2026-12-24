@@ -1,15 +1,15 @@
 /**
  * Forms of Part 3: a repeating item, a loan / instalment purchase, a cheque — and the small fields they share
- * (repeat, due date, reminder, record-by-itself or ask).
+ * (repeat, due date, reminder).
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Bell, CalendarDays, ChevronDown, ChevronUp, Landmark, Pencil, Plus, ShoppingBag, Trash2, Wallet as WalletIcon, X } from 'lucide-react';
-import { db, isMoney, newId, type Cheque, type Entry, type Plan, type PlanRow, type Recurring, type Repeat } from '../lib/db';
-import { addRepeat, buildSchedule, changeRow, firstFromNext, openPlan, paidRows, reschedule, rowAmount, runAuto, settledRows, updatePlan, validSayad } from '../lib/due';
+import { db, newId, type Cheque, type Entry, type Plan, type PlanRow, type Recurring, type Repeat } from '../lib/db';
+import { addRepeat, buildSchedule, changeRow, firstFromNext, openPlan, paidRows, reschedule, rowAmount, saveCheque, settledRows, updatePlan, validSayad } from '../lib/due';
 import { bankNamed, instalmentLabel, lenderName, namedByLender, planName } from '../lib/due-text';
 import { isoToJalali, todayISO } from '../lib/jalali';
 import { digitsOnly, formatNumber, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
-import { exactMoney, unitLabel } from '../lib/format';
+import { formatMoney, unitLabel } from '../lib/format';
 import { useSettings, type Unit } from '../lib/settings';
 import { categoryPath, useCategories, useEntries, usePeople, useWallets } from '../lib/store';
 import { FieldError, need, useForm } from './Form';
@@ -70,34 +70,22 @@ export function RepeatField({ value, onChange }: { value: Repeat; onChange: (r: 
 }
 
 export const REMIND_DAYS = [0, 1, 3, 7];
-export function RemindField({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+/** When to remind (0.19.0, Shahab): every choice in one row, on the smallest phone too. */
+export function RemindField({ value, onChange, label }: { value: number; onChange: (v: number) => void; /** Off where the card's title says it already. */ label?: false }) {
   const { t, lang } = useSettings();
+  // A plan saved with another number of days still shows it.
+  const days = REMIND_DAYS.includes(value) ? REMIND_DAYS : [...REMIND_DAYS, value].sort((a, b) => a - b);
   return (
     <div className="field">
-      <span className="field-label">{t('due.remind')}</span>
-      <div className="chips" role="radiogroup" aria-label={t('due.remind')}>
-        {REMIND_DAYS.map((d) => (
-          <button key={d} type="button" role="radio" aria-checked={value === d} className={'chip is-select' + (value === d ? ' is-on' : '')} onClick={() => onChange(d)}>
-            {d === 0 ? t('due.remindSameDay') : t('due.remindDays').replace('{n}', formatNumber(d, lang))}
+      {label !== false && <span className="field-label">{t('due.remind')}</span>}
+      <div className="remind-row" role="radiogroup" aria-label={t('due.remind')}>
+        {days.map((d) => (
+          <button key={d} type="button" role="radio" aria-checked={value === d} aria-label={d ? t('due.remindDays').replace('{n}', formatNumber(d, lang)) : t('due.remindSameDay')} className={'remind-opt' + (value === d ? ' is-on' : '')} onClick={() => onChange(d)}>
+            <b aria-hidden="true">{d ? formatNumber(d, lang) : <Bell size={18} />}</b>
+            <span aria-hidden="true">{d ? t('due.daysBefore') : t('due.remindSameDay')}</span>
           </button>
         ))}
       </div>
-    </div>
-  );
-}
-
-/** Record by itself on the due date, or ask first. */
-export function AutoField({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
-  const { t } = useSettings();
-  return (
-    <div className="field">
-      <span className="field-label">{t('due.mode')}</span>
-      <Segmented<'auto' | 'ask'>
-        label={t('due.mode')}
-        value={value ? 'auto' : 'ask'}
-        onChange={(v) => onChange(v === 'auto')}
-        options={[{ value: 'ask', label: t('due.modeAsk') }, { value: 'auto', label: t('due.modeAuto') }]}
-      />
     </div>
   );
 }
@@ -122,7 +110,6 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
   const [repeat, setRepeat] = useState<Repeat>({ unit: 'month', n: 1 });
   const [next, setNext] = useState(todayISO());
   const [until, setUntil] = useState('');
-  const [auto, setAuto] = useState(false);
   const [remind, setRemind] = useState(1);
   const [paused, setPaused] = useState(false);
   const [note, setNote] = useState('');
@@ -139,7 +126,6 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
     setRepeat(r?.repeat ?? { unit: 'month', n: 1 });
     setNext(r?.next ?? todayISO());
     setUntil(r?.until ?? '');
-    setAuto(r?.auto ?? false);
     setRemind(r?.remind ?? 1);
     setPaused(!!r?.paused);
     setNote(r?.note ?? '');
@@ -150,8 +136,6 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
   const form = useForm([state.open, state.edit], () => [
     need(!amount, 'amount', t('tx.needAmount')),
     need(!move && !categoryId, 'category', t('tx.needCategory')),
-    need(!walletId, 'wallet', t(move ? 'tx.needFromWallet' : kind === 'income' ? 'tx.needToWalletIn' : 'tx.needWallet')),
-    need(move && !toWalletId, 'to', t(wallets.filter(isMoney).length < 2 ? 'tx.needTwoWallets' : 'tx.needToWallet')),
     need(move && !!toWalletId && toWalletId === walletId, 'to', t('tx.sameWallet')),
     need(until && until < next, 'until', t('due.untilBefore')),
   ]);
@@ -161,13 +145,12 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
       id: state.edit?.id ?? newId(),
       kind,
       amount: toRials(amount, unit),
-      walletId,
-      toWalletId: kind === 'transfer' ? toWalletId : undefined,
+      walletId: walletId || undefined,
+      toWalletId: (kind === 'transfer' && toWalletId) || undefined,
       categoryId: kind === 'transfer' ? undefined : categoryId,
       repeat: { ...repeat, n: repeat.n || 1, day: repeat.unit === 'month' || repeat.unit === 'year' ? isoToJalali(next)[2] : undefined },
       next,
       until: until || undefined,
-      auto,
       remind,
       paused: paused || undefined,
       tags: undefined,
@@ -175,8 +158,7 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
       createdAt: state.edit?.createdAt ?? Date.now(),
     };
     await db.recurring.put(rec);
-    const made = await runAuto((n, of) => instalmentLabel(n, of, t, lang));
-    toast({ text: made ? t('due.savedAuto').replace('{n}', formatNumber(made, lang)) : t('due.saved') });
+    toast({ text: t('due.saved') });
     onClose();
   });
 
@@ -222,21 +204,20 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
             <FieldError text={form.err('category')} />
           </div>
           <div className="field">
-            <span className="field-label">{kind === 'expense' ? t('tx.walletExpense') : t('tx.walletIncome')}</span>
-            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
-            <FieldError text={form.err('wallet')} />
+            {/* Optional (0.19.0, Shahab): without one, it is asked when the item is recorded. */}
+            <span className="field-label">{t(kind === 'expense' ? 'tx.walletExpense' : 'tx.walletIncome')} <small>({t('optional')})</small></span>
+            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t(kind === 'expense' ? 'tx.walletExpense' : 'tx.walletIncome')} none />
           </div>
         </>
       ) : (
         <>
           <div className="field">
-            <span className="field-label">{t('tx.from')}</span>
-            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.from')} />
-            <FieldError text={form.err('wallet')} />
+            <span className="field-label">{t('tx.from')} <small>({t('optional')})</small></span>
+            <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.from')} none />
           </div>
           <div className="field">
-            <span className="field-label">{t('tx.to')}</span>
-            <WalletField wallets={wallets} value={toWalletId} onChange={setToWalletId} label={t('tx.to')} exclude={walletId} />
+            <span className="field-label">{t('tx.to')} <small>({t('optional')})</small></span>
+            <WalletField wallets={wallets} value={toWalletId} onChange={setToWalletId} label={t('tx.to')} exclude={walletId} none />
             <FieldError text={form.err('to')} />
           </div>
         </>
@@ -244,7 +225,6 @@ export function RecurringSheet({ state, onClose }: { state: RecurringSheetState;
       <RepeatField value={repeat} onChange={setRepeat} />
       <DueDateField value={next} onChange={setNext} label={state.edit ? t('due.nextDate') : t('due.firstDate')} />
       <DueDateField value={until} onChange={setUntil} label={t('due.until')} clearable error={form.err('until')} />
-      <AutoField value={auto} onChange={setAuto} />
       <RemindField value={remind} onChange={setRemind} />
       {state.edit && (
         <label className="check-row"><input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> <span>{t('due.paused')}</span></label>
@@ -280,7 +260,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const people = usePeople(true);
   const entries = useEntries();
   const u = unitLabel(unit, lang);
-  const fmt = (r: number) => exactMoney(r, unit, lang);
+  const fmt = (r: number) => formatMoney(r, unit, lang);
   const edit = state.edit;
 
   const [kind, setKind] = useState<Plan['kind']>('loan');
@@ -294,19 +274,18 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [start, setStart] = useState<'new' | 'old'>('new');
   const [paidBefore, setPaidBefore] = useState(0);
-  const [walletId, setWalletId] = useState('');
   const [downWalletId, setDownWalletId] = useState('');
   const [count, setCount] = useState(12);
   const [first, setFirst] = useState('');
   const [how, setHow] = useState<How>('rate');
   const [rate, setRate] = useState('');
   const [inst, setInst] = useState(0);
-  const [auto, setAuto] = useState(false);
   const [remind, setRemind] = useState(3);
   const [note, setNote] = useState('');
   const [showAll, setShowAll] = useState(false);
-  /** Editing: where and when the loan came in / the down payment was paid. */
+  /** The account the loan money came into (the only account a loan asks for: 0.19.0, Shahab). */
   const [receiveWalletId, setReceiveWalletId] = useState('');
+  /** Editing: when the loan came in / the down payment was paid. */
   const [startDate, setStartDate] = useState('');
   /** Single instalments with another date or amount. */
   const [changed, setChanged] = useState<Map<number, { due: string; amount: number }>>(new Map());
@@ -331,7 +310,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       setCategoryId(edit.categoryId);
       setStart(f.start);
       setPaidBefore(f.pre);
-      setWalletId(edit.walletId);
       setDownWalletId(f.downWalletId);
       setReceiveWalletId(f.receiveWalletId);
       setStartDate(f.startDate);
@@ -340,7 +318,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       setHow(f.how);
       setRate(f.rate);
       setInst(f.inst);
-      setAuto(edit.auto);
       setRemind(edit.remind);
       setNote(edit.note ?? '');
       return;
@@ -355,14 +332,13 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
     setCategoryId(undefined);
     setStart('new');
     setPaidBefore(0);
-    setWalletId(''); // Ali (0.10.4): no account chosen by default
+    setReceiveWalletId(''); // Ali (0.10.4): no account chosen by default
     setDownWalletId('');
     setCount(12);
     setFirst(addRepeat(today, { unit: 'month', n: 1 }));
     setHow('rate');
     setRate('23'); // Shahab: loans are worked out at 23% a year by default
     setInst(0);
-    setAuto(false);
     setRemind(3);
     setNote('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -409,9 +385,8 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       need((buying || (!bank && noBank)) && !name.trim(), 'name', t('due.needName')),
       need(buying && !categoryId, 'category', t('tx.needCategory')),
       need(downBad, 'down', t('due.downTooBig')),
-      need(edit && start === 'new' && !buying && !receiveWalletId, 'receive', t('tx.needToWalletIn')),
+      need(start === 'new' && !buying && !receiveWalletId, 'receive', t('tx.needToWalletIn')),
       need(start === 'new' && buying && down > 0 && !downWalletId, 'downWallet', t('due.needDownWallet')),
-      need(!walletId, 'wallet', t(!edit && start === 'new' && !buying ? 'tx.needToWalletIn' : 'tx.needWallet')),
       need(!count, 'count', t('due.needCount')),
       need(count && last > count, 'count', t('due.countBelowPaid').replace('{n}', formatNumber(last, lang))),
       need(!first, 'first', t('due.needFirst')),
@@ -430,7 +405,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       kind,
       name: planName(name, who, lang),
       ...who,
-      walletId,
+      walletId: (!buying && start === 'new' && receiveWalletId) || undefined,
       principal: debt,
       price: kind === 'purchase' ? keep(principal, edit?.price) : undefined,
       down: kind === 'purchase' && down ? keep(down, edit?.down) : undefined,
@@ -439,7 +414,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       rate: how === 'rate' && rateNum > 0 ? rateNum : undefined,
       interestCategory: edit?.interestCategory ?? 'loans.interest',
       rows,
-      auto,
       remind,
       tags: undefined,
       note: note.trim() || undefined,
@@ -456,8 +430,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       // Just received / bought: the money moved today. From before: nothing is recorded (openPlan).
       await openPlan(plan, { start, date: todayISO(), downWalletId, label, feeLabel: t('due.loanFee') });
     }
-    const made = await runAuto((n, of) => instalmentLabel(n, of, t, lang));
-    toast({ text: made ? t('due.savedAuto').replace('{n}', formatNumber(made, lang)) : edit ? t('due.saved') : t('due.planSaved') });
+    toast({ text: t(edit ? 'due.saved' : 'due.planSaved') });
     onClose();
   });
 
@@ -524,7 +497,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
         )}
       </FormPart>
 
-      <FormPart icon={<WalletIcon size={18} />} title={t('due.secMoney')}>
+      <FormPart icon={<WalletIcon size={18} />} title={t(buying ? 'due.secMoneyBuy' : 'due.secMoney')}>
         <Segmented<'new' | 'old'>
           label={t('due.startWhen')}
           value={start}
@@ -532,18 +505,13 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
           options={[{ value: 'new', label: t(buying ? 'due.startNewBuy' : 'due.startNewLoan') }, { value: 'old', label: t('due.startOld') }]}
         />
         {edit && start === 'new' && (!buying || down > 0) && <DueDateField value={startDate} onChange={setStartDate} label={t(buying ? 'due.boughtOn' : 'due.receivedOn')} />}
-        {edit && start === 'new' && !buying && (
+        {start === 'new' && !buying && (
           <div className="field">
             <span className="field-label">{t('due.loanTo')}</span>
             <WalletField wallets={wallets} value={receiveWalletId} onChange={setReceiveWalletId} label={t('due.loanTo')} />
             <FieldError text={form.err('receive')} />
           </div>
         )}
-        <div className="field">
-          <span className="field-label">{t(!edit && start === 'new' && !buying ? 'due.walletLoan' : 'due.walletPay')}</span>
-          <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('due.walletPay')} />
-          <FieldError text={form.err('wallet')} />
-        </div>
         {/* Loans: most have no fee, so its box opens with a tap. */}
         {!buying && start === 'new' && !down && !feeOpen && <button type="button" className="link-btn plan-more" onClick={() => setFeeOpen(true)}><Plus size={16} /> {t('due.loanFee')}</button>}
         {(buying || (start === 'new' && (down > 0 || feeOpen))) && (
@@ -618,13 +586,12 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       {rows.length > 0 && showAll && <ScheduleTable rows={rows} canOpen={isOpen} onRow={setRow} editing state={(r) => (r.pre || paid.has(r.n) ? 'paid' : 'open')} />}
 
       <FormPart icon={<Bell size={18} />} title={t('due.secRemind')}>
-        <AutoField value={auto} onChange={setAuto} />
-        <RemindField value={remind} onChange={setRemind} />
-        <label className="field">
-          <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
-          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
-        </label>
+        <RemindField value={remind} onChange={setRemind} label={false} />
       </FormPart>
+      <label className="field">
+        <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
+        <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
       <InstalmentSheet row={row} of={rows.length} onClose={() => setRow(null)} onSave={(n, v) => { setChanged(new Map(changed).set(n, v)); setRow(null); }} />
     </Sheet>
   );
@@ -653,7 +620,7 @@ function planForm(p: Plan, entries: Entry[], unit: Unit) {
     rate: p.rate ? String(p.rate) : '',
     inst: fromRials(open[0] || last ? rowAmount(open[0] ?? last) : 0, unit),
     startDate: received?.date ?? downEntry?.date ?? p.pendingStart?.date ?? dayOf(p.createdAt),
-    receiveWalletId: walletOf(received) ?? p.walletId,
+    receiveWalletId: walletOf(received) || (p.kind === 'loan' ? p.walletId : undefined) || '',
     downWalletId: walletOf(downEntry) ?? p.pendingStart?.downWalletId ?? '',
   };
 }
@@ -725,7 +692,7 @@ export function ScheduleTable({ rows, state, onRow, canOpen = () => true, editin
                 <tr key={r.n} className={`is-${s}` + (open ? ' is-link' : '')} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={open ? (e) => e.key === 'Enter' && open() : undefined}>
                   <td className="sched-n"><span>{formatNumber(r.n, lang)}</span></td>
                   <td className="sched-date"><b>{formatJalali(r.due, lang, false, false)}</b>{s !== 'open' && <small>{t(s === 'paid' ? 'due.paid' : s === 'late' ? 'due.overdue' : 'due.nextOne')}</small>}</td>
-                  <td className="sched-amount"><span className="num">{exactMoney(rowAmount(r), unit, lang)}</span></td>
+                  <td className="sched-amount"><span className="num">{formatMoney(rowAmount(r), unit, lang)}</span></td>
                   {editing && <td className="sched-edit">{open && <Pencil size={16} aria-label={t('edit')} />}</td>}
                 </tr>
               );
@@ -811,7 +778,7 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
       tags: undefined,
       note: note.trim() || undefined,
     } as Cheque;
-    await db.cheques.put(c);
+    await saveCheque(c);
     toast({ text: t('due.chqSaved') });
     onClose();
     onSaved?.(c.id);
@@ -833,7 +800,6 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
         tone
         options={[{ value: 'out', label: t('due.chqOut'), tone: 'expense' }, { value: 'in', label: t('due.chqIn'), tone: 'income' }]}
       />
-      {state.edit && state.edit.status !== 'waiting' && <p className="hint is-warn">{t('due.chqEditDone')}</p>}
       <AmountInput value={amount} onChange={setAmount} tone={dir === 'out' ? 'expense' : 'income'} label={t('tx.amount')} error={form.err('amount')} />
       <DueDateField value={due} onChange={setDue} label={t('due.chqDue')} />
       <div className="field">

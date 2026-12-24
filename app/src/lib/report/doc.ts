@@ -4,7 +4,7 @@
  * (shown in Jalali), so every output agrees.
  */
 import { isoToJalali } from '../jalali';
-import { exactMoney, formatMoney, unitLabel } from '../format';
+import { formatMoney, unitLabel } from '../format';
 import { formatNumber, fromRials, localDigits } from '../money';
 import type { Lang } from '../i18n';
 import type { Unit } from '../settings';
@@ -30,8 +30,6 @@ export interface Col {
    * instead of a column of its own. Exports keep it as a normal column.
    */
   under?: string;
-  /** Money agreed to the rial (instalments, payments): never rounded to a toman (0.14.1). */
-  exact?: boolean;
 }
 export interface Row {
   cells: Record<string, Cell>;
@@ -95,7 +93,6 @@ export interface SummaryItem {
   value: number;
   type: 'money' | 'num' | 'pct' | 'date';
   tone?: Tone;
-  exact?: boolean;
   /** Smaller text under the value. */
   note?: string;
 }
@@ -136,8 +133,8 @@ export const jalaliText = (iso: string, lang: Lang) => {
   return localDigits(`${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`, lang);
 };
 
-export function moneyText(rials: number, unit: Unit, lang: Lang, withUnit = false, exact = false): string {
-  const s = `${rials < 0 ? '−' : ''}${(exact ? exactMoney : formatMoney)(Math.abs(rials), unit, lang)}`;
+export function moneyText(rials: number, unit: Unit, lang: Lang, withUnit = false): string {
+  const s = `${rials < 0 ? '−' : ''}${formatMoney(Math.abs(rials), unit, lang)}`;
   return withUnit ? `${s} ${unitLabel(unit, lang)}` : s;
 }
 
@@ -147,16 +144,16 @@ export function pctText(v: number, lang: Lang): string {
 }
 
 /** A cell as text, the way the screen, PDF and image show it. */
-export function cellText(type: CellType, v: Cell, unit: Unit, lang: Lang, exact = false): string {
+export function cellText(type: CellType, v: Cell, unit: Unit, lang: Lang): string {
   if (v === null || v === undefined || v === '') return '';
   if (typeof v === 'string') return type === 'date' ? jalaliText(v, lang) : v;
-  if (type === 'money') return moneyText(v, unit, lang, false, exact);
+  if (type === 'money') return moneyText(v, unit, lang);
   if (type === 'pct') return pctText(v, lang);
   if (type === 'num') return formatNumber(v, lang);
   return String(v);
 }
 
-/** Number to put in Excel/CSV for a money cell (in the chosen unit). */
+/** Number to put in Excel/CSV for a money cell (in the chosen unit), exact: Excel shows it whole, its sums stay right. */
 export const moneyValue = (rials: number, unit: Unit) => fromRials(rials, unit);
 
 /** The colour of a cell (column tone, row override, or sign). */

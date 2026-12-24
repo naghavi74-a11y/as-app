@@ -9,7 +9,7 @@
  * colours for parts. Amounts are in rials.
  */
 import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { exactMoney, formatMoney, unitLabel } from '../lib/format';
+import { formatMoney, unitLabel } from '../lib/format';
 import type { Key } from '../lib/i18n';
 import { finMonthOf, isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../lib/jalali';
 import { localDigits } from '../lib/money';
@@ -27,7 +27,7 @@ function useText() {
   const money = (r: number) => `${r < 0 ? '−' : ''}${formatMoney(Math.abs(r), unit, lang)}`;
   return {
     t, lang, money,
-    full: (r: number, exact = false) => `${r < 0 ? '−' : ''}${(exact ? exactMoney : formatMoney)(Math.abs(r), unit, lang)} ${unitLabel(unit, lang)}`,
+    full: (r: number) => `${r < 0 ? '−' : ''}${formatMoney(Math.abs(r), unit, lang)} ${unitLabel(unit, lang)}`,
     short: (r: number) => compact(unit === 'toman' ? r / 10 : r),
     pct: (v: number) => pctText(v, lang),
     n: (v: number) => localDigits(String(v), lang),
@@ -287,8 +287,8 @@ function Stack({ v, label }: { v: Extract<Visual, { kind: 'stack' }>; label: str
     <>
       <p className="viz-say is-two" role="status">
         <span>{at >= 0 ? v.labels[at] : `${v.labels[0]} – ${v.labels[n - 1]}`}</span>
-        <b><i style={{ background: 'var(--c1)' }} />{v.names[0]} <span className="num-mixed">{full(one(v.a), true)}</span></b>
-        <b><i style={{ background: 'var(--c2)' }} />{v.names[1]} <span className="num-mixed">{full(one(v.b), true)}</span></b>
+        <b><i style={{ background: 'var(--c1)' }} />{v.names[0]} <span className="num-mixed">{full(one(v.a))}</span></b>
+        <b><i style={{ background: 'var(--c2)' }} />{v.names[1]} <span className="num-mixed">{full(one(v.b))}</span></b>
       </p>
       <Board n={n} at={at} onAt={setAt} label={label} className="viz-cols is-stack">
         <small className="viz-max">{short(max)}</small>

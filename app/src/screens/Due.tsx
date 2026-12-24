@@ -1,30 +1,30 @@
 /**
  * Part 3 — "What's due": upcoming list, repeating items, loans & instalment purchases, cheques.
- * Also the small pieces used elsewhere: the Home card, the watcher that records automatic items and
+ * Also the small pieces used elsewhere: the Home card, the watcher that brings in a loan on its day and
  * shows notifications, and the sheets that record a due item.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
-  ArrowLeftRight, CheckCircle2, Bell, BellOff, BellRing, CalendarClock, CalendarPlus, Check, CircleDot, FileText, Landmark, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, Trash2, Undo2,
+  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CheckCircle2, Bell, BellOff, BellRing, CalendarClock, CalendarPlus, Check, CircleDot, FileText, Landmark, Pencil, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, Trash2, TriangleAlert, Undo2, X,
 } from 'lucide-react';
-import { BankBadge } from '../components/Bank';
+import { BankBadge, WalletMark } from '../components/Bank';
 import { CatIcon } from '../components/CatIcon';
 import { ChequeSheet, PlanSheet, RecurringSheet, ScheduleTable, type ChequeSheetState, type InstalmentState, type PlanSheetState, type RecurringSheetState } from '../components/DueForms';
 import { FieldError, FormAlert, need, useForm } from '../components/Form';
 import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from '../components/Inputs';
 import { WalletField } from '../components/PickField';
-import { ConfirmPopup, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
+import { BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { bankByCode, defaultBankName } from '../data/banks';
-import { db, type Cheque, type Entry, type Plan, type PlanRow, type Recurring } from '../lib/db';
+import { db, isMoney, type Cheque, type ChequeStatus, type Entry, type Plan, type PlanRow, type Recurring } from '../lib/db';
 import {
-  advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, deletePlan, doneToday, dueItems, needsAttention, notifyDue, notifyOn, notifySupported, NOTIFY_ON_KEY,
-  passCheque, payInstalment, planStatus, recordRecurring, rowAmount, runAuto, setChequeState, type DueItem,
+  advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, daysBetween, deletePlan, doneToday, dueItems, needsAttention, notifyDue, notifyOn, notifySupported, NOTIFY_ON_KEY,
+  passCheque, payInstalment, planStatus, recordRecurring, returnedCheques, rowAmount, setChequeState, startPlans, type DueItem,
 } from '../lib/due';
 import { chequeName, chequeStatusKey, dueDay, instalmentLabel, itemTitle, lenderName, lookMaps, namedByLender, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
 import { share } from '../lib/export/share';
-import { exactMoney, unitLabel } from '../lib/format';
+import { formatMoney, unitLabel } from '../lib/format';
 import { todayISO } from '../lib/jalali';
-import { formatNumber, fromRials, localDigits, toRials } from '../lib/money';
+import { amountInWords, formatNumber, fromRials, localDigits, toRials } from '../lib/money';
 import { useKept } from '../lib/back';
 import { useSettings } from '../lib/settings';
 import { categoryPath, catName, deleteEntry, restoreEntry, useCategories, useCheques, useEntries, usePeople, usePlans, useRecurring, useWallets, walletName } from '../lib/store';
@@ -50,10 +50,12 @@ export function useDue(horizon = 60) {
   const items = useMemo(() => dueItems({ recurring, plans, cheques, entries }, today, horizon), [recurring, plans, cheques, entries, horizon, today]);
   const done = useMemo(() => doneToday({ recurring, plans, cheques, entries }, today), [recurring, plans, cheques, entries, today]);
   const attention = useMemo(() => items.filter(needsAttention), [items]);
-  return { items, attention, done, look, recurring, plans, cheques, entries, wallets, cats, people };
+  const returned = useMemo(() => returnedCheques(cheques, entries, today), [cheques, entries, today]);
+  return { items, attention, done, returned, look, recurring, plans, cheques, entries, wallets, cats, people };
 }
 
 const ToneIcon = ({ i, look }: { i: DueItem; look: DueLook }) => {
+  if (i.returned) return <TriangleAlert size={20} />;
   if (i.type === 'cheque') return <FileText size={20} />;
   if (i.type === 'plan') return look.plans.get(i.id)?.kind === 'purchase' ? <ShoppingBag size={20} /> : <Landmark size={20} />;
   const r = look.recurring.get(i.id);
@@ -61,33 +63,24 @@ const ToneIcon = ({ i, look }: { i: DueItem; look: DueLook }) => {
   return <CatIcon name={look.cats.get(r?.categoryId ?? '')?.icon} />;
 };
 
-/** The account an instalment is paid from / a cheque is drawn on or deposited to. */
-const itemWalletId = (i: DueItem, look: DueLook) =>
-  i.type === 'plan' ? look.plans.get(i.id)?.walletId : i.type === 'cheque' ? look.cheques.get(i.id)?.walletId : look.recurring.get(i.id)?.walletId;
-
 function DueRow({ i, look, onOpen, withAccount, plain }: { i: DueItem; look: DueLook; onOpen: (i: DueItem) => void; withAccount?: boolean; plain?: boolean }) {
   const { t, lang, unit } = useSettings();
   const kind = i.tone === 'out' ? 'kind-expense' : i.tone === 'in' ? 'kind-income' : 'kind-transfer';
-  // Home (`plain`) says the day once: "today", "tomorrow" or the date; a late one also says how late.
-  const sub = [plain ? dueDay(i.date, i.days, t, lang) : formatJalali(i.date, lang, true, false)];
+  // The day is said once, the same on Home and in "What's due" (dueDay); only a late one also says how late.
+  const sub = [dueDay(i.date, i.days, t, lang)];
   if (i.done) sub.push(t(i.tone === 'out' ? 'due.paidDone' : 'due.doneToday'));
-  else if (!plain || i.days < 0) sub.push(relDays(i.days, t, lang));
-  if (withAccount) {
-    const wid = itemWalletId(i, look);
-    const acc = wid ? walletName(look.wallets.get(wid), lang) : '';
-    if (acc) sub.push(acc);
-  }
-  if (!i.done && i.auto) sub.push(t('due.autoShort'));
+  else if (i.days < 0 && !i.returned) sub.push(relDays(i.days, t, lang));
+  if (withAccount && i.walletId) sub.push(walletName(look.wallets.get(i.walletId), lang));
   return (
     <li>
-      <button type="button" className={'tx-row' + (i.done ? ' is-done' : '')} onClick={() => onOpen(i)}>
+      <button type="button" className={'tx-row' + (i.done ? ' is-done' : i.returned ? ' is-returned' : '')} onClick={() => onOpen(i)}>
         <span className={'tx-icon ' + kind}>{i.done ? <CheckCircle2 size={20} /> : <ToneIcon i={i} look={look} />}</span>
         <span className="tx-main">
           <b>{itemTitle(i, look)}</b>
-          <small className={i.days < 0 ? 'is-out' : undefined}>{sub.join(' · ')}</small>
+          <small className={i.days < 0 || i.returned ? 'is-out' : undefined}>{sub.join(' · ')}</small>
         </span>
-        <span className={'tx-amount ' + (plain ? 'is-plain' : 'is-' + (i.tone === 'move' ? 'move' : i.tone))}>
-          <span className="num">{plain ? '' : i.tone === 'out' ? '−' : i.tone === 'in' ? '+' : ''}{exactMoney(i.amount, unit, lang)}</span>
+        <span className={'tx-amount ' + (i.returned ? 'is-out' : plain ? 'is-plain' : 'is-' + i.tone)}>
+          <span className="num">{plain || i.returned ? '' : i.tone === 'out' ? '−' : i.tone === 'in' ? '+' : ''}{formatMoney(i.amount, unit, lang)}</span>
         </span>
       </button>
     </li>
@@ -106,31 +99,36 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
   const [amount, setAmount] = useState(0);
   const [date, setDate] = useState(todayISO());
   const [walletId, setWalletId] = useState('');
+  const [toWalletId, setToWalletId] = useState('');
   const [pick, setPick] = useState(false);
   const i = state?.item;
   const rec = i?.type === 'rec' ? look.recurring.get(i.id) : undefined;
   const plan = i?.type === 'plan' ? look.plans.get(i.id) : undefined;
   const row = plan?.rows.find((r) => r.n === i?.n);
+  const move = rec?.kind === 'transfer';
 
   useEffect(() => {
     if (!i) return;
     const today = todayISO();
     setAmount(fromRials(i.amount, unit));
     setDate(i.date <= today ? i.date : today);
-    setWalletId(rec?.walletId ?? plan?.walletId ?? '');
+    // An instalment has no account of its own: the user says it at each payment (0.19.0, Shahab).
+    setWalletId(rec?.walletId ?? '');
+    setToWalletId(rec?.toWalletId ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i?.key]);
 
   const form = useForm([i?.key], () => [
     need(!amount, 'amount', t('tx.needAmount')),
-    need(rec?.kind !== 'transfer' && !walletId, 'wallet', t(i?.tone === 'in' ? 'tx.needToWalletIn' : 'tx.needWallet')),
+    need(!walletId, 'wallet', t(move ? 'tx.needFromWallet' : i?.tone === 'in' ? 'tx.needToWalletIn' : 'tx.needWallet')),
+    need(move && (!toWalletId || toWalletId === walletId), 'to', t(wallets.filter(isMoney).length < 2 ? 'tx.needTwoWallets' : 'tx.needToWallet')),
   ]);
   if (!i || (!rec && !plan)) return null;
   const tone = i.tone === 'out' ? 'expense' : i.tone === 'in' ? 'income' : 'transfer';
   const rials = toRials(amount, unit);
 
   const record = form.save(async () => {
-    if (rec) await recordRecurring(rec, i.date, { amount: rials, date, walletId });
+    if (rec) await recordRecurring(rec, i.date, { amount: rials, date, walletId, toWalletId: move ? toWalletId : undefined });
     else if (plan && row) await payInstalment(plan, row, { amount: rials, date, walletId, noteLabel: instalmentLabel(row.n, plan.rows.length, t, lang) });
     toast({ text: t('tx.saved') });
     onClose();
@@ -156,7 +154,7 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
       }
     >
       <p className="muted">
-        {t('due.dueOn')} {formatJalali(i.date, lang, true)}{lang === 'fa' ? '، ' : ', '}<span className={i.days < 0 ? 'is-out' : undefined}>{relDays(i.days, t, lang)}</span>
+        {t('due.dueOn')} {dueDay(i.date, i.days, t, lang)}{i.days < 0 && <> · <span className="is-out">{relDays(i.days, t, lang)}</span></>}
       </p>
       <AmountInput value={amount} onChange={setAmount} tone={tone} label={t('tx.amount')} error={form.err('amount')} />
       <div className="field">
@@ -166,14 +164,18 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
       <Sheet open={pick} onClose={() => setPick(false)} title={t('tx.date')}>
         <JalaliCalendar value={date} onPick={(d) => { setDate(d); setPick(false); }} />
       </Sheet>
-      {rec?.kind !== 'transfer' && (
+      <div className="field">
+        <span className="field-label">{t(move ? 'tx.from' : i.tone === 'in' ? 'tx.walletIncome' : 'tx.walletExpense')}</span>
+        <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t(move ? 'tx.from' : i.tone === 'in' ? 'tx.walletIncome' : 'tx.walletExpense')} />
+        <FieldError text={form.err('wallet')} />
+      </div>
+      {move && (
         <div className="field">
-          <span className="field-label">{i.tone === 'in' ? t('tx.walletIncome') : t('tx.walletExpense')}</span>
-          <WalletField wallets={wallets} value={walletId} onChange={setWalletId} label={t('tx.walletExpense')} />
-          <FieldError text={form.err('wallet')} />
+          <span className="field-label">{t('tx.to')}</span>
+          <WalletField wallets={wallets} value={toWalletId} onChange={setToWalletId} label={t('tx.to')} exclude={walletId} />
+          <FieldError text={form.err('to')} />
         </div>
       )}
-      {rec?.kind === 'transfer' && <p className="muted">{recurringName({ ...rec, note: undefined }, look)}</p>}
       <button type="button" className="link-btn" onClick={() => onEdit(i)}>{rec ? t('due.editItem') : t('due.openPlan')}</button>
     </Sheet>
   );
@@ -228,7 +230,7 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
   if (!id || !p) return null;
   const st = planStatus(p, entries);
   const today = todayISO();
-  const fmt = (r: number) => exactMoney(r, unit, lang);
+  const fmt = (r: number) => formatMoney(r, unit, lang);
   const u = unitLabel(unit, lang);
   const total = p.rows.length;
   /** Instalments recorded in the app: deleting asks what happens to them. */
@@ -247,7 +249,7 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
       }
       return;
     }
-    onPay({ key: `plan:${p.id}:${r.n}`, type: 'plan', id: p.id, n: r.n, date: r.due, amount: rowAmount(r), tone: 'out', remind: p.remind, auto: p.auto, days: Math.round((Date.parse(r.due) - Date.parse(today)) / 864e5) });
+    onPay({ key: `plan:${p.id}:${r.n}`, type: 'plan', id: p.id, n: r.n, date: r.due, amount: rowAmount(r), tone: 'out', remind: p.remind, days: daysBetween(today, r.due) });
   };
   const remove = async (withPayments: boolean) => {
     const keep = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && (withPayments || e.src.act === 'start' || e.src.act === 'down')).toArray();
@@ -271,7 +273,7 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
       }
     >
       <p className="muted">
-        {[t(p.kind === 'loan' ? 'due.kindLoan' : 'due.kindPurchase'), who, p.rate ? `${t('due.rate')} ${localDigits(String(p.rate), lang)}٪` : '', p.auto ? t('due.modeAuto') : t('due.modeAsk')].filter(Boolean).join(lang === 'fa' ? '، ' : ', ')}
+        {[t(p.kind === 'loan' ? 'due.kindLoan' : 'due.kindPurchase'), who, p.rate ? `${t('due.rate')} ${localDigits(String(p.rate), lang)}٪` : ''].filter(Boolean).join(lang === 'fa' ? '، ' : ', ')}
       </p>
       <div className="tiles">
         <div className="tile"><small>{t('due.leftToPay')}</small><b className="num is-out">{fmt(st.leftTotal)}</b><small>{u}</small></div>
@@ -331,7 +333,7 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
   );
   if (!id || !c) return null;
   const status = chequeStatus(c, entries);
-  const fmt = (r: number) => exactMoney(r, unit, lang);
+  const fmt = (r: number) => formatMoney(r, unit, lang);
   const note = chequeName(c, look) + (c.sayad ? ` · ${t('due.sayadShort')} ${c.sayad.slice(-6)}` : '');
 
   const doCash = form.save(async () => {
@@ -361,21 +363,20 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
     toast({ text: t('due.chqDeleted'), action: { label: t('undo'), run: async () => { await db.cheques.put(c); for (const e of gone) await restoreEntry(e); } } });
   };
 
-  const bank = c.dir === 'in' ? bankByCode(c.bank) : undefined;
-  const acc = c.walletId ? walletName(look.wallets.get(c.walletId), lang) : '';
-  const facts: [string, string][] = [
-    [t('due.chqDue'), `${formatJalali(c.due, lang, true)}${lang === 'fa' ? '، ' : ', '}${relDays(Math.round((Date.parse(c.due) - Date.parse(todayISO())) / 864e5), t, lang)}`],
-    [c.dir === 'out' ? t('due.payee') : t('due.drawer'), look.people.get(c.personId ?? '')?.name ?? '—'],
-  ];
-  if (c.categoryId) facts.push([c.dir === 'out' ? t('due.chqFor') : t('due.chqForIn'), categoryPath(cats, c.categoryId, lang)]);
-  if (c.dir === 'out' && acc) facts.push([t('due.chqAccount'), acc]);
-  if (bank) facts.push([t('due.chqBank'), defaultBankName(bank, lang)]);
-  if (c.dir === 'in' && status === 'cashed' && acc) facts.push([t('due.depositedTo'), acc]);
-  if (c.sayad) facts.push([t('due.sayad'), localDigits(c.sayad, lang)]);
-  facts.push([c.dir === 'out' ? t('due.registeredOutShort') : t('due.registeredInShort'), c.registered ? t('due.yes') : t('due.no')]);
+  const today = todayISO();
+  const days = daysBetween(today, c.due);
+  const out = c.dir === 'out';
+  const wallet = c.walletId ? look.wallets.get(c.walletId) : undefined;
+  const acc = wallet ? walletName(wallet, lang) : '';
+  const bank = out ? undefined : bankByCode(c.bank);
+  const who = look.people.get(c.personId ?? '')?.name ?? '';
+  const facts: [string, string][] = [];
+  if (c.categoryId) facts.push([t(out ? 'due.chqFor' : 'due.chqForIn'), categoryPath(cats, c.categoryId, lang)]);
+  if (!out && status === 'cashed' && acc) facts.push([t('due.depositedTo'), acc]);
+  if (status === 'passed' && (c.passedTo || c.passedCategory)) facts.push([t('due.passedTo'), look.people.get(c.passedTo ?? '')?.name ?? catName(look.cats.get(c.passedCategory ?? ''), lang)]);
   if (c.serial) facts.push([t('due.serial'), localDigits(c.serial, lang)]);
   if (c.issued) facts.push([t('due.issued'), formatJalali(c.issued, lang)]);
-  if (status === 'passed' && (c.passedTo || c.passedCategory)) facts.push([t('due.passedTo'), look.people.get(c.passedTo ?? '')?.name ?? catName(look.cats.get(c.passedCategory ?? ''), lang)]);
+  facts.push([t(out ? 'due.registeredOutShort' : 'due.registeredInShort'), t(c.registered ? 'due.yes' : 'due.no')]);
   if (c.note) facts.push([t('tx.note'), c.note]);
 
   const dateBtn = (
@@ -389,16 +390,31 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
   );
 
   return (
-    <Sheet open onClose={onClose} title={chequeName(c, look)} full>
-      <div className="chq-head">
-        <b className={'chq-amount num ' + (c.dir === 'out' ? 'is-out' : 'is-in')}>{c.dir === 'out' ? '−' : '+'}{fmt(c.amount)} <small>{unitLabel(unit, lang)}</small></b>
-        <span className={'chq-status st-' + status}>{t(chequeStatusKey(status))}</span>
-      </div>
-      <dl className="facts">
-        {facts.map(([k, v]) => (
-          <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
-        ))}
-      </dl>
+    <Sheet
+      open onClose={onClose} title={chequeName(c, look)} full
+      action={<button type="button" className="icon-btn" onClick={() => onEdit(c)} aria-label={t('due.chqEdit')} title={t('due.chqEdit')}><Pencil size={20} /></button>}
+    >
+      {/* The cheque itself, laid out like the paper one: bank and status, amount and words, who and when, Sayad ID. */}
+      <section className={'chq-paper ' + (status === 'bounced' ? 'is-returned' : out ? 'is-out' : 'is-in')}>
+        <div className="chq-top">
+          {wallet && out ? <WalletMark w={wallet} size={36} /> : bank ? <BankBadge code={bank.code} size={36} /> : <span className={'tx-icon ' + (out ? 'kind-expense' : 'kind-income')}><FileText size={20} /></span>}
+          <span className="chq-bank">
+            <small>{t(out ? 'due.chqOut' : 'due.chqIn')}</small>
+            <b>{out ? acc || t('due.addCheque') : bank ? defaultBankName(bank, lang) : t('due.addCheque')}</b>
+          </span>
+          <span className={'chq-status st-' + status}>{status === 'bounced' && <TriangleAlert size={16} aria-hidden="true" />}{t(chequeStatusKey(status))}</span>
+        </div>
+        <BigAmount value={fmt(c.amount)} unit={unitLabel(unit, lang)} tone={out || status === 'bounced' ? 'is-out' : 'is-in'} />
+        <p className="chq-words">{amountInWords(fromRials(c.amount, unit), unit, lang)}</p>
+        <dl className="chq-lines">
+          <div><dt>{t(out ? 'due.payee' : 'due.drawer')}</dt><dd>{who || '—'}</dd></div>
+          <div>
+            <dt>{t('due.chqDue')}</dt>
+            <dd>{dueDay(c.due, days, t, lang)}{status === 'waiting' && days < 0 && <small className="is-out">{relDays(days, t, lang)}</small>}</dd>
+          </div>
+          {c.sayad && <div><dt>{t('due.sayadShort')}</dt><dd className="num" dir="ltr">{localDigits(c.sayad.replace(/(\d{4})(?=\d)/g, '$1 '), lang)}</dd></div>}
+        </dl>
+      </section>
 
       {action === 'cash' && (
         <section className="card action-card">
@@ -437,44 +453,44 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
         </section>
       )}
 
+      {/* What happened to it. A returned cheque can still be paid later, so clearing it stays the main button. */}
       {!action && (
         <div className="chq-actions">
-          {status === 'waiting' ? (
-            <>
-              <button type="button" className={'btn-primary tone-' + (c.dir === 'out' ? 'expense' : 'income')} onClick={() => setAction('cash')}><Check size={18} /> {c.dir === 'out' ? t('due.cashOut') : t('due.cashIn')}</button>
-              {c.dir === 'in' && <button type="button" className="btn-ghost" onClick={() => setAction('pass')}><ArrowLeftRight size={18} /> {t('due.passBtn')}</button>}
-              <button type="button" className="btn-ghost is-danger" onClick={() => doState('bounced')}>{t('due.markBounced')}</button>
-              <button type="button" className="btn-ghost" onClick={() => doState('cancelled')}>{c.dir === 'out' ? t('due.markCancelledOut') : t('due.markCancelledIn')}</button>
-            </>
-          ) : (
-            <button type="button" className="btn-ghost" onClick={() => doState('waiting')}><Undo2 size={18} /> {t('due.backToWaiting')}</button>
+          {(status === 'waiting' || status === 'bounced') && (
+            <button type="button" className={'btn-primary is-block tone-' + (out ? 'expense' : 'income')} onClick={() => setAction('cash')}><Check size={18} aria-hidden="true" /> {t(out ? 'due.cashOut' : 'due.cashIn')}</button>
           )}
-          {status === 'passed' && <button type="button" className="btn-ghost is-danger" onClick={() => doState('bounced')}>{t('due.bouncedAfterPass')}</button>}
+          <div className="chq-more">
+            {status === 'waiting' && !out && <button type="button" className="btn-ghost" onClick={() => setAction('pass')}><ArrowLeftRight size={18} aria-hidden="true" /> {t('due.passBtn')}</button>}
+            {(status === 'waiting' || status === 'passed') && <button type="button" className="btn-ghost is-danger" onClick={() => doState('bounced')}><TriangleAlert size={18} aria-hidden="true" /> {t(status === 'passed' ? 'due.bouncedAfterPass' : 'due.markBounced')}</button>}
+            {(status === 'waiting' || status === 'bounced') && <button type="button" className="btn-ghost" onClick={() => doState('cancelled')}><X size={18} aria-hidden="true" /> {t(out ? 'due.markCancelledOut' : 'due.markCancelledIn')}</button>}
+            {status !== 'waiting' && <button type="button" className="btn-ghost" onClick={() => doState('waiting')}><Undo2 size={18} aria-hidden="true" /> {t('due.backToWaiting')}</button>}
+          </div>
         </div>
       )}
+
+      <dl className="facts chq-facts">
+        {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
 
       {(c.history?.length ?? 0) > 0 && (
         <section>
           <h3 className="list-title">{t('due.history')}</h3>
           <ul className="chq-history">
             {[...(c.history ?? [])].reverse().map((h, k) => (
-              <li key={k}><CircleDot size={12} /> {formatJalali(h.date, lang)} — {t(chequeStatusKey(h.status))}</li>
+              <li key={k} className={'st-' + h.status}><CircleDot size={14} aria-hidden="true" /> <span>{t(chequeStatusKey(h.status))}</span> <small>{formatJalali(h.date, lang)}</small></li>
             ))}
           </ul>
         </section>
       )}
 
-      <div className="foot-row chq-foot">
-        <button type="button" className="btn-ghost is-danger" onClick={() => setAsking(true)} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
-        <button type="button" className="btn-ghost" onClick={() => onEdit(c)}>{t('edit')}</button>
-      </div>
+      <DeleteButton label={t('due.chqDelete')} onClick={() => setAsking(true)} />
       <ConfirmPopup open={asking} onClose={() => setAsking(false)} title={t('due.chqDeleteQ')} yes={[{ label: t('delete'), run: doDelete }]} />
     </Sheet>
   );
 }
 
 // =====================================================================================
-// Watcher: automatic items, notifications, the badge
+// Watcher: a loan arriving on its day, notifications, the badge
 // =====================================================================================
 export function DueWatcher({ onCount }: { onCount: (n: number) => void }) {
   const { t, lang, unit } = useSettings();
@@ -485,8 +501,8 @@ export function DueWatcher({ onCount }: { onCount: (n: number) => void }) {
   useEffect(() => {
     if (ran.current) return;
     ran.current = true;
-    runAuto((n, of) => instalmentLabel(n, of, t, lang)).then((n) => {
-      if (n) toast({ text: t('due.autoDone').replace('{n}', formatNumber(n, lang)) });
+    startPlans().then((n) => {
+      if (n) toast({ text: t('due.started') });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -499,7 +515,7 @@ export function DueWatcher({ onCount }: { onCount: (n: number) => void }) {
         attention.map((i) => ({
           key: i.key,
           title: itemTitle(i, look),
-          body: `${exactMoney(i.amount, unit, lang)} ${unitLabel(unit, lang)} · ${formatJalali(i.date, lang, true)} (${relDays(i.days, t, lang)})`,
+          body: `${formatMoney(i.amount, unit, lang)} ${unitLabel(unit, lang)} · ${dueDay(i.date, i.days, t, lang)}${i.days < 0 ? ` · ${relDays(i.days, t, lang)}` : ''}`,
         })),
       );
     send();
@@ -522,7 +538,7 @@ export function DueWatcher({ onCount }: { onCount: (n: number) => void }) {
 export function HomeDueCard({ onSeeAll, onOpenEntry }: { onSeeAll: () => void; onOpenEntry: (e: Entry) => void }) {
   const { t, lang } = useSettings();
   const due = useDue(31);
-  const { look, items, attention, done, entries } = due;
+  const { look, items, attention, done, returned, entries } = due;
   const act = useDueActions(look, onOpenEntry);
   const today = [...items.filter((i) => i.days === 0), ...done];
   const overdue = items.filter((i) => i.days < 0);
@@ -553,6 +569,12 @@ export function HomeDueCard({ onSeeAll, onOpenEntry }: { onSeeAll: () => void; o
             {list(overdue)}
           </>
         )}
+        {returned.length > 0 && (
+          <>
+            <h3 className="due-sub is-out">{t('due.returned')}</h3>
+            {list(returned)}
+          </>
+        )}
         <h3 className="due-sub">{t('due.comingUp')}</h3>
         {soon.length ? list(soon) : <p className="muted small">{next ? t('due.nothingSoon').replace('{d}', dueDay(next.date, next.days, t, lang)) : t('due.nothingAhead')}</p>}
         {hidden > 0 && <button type="button" className="link-btn" onClick={onSeeAll}>{t('due.more').replace('{n}', formatNumber(hidden, lang))}</button>}
@@ -572,9 +594,9 @@ export function DueScreen({ onBack, onOpenEntry }: { onBack: () => void; onOpenE
   const toast = useToast();
   const [tab, setTab] = useKept<DueTab>('due.tab', 'upcoming');
   const data = useDue(60);
-  const { items, look, recurring, plans, cheques, entries } = data;
+  const { items, returned, look, recurring, plans, cheques, entries } = data;
   const act = useDueActions(look, onOpenEntry);
-  const fmt = (r: number) => exactMoney(r, unit, lang);
+  const fmt = (r: number) => formatMoney(r, unit, lang);
   const u = unitLabel(unit, lang);
 
   const exportCalendar = async () => {
@@ -607,7 +629,7 @@ export function DueScreen({ onBack, onOpenEntry }: { onBack: () => void; onOpenE
           { value: 'cheques', label: t('due.tabCheques') },
         ]}
       />
-      {tab === 'upcoming' && <Upcoming items={items} look={look} act={act} onCalendar={exportCalendar} empty={!recurring.length && !plans.length && !cheques.length} />}
+      {tab === 'upcoming' && <Upcoming items={items} returned={returned} look={look} act={act} onCalendar={exportCalendar} empty={!recurring.length && !plans.length && !cheques.length} />}
       {tab === 'recurring' && <RecurringList list={recurring} look={look} act={act} />}
       {tab === 'plans' && <PlanList list={plans} entries={entries} look={look} act={act} />}
       {tab === 'cheques' && <ChequeList list={cheques} entries={entries} look={look} act={act} />}
@@ -661,8 +683,23 @@ function NotifyCard() {
   );
 }
 
-function Upcoming({ items, look, act, onCalendar, empty }: { items: DueItem[]; look: DueLook; act: Act; onCalendar: () => void; empty: boolean }) {
-  const { t, lang, unit } = useSettings();
+/** What there is to pay (red) and to receive (green): each on its own row, words and amount on one line at any size. */
+function SumRows({ out, in: into }: Record<'out' | 'in', [label: string, amount: number]>) {
+  const { lang, unit } = useSettings();
+  const u = unitLabel(unit, lang);
+  // One size for both rows: the longer one decides (--n = its number of characters).
+  const n = Math.max(...[out, into].map(([label, amount]) => label.length + formatMoney(amount, unit, lang).length + u.length));
+  const row = (dir: Cheque['dir'], [label, amount]: [string, number]) => (
+    <div className={'sum-row is-' + dir}>
+      <span className="stat-icon" aria-hidden="true">{dir === 'out' ? <ArrowUpFromLine size={16} /> : <ArrowDownToLine size={16} />}</span>
+      <span className="sum-line"><span>{label}</span><b className="num">{formatMoney(amount, unit, lang)} <small>{u}</small></b></span>
+    </div>
+  );
+  return <div className="sum-rows" style={{ '--n': n } as CSSProperties}>{row('out', out)}{row('in', into)}</div>;
+}
+
+function Upcoming({ items, returned, look, act, onCalendar, empty }: { items: DueItem[]; returned: DueItem[]; look: DueLook; act: Act; onCalendar: () => void; empty: boolean }) {
+  const { t } = useSettings();
   if (empty) {
     return (
       <div className="empty">
@@ -674,6 +711,7 @@ function Upcoming({ items, look, act, onCalendar, empty }: { items: DueItem[]; l
     );
   }
   const groups: { key: string; title: string; list: DueItem[]; cls?: string }[] = [
+    { key: 'returned', title: t('due.returned'), list: returned, cls: 'is-out' },
     { key: 'late', title: t('due.gLate'), list: items.filter((i) => i.days < 0), cls: 'is-out' },
     { key: 'today', title: t('today'), list: items.filter((i) => i.days === 0) },
     { key: 'week', title: t('due.gWeek'), list: items.filter((i) => i.days > 0 && i.days <= 7) },
@@ -684,10 +722,8 @@ function Upcoming({ items, look, act, onCalendar, empty }: { items: DueItem[]; l
   return (
     <>
       <section className="card due-top">
-        <div className="balance-split">
-          <div className="stat is-out"><span><small>{t('due.toPay30')}</small><b className="num">{exactMoney(sum('out'), unit, lang)}</b></span></div>
-          <div className="stat is-in"><span><small>{t('due.toGet30')}</small><b className="num">{exactMoney(sum('in'), unit, lang)}</b></span></div>
-        </div>
+        <h2 className="list-title">{t('due.next30')}</h2>
+        <SumRows out={[t('rp.due.list.pay'), sum('out')]} in={[t('rp.due.list.get'), sum('in')]} />
         <NotifyCard />
         <button type="button" className="chip" onClick={onCalendar}><CalendarPlus size={16} /> {t('due.addCalendar')}</button>
       </section>
@@ -720,9 +756,9 @@ function RecurringList({ list, look, act }: { list: Recurring[]; look: DueLook; 
                   <span className={'tx-icon ' + kind}>{r.kind === 'transfer' ? <ArrowLeftRight size={20} /> : <CatIcon name={look.cats.get(r.categoryId ?? '')?.icon} />}</span>
                   <span className="tx-main">
                     <b>{recurringName(r, look)}</b>
-                    <small>{[repeatText(r.repeat, t, lang), r.paused ? t('due.pausedShort') : ended ? t('due.ended') : `${t('due.nextShort')} ${formatJalali(r.next, lang, false, false)}`, r.auto ? t('due.autoShort') : t('due.askShort')].join(' · ')}</small>
+                    <small>{[repeatText(r.repeat, t, lang), r.paused ? t('due.pausedShort') : ended ? t('due.ended') : `${t('due.nextShort')} ${dueDay(r.next, daysBetween(todayISO(), r.next), t, lang)}`].join(' · ')}</small>
                   </span>
-                  <span className={'tx-amount is-' + tone}><span className="num">{exactMoney(r.amount, unit, lang)}</span></span>
+                  <span className={'tx-amount is-' + tone}><span className="num">{formatMoney(r.amount, unit, lang)}</span></span>
                 </button>
               </li>
             );
@@ -749,10 +785,10 @@ function PlanList({ list, entries, look, act }: { list: Plan[]; entries: Entry[]
                 {p.bank ? <BankBadge code={p.bank} size={40} /> : <span className="tx-icon kind-expense">{p.kind === 'loan' ? <Landmark size={20} /> : <ShoppingBag size={20} />}</span>}
                 <span className="tx-main">
                   <b>{p.name}</b>
-                  <small>{[`${formatNumber(st.done, lang)}/${formatNumber(p.rows.length, lang)}`, st.next ? `${t('due.nextShort')} ${formatJalali(st.next.due, lang, false, false)}` : t('due.planDone'), namedByLender(p) ? '' : lenderName(p, look)].filter(Boolean).join(' · ')}</small>
+                  <small>{[`${formatNumber(st.done, lang)}/${formatNumber(p.rows.length, lang)}`, st.next ? `${t('due.nextShort')} ${dueDay(st.next.due, daysBetween(todayISO(), st.next.due), t, lang)}` : t('due.planDone'), namedByLender(p) ? '' : lenderName(p, look)].filter(Boolean).join(' · ')}</small>
                   <span className="mini-bar" aria-hidden="true"><span style={{ width: `${(st.done / p.rows.length) * 100}%` }} /></span>
                 </span>
-                <span className="tx-amount is-out"><span className="num">{exactMoney(st.leftTotal, unit, lang)}</span><small>{t('due.left')}</small></span>
+                <span className="tx-amount is-out"><span className="num">{formatMoney(st.leftTotal, unit, lang)}</span><small>{t('due.left')}</small></span>
               </button>
             </li>
           ))}
@@ -765,52 +801,65 @@ function PlanList({ list, entries, look, act }: { list: Plan[]; entries: Entry[]
   );
 }
 
-function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Entry[]; look: DueLook; act: Act }) {
+/** One cheque in the list. A returned one stays, in red with a warning sign (0.19.0, Shahab). */
+function ChequeRow({ c, status, look, onOpen }: { c: Cheque; status: ChequeStatus; look: DueLook; onOpen: () => void }) {
   const { t, lang, unit } = useSettings();
-  // One filter at a time: all, written by me, received by me, or pending (waiting) only.
-  const [filter, setFilter] = useKept<'all' | Cheque['dir'] | 'waiting'>('due.cheques', 'waiting');
-  const onlyOpen = filter === 'waiting';
-  const shown = list
-    .map((c) => ({ c, s: chequeStatus(c, entries) }))
-    .filter(({ c, s }) => (filter === 'all' || filter === 'waiting' || c.dir === filter) && (!onlyOpen || s === 'waiting'))
-    .sort((a, b) => (onlyOpen ? a.c.due.localeCompare(b.c.due) : b.c.due.localeCompare(a.c.due)));
-  const waiting = (d: Cheque['dir']) => list.filter((c) => c.dir === d && chequeStatus(c, entries) === 'waiting').reduce((s, c) => s + c.amount, 0);
+  const returned = status === 'bounced';
+  const open = status === 'waiting';
+  const days = daysBetween(todayISO(), c.due);
+  const sub = [open || returned ? '' : t(chequeStatusKey(status)), dueDay(c.due, days, t, lang), open && days < 0 ? relDays(days, t, lang) : ''].filter(Boolean);
+  return (
+    <li>
+      <button type="button" className={'tx-row' + (returned ? ' is-returned' : open ? '' : ' is-settled')} onClick={onOpen}>
+        <span className={'tx-icon ' + (returned || c.dir === 'out' ? 'kind-expense' : 'kind-income')}>{returned ? <TriangleAlert size={20} /> : open ? <FileText size={20} /> : status === 'cancelled' ? <X size={20} /> : <CheckCircle2 size={20} />}</span>
+        <span className="tx-main">
+          <b>{chequeName(c, look)}</b>
+          <small className={returned || (open && days < 0) ? 'is-out' : undefined}>{sub.join(' · ')}</small>
+        </span>
+        <span className={'tx-amount is-' + (returned || c.dir === 'out' ? 'out' : 'in')}><span className="num">{formatMoney(c.amount, unit, lang)}</span></span>
+      </button>
+    </li>
+  );
+}
+
+/** How many settled cheques show before "n more". */
+const SETTLED = 5;
+
+function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Entry[]; look: DueLook; act: Act }) {
+  const { t, lang } = useSettings();
+  const [kind, setKind] = useKept<'all' | Cheque['dir']>('due.chequeKind', 'all');
+  const [allSettled, setAllSettled] = useState(false);
+  const rows = list.map((c) => ({ c, s: chequeStatus(c, entries) }));
+  const waiting = (d: Cheque['dir']) => rows.filter(({ c, s }) => c.dir === d && s === 'waiting').reduce((sum, { c }) => sum + c.amount, 0);
+  const shown = rows.filter(({ c }) => kind === 'all' || c.dir === kind);
+  const settled = shown.filter(({ s }) => s !== 'waiting' && s !== 'bounced').sort((a, b) => b.c.due.localeCompare(a.c.due));
+  const groups = [
+    { key: 'returned', title: t('due.returned'), cls: 'is-out', of: shown.filter(({ s }) => s === 'bounced').sort((a, b) => b.c.due.localeCompare(a.c.due)) },
+    { key: 'waiting', title: t('due.st.waiting'), cls: '', of: shown.filter(({ s }) => s === 'waiting').sort((a, b) => a.c.due.localeCompare(b.c.due)) },
+    { key: 'settled', title: t('due.settled'), cls: '', of: allSettled ? settled : settled.slice(0, SETTLED) },
+  ].filter((g) => g.of.length);
   return (
     <>
-      <section className="card">
-        <div className="balance-split">
-          <div className="stat is-out"><span><small>{t('due.chqOutWaiting')}</small><b className="num">{exactMoney(waiting('out'), unit, lang)}</b></span></div>
-          <div className="stat is-in"><span><small>{t('due.chqInWaiting')}</small><b className="num">{exactMoney(waiting('in'), unit, lang)}</b></span></div>
-        </div>
-      </section>
-      <div className="chips">
-        {(['all', 'out', 'in', 'waiting'] as const).map((d) => (
-          <button key={d} type="button" className={'chip is-select' + (filter === d ? ' is-on' : '')} aria-pressed={filter === d} onClick={() => setFilter(d)}>
-            {t(d === 'all' ? 'rp.all' : d === 'out' ? 'due.chqOut' : d === 'in' ? 'due.chqIn' : 'due.onlyWaiting')}
-          </button>
-        ))}
+      <SumRows out={[t('due.chqOutWaiting'), waiting('out')]} in={[t('due.chqInWaiting'), waiting('in')]} />
+      <div className="seg-tight">
+        <Segmented<'all' | Cheque['dir']>
+          label={t('due.chqDir')}
+          value={kind}
+          onChange={(k) => { setKind(k); setAllSettled(false); }}
+          options={[{ value: 'all', label: t('rp.all') }, { value: 'out', label: t('due.chqOut') }, { value: 'in', label: t('due.chqIn') }]}
+        />
       </div>
-      {shown.length ? (
-        <ul className="card tx-list">
-          {shown.map(({ c, s }) => (
-            <li key={c.id}>
-              <button type="button" className={'tx-row' + (s !== 'waiting' ? ' is-dim' : '')} onClick={() => act.openCheque(c.id)}>
-                <span className={'tx-icon ' + (c.dir === 'out' ? 'kind-expense' : 'kind-income')}><FileText size={20} /></span>
-                <span className="tx-main">
-                  <b>{chequeName(c, look)}</b>
-                  <small>{[formatJalali(c.due, lang, false, true), t(chequeStatusKey(s)), c.sayad ? `${t('due.sayadShort')} …${localDigits(c.sayad.slice(-4), lang)}` : ''].filter(Boolean).join(' · ')}</small>
-                </span>
-                <span className={'tx-amount is-' + (c.dir === 'out' ? 'out' : 'in')}><span className="num">{c.dir === 'out' ? '−' : '+'}{exactMoney(c.amount, unit, lang)}</span></span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="empty"><FileText size={36} className="muted" /><p>{list.length ? t('due.chqNoneHere') : t('due.chqEmpty')}</p></div>
-      )}
-      <div className="range-row">
-        <button type="button" className="btn-primary tone-expense" onClick={() => act.newCheque('out')}><Plus size={18} /> {t('due.chqOut')}</button>
-        <button type="button" className="btn-primary tone-income" onClick={() => act.newCheque('in')}><Plus size={18} /> {t('due.chqIn')}</button>
+      {groups.map((g) => (
+        <section key={g.key} className="card">
+          <h2 className={'list-title ' + g.cls}>{g.title}</h2>
+          <ul className="tx-list">{g.of.map(({ c, s }) => <ChequeRow key={c.id} c={c} status={s} look={look} onOpen={() => act.openCheque(c.id)} />)}</ul>
+          {g.key === 'settled' && settled.length > g.of.length && <button type="button" className="link-btn" onClick={() => setAllSettled(true)}>{t('due.more').replace('{n}', formatNumber(settled.length - g.of.length, lang))}</button>}
+        </section>
+      ))}
+      {!groups.length && <div className="empty"><FileText size={36} className="muted" /><p>{list.length ? t('due.chqNoneHere') : t('due.chqEmpty')}</p></div>}
+      <div className="chq-add">
+        {kind !== 'in' && <button type="button" className="btn-primary tone-expense" onClick={() => act.newCheque('out')}><Plus size={18} aria-hidden="true" /> {t('due.chqOut')}</button>}
+        {kind !== 'out' && <button type="button" className="btn-primary tone-income" onClick={() => act.newCheque('in')}><Plus size={18} aria-hidden="true" /> {t('due.chqIn')}</button>}
       </div>
     </>
   );

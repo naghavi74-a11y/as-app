@@ -15,7 +15,7 @@ export function docToCsv(doc: ReportDoc, unit: Unit, unitLine: string): Blob {
   const line = (cells: (string | number | null | undefined)[]) => out.push(cells.map(q).join(','));
   const val = (c: Col, v: Cell) => {
     if (v === null || v === undefined || v === '') return '';
-    if (c.type === 'money' && typeof v === 'number') return num(moneyValue(v, unit));
+    if (c.type === 'money' && typeof v === 'number') return num(Math.round(moneyValue(v, unit)));
     if ((c.type === 'num' || c.type === 'pct') && typeof v === 'number') return num(v);
     if (c.type === 'date' && typeof v === 'string') return latin(jalaliText(v, 'en'));
     return String(v);
@@ -24,7 +24,7 @@ export function docToCsv(doc: ReportDoc, unit: Unit, unitLine: string): Blob {
   line([doc.subtitle]);
   line([unitLine]);
   out.push('');
-  for (const s of doc.summary) line([s.label, s.type === 'money' ? num(moneyValue(s.value, unit)) : num(s.value), s.note ?? '']);
+  for (const s of doc.summary) line([s.label, s.type === 'money' ? num(Math.round(moneyValue(s.value, unit))) : num(s.value), s.note ?? '']);
   if (doc.summary.length) out.push('');
   for (const t of doc.tables) {
     if (t.title) line([t.title]);

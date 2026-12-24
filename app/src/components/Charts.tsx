@@ -19,7 +19,8 @@ function useWidth<T extends HTMLElement>() {
 export function useCompact() {
   const { lang } = useSettings();
   const f = new Intl.NumberFormat(lang === 'fa' ? 'fa-IR' : 'en-US', { notation: 'compact', maximumFractionDigits: 1 });
-  return (v: number) => f.format(v);
+  // Whole amounts, like everywhere (0.19.0): only thousands and millions are shortened ("1.2M").
+  return (v: number) => f.format(Math.round(v));
 }
 
 /** Clean axis ticks from 0 (or a negative minimum) to the maximum. */

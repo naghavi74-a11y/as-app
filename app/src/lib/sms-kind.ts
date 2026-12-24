@@ -6,11 +6,11 @@
  * - The money itself is recorded at once (Shahab's rule), so balances are right before the user answers.
  * - Only the kinds a direction can have are offered: money out is never an income, money in never an expense.
  * - `smsDraft()` turns the entry into the chosen form; nothing is saved until the user saves the form.
- * - `smsMatches()` finds what the SMS may already be (an entry typed by hand, a cheque, a repeating payment), so the
+ * - `smsMatches()` finds what the SMS may already be (an entry typed by hand, a cheque, an instalment, a repeating payment), so the
  *   same money is not counted twice.
  */
-import { db, newId, type Cheque, type Entry, type EntryMeta, type Recurring } from './db';
-import { cashCheque, daysBetween, recordRecurring } from './due';
+import { db, newId, type Cheque, type Entry, type EntryMeta, type Plan, type PlanRow, type Recurring } from './db';
+import { adoptSms, cashCheque, daysBetween, instalmentFee, planStatus, recordRecurring, rowAmount, SMS_WEEK } from './due';
 import { addDaysISO } from './jalali';
 import { entryFee } from './ledger';
 import { parseSms } from './sms';
@@ -97,6 +97,8 @@ export type SmsMatch =
   /** An entry typed by hand, or recorded by itself (a repeating payment, a cheque). `fee`: what the bank took more. */
   | { kind: 'entry'; entry: Entry; fee: number }
   | { kind: 'cheque'; cheque: Cheque }
+  /** An instalment still to pay, from any account (0.19.0). */
+  | { kind: 'plan'; plan: Plan; row: PlanRow }
   | { kind: 'recurring'; item: Recurring };
 
 const DAYS = 3;
@@ -121,9 +123,20 @@ export async function smsMatches(e: Entry): Promise<SmsMatch[]> {
   const dueNear = (d: string) => Math.abs(daysBetween(d, e.date)) <= DUE_DAYS;
   for (const q of await db.cheques.toArray())
     if (q.status === 'waiting' && q.dir === c.dir && q.amount === c.amount && dueNear(q.due) && (q.dir === 'in' || !q.walletId || q.walletId === c.walletId)) out.push({ kind: 'cheque', cheque: q });
+  const plans = c.dir === 'out' ? await db.plans.toArray() : [];
+  if (plans.length) {
+    const paid = await db.entries.filter((x) => x.src?.kind === 'plan').toArray();
+    const mine = plans
+      .flatMap((plan) => planStatus(plan, paid).left.map((row) => ({ plan, row, far: Math.abs(daysBetween(row.due, e.date)), fee: instalmentFee(c.amount, rowAmount(row)) })))
+      .filter((x) => x.fee !== undefined && x.far <= SMS_WEEK)
+      .sort((a, b) => a.fee! - b.fee! || a.far - b.far)[0];
+    if (mine) out.push({ kind: 'plan', plan: mine.plan, row: mine.row });
+  }
   for (const r of await db.recurring.toArray()) {
     if (r.paused || r.amount !== c.amount || !dueNear(r.next)) continue;
-    const mine = r.kind === 'income' ? c.dir === 'in' && r.walletId === c.walletId : r.kind === 'expense' ? c.dir === 'out' && r.walletId === c.walletId : (c.dir === 'out' ? r.walletId : r.toWalletId) === c.walletId;
+    // Without an account of its own (0.19.0) it can be paid from any; a transfer is only known with both its accounts.
+    const own = !r.walletId || r.walletId === c.walletId;
+    const mine = r.kind === 'income' ? c.dir === 'in' && own : r.kind === 'expense' ? c.dir === 'out' && own : !!r.walletId && !!r.toWalletId && (c.dir === 'out' ? r.walletId : r.toWalletId) === c.walletId;
     if (mine) out.push({ kind: 'recurring', item: r });
   }
   return out.slice(0, 3);
@@ -141,7 +154,10 @@ async function attach(targetId: string, sms: Entry) {
   });
 }
 
-/** "That's the one": the SMS is this entry / cheque / repeating payment. Returns the entry it now belongs to. */
+/**
+ * "That's the one": the SMS is this entry / cheque / instalment / repeating payment. Returns the entry it now belongs to.
+ * `note`: the cheque's note, or the instalment's label.
+ */
 export async function acceptMatch(sms: Entry, m: SmsMatch, note: string): Promise<string | undefined> {
   const c = smsCore(sms);
   if (!c) return undefined;
@@ -150,6 +166,10 @@ export async function acceptMatch(sms: Entry, m: SmsMatch, note: string): Promis
     if (m.fee && x.meta.form !== 'combined') await saveEntry({ id: x.id, kind: x.kind, date: x.date, time: x.time, note: x.note, tags: x.tags, src: x.src, aq: x.aq, meta: { ...x.meta, fee: m.fee, feeType: c.feeType ?? 'card' } });
     await attach(x.id, sms);
     return x.id;
+  }
+  if (m.kind === 'plan') {
+    await adoptSms(m.plan, m.row, sms, note);
+    return sms.id;
   }
   let made: Entry | undefined;
   if (m.kind === 'cheque') {

@@ -141,7 +141,13 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
   const sum = (side: Leg['side']) => tidy(rows.filter((r) => r.side === side).reduce((s, r) => s + planOf(r).sent, 0));
   const totalFrom = sum('from');
   const totalTo = sum('to');
-  const diff = tidy(totalFrom - totalTo);
+  const gap = tidy(totalFrom - totalTo);
+  /**
+   * Amounts are shown and typed in whole Tomans (0.19.0), but an asset's price × quantity can end in a few rials: when the two
+   * sides differ by less than one Toman, the last row with a typed amount takes those rials, so the entry still balances exactly.
+   */
+  const taker = unit === 'toman' && gap !== 0 && Math.abs(gap) < 1 ? [...rows].reverse().find((r) => r.type !== 'asset' && r.value >= 1) : undefined;
+  const diff = taker ? 0 : gap;
 
   /** One destination, and it is an account in the same bank as this source. */
   const sameBank = (r: Row) => {
@@ -160,7 +166,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
     if (other > 0) update(r.id, { value: other, ...(r.fee.on ? { fee: { ...r.fee, inside: false } } : {}) });
   };
 
-  const n = (v: number) => formatNumber(v, lang, unit === 'toman' ? 1 : 0);
+  const n = (v: number) => formatNumber(v, lang);
   const unitName = t(unit === 'toman' ? 'unit.toman' : 'unit.rial');
 
   // Rows that count (0.15.0, Ali): every row with something in it, so a half-filled row is asked for and never dropped
@@ -211,7 +217,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
   };
   const form = useForm([open, edit, start], () => [
     ...used.flatMap(problemsOf),
-    need(diff !== 0 && used.every((r) => valueOf(r) > 0), 'balance', t('form.balance').replace('{v}', `${n(Math.abs(diff))} ${unitName}`)),
+    need(diff !== 0 && used.every((r) => valueOf(r) > 0), 'balance', t('form.balance').replace('{v}', `${n(Math.max(1, Math.abs(diff)))} ${unitName}`)),
   ]);
 
   const submit = form.save(async () => {
@@ -235,7 +241,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
       const fee = canFee(row) && rf.on ? toRials(plan.fee, unit) : undefined;
       const s = sold.get(r.id);
       const asset = type === 'asset' ? { q: roundQty(parseDecimal(qty ?? '')), ...(s ? { cost: s.cost, ...(s.open ? { open: s.open } : {}) } : {}), at: undefined, ...(isCoinId(r.ref) ? coinSideOf(r.at!, placeOf(row), s?.openQ) : venue ? { at: venue.id } : {}), ...(deal?.fee ? { tfee: deal.fee, tkind: deal.kind } : {}) } : { at: undefined };
-      const leg: Leg = { ...r, type: type === 'asset' ? 'wallet' : type, ...asset, amount: deal ? deal.net : toRials(plan.sent, unit), forCategory, fee, feeType: fee ? rf.type : undefined };
+      const leg: Leg = { ...r, type: type === 'asset' ? 'wallet' : type, ...asset, amount: deal ? deal.net : toRials(plan.sent + (row === taker ? (row.side === 'to' ? gap : -gap) : 0), unit), forCategory, fee, feeType: fee ? rf.type : undefined };
       leg.tags = canTag({ type, side: r.side, forCategory }) && r.tags?.length ? r.tags : undefined;
       leg.note = r.note?.trim() || undefined;
       return leg;
@@ -389,7 +395,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
           <div className={'cmb-balance is-' + balanceState}>
             <span>{t('cmb.totalFrom')} <b className="num">{n(totalFrom)}</b></span>
             <span>{t('cmb.totalTo')} <b className="num">{n(totalTo)}</b></span>
-            <span>{balanceState === 'ok' ? t('cmb.balanced') : <>{t('cmb.diff')} <b className="num">{n(Math.abs(diff))}</b> <small>{unitName}</small></>}</span>
+            <span>{balanceState === 'ok' ? t('cmb.balanced') : <>{t('cmb.diff')} <b className="num">{n(diff ? Math.max(1, Math.abs(diff)) : 0)}</b> <small>{unitName}</small></>}</span>
           </div>
           <div className="foot-row">
             {edit && (

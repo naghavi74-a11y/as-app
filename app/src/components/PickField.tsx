@@ -119,7 +119,7 @@ export function PickField({ options, value, onChange, label, placeholder, action
 }
 
 /** The user's accounts with money in them: cash, banks, exchanges and brokers. */
-export function WalletField({ wallets, value, onChange, label, exclude, cash }: { wallets: Wallet[]; value: string; onChange: (id: string) => void; label: string; exclude?: string; /** Balances: shown for exchanges and brokers, whose cash is what a trade is paid from (0.18.0). */ cash?: Map<string, number> }) {
+export function WalletField({ wallets, value, onChange, label, exclude, cash, none }: { wallets: Wallet[]; value: string; onChange: (id: string) => void; label: string; exclude?: string; /** Balances: shown for exchanges and brokers, whose cash is what a trade is paid from (0.18.0). */ cash?: Map<string, number>; /** The account may stay unchosen (a repeating item, 0.19.0): a first row takes a choice back. */ none?: boolean }) {
   const { t, lang, unit, hideBalances } = useSettings();
   return (
     <PickField
@@ -127,7 +127,7 @@ export function WalletField({ wallets, value, onChange, label, exclude, cash }: 
       placeholder={t('cmb.pick')}
       value={value}
       onChange={onChange}
-      options={wallets.filter((w) => isMoney(w) && w.id !== exclude).map((w) => ({ id: w.id, name: walletName(w, lang), mark: <WalletMark w={w} size={28} />, end: isVenue(w) && cash ? <small className="num muted">{hideBalances ? HIDDEN : `${(cash.get(w.id) ?? 0) < 0 ? '−' : ''}${formatMoney(cash.get(w.id) ?? 0, unit, lang)}`}</small> : <CardTail w={w} /> }))}
+      options={[...(none && value ? [{ id: '', name: t('due.noAccount') }] : []), ...wallets.filter((w) => isMoney(w) && w.id !== exclude).map((w) => ({ id: w.id, name: walletName(w, lang), mark: <WalletMark w={w} size={28} />, end: isVenue(w) && cash ? <small className="num muted">{hideBalances ? HIDDEN : `${(cash.get(w.id) ?? 0) < 0 ? '−' : ''}${formatMoney(cash.get(w.id) ?? 0, unit, lang)}`}</small> : <CardTail w={w} /> }))]}
     />
   );
 }

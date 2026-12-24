@@ -3,27 +3,19 @@ import { localDigits, numberFormat } from './money';
 import type { Unit } from './settings';
 
 /**
- * All money in the app is an integer number of rials.
- * This turns it into text for the screen, in Toman or Rial.
+ * All money in the app is an integer number of rials, and is worked out to the rial.
+ * This turns it into text for the screen, in Toman or Rial. In Toman always a whole number, everywhere (0.19.0, Shahab):
+ * 132,428,759 rials = 13,242,876 Toman.
  */
 export function formatMoney(rials: number, unit: Unit, lang: Lang): string {
   const value = unit === 'toman' ? Math.round(rials / 10) : rials;
   return numberFormat(lang, { maximumFractionDigits: 0 }).format(Math.abs(value));
 }
 
-/**
- * An amount that was agreed to the rial (an instalment, a payment): in Toman the last rial is shown too
- * (132,428,759 rials = 13,242,875.9), never rounded (0.14.1, Shahab). Whole amounts look as always.
- */
-export function exactMoney(rials: number, unit: Unit, lang: Lang): string {
-  if (unit !== 'toman' || !Number.isInteger(rials) || rials % 10 === 0) return formatMoney(rials, unit, lang);
-  return numberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(rials) / 10);
-}
-
-/** Price of one unit: small prices (cheap crypto coins) keep their decimals. */
+/** Price of one unit: a whole number of Toman too. Only a price below one Toman (cheap crypto coins) keeps its decimals: it would read 0. */
 export function formatUnitPrice(rials: number, unit: Unit, lang: Lang): string {
   const v = unit === 'toman' ? rials / 10 : rials;
-  return v >= 100 || !v ? formatMoney(rials, unit, lang) : numberFormat(lang, { maximumSignificantDigits: 4 }).format(v);
+  return v >= (unit === 'toman' ? 1 : 100) || !v ? formatMoney(rials, unit, lang) : numberFormat(lang, { maximumSignificantDigits: 4 }).format(v);
 }
 
 /** A price change in percent: "+1.25%", "−0.40%". */

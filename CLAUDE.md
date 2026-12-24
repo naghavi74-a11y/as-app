@@ -62,7 +62,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - `app/src/data/` — category tree, Iranian banks (BIN → bank, logos), crypto/currency list.
 - `app/src/components/` — shared UI (sheets, inputs, charts, date/time, fee field).
 - `app/src/lib/due.ts` — Part 3 "What's due": Jalali repeats, instalment schedules, due list, recording
-  (recurring, instalments, cheques), auto-run, .ics and notifications; `due-text.ts` (names), `i18n-due.ts` (texts),
+  (recurring, instalments, cheques), .ics and notifications; `due-text.ts` (names), `i18n-due.ts` (texts),
   `report/due-reports.ts`. UI: `screens/Due.tsx`, `components/DueForms.tsx`. Entries made by them carry `entry.src`;
   an instalment counts as paid when its entry exists. Loan rules (Shahab, 0.8.2): loan received = income
   (`loan_in`), instalments / fees / down payments = expenses; no person debt for plans. `e:opening` = opening-balance account.
@@ -155,6 +155,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `trade.ts`); shown average = `avgCost()`, always average × quantity = total. `lib/recost.ts`: an edited / deleted buy recalculates the cost of the sales
   after it (called by `store.ts`; a new entry never recosts). A coin's place is labelled "Exchange", a stock's "Broker". Home's accounts:
   `accountRank()` (cash, banks, exchanges + brokers, digital wallets), then value; assets by value only. Test `npx tsx tests/asset-edit.test.mts`.
+- 0.19.0 (Shahab): `startPlans()` (was `runAuto()`) records only a loan's / purchase's start on its day; `Plan.walletId` = where a loan's money came in, `Recurring.walletId`
+  optional; `payInstalment()` / `recordRecurring()` need the account. A due day is written by `dueDay()` only. Cheques: `saveCheque()` for edits (a cleared one's entry follows).
+  `AmountInput` / `.money-box` with `ZerosButton` ("000") for every amount box; `RemindField`; `SumRows`. A bank SMS near an instalment = match 'plan' in `sms-kind.ts`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed
@@ -195,7 +198,10 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   Titles and big amounts use `var(--display)` (Lalezar); body Vazirmatn. Motion respects reduced-motion.
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
   Logo (0.14.0, from Shahab's picture) = the M with a check mark on a steel-teal tile (`components/Logo.tsx`, `public/brand/`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
-- **Instalments are never rounded** (Shahab, 0.14.1): exact to the rial, shown with the last rial when there is one.
+- **Calculated to the rial, shown in whole tomans** (Shahab, 0.19.0; instalments 0.14.1): never round a stored amount, never show a decimal in Toman
+  (`formatMoney()`; only a unit price under 1 Toman keeps decimals, `formatUnitPrice()`).
+- **Nothing due is recorded by itself** (Shahab, 0.19.0): reminders only; the account is asked when it is paid, never a default for instalments.
+- **A returned cheque is never hidden** (Shahab, 0.19.0): red with a warning sign in every list of cheques or due items (`returnedCheques()`), in no sum.
 - **Long amounts stay on one line** (Shahab, 0.18.3): `BigAmount` on top of a page; in rows a font size from `--n` (the number of characters). No two amounts side by side.
 - **No scrolling list inside a form** (Shahab, 0.18.3): it traps the finger when the keyboard is open; the form's body is the one that scrolls.
 - **One eye, on Home** (Shahab, 0.18.2): no other eye icon next to amounts, accounts or assets. Every page that shows what an account or asset holds
@@ -227,7 +233,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `lib/crypto/recognize.ts` or `codec.ts`.
 - `npx tsx tests/reports.test.mts` — report numbers must agree (trial balance, statements, net worth…);
   run after touching `lib/report/` or `ledger.ts`. `npx tsx tests/catalog.test.mts` — crypto catalog.
-- `npx tsx tests/due.test.mts` — repeats, schedules, auto-run, instalments, cheques, opening balances, .ics, the
+- `npx tsx tests/due.test.mts` — repeats, schedules, nothing recorded by itself, instalments, cheques, opening balances, .ics, the
   three due reports (uses `fake-indexeddb`); run after touching `lib/due.ts`, `ledger.ts` or the db schema.
 - `npx tsx tests/banks.test.mts` — card prefixes, merged banks, the v8 upgrade, per-source fees; run after touching
   `data/banks.ts`, the db schema or combined-entry fees.

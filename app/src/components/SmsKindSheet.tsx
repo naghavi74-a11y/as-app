@@ -1,11 +1,12 @@
 /**
  * "What was this?" (0.13.0, Ali 22 Dec): the first step for every bank SMS, pasted or read by the phone. The user picks
  * the kind (expense / income, transfer, a person, an asset, combined) and that form opens, filled in from the SMS.
- * What the SMS may already be (typed by hand, a cheque, a repeating payment) is offered on top, so nothing counts twice.
+ * What the SMS may already be (typed by hand, a cheque, an instalment, a repeating payment) is offered on top, so nothing counts twice.
  */
 import { useEffect, useState } from 'react';
-import { ArrowLeftRight, CheckCircle2, MessageSquareText, Repeat2, ScrollText, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, CheckCircle2, Landmark, MessageSquareText, Repeat2, ScrollText, Trash2 } from 'lucide-react';
 import type { Entry } from '../lib/db';
+import { instalmentLabel } from '../lib/due-text';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Key } from '../lib/i18n';
 import { localDigits } from '../lib/money';
@@ -60,7 +61,7 @@ export function SmsKindSheet({ entry, onClose, onPick, onFlipped }: { entry?: En
   const u = unitLabel(unit, lang);
 
   const accept = async (m: SmsMatch) => {
-    await acceptMatch(entry, m, m.kind === 'cheque' ? t('sms.ask.chequeNote') : '');
+    await acceptMatch(entry, m, m.kind === 'cheque' ? t('sms.ask.chequeNote') : m.kind === 'plan' ? instalmentLabel(m.row.n, m.plan.rows.length, t, lang) : '');
     toast(t('sms.ask.linked'));
     onClose();
   };
@@ -99,10 +100,10 @@ export function SmsKindSheet({ entry, onClose, onPick, onFlipped }: { entry?: En
                   <ul className="tx-list"><TxRow entry={m.entry} look={look} onOpen={() => accept(m)} showDate /></ul>
                 ) : (
                   <p className="sms-ask-due">
-                    {m.kind === 'cheque' ? <ScrollText size={18} /> : <Repeat2 size={18} />}
+                    {m.kind === 'cheque' ? <ScrollText size={18} /> : m.kind === 'plan' ? <Landmark size={18} /> : <Repeat2 size={18} />}
                     <span>
-                      <b>{m.kind === 'cheque' ? `${t(m.cheque.dir === 'out' ? 'sms.ask.chequeOut' : 'sms.ask.chequeIn')}${m.cheque.personId ? ` · ${look.people.get(m.cheque.personId)?.name ?? ''}` : ''}` : `${t('sms.ask.recurring')}${m.item.note ? ` · ${m.item.note}` : ''}`}</b>
-                      <small className="muted">{t('sms.ask.due')} {formatJalali(m.kind === 'cheque' ? m.cheque.due : m.item.next, lang)}</small>
+                      <b>{m.kind === 'cheque' ? `${t(m.cheque.dir === 'out' ? 'sms.ask.chequeOut' : 'sms.ask.chequeIn')}${m.cheque.personId ? ` · ${look.people.get(m.cheque.personId)?.name ?? ''}` : ''}` : m.kind === 'plan' ? `${m.plan.name} · ${instalmentLabel(m.row.n, m.plan.rows.length, t, lang)}` : `${t('sms.ask.recurring')}${m.item.note ? ` · ${m.item.note}` : ''}`}</b>
+                      <small className="muted">{t('sms.ask.due')} {formatJalali(m.kind === 'cheque' ? m.cheque.due : m.kind === 'plan' ? m.row.due : m.item.next, lang)}</small>
                     </span>
                   </p>
                 )}

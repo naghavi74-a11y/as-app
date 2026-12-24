@@ -3,7 +3,7 @@ import type { Category, Cheque, ChequeStatus, Person, Plan, Recurring, Repeat, W
 import { BANKS, bankByCode, defaultBankName } from '../data/banks';
 import type { DueItem } from './due';
 import type { Key, Lang } from './i18n';
-import { isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA, weekdayOf } from './jalali';
+import { isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO, weekdayOf } from './jalali';
 import { formatNumber, localDigits } from './money';
 import { catName, walletName } from './store';
 
@@ -23,7 +23,8 @@ const fill = (s: string, v: Record<string, string | number>, lang: Lang) =>
 
 export function recurringName(r: Recurring, L: Pick<DueLook, 'cats' | 'wallets' | 'lang'>): string {
   if (r.note) return r.note;
-  if (r.kind === 'transfer') return `${walletName(L.wallets.get(r.walletId), L.lang)} ${L.lang === 'fa' ? '←' : '→'} ${walletName(L.wallets.get(r.toWalletId ?? ''), L.lang)}`;
+  if (r.kind === 'transfer' && !(r.walletId && r.toWalletId)) return L.lang === 'fa' ? 'انتقال' : 'Transfer';
+  if (r.kind === 'transfer') return `${walletName(L.wallets.get(r.walletId ?? ''), L.lang)} ${L.lang === 'fa' ? '←' : '→'} ${walletName(L.wallets.get(r.toWalletId ?? ''), L.lang)}`;
   return catName(L.cats.get(r.categoryId ?? ''), L.lang);
 }
 
@@ -72,12 +73,15 @@ export function relDays(days: number, t: (k: Key) => string, lang: Lang): string
   return fill(t(days > 0 ? 'due.inDays' : 'due.daysLate'), { n: Math.abs(days) }, lang);
 }
 
-const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-/** Home's due dates (Shahab, 23 Dec): "today", "tomorrow", any other day by its date: "Wednesday 2nd Dey". */
+/**
+ * A due date, the same on Home, in "What's due" and on a cheque (Shahab, 23 and 24 Dec): "today", "tomorrow", any other day
+ * only by its date: "Saturday, 5 Dey". A date in another year says its year.
+ */
 export function dueDay(iso: string, days: number, t: (k: Key) => string, lang: Lang): string {
   if (days === 0 || days === 1) return relDays(days, t, lang);
-  const [, m, d] = isoToJalali(iso);
-  return lang === 'fa' ? `${weekdayOf(iso, lang)} ${localDigits(String(d), lang)} ${JALALI_MONTHS_FA[m - 1]}` : `${weekdayOf(iso, lang)} ${ordinal(d)} ${JALALI_MONTHS_EN[m - 1]}`;
+  const [y, m, d] = isoToJalali(iso);
+  const year = y === isoToJalali(todayISO())[0] ? '' : ` ${localDigits(String(y), lang)}`;
+  return `${weekdayOf(iso, lang)}${lang === 'fa' ? '،' : ','} ${localDigits(String(d), lang)} ${(lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN)[m - 1]}${year}`;
 }
 
 export function repeatText(r: Repeat, t: (k: Key) => string, lang: Lang): string {

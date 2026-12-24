@@ -218,13 +218,14 @@ const within = (a: string, b: string, days: number) => a >= addDaysISO(b, -days)
  * 0.8.3 (Shahab: "the same transaction must not be counted twice"): a bank SMS for a loan plan's money.
  * - Money out = an instalment due within a week with the same amount → recorded as that instalment's payment (once);
  *   if the instalment (or a fee / down payment) is already recorded, the SMS is only linked to it.
- *   0.14.0 (Shahab): a plan that is "recorded by itself" takes the SMS of any of the user's accounts, also with the bank's
- *   fee inside the amount; when it was already recorded on its due date, the SMS corrects its account, date and time.
+ *   0.19.0 (Shahab): a plan has no account for its instalments, so this happens by itself only for the account the plan
+ *   knows (where a loan came in; an older plan's own account). Any other account: `smsMatches()` offers the instalment and the
+ *   user says yes with one tap. One recorded by itself on its due date (until 0.18.5): the SMS corrects its account and date.
  * - Money in = the loan's amount near its receipt date → the loan's receipt (recorded now if it was waiting).
  * Returns null when the SMS is not about a plan.
  */
 async function linkToPlan(p: ParsedSms, wallet: Wallet, date: string, time: string, key: string, entries: Entry[]): Promise<SmsResult | null> {
-  const plans = (await db.plans.toArray()).filter((x) => x.auto || x.walletId === wallet.id || x.pendingStart?.downWalletId === wallet.id);
+  const plans = await db.plans.toArray();
   if (!plans.length) return null;
   const link = async (e: Entry): Promise<SmsResult> => {
     await db.entries.update(e.id, { src: { ...e.src!, sms: key } });
@@ -241,9 +242,10 @@ async function linkToPlan(p: ParsedSms, wallet: Wallet, date: string, time: stri
         if (r.pre || done?.src?.sms || !(within(r.due, date, SMS_WEEK) || (done && within(done.date, date, SMS_WEEK)))) continue;
         const own = (done?.meta.form === 'simple' ? done.meta.walletId : plan.walletId) === wallet.id;
         const amount = done?.meta.form === 'simple' ? done.meta.amount : rowAmount(r);
-        const fee = plan.auto ? instalmentFee(p.amount, amount) : Math.abs(p.amount - amount) < 10 ? 0 : undefined;
+        const guessed = !!done?.src?.auto;
+        const fee = guessed ? instalmentFee(p.amount, amount) : Math.abs(p.amount - amount) < 10 ? 0 : undefined;
         // Paid by hand from another account: another payment. Recorded by itself: only a guess, the SMS knows better.
-        if (fee === undefined || (!own && !(plan.auto && (!done || done.src?.auto)))) continue;
+        if (fee === undefined || (!own && !guessed)) continue;
         found.push({ far: Math.abs(daysBetween(r.due, date)) + (own ? 0 : 10) + (fee ? 100 : 0), plan, n: r.n, due: r.due, fee, done });
       }
     }
@@ -269,7 +271,7 @@ async function linkToPlan(p: ParsedSms, wallet: Wallet, date: string, time: stri
   if (got) return link(got);
   for (const plan of plans) {
     const ps = plan.pendingStart;
-    if (plan.kind !== 'loan' || !ps || plan.principal !== p.amount || !within(ps.date, date, 5)) continue;
+    if (plan.kind !== 'loan' || !ps || (plan.walletId && plan.walletId !== wallet.id) || plan.principal !== p.amount || !within(ps.date, date, 5)) continue;
     await db.plans.update(plan.id, { pendingStart: undefined });
     await openPlan({ ...plan, pendingStart: undefined }, { start: 'new', date, downWalletId: ps.downWalletId, label: ps.label, feeLabel: ps.feeLabel }, date);
     const start = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === plan.id && e.src.act === 'start').first();

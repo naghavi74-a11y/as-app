@@ -16,7 +16,7 @@ const ok = (cond: boolean, msg: string) => {
 };
 
 const { addDaysISO } = await import('../src/lib/jalali.ts');
-const { addRepeat, buildSchedule, occurrences, dueItems, runAuto, payInstalment, openPlan, planStatus, cashCheque, passCheque, setChequeState, chequeStatus, recordRecurring, buildIcs, validSayad, rowAmount, needsAttention, doneToday } = await import('../src/lib/due.ts');
+const { addRepeat, buildSchedule, occurrences, dueItems, startPlans, payInstalment, openPlan, planStatus, cashCheque, passCheque, saveCheque, returnedCheques, chequeEntries, setChequeState, chequeStatus, recordRecurring, buildIcs, validSayad, rowAmount, needsAttention, doneToday } = await import('../src/lib/due.ts');
 const { db, OPENING_ACCOUNT } = await import('../src/lib/db.ts');
 const { isoToJalali, jalaliToISO } = await import('../src/lib/jalali.ts');
 const { accountTotals } = await import('../src/lib/ledger.ts');
@@ -106,25 +106,36 @@ const balanced = async () => {
   return es.every((e) => e.lines.reduce((s, l) => s + l.dr - l.cr, 0) === 0);
 };
 
-// Recurring: rent, auto, monthly, started 3 months ago → 3 or 4 entries; internet asks first → no entries.
+// Recurring: nothing is recorded by itself any more (0.19.0), also what was saved as "record by itself" before.
 {
   const next = '2026-09-22'; // 31 Shahrivar 1405
   await db.recurring.put({ id: 'rent', kind: 'expense', amount: 150_000_000, walletId: 'bank', categoryId: 'housing.rent', repeat: { unit: 'month', n: 1, day: 31 }, next, auto: true, remind: 3, createdAt: 1 });
   await db.recurring.put({ id: 'net', kind: 'expense', amount: 5_000_000, walletId: 'bank', categoryId: 'bills.internet', repeat: { unit: 'month', n: 1 }, next: '2026-12-01', auto: false, remind: 1, createdAt: 1 });
-  const made = await runAuto(() => '', today);
-  const rent = (await db.entries.toArray()).filter((e) => e.src?.id === 'rent');
-  ok(made === rent.length && rent.length === 3, `auto rent recorded for missed months (${rent.length})`);
-  const again = await runAuto(() => '', today);
-  ok(again === 0, 'running again records nothing twice');
-  const r = await db.recurring.get('rent');
-  ok(!!r && r.next > today, 'rent moved to its next date ' + r?.next);
+  ok((await startPlans(today)) === 0 && !(await db.entries.count()), 'an old automatic item records nothing by itself');
+  const late = dueItems({ recurring: await db.recurring.toArray(), plans: [], cheques: [], entries: [] }, today, 1).filter((i) => i.id === 'rent');
+  ok(late.length === 3 && late.every(needsAttention), 'it waits for the user, every missed month', late.length);
+  await db.recurring.delete('rent');
   const items = dueItems({ recurring: await db.recurring.toArray(), plans: [], cheques: [], entries: await db.entries.toArray() }, today, 40);
   const net = items.filter((i) => i.id === 'net');
-  ok(net.length === 2 && net[0].days < 0 && needsAttention(net[0]), 'ask-first item shows as overdue');
+  ok(net.length === 2 && net[0].days < 0 && needsAttention(net[0]), 'a missed item shows as overdue');
   await recordRecurring((await db.recurring.get('net'))!, net[0].date, { amount: 5_500_000 });
   const n2 = await db.recurring.get('net');
   ok(n2!.next === net[1].date, 'confirming moves to the next date');
   ok((await db.entries.toArray()).some((e) => e.src?.id === 'net' && e.meta.form === 'simple' && e.meta.amount === 5_500_000), 'confirmed with the changed amount');
+
+  // 0.19.0: no account is needed to add one; it is said when it is recorded.
+  await db.recurring.put({ id: 'gym', kind: 'expense', amount: 9_000_000, categoryId: 'housing.rent', repeat: { unit: 'month', n: 1 }, next: today, remind: 1, createdAt: 1 });
+  await db.recurring.put({ id: 'save', kind: 'transfer', amount: 2_000_000, repeat: { unit: 'month', n: 1 }, next: today, remind: 1, createdAt: 1 });
+  const gym = (await db.recurring.get('gym'))!, move = (await db.recurring.get('save'))!;
+  const n0 = await db.entries.count(), w0 = await total();
+  const refused = await recordRecurring(gym, today).then(() => false, () => true);
+  const refused2 = await recordRecurring(move, today, { walletId: 'bank' }).then(() => false, () => true);
+  ok(refused && refused2 && (await db.entries.count()) === n0 && (await db.recurring.get('gym'))!.next === today, 'without an account nothing is recorded and it stays due');
+  await recordRecurring(gym, today, { walletId: 'cash' });
+  await recordRecurring(move, today, { walletId: 'bank', toWalletId: 'cash' });
+  const w1 = await total();
+  ok((w1.get('w:cash') ?? 0) - (w0.get('w:cash') ?? 0) === -7_000_000 && (w1.get('w:bank') ?? 0) - (w0.get('w:bank') ?? 0) === -2_000_000, 'recorded from the accounts picked at that moment');
+  ok((await db.recurring.get('gym'))!.walletId === undefined && (await db.recurring.get('gym'))!.next > today, 'the item itself still has no account');
 }
 
 // Loan: new loan of 100m into the bank, 12 instalments at 23%; pay two; delete one payment → it is due again.
@@ -140,9 +151,9 @@ const balanced = async () => {
   ok(start.kind === 'income' && start.meta.form === 'simple' && start.meta.categoryId === 'loan_in', 'loan received is income (Loan received)');
   ok(!t.get('p:bankmelli'), 'the loan is not a debt/receivable in People');
   const bank0 = t.get('w:bank') ?? 0;
-  await payInstalment(plan, rows[0], { noteLabel: '1' });
-  await payInstalment(plan, rows[1], { noteLabel: '2', date: '2026-12-14' });
-  await payInstalment(plan, rows[1], { noteLabel: '2' });
+  await payInstalment(plan, rows[0], { walletId: 'bank', noteLabel: '1' });
+  await payInstalment(plan, rows[1], { walletId: 'bank', noteLabel: '2', date: '2026-12-14' });
+  await payInstalment(plan, rows[1], { walletId: 'bank', noteLabel: '2' });
   t = await total();
   const paid2 = rowAmount(rows[0]) + rowAmount(rows[1]);
   ok((t.get('w:bank') ?? 0) - bank0 === -paid2, 'instalments left the bank (whole amounts)');
@@ -169,8 +180,8 @@ const balanced = async () => {
   ok((after.get('w:bank') ?? 0) === (before.get('w:bank') ?? 0), 'old loan: bank balance unchanged');
   ok((after.get('p:bankmelli') ?? 0) === (before.get('p:bankmelli') ?? 0) && !after.get(OPENING_ACCOUNT), 'old loan: no debt entry, only the schedule');
   ok(planStatus(plan, []).leftPrincipal === left, 'old loan: what is left lives in the schedule');
-  ok((await runAuto(() => '', today)) === 0, 'old loan: nothing due yet (next is #11)');
-  ok((await runAuto(() => '', '2027-01-06')) >= 1 && planStatus(plan, await db.entries.toArray()).next?.n === 12, 'old loan: #11 recorded by itself on its date');
+  ok((await startPlans(today)) === 0, 'old loan: nothing due yet (next is #11)');
+  ok((await startPlans('2027-01-06')) === 0 && planStatus(plan, await db.entries.toArray()).next?.n === 11, 'old loan saved as automatic: #11 waits for the user');
 }
 
 // Instalment purchase: phone 60m, 10m down from cash, 5 × 11m.
@@ -184,14 +195,14 @@ const balanced = async () => {
   ok((after.get('c:shopping.electronics') ?? 0) - (before.get('c:shopping.electronics') ?? 0) === 10_000_000, 'purchase: the down payment is an expense now');
   ok((after.get('w:cash') ?? 0) - (before.get('w:cash') ?? 0) === -10_000_000, 'purchase: down payment left cash');
   ok(!after.get('p:shop'), 'purchase: no debt to the shop in People');
-  for (const r of rows) await payInstalment(plan, r, { noteLabel: String(r.n) });
+  for (const r of rows) await payInstalment(plan, r, { walletId: 'bank', noteLabel: String(r.n) });
   const fin = await total();
   ok((fin.get('c:shopping.electronics') ?? 0) - (before.get('c:shopping.electronics') ?? 0) === 65_000_000 && !fin.get('p:shop'), 'each instalment is an expense of the purchase; total paid 65m');
   ok(planStatus(plan, await db.entries.toArray()).finished, 'plan finished');
 }
 
 
-// 0.8.2: loan fee is an expense at receipt; today's instalments still show after being recorded by themselves.
+// 0.8.2: loan fee is an expense at receipt; today's instalments still show after being recorded.
 {
   const rows = buildSchedule({ principal: 30_000_000, count: 3, first: today });
   const plan = { id: 'fee', kind: 'loan' as const, name: 'Fee loan', personId: 'bankmelli', walletId: 'bank', principal: 30_000_000, fee: 600_000, interestCategory: 'loans.interest', rows, auto: true, remind: 3, createdAt: 1 };
@@ -202,9 +213,9 @@ const balanced = async () => {
   ok((b1.get('w:bank') ?? 0) - (b0.get('w:bank') ?? 0) === 30_000_000 - 600_000 && (b1.get('c:loans.interest') ?? 0) - (b0.get('c:loans.interest') ?? 0) === 600_000, 'loan fee: an expense from the account');
   const d0 = { recurring: [], plans: [plan], cheques: [], entries: await db.entries.toArray() };
   ok(dueItems(d0, today, 1).some((i) => i.id === 'fee' && i.days === 0), "today's instalment is due today");
-  await runAuto(() => '', today);
+  await payInstalment(plan, rows[0], { noteLabel: '1', walletId: 'bank', date: today });
   const d1 = { recurring: [], plans: [plan], cheques: [], entries: await db.entries.toArray() };
-  ok(!dueItems(d1, today, 1).some((i) => i.id === 'fee' && i.days === 0), 'recorded by itself: no longer waiting');
+  ok(!dueItems(d1, today, 1).some((i) => i.id === 'fee' && i.days === 0), 'recorded: no longer waiting');
   const done = doneToday(d1, today);
   ok(done.length === 1 && done[0].id === 'fee' && done[0].done && done[0].amount === 10_000_000, "…but still shown for today, marked done", done);
 }
@@ -218,11 +229,11 @@ const balanced = async () => {
   const b0 = (await total()).get('w:bank') ?? 0;
   await openPlan(plan, { start: 'new', date: '2026-12-20', label: 'start', feeLabel: 'fee' }, today);
   ok(((await total()).get('w:bank') ?? 0) === b0 && (await db.plans.get('later'))?.pendingStart?.date === '2026-12-20', 'future loan: nothing recorded yet, waits for its day');
-  await runAuto(() => '', '2026-12-19');
+  await startPlans('2026-12-19');
   ok(((await total()).get('w:bank') ?? 0) === b0, 'still nothing the day before');
-  await runAuto(() => '', '2026-12-20');
+  await startPlans('2026-12-20');
   ok(((await total()).get('w:bank') ?? 0) - b0 === 40_000_000 - 400_000 && !(await db.plans.get('later'))?.pendingStart, 'on its day: loan in (income), fee out (expense)');
-  await runAuto(() => '', '2026-12-21');
+  await startPlans('2026-12-21');
   ok(((await total()).get('w:bank') ?? 0) - b0 === 40_000_000 - 400_000, 'recorded only once');
 
   // Bank SMS for the same money: linked, not recorded again.
@@ -238,7 +249,7 @@ const balanced = async () => {
   ok(((await total()).get('w:bank') ?? 0) - b1 === -rowAmount(rows[0]), 'bank went down once');
   r = await recordSms(sms('out', rowAmount(rows[0]), '2027-01-19', 'inst sms'), 'bank');
   ok(r.status === 'duplicate', 'same SMS again: skipped', r);
-  await runAuto(() => '', '2027-01-25');
+  await startPlans('2027-01-25');
   ok((await db.entries.toArray()).filter((e) => e.src?.kind === 'plan' && e.src.id === 'later' && e.src.n === 1).length === 1, 'instalment not paid twice');
 }
 
@@ -248,7 +259,7 @@ const balanced = async () => {
   const rows = buildSchedule({ principal: 20_000_000, count: 2, first: addDaysISO(today, 4) });
   const plan = { id: 'early', kind: 'loan' as const, name: 'Early', personId: 'bankmelli', walletId: 'bank', principal: 20_000_000, interestCategory: 'loans.interest', rows, auto: false, remind: 7, createdAt: 1 };
   await db.plans.put(plan);
-  await payInstalment(plan, rows[0], { noteLabel: '1', date: today });
+  await payInstalment(plan, rows[0], { walletId: 'bank', noteLabel: '1', date: today });
   const d = { recurring: [], plans: [plan], cheques: [], entries: await db.entries.toArray() };
   const done = doneToday(d, today).filter((i) => i.id === 'early');
   ok(done.length === 1 && done[0].done && done[0].n === 1, 'paid early today: shown as paid', done);
@@ -311,6 +322,39 @@ const balanced = async () => {
   ok(validSayad('1234567890123456') && !validSayad('12345'), 'Sayad number check');
 }
 
+// 0.19.0 (Shahab): a returned cheque never disappears; a cleared one moves the account's money, also after an edit.
+{
+  await db.cheques.clear();
+  const mk = (id: string, dir: 'in' | 'out', amount: number, x = {}) => ({ id, dir, amount, due: today, personId: 'reza', status: 'waiting' as const, remind: 1, createdAt: 1, ...x });
+  const get = async (id: string) => (await db.cheques.get(id))!;
+  const bank = async () => (await total()).get('w:bank') ?? 0;
+  await db.cheques.bulkPut([mk('o1', 'out', 7_000_000, { walletId: 'bank' }), mk('i1', 'in', 9_000_000), mk('i2', 'in', 3_000_000, { personId: undefined })]);
+  const b0 = await bank();
+  await cashCheque(await get('o1'), { date: today, walletId: 'bank', note: 'o1' });
+  ok((await bank()) - b0 === -7_000_000, 'a cheque I issued, cleared: its amount leaves the account');
+  await cashCheque(await get('i1'), { date: today, walletId: 'bank', note: 'i1' });
+  ok((await bank()) - b0 === 2_000_000, 'a cheque I received, cleared: its amount comes into the account');
+  await cashCheque(await get('i2'), { date: today, walletId: 'bank', note: 'i2' });
+  ok((await bank()) - b0 === 5_000_000, 'also one with neither a person nor a category');
+  await cashCheque(await get('i1'), { date: today, walletId: 'bank', note: 'i1' });
+  ok((await bank()) - b0 === 5_000_000, 'clearing it again counts it once');
+  await saveCheque({ ...(await get('i1')), amount: 10_000_000 });
+  ok((await bank()) - b0 === 6_000_000 && chequeEntries(await get('i1'), await db.entries.toArray()).length === 1, 'the amount of a cleared cheque corrected: the account follows');
+  await saveCheque({ ...(await get('o1')), walletId: 'cash' });
+  ok((await bank()) - b0 === 13_000_000, 'another account on a cleared cheque: the money moves there');
+  const lists = async () => ({ recurring: [], plans: [], cheques: await db.cheques.toArray(), entries: await db.entries.toArray() });
+  await setChequeState(await get('i1'), 'bounced', today);
+  let l = await lists();
+  const back = returnedCheques(l.cheques, l.entries, today);
+  ok((await bank()) - b0 === 3_000_000, 'returned after it was cleared: the money goes out again');
+  ok(back.length === 1 && back[0].id === 'i1' && back[0].returned === true && (await db.cheques.count()) === 3, 'returned: kept, and listed as a warning', back);
+  ok(!dueItems(l, today).some((i) => i.id === 'i1') && !doneToday(l, today).some((i) => i.id === 'i1'), '…not as money on its way, nor as done');
+  await cashCheque(await get('i1'), { date: today, walletId: 'bank', note: 'i1' });
+  l = await lists();
+  ok((await bank()) - b0 === 13_000_000 && !returnedCheques(l.cheques, l.entries, today).length, 'paid after all: counted once, no warning');
+  await setChequeState(await get('i1'), 'bounced', today);
+}
+
 ok(await balanced(), 'every entry balances');
 
 // Reports
@@ -353,8 +397,9 @@ ok(await balanced(), 'every entry balances');
   const t = (k: string) => k;
   const en = (iso: string, days: number) => dueDay(iso, days, t as never, 'en');
   ok(en('2026-12-23', 0) === 'today' && en('2026-12-24', 1) === 'due.tomorrow', 'today and tomorrow are only said so');
-  ok(en('2026-12-25', 2) === 'Friday 4th Dey' && dueDay('2026-12-25', 2, t as never, 'fa') === 'جمعه ۴ دی', 'from two days on: weekday, day and month');
-  ok(en('2026-12-22', 9) === 'Tuesday 1st Dey' && en('2026-12-23', 9) === 'Wednesday 2nd Dey' && en('2027-01-01', 9) === 'Friday 11th Dey' && en('2027-01-12', 9) === 'Tuesday 22nd Dey', '1st, 2nd, 11th, 22nd');
+  ok(en('2026-12-25', 2) === 'Friday, 4 Dey' && dueDay('2026-12-25', 2, t as never, 'fa') === 'جمعه، ۴ دی', 'from two days on: weekday, day and month');
+  ok(en('2026-12-22', -2) === 'Tuesday, 1 Dey' && en('2027-01-12', 9) === 'Tuesday, 22 Dey', 'the same for a late one'); // 0.19.0: "Saturday, 5 Dey"
+  ok(/, 1 Farvardin \d{4}$/.test(en('2028-03-20', 450)), 'another year says its year', en('2028-03-20', 450));
 }
 
 console.log(fail ? `\n${fail} FAILED` : '\nall due tests passed');

@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-24] 0.19.0 Whole tomans everywhere, "000" in amount fields, loans and repeating items without a payment account, reminders only (nothing is recorded
+  by itself), one way of writing due dates, new cheque section and cheque page, returned cheques in red.
 - [Shahab, 2026-12-24] 0.18.5 Home's total without exchange / broker cash, lighter Home and swiping, bank required and loan name optional, new loan page,
   instalment table and buy / sell cards. To test on a real phone: swiping the accounts and assets rows on Home.
 - [Shahab, 2026-12-24] 0.18.4 One page and one form for coins and stocks, full editing with the pencil, purchase price / average / total that agree,

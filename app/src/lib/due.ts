@@ -157,12 +157,15 @@ export interface DueItem {
   amount: number;
   tone: 'out' | 'in' | 'move';
   remind: number;
-  auto?: boolean;
+  /** The account, when it is known: the item's own, or where it was really paid from. Instalments still to pay have none. */
+  walletId?: string;
   /** Days until due (negative = overdue). */
   days: number;
-  /** Already recorded (e.g. paid today, or recorded by itself this morning); `entryId` = its entry. */
+  /** Already recorded (e.g. paid today); `entryId` = its entry. */
   done?: boolean;
   entryId?: string;
+  /** A returned cheque (returnedCheques). */
+  returned?: boolean;
 }
 
 export function dueItems(d: { recurring: Recurring[]; plans: Plan[]; cheques: Cheque[]; entries: Entry[] }, today = todayISO(), horizon = 60): DueItem[] {
@@ -171,28 +174,28 @@ export function dueItems(d: { recurring: Recurring[]; plans: Plan[]; cheques: Ch
   for (const r of d.recurring) {
     if (r.paused) continue;
     for (const date of occurrences(r, until, 24)) {
-      out.push({ key: `rec:${r.id}:${date}`, type: 'rec', id: r.id, date, amount: r.amount, tone: r.kind === 'expense' ? 'out' : r.kind === 'income' ? 'in' : 'move', remind: r.remind, auto: r.auto, days: daysBetween(today, date) });
+      out.push({ key: `rec:${r.id}:${date}`, type: 'rec', id: r.id, date, amount: r.amount, tone: r.kind === 'expense' ? 'out' : r.kind === 'income' ? 'in' : 'move', remind: r.remind, walletId: r.walletId, days: daysBetween(today, date) });
     }
   }
   for (const p of d.plans) {
     // A loan to be received on a later day (0.8.3): shown as money coming in; nothing is recorded before that day.
     const ps = p.pendingStart;
-    if (ps && p.kind === 'loan' && ps.date <= until) out.push({ key: `plan:${p.id}:start`, type: 'plan', id: p.id, n: 0, date: ps.date, amount: p.principal, tone: 'in', remind: p.remind, days: daysBetween(today, ps.date) });
+    if (ps && p.kind === 'loan' && ps.date <= until) out.push({ key: `plan:${p.id}:start`, type: 'plan', id: p.id, n: 0, date: ps.date, amount: p.principal, tone: 'in', remind: p.remind, walletId: p.walletId, days: daysBetween(today, ps.date) });
     const { left } = planStatus(p, d.entries);
     for (const row of left) {
       if (row.due > until) break;
-      out.push({ key: `plan:${p.id}:${row.n}`, type: 'plan', id: p.id, n: row.n, date: row.due, amount: rowAmount(row), tone: 'out', remind: p.remind, auto: p.auto, days: daysBetween(today, row.due) });
+      out.push({ key: `plan:${p.id}:${row.n}`, type: 'plan', id: p.id, n: row.n, date: row.due, amount: rowAmount(row), tone: 'out', remind: p.remind, days: daysBetween(today, row.due) });
     }
   }
   for (const c of d.cheques) {
     if (chequeStatus(c, d.entries) !== 'waiting' || c.due > until) continue;
-    out.push({ key: `cheque:${c.id}`, type: 'cheque', id: c.id, date: c.due, amount: c.amount, tone: c.dir === 'out' ? 'out' : 'in', remind: c.remind, days: daysBetween(today, c.due) });
+    out.push({ key: `cheque:${c.id}`, type: 'cheque', id: c.id, date: c.due, amount: c.amount, tone: c.dir === 'out' ? 'out' : 'in', remind: c.remind, walletId: c.walletId, days: daysBetween(today, c.due) });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
 }
 
 /**
- * Items due today that are already recorded (paid by hand or by "record by itself" this morning), so Home can
+ * Items due today that are already recorded today, so Home can
  * still show everything due today, marked as done (0.8.2: automatic instalments used to vanish from "today").
  */
 export function doneToday(d: { recurring: Recurring[]; plans: Plan[]; cheques: Cheque[]; entries: Entry[] }, today = todayISO()): DueItem[] {
@@ -205,19 +208,31 @@ export function doneToday(d: { recurring: Recurring[]; plans: Plan[]; cheques: C
     if (!s || (s.due !== today && e.date !== today)) continue;
     if (s.kind === 'plan' && s.n && plans.has(s.id)) {
       const p = plans.get(s.id)!;
-      out.push({ key: `plan:${p.id}:${s.n}`, type: 'plan', id: p.id, n: s.n, date: today, amount: entryAmount(e), tone: 'out', remind: p.remind, auto: p.auto, days: 0, done: true, entryId: e.id });
+      out.push({ key: `plan:${p.id}:${s.n}`, type: 'plan', id: p.id, n: s.n, date: today, amount: entryAmount(e), tone: 'out', remind: p.remind, walletId: entryWallet(e), days: 0, done: true, entryId: e.id });
     } else if (s.kind === 'rec' && recs.has(s.id)) {
       const r = recs.get(s.id)!;
-      out.push({ key: `rec:${r.id}:${today}`, type: 'rec', id: r.id, date: today, amount: entryAmount(e), tone: r.kind === 'expense' ? 'out' : r.kind === 'income' ? 'in' : 'move', remind: r.remind, auto: r.auto, days: 0, done: true, entryId: e.id });
+      out.push({ key: `rec:${r.id}:${today}`, type: 'rec', id: r.id, date: today, amount: entryAmount(e), tone: r.kind === 'expense' ? 'out' : r.kind === 'income' ? 'in' : 'move', remind: r.remind, walletId: entryWallet(e), days: 0, done: true, entryId: e.id });
     }
   }
   for (const c of d.cheques) {
-    if (c.due !== today || chequeStatus(c, d.entries) === 'waiting') continue;
+    const s = chequeStatus(c, d.entries);
+    // Only a cheque that was settled gets a tick; a returned one is a warning (returnedCheques).
+    if (c.due !== today || (s !== 'cashed' && s !== 'passed')) continue;
     const e = chequeEntries(c, d.entries)[0];
-    out.push({ key: `cheque:${c.id}`, type: 'cheque', id: c.id, date: today, amount: c.amount, tone: c.dir === 'out' ? 'out' : 'in', remind: c.remind, days: 0, done: true, entryId: e?.id });
+    out.push({ key: `cheque:${c.id}`, type: 'cheque', id: c.id, date: today, amount: c.amount, tone: c.dir === 'out' ? 'out' : 'in', remind: c.remind, walletId: c.walletId, days: 0, done: true, entryId: e?.id });
   }
   return out;
 }
+/**
+ * Returned (bounced) cheques, newest first (0.19.0, Shahab): they stay on every list of due items as a red warning until the
+ * cheque is settled, cancelled or deleted. Kept apart from `dueItems()`: they are no money on its way, so no sum counts them.
+ */
+export const returnedCheques = (cheques: Cheque[], entries: Entry[], today = todayISO()): DueItem[] =>
+  cheques
+    .filter((c) => chequeStatus(c, entries) === 'bounced')
+    .sort((a, b) => (b.statusDate ?? b.due).localeCompare(a.statusDate ?? a.due))
+    .map((c) => ({ key: `returned:${c.id}`, type: 'cheque', id: c.id, date: c.due, amount: c.amount, tone: c.dir === 'out' ? 'out' : 'in', remind: 0, walletId: c.walletId, days: daysBetween(today, c.due), returned: true }));
+const entryWallet = (e: Entry) => (e.meta.form === 'simple' ? e.meta.walletId : undefined);
 const entryAmount = (e: Entry) => (e.meta.form === 'combined' ? e.meta.legs.filter((l) => l.side === 'from').reduce((s, l) => s + l.amount, 0) : e.meta.amount);
 
 /** Items to show on Home and count in the badge: overdue, today, or inside their reminder window. */
@@ -229,15 +244,18 @@ export const needsAttention = (i: DueItem) => i.days <= Math.max(0, i.remind);
 const withSrc = (src: EntrySource) => ({ src });
 
 /** Records one occurrence of a recurring item and moves it to the next date. */
-export async function recordRecurring(r: Recurring, due: string, o: { amount?: number; date?: string; walletId?: string; time?: string } = {}) {
+export async function recordRecurring(r: Recurring, due: string, o: { amount?: number; date?: string; walletId?: string; toWalletId?: string; time?: string } = {}) {
   const already = await db.entries.filter((e) => e.src?.kind === 'rec' && e.src.id === r.id && e.src.due === due).first();
   if (!already) {
+    const walletId = o.walletId || r.walletId;
+    const toWalletId = r.kind === 'transfer' ? o.toWalletId || r.toWalletId : undefined;
+    if (!walletId || (r.kind === 'transfer' && !toWalletId)) throw new Error('recordRecurring: no account');
     await saveEntry({
       kind: r.kind,
       date: o.date ?? due,
       time: o.time,
       note: r.note,
-      meta: { form: 'simple', amount: o.amount ?? r.amount, walletId: o.walletId ?? r.walletId, toWalletId: r.kind === 'transfer' ? r.toWalletId : undefined, categoryId: r.kind === 'transfer' ? undefined : r.categoryId },
+      meta: { form: 'simple', amount: o.amount ?? r.amount, walletId, toWalletId, categoryId: r.kind === 'transfer' ? undefined : r.categoryId },
       ...withSrc({ kind: 'rec', id: r.id, due }),
     });
   }
@@ -262,13 +280,21 @@ export const LOAN_INCOME_CATEGORY = 'loan_in';
 /** The expense category of a plan's instalments. */
 export const instalmentCategory = (p: Pick<Plan, 'kind' | 'categoryId'>) => (p.kind === 'purchase' ? p.categoryId ?? 'loans.bnpl' : 'loans.bank');
 
-/** Pays one instalment: an expense from the account. `auto`: recorded by itself. */
-export async function payInstalment(p: Plan, row: PlanRow, o: { amount?: number; fee?: number; date?: string; walletId?: string; time?: string; noteLabel: string; sms?: string; auto?: boolean }): Promise<string | undefined> {
+/**
+ * Pays one instalment: an expense from the account the user picked. Its bank SMS may already be here, waiting for its kind:
+ * then that entry becomes the payment, so the money is counted once.
+ */
+export async function payInstalment(p: Plan, row: PlanRow, o: { amount?: number; fee?: number; date?: string; walletId: string; time?: string; noteLabel: string; sms?: string }): Promise<string | undefined> {
   const already = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && e.src.n === row.n).first();
   if (already) return already.id;
   const amount = o.amount ?? rowAmount(row);
-  const walletId = o.walletId ?? p.walletId;
-  const src: EntrySource = { kind: 'plan', id: p.id, n: row.n, due: row.due, ...(o.sms ? { sms: o.sms } : {}), ...(o.auto ? { auto: true } : {}) };
+  const walletId = o.walletId;
+  const sms = o.sms || amount !== rowAmount(row) ? undefined : waitingSms(row, await db.entries.where('accts').equals('w:' + walletId).toArray());
+  if (sms) {
+    await adoptSms(p, row, sms, o.noteLabel);
+    return sms.id;
+  }
+  const src: EntrySource = { kind: 'plan', id: p.id, n: row.n, due: row.due, ...(o.sms ? { sms: o.sms } : {}) };
   return (await saveEntry({ kind: 'expense', date: o.date ?? row.due, time: o.time, note: `${p.name} — ${o.noteLabel}`, meta: { form: 'simple', amount, walletId, categoryId: instalmentCategory(p), ...(o.fee ? { fee: o.fee, feeType: 'card' as const } : {}) }, src })).id;
 }
 
@@ -290,7 +316,7 @@ const waitingSms = (row: PlanRow, entries: Entry[]) =>
     .filter((e) => e.kind === 'expense' && e.src?.kind === 'sms' && e.src.act === 'todo' && e.meta.form === 'simple' && Math.abs(daysBetween(row.due, e.date)) <= SMS_WEEK && instalmentFee(e.meta.amount, rowAmount(row)) !== undefined)
     .sort((a, b) => Math.abs(daysBetween(row.due, a.date)) - Math.abs(daysBetween(row.due, b.date)))[0];
 /** That SMS entry becomes the instalment's payment (same entry, so the money is counted once). */
-async function adoptSms(p: Plan, row: PlanRow, e: Entry, noteLabel: string) {
+export async function adoptSms(p: Plan, row: PlanRow, e: Entry, noteLabel: string) {
   if (e.meta.form !== 'simple') return;
   const inside = instalmentFee(e.meta.amount, rowAmount(row)) ?? 0;
   const fee = inside || e.meta.fee || 0;
@@ -316,11 +342,11 @@ export async function openPlan(p: Plan, o: { start: 'new' | 'old'; date: string;
   }
   const note = `${p.name} — ${o.label}`;
   if (p.kind === 'loan') {
-    await saveEntry({ kind: 'income', date: o.date, note, meta: { form: 'simple', amount: p.principal, walletId: p.walletId, categoryId: LOAN_INCOME_CATEGORY }, src: { kind: 'plan', id: p.id, act: 'start' } });
-    if (p.fee) await saveEntry({ kind: 'expense', date: o.date, note: `${p.name} — ${o.feeLabel ?? o.label}`, meta: { form: 'simple', amount: p.fee, walletId: o.downWalletId ?? p.walletId, categoryId: p.interestCategory }, src: { kind: 'plan', id: p.id, act: 'down' } });
+    await saveEntry({ kind: 'income', date: o.date, note, meta: { form: 'simple', amount: p.principal, walletId: p.walletId ?? '', categoryId: LOAN_INCOME_CATEGORY }, src: { kind: 'plan', id: p.id, act: 'start' } });
+    if (p.fee) await saveEntry({ kind: 'expense', date: o.date, note: `${p.name} — ${o.feeLabel ?? o.label}`, meta: { form: 'simple', amount: p.fee, walletId: o.downWalletId || p.walletId || '', categoryId: p.interestCategory }, src: { kind: 'plan', id: p.id, act: 'down' } });
     return;
   }
-  if (p.down) await saveEntry({ kind: 'expense', date: o.date, note, meta: { form: 'simple', amount: p.down, walletId: o.downWalletId ?? p.walletId, categoryId: p.categoryId ?? 'loans.bnpl' }, src: { kind: 'plan', id: p.id, act: 'down' } });
+  if (p.down) await saveEntry({ kind: 'expense', date: o.date, note, meta: { form: 'simple', amount: p.down, walletId: o.downWalletId || p.walletId || '', categoryId: p.categoryId ?? 'loans.bnpl' }, src: { kind: 'plan', id: p.id, act: 'down' } });
 }
 
 // ---------------- editing a plan (0.14.0, Shahab: everything can be changed) ----------------
@@ -380,11 +406,11 @@ export async function updatePlan(old: Plan, plan: Plan, start?: PlanStart, today
   const later = start.start === 'new' && start.date > today;
   const want = new Map<string, { kind: 'income' | 'expense'; amount: number; walletId: string; categoryId: string; note: string }>();
   if (start.start === 'new' && !later) {
-    const receive = start.receiveWalletId || plan.walletId;
+    const receive = start.receiveWalletId || plan.walletId || '';
     if (plan.kind === 'loan') {
       want.set('start', { kind: 'income', amount: plan.principal, walletId: receive, categoryId: LOAN_INCOME_CATEGORY, note: start.label });
       if (plan.fee) want.set('down', { kind: 'expense', amount: plan.fee, walletId: start.downWalletId || receive, categoryId: plan.interestCategory, note: start.feeLabel ?? start.label });
-    } else if (plan.down) want.set('down', { kind: 'expense', amount: plan.down, walletId: start.downWalletId || plan.walletId, categoryId: plan.categoryId ?? 'loans.bnpl', note: start.label });
+    } else if (plan.down) want.set('down', { kind: 'expense', amount: plan.down, walletId: start.downWalletId || plan.walletId || '', categoryId: plan.categoryId ?? 'loans.bnpl', note: start.label });
   }
   for (const act of ['start', 'down']) {
     const e = have.get(act);
@@ -402,39 +428,51 @@ export async function deletePlan(p: Plan, withPayments: boolean) {
   await db.plans.delete(p.id);
 }
 
-/** Cashes a cheque on a date: the money moves and the person's debt / the category changes. */
-export async function cashCheque(c: Cheque, o: { date: string; walletId: string; note: string }) {
-  await clearChequeEntries(c);
-  const src: EntrySource = { kind: 'cheque', id: c.id, act: 'cash', due: c.due };
-  const base = { date: o.date, note: o.note, src };
+/** What a cleared cheque does (0.19.0): one I issued leaves the account, one I received comes into it; and the person's debt / the category. */
+function cashedAs(c: Cheque, walletId: string): Pick<Entry, 'kind' | 'meta'> {
   if (c.dir === 'out') {
-    if (c.personId && c.categoryId) {
-      await saveEntry({ ...base, kind: 'combined', meta: { form: 'combined', legs: [{ id: 'f', side: 'from', type: 'wallet', ref: o.walletId, amount: c.amount }, { id: 't', side: 'to', type: 'person', ref: c.personId, amount: c.amount, forCategory: c.categoryId }] } });
-    } else if (c.personId) {
-      await saveEntry({ ...base, kind: 'person', meta: { form: 'person', op: 'pay', personId: c.personId, amount: c.amount, counter: 'w:' + o.walletId } });
-    } else {
-      await saveEntry({ ...base, kind: 'expense', meta: { form: 'simple', amount: c.amount, walletId: o.walletId, categoryId: c.categoryId } });
-    }
-  } else if (c.categoryId) {
-    await saveEntry({ ...base, kind: 'income', meta: { form: 'simple', amount: c.amount, walletId: o.walletId, categoryId: c.categoryId } });
-  } else if (c.personId) {
-    await saveEntry({ ...base, kind: 'person', meta: { form: 'person', op: 'receive', personId: c.personId, amount: c.amount, counter: 'w:' + o.walletId } });
+    if (c.personId && c.categoryId) return { kind: 'combined', meta: { form: 'combined', legs: [{ id: 'f', side: 'from', type: 'wallet', ref: walletId, amount: c.amount }, { id: 't', side: 'to', type: 'person', ref: c.personId, amount: c.amount, forCategory: c.categoryId }] } };
+    if (c.personId) return { kind: 'person', meta: { form: 'person', op: 'pay', personId: c.personId, amount: c.amount, counter: 'w:' + walletId } };
+    return { kind: 'expense', meta: { form: 'simple', amount: c.amount, walletId, categoryId: c.categoryId } };
   }
-  await setChequeStatus(c, 'cashed', o.date, { walletId: o.walletId });
+  if (c.categoryId || !c.personId) return { kind: 'income', meta: { form: 'simple', amount: c.amount, walletId, categoryId: c.categoryId } };
+  return { kind: 'person', meta: { form: 'person', op: 'receive', personId: c.personId, amount: c.amount, counter: 'w:' + walletId } };
 }
-
-/** Gives a received cheque to someone else (خرج کردن): the drawer's debt is settled, you paid the other person. */
-export async function passCheque(c: Cheque, o: { date: string; toPersonId?: string; toCategory?: string; note: string }) {
-  await clearChequeEntries(c);
-  // Same rule as cashing: a cheque received for an income counts as that income; otherwise it settles the drawer's debt.
+/** A received cheque given to someone else. Same rule: received for an income it counts as that income, else it settles the drawer's debt. */
+function passedAs(c: Cheque, o: { toPersonId?: string; toCategory?: string }): Pick<Entry, 'kind' | 'meta'> {
   const from: Leg = c.categoryId || !c.personId
     ? { id: 'f', side: 'from', type: 'category', ref: c.categoryId ?? '', amount: c.amount }
     : { id: 'f', side: 'from', type: 'person', ref: c.personId, amount: c.amount };
   const to: Leg = o.toPersonId
     ? { id: 't', side: 'to', type: 'person', ref: o.toPersonId, amount: c.amount, forCategory: o.toCategory }
     : { id: 't', side: 'to', type: 'category', ref: o.toCategory ?? '', amount: c.amount };
-  await saveEntry({ kind: 'combined', date: o.date, note: o.note, meta: { form: 'combined', legs: [from, to] }, src: { kind: 'cheque', id: c.id, act: 'pass', due: c.due } });
+  return { kind: 'combined', meta: { form: 'combined', legs: [from, to] } };
+}
+
+/** Clears a cheque on a date: the money moves and the person's debt / the category changes. */
+export async function cashCheque(c: Cheque, o: { date: string; walletId: string; note: string }) {
+  await clearChequeEntries(c);
+  await saveEntry({ ...cashedAs(c, o.walletId), date: o.date, note: o.note, src: { kind: 'cheque', id: c.id, act: 'cash', due: c.due } });
+  await setChequeStatus(c, 'cashed', o.date, { walletId: o.walletId });
+}
+
+/** Gives a received cheque to someone else (خرج کردن): the drawer's debt is settled, you paid the other person. */
+export async function passCheque(c: Cheque, o: { date: string; toPersonId?: string; toCategory?: string; note: string }) {
+  await clearChequeEntries(c);
+  await saveEntry({ ...passedAs(c, o), date: o.date, note: o.note, src: { kind: 'cheque', id: c.id, act: 'pass', due: c.due } });
   await setChequeStatus(c, 'passed', o.date, { passedTo: o.toPersonId, passedCategory: o.toCategory });
+}
+
+/** Saves an edited cheque. One already cleared or passed on: its transaction follows, so the account always shows the cheque's amount. */
+export async function saveCheque(c: Cheque) {
+  await db.cheques.put(c);
+  for (const e of await db.entries.filter((x) => x.src?.kind === 'cheque' && x.src.id === c.id).toArray()) {
+    if (e.src!.act !== 'cash' && e.src!.act !== 'pass') continue;
+    const was = e.meta.form === 'simple' ? e.meta.walletId : e.meta.form === 'person' ? e.meta.counter.replace(/^w:/, '') : e.meta.legs.find((l) => l.side === 'from' && l.type === 'wallet')?.ref;
+    const next = e.src!.act === 'pass' ? passedAs(c, { toPersonId: c.passedTo, toCategory: c.passedCategory }) : cashedAs(c, c.walletId || was || '');
+    if (e.src!.act === 'cash' && !c.walletId && was) await db.cheques.update(c.id, { walletId: was });
+    await saveEntry({ ...next, id: e.id, date: e.date, time: e.time, note: e.note, tags: e.tags, src: { ...e.src!, due: c.due } });
+  }
 }
 
 /** Bounced / cancelled / back to waiting: whatever the cheque had moved is undone. */
@@ -453,21 +491,17 @@ async function setChequeStatus(c: Cheque, status: ChequeStatus, date: string, pa
 }
 
 // =====================================================================================
-// Automatic recording (items set to "record by itself")
+// Loans and purchases that start on a later day
 // =====================================================================================
 let running: Promise<number> | null = null;
-/** Records every automatic item that is due up to today. Returns how many entries were made. */
-export function runAuto(noteLabel: (n: number, of: number) => string, today = todayISO()): Promise<number> {
+/**
+ * Records the opening entries of plans whose day has come (`pendingStart`). Returns how many. Nothing else is recorded by
+ * itself (0.19.0, Shahab): instalments and repeating items wait for the user, also those saved as "record by itself" before.
+ */
+export function startPlans(today = todayISO()): Promise<number> {
   if (running) return running;
   running = (async () => {
     let made = 0;
-    for (const r of await db.recurring.toArray()) {
-      if (!r.auto || r.paused) continue;
-      for (const date of occurrences(r, today, 60)) {
-        await recordRecurring({ ...r, next: date }, date);
-        made++;
-      }
-    }
     for (const p of await db.plans.toArray()) {
       const ps = p.pendingStart;
       if (!ps || ps.date > today) continue;
@@ -475,20 +509,6 @@ export function runAuto(noteLabel: (n: number, of: number) => string, today = to
       const started = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && (e.src.act === 'start' || e.src.act === 'down')).count();
       if (!started) {
         await openPlan({ ...p, pendingStart: undefined }, { start: 'new', date: ps.date, downWalletId: ps.downWalletId, label: ps.label, feeLabel: ps.feeLabel }, today);
-        made++;
-      }
-    }
-    const entries = await db.entries.toArray();
-    for (const p of await db.plans.toArray()) {
-      if (!p.auto) continue;
-      for (const row of planStatus(p, entries).left) {
-        if (row.due > today) break;
-        // Its bank SMS is already here, waiting: that is the payment (0.14.0).
-        const sms = waitingSms(row, entries);
-        if (sms) {
-          await adoptSms(p, row, sms, noteLabel(row.n, p.rows.length));
-          entries.splice(entries.indexOf(sms), 1);
-        } else await payInstalment(p, row, { noteLabel: noteLabel(row.n, p.rows.length), auto: true });
         made++;
       }
     }

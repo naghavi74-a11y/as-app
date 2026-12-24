@@ -99,7 +99,7 @@ export async function renderDoc(doc: ReportDoc, opts: RenderOpts): Promise<Rende
   const S = 2; // pixels per CSS pixel
   const M = mode === 'image' ? 24 : 34;
   const baseSize = mode === 'image' ? 11.5 : 10;
-  const textOf = (c: Col, r: Row) => cellText(c.type, r.cells[c.key], unit, lang, c.exact);
+  const textOf = (c: Col, r: Row) => cellText(c.type, r.cells[c.key], unit, lang);
 
   /** Column widths for a table that fits `avail`, dropping minor columns or shrinking text if needed. */
   const plan = (t: Table, avail: number) => {
@@ -223,7 +223,7 @@ export async function renderDoc(doc: ReportDoc, opts: RenderOpts): Promise<Rende
       doc.summary.slice(i, i + per).forEach((s, j) => {
         const x = X(j * (bw + gap), bw);
         const label = fit(s.label, bw - 16, 9.5);
-        const v = s.type === 'money' ? cellText('money', s.value, unit, lang, s.exact) : s.type === 'pct' ? cellText('pct', s.value, unit, lang) : s.type === 'num' ? formatNumber(s.value, lang) : cellText('date', String(s.value), unit, lang);
+        const v = s.type === 'money' ? cellText('money', s.value, unit, lang) : s.type === 'pct' ? cellText('pct', s.value, unit, lang) : s.type === 'num' ? formatNumber(s.value, lang) : cellText('date', String(s.value), unit, lang);
         const value = fit(v, bw - 16, 14, true);
         const note = s.note ? fit(s.note, bw - 16, 8.5) : '';
         page!.ops.push((ctx) => {

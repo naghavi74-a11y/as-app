@@ -98,11 +98,8 @@ function wordsEn(n: number): string {
 /** e.g. "یک میلیون و دویست و پنجاه هزار تومان" — helps with long numbers. */
 export function amountInWords(value: number, unit: Unit, lang: Lang): string {
   if (!value) return '';
-  // The last rial of an amount in Toman is said too (0.14.1).
-  const rial = unit === 'toman' ? Math.round(value * 10) % 10 : 0;
-  const v = rial ? Math.floor(value) : Math.round(value);
-  if (lang === 'fa') return [v || !rial ? `${wordsFa(v)} ${unit === 'toman' ? 'تومان' : 'ریال'}` : '', rial ? `${wordsFa(rial)} ریال` : ''].filter(Boolean).join(' و ');
-  return [v || !rial ? `${wordsEn(v)} ${unit === 'toman' ? 'Toman' : 'Rial'}` : '', rial ? `${rial} Rial` : ''].filter(Boolean).join(' and ');
+  const v = Math.round(value);
+  return lang === 'fa' ? `${wordsFa(v)} ${unit === 'toman' ? 'تومان' : 'ریال'}` : `${wordsEn(v)} ${unit === 'toman' ? 'Toman' : 'Rial'}`;
 }
 
 /** Shows a digit string (e.g. last 4 card digits) in Persian digits when the app is in Persian. */
