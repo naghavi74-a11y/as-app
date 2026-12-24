@@ -29,7 +29,15 @@ export function parseDecimal(s: string): number {
 }
 
 export function formatNumber(n: number, lang: Lang, maxFraction = 0): string {
-  return new Intl.NumberFormat(lang === 'fa' ? 'fa-IR' : 'en-US', { maximumFractionDigits: maxFraction }).format(n);
+  return numberFormat(lang, { maximumFractionDigits: maxFraction }).format(n);
+}
+/** Making a formatter is slow on a phone and a screen writes hundreds of numbers: each kind is made once (0.18.5). */
+const formats = new Map<string, Intl.NumberFormat>();
+export function numberFormat(lang: Lang, o: { minimumFractionDigits?: number; maximumFractionDigits?: number; maximumSignificantDigits?: number }): Intl.NumberFormat {
+  const key = `${lang}|${o.minimumFractionDigits}|${o.maximumFractionDigits}|${o.maximumSignificantDigits}`;
+  let f = formats.get(key);
+  if (!f) formats.set(key, (f = new Intl.NumberFormat(lang === 'fa' ? 'fa-IR' : 'en-US', o)));
+  return f;
 }
 
 /** Smart precision for crypto amounts and prices. */

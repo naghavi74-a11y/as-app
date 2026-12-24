@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { BankBadge } from '../components/Bank';
 import { CatIcon } from '../components/CatIcon';
-import { ChequeSheet, PlanSheet, RecurringSheet, ScheduleTable, type ChequeSheetState, type PlanSheetState, type RecurringSheetState } from '../components/DueForms';
+import { ChequeSheet, PlanSheet, RecurringSheet, ScheduleTable, type ChequeSheetState, type InstalmentState, type PlanSheetState, type RecurringSheetState } from '../components/DueForms';
 import { FieldError, FormAlert, need, useForm } from '../components/Form';
 import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from '../components/Inputs';
 import { WalletField } from '../components/PickField';
@@ -20,7 +20,7 @@ import {
   advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, deletePlan, doneToday, dueItems, needsAttention, notifyDue, notifyOn, notifySupported, NOTIFY_ON_KEY,
   passCheque, payInstalment, planStatus, recordRecurring, rowAmount, runAuto, setChequeState, type DueItem,
 } from '../lib/due';
-import { chequeName, chequeStatusKey, dueDay, instalmentLabel, itemTitle, lenderName, lookMaps, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
+import { chequeName, chequeStatusKey, dueDay, instalmentLabel, itemTitle, lenderName, lookMaps, namedByLender, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
 import { share } from '../lib/export/share';
 import { exactMoney, unitLabel } from '../lib/format';
 import { todayISO } from '../lib/jalali';
@@ -233,15 +233,10 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
   const total = p.rows.length;
   /** Instalments recorded in the app: deleting asks what happens to them. */
   const paidHere = st.paid.size > 0;
-  const who = lenderName(p, look);
+  // A loan named after its bank doesn't say the bank twice.
+  const who = namedByLender(p) ? '' : lenderName(p, look);
 
-  const status = (r: PlanRow) => {
-    if (r.pre) return { text: t('due.paidBefore'), cls: 'muted' };
-    if (st.paid.has(r.n)) return { text: '✓ ' + t('due.paid'), cls: 'is-in' };
-    if (r.due < today) return { text: t('due.overdue'), cls: 'is-out' };
-    if (r.n === st.next?.n) return { text: t('due.nextOne'), cls: 'is-warn-text' };
-    return { text: '' };
-  };
+  const state = (r: PlanRow): InstalmentState => (r.pre || st.paid.has(r.n) ? 'paid' : r.due < today ? 'late' : r.n === st.next?.n ? 'next' : 'open');
   const onRow = (r: PlanRow) => {
     if (r.pre) return;
     const e = st.paid.get(r.n);
@@ -286,7 +281,7 @@ function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: str
       </div>
       <span className="mini-bar is-big" aria-hidden="true"><span style={{ width: `${(st.done / total) * 100}%` }} /></span>
       {st.finished && <p className="hint is-in">{t('due.planDone')}</p>}
-      <ScheduleTable rows={p.rows} status={status} onRow={onRow} />
+      <ScheduleTable rows={p.rows} state={state} onRow={onRow} canOpen={(r) => !r.pre} />
       <ConfirmPopup
         open={asking}
         onClose={() => setAsking(false)}
@@ -754,7 +749,7 @@ function PlanList({ list, entries, look, act }: { list: Plan[]; entries: Entry[]
                 {p.bank ? <BankBadge code={p.bank} size={40} /> : <span className="tx-icon kind-expense">{p.kind === 'loan' ? <Landmark size={20} /> : <ShoppingBag size={20} />}</span>}
                 <span className="tx-main">
                   <b>{p.name}</b>
-                  <small>{[`${formatNumber(st.done, lang)}/${formatNumber(p.rows.length, lang)}`, st.next ? `${t('due.nextShort')} ${formatJalali(st.next.due, lang, false, false)}` : t('due.planDone'), lenderName(p, look)].filter(Boolean).join(' · ')}</small>
+                  <small>{[`${formatNumber(st.done, lang)}/${formatNumber(p.rows.length, lang)}`, st.next ? `${t('due.nextShort')} ${formatJalali(st.next.due, lang, false, false)}` : t('due.planDone'), namedByLender(p) ? '' : lenderName(p, look)].filter(Boolean).join(' · ')}</small>
                   <span className="mini-bar" aria-hidden="true"><span style={{ width: `${(st.done / p.rows.length) * 100}%` }} /></span>
                 </span>
                 <span className="tx-amount is-out"><span className="num">{exactMoney(st.leftTotal, unit, lang)}</span><small>{t('due.left')}</small></span>

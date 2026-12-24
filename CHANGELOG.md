@@ -2,6 +2,21 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-24 · Shahab · 0.18.5 — New loan page, instalment table and buy / sell cards; lighter Home
+- **Home's total** no longer counts the cash at exchanges and brokers. That cash still shows on their own boxes, in Assets and in the net worth.
+- **Home is lighter**: nothing on the page can hold a swipe back any more, the rows of accounts and assets glide freely (no snapping), the bottom menu
+  is not blurred, four heavy bank logos are small pictures now, and the app's code for opening Home runs in about
+  a third of the time (1.17 s to 0.33 s on a slowed-down test computer with 2,455 entries).
+- **New loan page**: amount on top, then four parts (loan, start and account, instalments, recording and reminder) and one result card with the instalment
+  and how much is principal and interest. 12 / 24 / 36 / 60 instalments by one tap.
+- **Bank is required for a loan, its name is optional**: without a name the loan is called after its bank. "Which bank gave the loan?" is now "Bank" («بانک»).
+  A lender that is not a bank needs a name. An old loan saved without a bank can still be edited without one.
+- **Instalment table**: grouped by year, a number, the date and the amount on each row. Paid ones are green and say only "Paid"; the late one and the next one are marked.
+- **Buy and sell cards** on an asset's page: buy violet, sell green, quantity on top, then price per unit, fee and total; a sale ends with its profit or loss.
+- **For Ali:** no database change. `inHomeTotal()` (db.ts), `planName()` / `namedByLender()` (due-text.ts), `ScheduleTable` + `FormPart` (`DueForms.tsx`),
+  `TradeList.tsx`. Paid instalments in green are Shahab's exception to "expenses are red". Your official files of Melli, Pasargad, Sepah and Tejarat moved to
+  `docs/brand/bank-logos/`; the app uses `public/banks/<code>.webp` made from them. Numbers are formatted through `numberFormat()` (money.ts, kept in memory).
+
 ## 2026-12-24 · Shahab · 0.18.4 — One asset page for coins and stocks, everything on it can be edited; purchase prices add up
 - **One page for every asset** (coin, share, fund, gold, …): value now, profit in rials and percent, then quantity, average purchase price per unit, total
   purchase cost and today's price; under it Buy / Sell, where it is kept and its buys and sales. A coin at an exchange opens this page directly.

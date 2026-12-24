@@ -37,6 +37,10 @@ export function lenderName(p: Pick<Plan, 'bank' | 'lender' | 'personId'>, L: Pic
   const bank = bankByCode(p.bank);
   return bank ? defaultBankName(bank, L.lang) : p.lender ?? L.people.get(p.personId ?? '')?.name ?? '';
 }
+/** A plan's name: what was typed, else its bank's (or lender's) name (Shahab, 0.18.5). */
+export const planName = (typed: string, p: Pick<Plan, 'bank' | 'lender'>, lang: Lang): string => typed.trim() || lenderName(p, { people: new Map(), lang }).trim();
+/** Was the name filled in from its bank or lender? Then it is not something the user typed, and follows a change of bank. */
+export const namedByLender = (p: Pick<Plan, 'name' | 'bank' | 'lender'>): boolean => !!p.name && (['fa', 'en'] as const).some((l) => planName('', p, l) === p.name);
 /** The bank a typed name means ("بانک ملی ایران" → Melli): only a full match of the name. */
 export function bankNamed(name: string): string | undefined {
   const bare = (s: string) => s.toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/بانک|ایران|bank|[\s\u200c]/g, '');

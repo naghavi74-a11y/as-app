@@ -1,4 +1,5 @@
 import { venueByCode } from '../data/venues';
+import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { TRANSFER_FEE_CATEGORY } from '../data/categories';
 import { presetById } from '../data/assets';
@@ -54,9 +55,10 @@ export const usePeople = (includeArchived = false) =>
     return includeArchived ? all : all.filter((p) => !p.archived);
   }, [includeArchived]) ?? [];
 
+/** The same map until a price changes, so that what is worked out from it isn't worked out again on every render. */
 export const usePrices = (): PriceMap => {
-  const list = useLiveQuery(() => db.prices.toArray(), []) ?? [];
-  return new Map(list.map((p) => [p.asset, p]));
+  const list = useLiveQuery(() => db.prices.toArray(), []);
+  return useMemo(() => new Map((list ?? []).map((p) => [p.asset, p])), [list]);
 };
 
 export const useEntries = () => useLiveQuery(() => db.entries.toArray(), []) ?? [];

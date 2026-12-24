@@ -5,7 +5,7 @@ import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
 import { TxRow, type Lookups } from '../components/TxRow';
-import { holdsCoins, isMoney, accountRank, isVenue, type Entry } from '../lib/db';
+import { holdsCoins, inHomeTotal, accountRank, isVenue, type Entry } from '../lib/db';
 import { venueValue } from './Broker';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
 import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
@@ -18,6 +18,20 @@ import { HomeDueCard } from './Due';
 import { SmsHomeCard, SmsLinkPrompt } from './Sms';
 import { HomeAssets } from './Assets';
 import { assetValue, isOwnAsset } from '../lib/assets';
+
+/** The total rolls up once on load. On its own, so that only this line is drawn again on each step, not all of Home (0.18.5). */
+function HomeTotal({ total }: { total: number }) {
+  const { lang, unit, hideBalances } = useSettings();
+  const rolled = useCountUp(total);
+  const u = unitLabel(unit, lang);
+  const money = (r: number) => formatMoney(r, unit, lang);
+  return (
+    // --n: how many characters, so the amount and its unit always share one line (styles.css)
+    <p className={'balance-value' + (total < 0 && !hideBalances ? ' is-out' : '')} style={{ '--n': hideBalances ? 10 : money(total).length + u.length + 2 } as CSSProperties}>
+      {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{rolled < 0 ? '−' : ''}{money(rolled)}</span> <span className="unit">{u}</span></>}
+    </p>
+  );
+}
 
 export function Home({
   onSeeAll,
@@ -58,34 +72,37 @@ export function Home({
     () => ({ cats: new Map(cats.map((c) => [c.id, c])), wallets: new Map(wallets.map((w) => [w.id, w])), people: new Map(people.map((p) => [p.id, p])), tags: new Map(tags.map((x) => [x.id, x])) }),
     [cats, wallets, people, tags],
   );
-  // Digital wallets, and the coins on exchanges (their cash is money, 0.18.0).
-  const digital = wallets.filter(holdsCoins).map((w) => ({ w, v: digitalValue(w, prices, entries) }));
-  const cashBank = wallets.filter(isMoney).reduce((s, w) => s + (balances.get(w.id) ?? 0), 0);
-  // Assets (0.9.7) count at today's price, like digital wallets.
-  const assets = wallets.filter(isOwnAsset).reduce((s, w) => s + assetValue(w, entries, totals, prices), 0);
-  // Ali (0.10.3): the total is money only (cash and bank accounts). Assets and digital wallets are worth only an
-  // estimate at today's price, so they get their own box under it.
-  const total = cashBank;
-  const holdings = assets + digital.reduce((a, d) => a + d.v.rials, 0);
-  const hasHoldings = digital.length > 0 || wallets.some(isOwnAsset);
+  // The total is money only: cash and bank accounts (Ali, 0.10.3), without the cash at exchanges and brokers (Shahab, 0.18.5).
+  const total = useMemo(() => wallets.filter(inHomeTotal).reduce((s, w) => s + (balances.get(w.id) ?? 0), 0), [wallets, balances]);
+  // Digital wallets and the coins on exchanges.
+  const digital = useMemo(() => new Map(wallets.filter(holdsCoins).map((w) => [w.id, digitalValue(w, prices, entries).rials])), [wallets, prices, entries]);
+  // Assets (0.9.7) and coins are worth only an estimate at today's price, so they get their own box under the total.
+  const holdings = useMemo(
+    () => wallets.filter(isOwnAsset).reduce((s, w) => s + assetValue(w, entries, totals, prices), 0) + [...digital.values()].reduce((a, v) => a + v, 0),
+    [wallets, entries, totals, prices, digital],
+  );
+  const hasHoldings = digital.size > 0 || wallets.some(isOwnAsset);
   // The accounts row: every money account and digital wallet.
   // Cash, banks, exchanges and brokers, then the rest (digital wallets); in each the highest balance first (Shahab, 24 Dec).
-  const shownWallets = wallets
-    .filter((w) => w.type !== 'asset')
-    .map((w) => ({ w, v: w.type === 'digital' ? digital.find((d) => d.w.id === w.id)!.v.rials : (balances.get(w.id) ?? 0) + (isVenue(w) ? venueValue(w, wallets, entries, prices) : 0) }))
-    .sort((a, b) => accountRank(a.w) - accountRank(b.w) || b.v - a.v);
+  const shownWallets = useMemo(
+    () =>
+      wallets
+        .filter((w) => w.type !== 'asset')
+        .map((w) => ({ w, v: w.type === 'digital' ? digital.get(w.id)! : (balances.get(w.id) ?? 0) + (isVenue(w) ? venueValue(w, wallets, entries, prices) : 0) }))
+        .sort((a, b) => accountRank(a.w) - accountRank(b.w) || b.v - a.v),
+    [wallets, balances, digital, entries, prices],
+  );
 
   const [jy, jm] = finMonthOf(todayISO());
   const [from, to] = finMonthRange(jy, jm);
-  const { income, expense } = periodTotals(entries, look.cats, from, to);
+  const { income, expense } = useMemo(() => periodTotals(entries, look.cats, from, to), [entries, look.cats, from, to]);
 
-  const over = budgetStatus(budgets, entries, cats, jy, jm).filter((b) => b.over);
+  const over = useMemo(() => budgetStatus(budgets, entries, cats, jy, jm).filter((b) => b.over), [budgets, entries, cats, jy, jm]);
 
-  // The vault: the total rolls up once on load; the bar shows how much of this month's income is spent.
-  const rolled = useCountUp(total);
+  // The vault: the bar shows how much of this month's income is spent.
   const spentPct = income > 0 ? Math.round((expense / income) * 100) : 0;
 
-  const recent = [...entries].sort((a, b) => sortKey(b).localeCompare(sortKey(a))).slice(0, 5);
+  const recent = useMemo(() => entries.map((e) => ({ e, k: sortKey(e) })).sort((a, b) => (a.k < b.k ? 1 : a.k > b.k ? -1 : 0)).slice(0, 5).map((x) => x.e), [entries]);
 
   return (
     <div className="screen">
@@ -106,10 +123,7 @@ export function Home({
             {hideBalances ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
         </div>
-        {/* --n: how many characters, so the amount and its unit always share one line (styles.css) */}
-        <p className={'balance-value' + (total < 0 && !hideBalances ? ' is-out' : '')} style={{ '--n': hideBalances ? 10 : money(total).length + u.length + 2 } as CSSProperties}>
-          {hideBalances ? <span className="num">{HIDDEN}</span> : <><span className="num">{rolled < 0 ? '−' : ''}{money(rolled)}</span> <span className="unit">{u}</span></>}
-        </p>
+        <HomeTotal total={total} />
         <div className="balance-split">
           <div className="stat is-in">
             <span className="stat-icon"><ArrowDown size={16} /></span>

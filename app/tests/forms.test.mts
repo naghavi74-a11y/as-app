@@ -1,6 +1,6 @@
 /** 0.15.0 (Ali): every form says what is missing; the lender of a loan is a bank or a name, never a new person. */
 import { readdirSync, readFileSync } from 'node:fs';
-import { bankNamed, lenderName } from '../src/lib/due-text.ts';
+import { bankNamed, lenderName, namedByLender, planName } from '../src/lib/due-text.ts';
 import { translate, type Key } from '../src/lib/i18n.ts';
 
 let bad = 0;
@@ -18,6 +18,16 @@ ok(lenderName({ personId: 'p1' }, { people, lang: 'fa' }) === 'بانک ملت',
 ok(lenderName({}, { people, lang: 'fa' }) === '', 'not said: nothing');
 ok(bankNamed('بانک ملت') === 'mellat' && bankNamed('بانك ملي ايران') === 'melli' && bankNamed('Bank Mellat') === 'mellat', 'an old lender that is a bank is found', [bankNamed('بانک ملت'), bankNamed('بانك ملي ايران')]);
 ok(bankNamed('صندوق ملت') === undefined && bankNamed('علی') === undefined && bankNamed('بانک') === undefined && bankNamed('') === undefined, 'other names stay names');
+
+// ---------------- 0.18.5: a loan without a name is named after its bank
+ok(planName('', { bank: 'saderat' }, 'fa') === 'بانک صادرات' && planName('  ', { bank: 'saderat' }, 'en') === lenderName({ bank: 'saderat' }, { people, lang: 'en' }), 'no name: the name of the bank', planName('', { bank: 'saderat' }, 'fa'));
+ok(planName(' وام ازدواج ', { bank: 'mellat' }, 'fa') === 'وام ازدواج', 'a typed name stays');
+ok(planName('', { lender: 'صندوق خانوادگی' }, 'fa') === 'صندوق خانوادگی' && planName('', {}, 'fa') === '', 'another lender by its name; nothing known: nothing');
+ok(namedByLender({ name: planName('', { bank: 'saderat' }, 'en'), bank: 'saderat' }) && namedByLender({ name: 'بانک صادرات', bank: 'saderat' }), 'a filled-in name is known in both languages');
+ok(!namedByLender({ name: 'وام ازدواج', bank: 'mellat' }) && !namedByLender({ name: 'بانک صادرات', bank: 'mellat' }) && !namedByLender({ name: '', bank: 'mellat' }), 'a typed name is not taken for it');
+
+// ---------------- 0.18.5: scrolling never waits for the app
+ok(!/passive:\s*false/.test(readFileSync('src/main.tsx', 'utf8').replace(/\/\/.*$/gm, '').replace(/'gesture\w+'[^\n]*/g, '')), 'no touch listener on the page that can hold a swipe back');
 
 // ---------------- the rule in every screen: a Save button is never switched off because something is missing
 const files = ['src/components', 'src/screens'].flatMap((d) => readdirSync(d).filter((f) => f.endsWith('.tsx') && f !== 'Form.tsx').map((f) => `${d}/${f}`));

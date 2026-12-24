@@ -1,8 +1,6 @@
 import type { Lang } from './i18n';
-import { localDigits } from './money';
+import { localDigits, numberFormat } from './money';
 import type { Unit } from './settings';
-
-const locale = (lang: Lang) => (lang === 'fa' ? 'fa-IR' : 'en-US');
 
 /**
  * All money in the app is an integer number of rials.
@@ -10,7 +8,7 @@ const locale = (lang: Lang) => (lang === 'fa' ? 'fa-IR' : 'en-US');
  */
 export function formatMoney(rials: number, unit: Unit, lang: Lang): string {
   const value = unit === 'toman' ? Math.round(rials / 10) : rials;
-  return new Intl.NumberFormat(locale(lang), { maximumFractionDigits: 0 }).format(Math.abs(value));
+  return numberFormat(lang, { maximumFractionDigits: 0 }).format(Math.abs(value));
 }
 
 /**
@@ -19,13 +17,13 @@ export function formatMoney(rials: number, unit: Unit, lang: Lang): string {
  */
 export function exactMoney(rials: number, unit: Unit, lang: Lang): string {
   if (unit !== 'toman' || !Number.isInteger(rials) || rials % 10 === 0) return formatMoney(rials, unit, lang);
-  return new Intl.NumberFormat(locale(lang), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(rials) / 10);
+  return numberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(rials) / 10);
 }
 
 /** Price of one unit: small prices (cheap crypto coins) keep their decimals. */
 export function formatUnitPrice(rials: number, unit: Unit, lang: Lang): string {
   const v = unit === 'toman' ? rials / 10 : rials;
-  return v >= 100 || !v ? formatMoney(rials, unit, lang) : new Intl.NumberFormat(locale(lang), { maximumSignificantDigits: 4 }).format(v);
+  return v >= 100 || !v ? formatMoney(rials, unit, lang) : numberFormat(lang, { maximumSignificantDigits: 4 }).format(v);
 }
 
 /** A price change in percent: "+1.25%", "−0.40%". */

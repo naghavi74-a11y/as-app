@@ -18,6 +18,8 @@ export type WalletType = 'cash' | 'bank' | 'digital' | 'asset' | 'exchange' | 'b
 export const isMoney = (w: { type: WalletType }) => w.type === 'cash' || w.type === 'bank' || isVenue(w);
 /** An exchange or broker: its cash is money, what it holds is valued like any other asset. */
 export const isVenue = (w: { type: WalletType }) => w.type === 'exchange' || w.type === 'broker';
+/** The money Home's total counts: cash and bank accounts. Cash at an exchange or broker is not in it (Shahab, 0.18.5). */
+export const inHomeTotal = (w: { type: WalletType }) => isMoney(w) && !isVenue(w);
 /** Coins can be kept here. */
 export const holdsCoins = (w: { type: WalletType }) => w.type === 'digital' || w.type === 'exchange';
 /** The order of the kinds of account on Home (Shahab, 0.18.4): cash, banks, exchanges and brokers, then digital wallets. */
