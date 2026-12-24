@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-24 · Shahab · 0.19.1 — Google login is on
+- **Log in with Google** works next to the phone number, on the public link, the Liara address and in the Android app; it also turns on backup to
+  the user's own Google Drive. The same account can have both a phone number and a Google account (Security → "Add Google").
+- While the Google project is in "Testing", only the Gmail addresses listed there can log in (docs/GOOGLE-SETUP.md, "Open it to everyone").
+- **Fixed**: when Google can't be reached, the login button no longer stays stuck; it says to check the internet.
+- **For Ali:** the two client IDs (not secret) are in `app/src/lib/google-config.ts` (web) and `server/src/main.ts` (web + Android), so nothing has to be
+  set in GitHub or Liara. The web one is used only on the two registered addresses, so localhost doesn't offer Google login. No database change.
+
 ## 2026-12-24 · Shahab · 0.19.0 — Whole tomans, "000" button, simpler loans and reminders, new cheque pages
 - **Amounts in Toman are always whole numbers**, on every page, in reports, PDF, Excel and CSV. Inside, everything is still calculated and kept to the rial.
   Only a unit price below 1 Toman (some coins) keeps its decimals.

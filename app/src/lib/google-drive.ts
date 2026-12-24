@@ -77,6 +77,11 @@ function loadGis(): Promise<void> {
   return gis;
 }
 
+/** Loads Google's sign-in script before the button is tapped: a browser blocks Google's window if it opens late. */
+export function prepareGoogle() {
+  if (!native() && GOOGLE_WEB_CLIENT_ID) loadGis().catch(() => undefined);
+}
+
 let lastError = '';
 /**
  * Why the last sign-in failed, for the message shown. 'setup' = Google doesn't know this app (no OAuth client for
@@ -113,7 +118,12 @@ async function token(interactive: boolean, choose = false): Promise<string | nul
     }
   }
   if (!interactive || !GOOGLE_WEB_CLIENT_ID) return null;
-  await loadGis();
+  try {
+    await loadGis();
+  } catch {
+    lastError = 'gis-load'; // Google's address can't be reached
+    return null;
+  }
   return new Promise((resolve) => {
     const client = window.google!.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_WEB_CLIENT_ID,

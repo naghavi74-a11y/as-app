@@ -11,6 +11,12 @@ Backups go to the app's **hidden folder** in each user's own Drive (scope `drive
 files, never the user's other files. The files are encrypted with the user's backup password before they leave the
 phone.
 
+## Status: done by Shahab on 24 Dec 2026
+Web client `745932995522-8f55c6qhnk36u2d5st62j6pbr487qlfu`, Android client `745932995522-buthuga8049pfdkqhu4k0t66ptl261ru` (both end in
+`.apps.googleusercontent.com`). They are in the code (`app/src/lib/google-config.ts`, `server/src/main.ts`), so the GitHub variable and the
+Liara setting in steps 4 and 6 are only needed to use other ones. Registered web addresses: `https://naghavi74-a11y.github.io` and
+`https://as-app-server.liara.run`. A new address (a .ir domain, localhost) must be added to the Web client **and** to `google-config.ts`.
+
 ## Steps (about 15 minutes)
 1. Open https://console.cloud.google.com and sign in. Top bar → project list → **New project**, name it `A&S`.
 2. **APIs & Services → Library** → search **Google Drive API** → **Enable**.
@@ -36,6 +42,7 @@ phone.
    Limit: Google may refuse requests from servers in Iran; if the server can't reach Google, the app tells the user to
    log in with the phone number instead.
 
-## Before real users (Part 8)
-Switch the consent screen from "Testing" to "In production". For the `drive.appdata` scope Google asks for a
-short verification (privacy policy URL, home page on the .ir domain).
+## Open it to everyone
+While the project is in "Testing", only the test users listed under **Audience** can log in (up to 100) and Google asks each of them again after 7
+days. To open it: **Google Auth Platform → Audience → Publish app**. `email` and `drive.appdata` are both non-sensitive permissions, so Google's
+long security review is not needed; showing the app's own name and logo on Google's page needs its short brand check (home page and privacy policy).

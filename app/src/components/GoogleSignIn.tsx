@@ -4,9 +4,9 @@
  * backups go to that account's Drive. Signing in with a different account than the one the data is linked to asks
  * first.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { dataOwner, sameAccount, setDataOwner } from '../lib/account';
-import { disconnectDrive, googleAvailable, googleError, signInGoogle } from '../lib/google-drive';
+import { disconnectDrive, googleAvailable, googleError, prepareGoogle, signInGoogle } from '../lib/google-drive';
 import { useSettings } from '../lib/settings';
 import { Sheet, useToast } from './ui';
 
@@ -15,6 +15,7 @@ export function useGoogleSignIn(onDone?: (email: string) => void): { signIn: () 
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [other, setOther] = useState<null | { owner: string; email: string }>(null);
+  useEffect(prepareGoogle, []);
 
   const signIn = async () => {
     if (!googleAvailable()) return toast(t('acc.notReady'));

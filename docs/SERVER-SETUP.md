@@ -76,8 +76,7 @@ Check: open `https://as-app.liara.run/api/health` → `{"ok":true,"sms":true,...
 `https://as-app.liara.run` (the test website of Part 6).
 
 ## 5. Last step: Google Cloud setup (Shahab, 16 Dec: the last step of Part 6)
-docs/GOOGLE-SETUP.md, then on Liara `GOOGLE_CLIENT_IDS` = the Web and Android client IDs. Until then Google login says
-"not set up yet" and phone login works.
+Done on 24 Dec 2026 (docs/GOOGLE-SETUP.md): both client IDs are in `server/src/main.ts`. `GOOGLE_CLIENT_IDS` on Liara is only needed to use others.
 
 ## What the server keeps (0.17.0)
 - Per account, readable: the phone number and/or Google email, when each record was changed, how many there are and their rough size.
