@@ -12,7 +12,7 @@
  *   OLD_APPS        1 = accounts without a sync password may still sync from apps before 0.17.0 (readable data).
  *                   Only for the days in which people update; take it away afterwards.
  *   SMS_PROVIDER, SMS_API_KEY, SMS_TEMPLATE   the SMS service for login codes (sms.ts)
- *   GOOGLE_CLIENT_IDS  comma-separated OAuth client IDs (Web + Android) from docs/GOOGLE-SETUP.md
+ *   GOOGLE_CLIENT_IDS  comma-separated OAuth client IDs, only to use others than GOOGLE_CLIENTS below
  *   AI_API_KEY, AI_BASE_URL, AI_MODEL          the AI that reads unclear bank SMS (ai.ts)
  *   PUBLIC_DIR      the built web app (default ./public)
  */
@@ -70,6 +70,10 @@ function serveFile(dir: string, req: IncomingMessage, res: ServerResponse) {
   createReadStream(file).pipe(res);
 }
 
+/** Our app's own OAuth clients in Google Cloud, Web and Android (not secret; docs/GOOGLE-SETUP.md). */
+const GOOGLE_CLIENTS =
+  '745932995522-8f55c6qhnk36u2d5st62j6pbr487qlfu.apps.googleusercontent.com,745932995522-buthuga8049pfdkqhu4k0t66ptl261ru.apps.googleusercontent.com';
+
 export function startServer() {
   const dataDir = process.env.DATA_DIR || (existsSync('/data') ? '/data' : './data');
   const store = new Store(defaultFile(dataDir));
@@ -77,7 +81,7 @@ export function startServer() {
     store,
     sms: smsFromEnv(),
     secret: secretFrom(dataDir),
-    googleClients: (process.env.GOOGLE_CLIENT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+    googleClients: (process.env.GOOGLE_CLIENT_IDS || GOOGLE_CLIENTS).split(',').map((s) => s.trim()).filter(Boolean),
     ai: aiFromEnv(),
     oldApps: process.env.OLD_APPS === '1',
   });
