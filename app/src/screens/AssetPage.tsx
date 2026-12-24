@@ -148,8 +148,8 @@ export function AssetDetail({ id: opened, onBack, onInvest, onOpenEntry, onOpenW
       )}
 
       {trades.length > 0 && (
-        <section className="card list">
-          <h2 className="list-title">{t('as.trades')}</h2>
+        <section className="trade-section">
+          <div className="section-head"><h2>{t('as.trades')}</h2><small className="muted">{formatNumber(trades.length, lang)}</small></div>
           <TradeList trades={trades} unitKey={view.unit} onOpen={onOpenEntry} />
         </section>
       )}

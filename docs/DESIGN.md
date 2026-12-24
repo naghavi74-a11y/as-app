@@ -129,3 +129,12 @@ The coin ties it to money and to Coin, the mascot. Files are in `app/public/bran
 - Smaller and pill-shaped (`--nav-h`, `--r-pill`). The add button is a circle whose middle sits on the dock's top edge, so half of it stands out
   (`--nav-out`), with a ring in the page's colour. Content and toasts keep clear of it. On a phone on its side and on computers it sits inside.
 - A row that can be moved has its handle at the start, before the icon; the actions stay at the end.
+
+## Loans, instalments and trades (0.18.5, Shahab)
+- **Long form** = the amount on top, then `FormPart` cards (icon on a turquoise disc + title), one subject each, and one Hero card with the result.
+- **Instalment table** (`ScheduleTable`): one row = number in a circle, date with its state under it, amount. Years are small headings. Paid = the whole row
+  green with only the word "Paid"; late = red circle, next = turquoise ring. The pencil column is there only while editing.
+- **Trade card** (`.trade`): buy = violet with the arrow going in, sale = green with the arrow going out (word + arrow + colour, never colour alone). Quantity
+  is the first thing on the other side; then price per unit and fee (quiet), total (bold), and for a sale a strip with profit or loss.
+- **Moving parts stay light**: fixed bars are solid (no blur), swipe rows don't snap, and nothing on the page listens to touches with `passive: false`.
+- In Persian, a cell or flex item with `.num` runs left to right: put `.num` on a span inside, and margins on its neighbour.

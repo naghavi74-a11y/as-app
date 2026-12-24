@@ -1,4 +1,4 @@
-* { box-sizing: border-box; min-width: 0; touch-action: manipulation; } /* no double-tap zoom anywhere (Ali, 22 Dec) */
+* { box-sizing: border-box; min-width: 0; touch-action: pan-x pan-y; } /* scrolling only: no pinch or double-tap zoom anywhere (Ali, 22 Dec) */
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
@@ -164,15 +164,16 @@ button:disabled { opacity: 0.45; cursor: default; }
 .month-totals .stat { display: grid; gap: 0; }
 .stat-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--surface); flex: none; }
 
-/* Accounts and assets on Home: one row to swipe, however many there are (Shahab, 22 Dec: the only sideways scroll). */
+/* Accounts and assets on Home: one row to swipe, however many there are (Shahab, 22 Dec: the only sideways scroll). It runs
+   freely with the finger (0.18.5): no snapping to a box, and a box doesn't shrink under a finger that is only swiping. */
 .swipe-row {
-  display: flex; gap: var(--s-2h); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
-  margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); padding-block: 2px; scrollbar-width: none;
+  display: flex; gap: var(--s-2h); overflow-x: auto; overscroll-behavior-x: contain;
+  margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); padding-block: 2px; scrollbar-width: none;
 }
 .swipe-row::-webkit-scrollbar { display: none; }
-.swipe-row > * { flex: 0 0 clamp(calc(132 * var(--u)), 42%, 210px); scroll-snap-align: start; }
-/* Not a stop of its own: on loading, the browser would stay with this last box while the accounts appear before it. */
-.swipe-row > .is-add { scroll-snap-align: none; }
+.swipe-row > * { flex: 0 0 clamp(calc(132 * var(--u)), 42%, 210px); }
+.swipe-row > .wallet-tile { transition: background-color 160ms var(--ease); }
+.swipe-row > .wallet-tile:active { transform: none; background: var(--surface-2); }
 @media (hover: hover) and (pointer: fine) {
   .swipe-row { scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-bottom: var(--s-2); }
   .swipe-row::-webkit-scrollbar { display: block; height: 6px; }
@@ -682,8 +683,6 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .rtable tr.is-bold td { font-weight: 700; }
 .rtable tr.rt-total td { background: var(--surface-2); border-top: 1px solid var(--line); }
 .rtable tr.rt-heading td { font-weight: 700; background: var(--brand-soft); }
-.rtable.schedule td.num, .rtable.schedule th.num { text-align: start; }
-.rtable.schedule td:last-child svg { display: block; }
 .rtable tr.is-link { cursor: pointer; }
 .rtable tr.is-link:hover td { background: var(--brand-soft); }
 .rtable tr.is-link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
@@ -769,14 +768,56 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .repeat-n { min-height: 56px; border-radius: var(--r-lg); text-align: center; }
 .repeat-box { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-1) var(--s-3); }
 .repeat-box .field:last-child { margin-bottom: var(--s-2); }
-.plan-calc { display: grid; gap: var(--s-2h); }
-.plan-calc h3 { font-size: var(--fs-md); font-weight: 800; }
-.plan-calc .field { margin: 0; }
+/* A long form in parts (0.18.5): each part a quiet card with its icon and title. */
+.form-part { display: grid; gap: var(--s-4); }
+.form-part > h3 { margin: 0; display: flex; align-items: center; gap: var(--s-2h); font-size: var(--fs-md); font-weight: 800; }
+.form-part-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--r-sm); background: var(--brand-soft); color: var(--brand); flex: none; }
+.form-part .amount-words:empty { display: none; }
+.plan-more { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-1h); text-align: start; min-height: 44px; }
+.plan-more svg { flex: none; }
+.count-row { display: flex; gap: var(--s-1h); }
+.count-row .input { flex: 1.6 1 0; }
+.count-row .chip { flex: 1 1 0; justify-content: center; padding-inline: 0; min-height: 48px; border-radius: var(--r-md); }
 .rate-row { display: flex; align-items: center; gap: var(--s-2); }
 .rate-row .input { max-width: 140px; }
-.plan-preview { display: grid; gap: var(--s-2); }
-.plan-preview .tile b { font-size: var(--fs-lg); }
-.plan-preview .link-btn { justify-self: start; }
+/* What the loan comes to: one instalment, then the debt and the interest as two parts of one bar. */
+.sheet .card.hero { background: var(--brand-soft); }
+.plan-result { display: grid; gap: var(--s-1); }
+.plan-result .balance-value.is-out .num { color: var(--red); }
+.plan-split { display: flex; gap: 3px; height: 8px; margin-top: var(--s-2); }
+.plan-split > span { flex: 0 1 0; background: var(--brand); border-radius: var(--r-pill); }
+.plan-split > .is-interest { background: var(--red); }
+.key-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); margin-inline-end: var(--s-1h); }
+.key-dot.is-interest { background: var(--red); }
+.plan-result .facts { margin: var(--s-1) 0 var(--s-2); }
+.plan-result .facts > div:last-child { border-bottom: 0; }
+.plan-result .facts dd.is-out { color: var(--red); }
+.plan-result .btn-ghost { background: var(--surface); width: 100%; }
+
+/* The instalments (0.18.5): a row each, by year. Paid = green all over; the next one has a ring; a late one is red. */
+.card.sched-card { padding: var(--s-1) var(--s-2) var(--s-2); }
+.sched { width: 100%; border-collapse: separate; border-spacing: 0 var(--s-1); font-size: var(--fs-md); }
+.sched-year th { text-align: start; padding: var(--s-2) var(--s-2) var(--s-0h); font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
+.sched td { height: 52px; padding: var(--s-1h) var(--s-1h); background: var(--surface); vertical-align: middle; white-space: nowrap; }
+.sched td:first-child { border-start-start-radius: var(--r-md); border-end-start-radius: var(--r-md); padding-inline-start: var(--s-2); }
+.sched td:last-child { border-start-end-radius: var(--r-md); border-end-end-radius: var(--r-md); padding-inline-end: var(--s-3); }
+.sched-n { width: 1px; }
+.sched-n span { display: grid; place-items: center; min-width: 30px; height: 30px; padding-inline: var(--s-1); border-radius: var(--r-pill); background: var(--surface-2); color: var(--muted); font-size: var(--fs-xs); font-weight: 700; }
+.sched-date b { display: block; font-weight: 600; }
+.sched-date small { display: block; font-size: var(--fs-xs); font-weight: 700; line-height: 1.4; }
+.sched-amount { width: 1px; font-weight: 700; color: var(--red); }
+.sched-edit { width: 1px; color: var(--muted); }
+.sched-edit svg { display: block; }
+.sched .is-paid td { background: var(--mint-soft); }
+.sched .is-paid .sched-n span { background: var(--mint); color: var(--surface); }
+.sched .is-paid td:not(.sched-n) { color: var(--mint); }
+.sched .is-late .sched-n span { background: var(--red-soft); color: var(--red); }
+.sched .is-late small { color: var(--red); }
+.sched .is-next .sched-n span { background: var(--brand-soft); color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); }
+.sched .is-next small { color: var(--brand); }
+.sched .is-link { cursor: pointer; }
+.sched .is-link:active td { background: color-mix(in srgb, var(--brand-soft) 60%, var(--surface)); }
+.sched .is-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: var(--r-md); }
 .chq-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; margin-bottom: var(--s-2); }
 .chq-amount { font-size: var(--fs-2xl); font-weight: 800; }
 .chq-amount small { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
@@ -940,8 +981,35 @@ input[type='search']::-webkit-search-cancel-button { appearance: none; width: 18
 .hit-list { list-style: none; margin: var(--s-1h) 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); }
 .hit-list:not(.venue-list) .list-row { min-height: 60px; padding-block: var(--s-2); }
 .hit-list .list-row { border-radius: 0; width: 100%; margin: 0; padding-inline: var(--s-3); }
-.trade-row small { white-space: normal; }
-.trade-row b::first-letter { text-transform: uppercase; }
+/* Buys and sales of an asset (0.18.5): a card each, violet = bought, green = sold. */
+.trade-section { display: grid; gap: var(--s-2); }
+.trades { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2h); }
+.trade { --tone: var(--transfer); --tone-soft: var(--transfer-soft); display: grid; gap: var(--s-3); width: 100%; text-align: start; padding: var(--s-3h); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); transition: transform 220ms var(--spring); }
+.trade.is-sell { --tone: var(--mint); --tone-soft: var(--mint-soft); }
+.trade:active { transform: scale(0.985); }
+.trade:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.trade-top { display: flex; align-items: center; gap: var(--s-3); }
+.trade-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: var(--r-md); background: var(--tone-soft); color: var(--tone); }
+.trade-what, .trade-qty { display: grid; gap: var(--s-0h); }
+.trade-what b { font-size: var(--fs-lg); font-weight: 800; color: var(--tone); }
+.trade-what small, .trade-qty small { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
+.trade-qty { flex: 1; justify-items: end; text-align: end; }
+.trade-qty b { font-size: var(--fs-lg); font-weight: 800; overflow-wrap: anywhere; }
+.trade-qty small { display: inline-flex; align-items: center; gap: var(--s-1); }
+.trade-facts { margin: 0; display: grid; gap: var(--s-1h); padding-top: var(--s-3); border-top: 1px solid var(--line); }
+.trade-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--s-3); font-size: var(--fs-sm); }
+.trade-facts dt { color: var(--muted); }
+.trade-facts dd { margin: 0; white-space: nowrap; flex: 1 0 auto; text-align: end; }
+.trade-facts dd b { font-weight: 600; }
+.trade-facts dd small { color: var(--muted); font-size: var(--fs-xs); }
+.trade-facts .is-total dt { color: var(--ink); font-weight: 700; }
+.trade-facts .is-total dd b { font-size: var(--fs-lg); font-weight: 800; }
+.trade-gain { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1h); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
+.trade-gain svg { flex: none; }
+.trade-gain > span { display: inline-flex; align-items: baseline; gap: var(--s-1); margin-inline-end: auto; } /* not on the amount: it runs left to right */
+.trade-gain b { font-size: var(--fs-md); }
+.trade-gain.is-in { background: var(--mint-soft); color: var(--mint); }
+.trade-gain.is-out { background: var(--red-soft); color: var(--red); }
 /* One asset's page (0.18.4): the same for a coin and a stock. A long amount goes under its label, never over two lines. */
 .asset-hero .picked-top { margin-bottom: var(--s-3); }
 .asset-gain { margin: 0 0 var(--s-2); font-weight: 600; }
@@ -1105,11 +1173,10 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 .nav {
   left: calc(var(--s-5) + var(--sa-l)); right: calc(var(--s-5) + var(--sa-r)); bottom: calc(var(--s-3) + var(--sa-b)); height: var(--nav-h); padding: 0 var(--s-2);
   align-items: center; border: 0; border-radius: var(--r-pill); color: rgb(255 255 255 / 0.7);
-  background: color-mix(in srgb, var(--brand-deep) 94%, transparent); box-shadow: var(--lift);
-  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  background: var(--brand-deep); box-shadow: var(--lift); /* solid: a blurred dock is worked out again on every frame of a scroll */
   max-width: 480px; margin-inline: auto; isolation: isolate;
 }
-:root[data-theme='dark'] .nav { background: color-mix(in srgb, var(--brand-deep) 92%, transparent); box-shadow: 0 0 0 1px var(--line), var(--lift); }
+:root[data-theme='dark'] .nav { box-shadow: 0 0 0 1px var(--line), var(--lift); }
 .nav-item, .nav-add { color: rgb(255 255 255 / 0.66); padding: 0; height: 100%; min-height: 48px; align-content: center; gap: 0; }
 .nav-item.is-active { color: #fff; }
 .nav-item.is-active .nav-icon { background: transparent; }
@@ -1399,7 +1466,6 @@ details[open] > summary::after { transform: rotate(-135deg); }
 .part-sum .is-total dt { color: inherit; }
 /* Selling: what you have + "All" (0.10.1) */
 .qty-have { display: flex; align-items: center; gap: var(--s-2); }
-.trade-gain { white-space: nowrap; }
 /* Home: assets in their own box, not in the total (0.10.3, Ali) */
 .holdings-box { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); width: 100%; text-align: start; color: inherit; font: inherit; cursor: pointer; }
 .holdings-main { display: grid; gap: var(--s-0h); }

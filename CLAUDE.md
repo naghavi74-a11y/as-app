@@ -155,6 +155,10 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `trade.ts`); shown average = `avgCost()`, always average × quantity = total. `lib/recost.ts`: an edited / deleted buy recalculates the cost of the sales
   after it (called by `store.ts`; a new entry never recosts). A coin's place is labelled "Exchange", a stock's "Broker". Home's accounts:
   `accountRank()` (cash, banks, exchanges + brokers, digital wallets), then value; assets by value only. Test `npx tsx tests/asset-edit.test.mts`.
+- 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
+  `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
+  `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed
+  bars, no big vector logos; Home's parts are memoised and only `HomeTotal` counts up.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken

@@ -46,7 +46,7 @@ await old.table('entries').add({ id: 'o1', kind: 'transfer', date: '2026-12-01',
 await old.table('prices').bulkAdd([{ asset: 'usdt', rials: 1_600_000, src: 'nobitex', at: 1 }]);
 old.close();
 
-const { db, isMoney, v17Wallet } = await import('../src/lib/db.ts');
+const { db, inHomeTotal, isMoney, v17Wallet } = await import('../src/lib/db.ts');
 await db.open();
 const get = async (id: string) => (await db.wallets.get(id))!;
 ok(db.verno === 17, 'opens at v17', db.verno);
@@ -83,6 +83,7 @@ const mofid = await saveWallet({ type: 'broker', venue: 'b_mofid', name: '' });
 let s = await state();
 ok(walletName(s.w(mofid), 'fa') === 'کارگزاری مفید' && walletName(s.w('nob'), 'en') === 'نوبیتکس', 'names: the venue’s in the app’s language, or the user’s own', walletName(s.w(mofid), 'fa'));
 ok(isMoney(s.w(mofid)) && isMoney(s.w('nob')) && !isMoney(s.w('trust')), 'exchange and broker cash can be paid from');
+ok(!inHomeTotal(s.w(mofid)) && !inHomeTotal(s.w('nob')) && inHomeTotal({ type: 'cash' }) && inHomeTotal({ type: 'bank' }) && !inHomeTotal({ type: 'asset' }) && !inHomeTotal({ type: 'digital' }), 'their cash is not in the total on Home (0.18.5)');
 
 const move = (to: string, amount: number) => saveEntry({ kind: 'transfer', date: TODAY, time: '09:00', meta: { form: 'simple', amount, walletId: 'bank', toWalletId: to } });
 await move(mofid, 100_000_000);

@@ -16,12 +16,12 @@ import { startSync } from './lib/sync';
 import { startBack } from './lib/back';
 import { endIntro } from './lib/intro';
 
-// The screen never zooms (Ali, 22 Dec). Android follows the page's "no zoom" setting (index.html) and the CSS stops
-// double-tap zoom; iPhone Safari ignores "no zoom" for pinching, so a two-finger pinch is stopped here.
+// The screen never zooms (Ali, 22 Dec): the "no zoom" setting in index.html and `touch-action: pan-x pan-y` in styles.css;
+// iPhone Safari's own pinch gesture is stopped here. Never listen to `touchmove` / `touchstart` with `passive: false` on the
+// page: every scroll then waits until the app is free, and Home's rows stood still under the finger (Shahab, 0.18.5).
 const noZoom = (e: Event) => e.preventDefault();
 document.addEventListener('gesturestart', noZoom, { passive: false });
 document.addEventListener('gesturechange', noZoom, { passive: false });
-document.addEventListener('touchmove', (e) => e.touches.length > 1 && e.preventDefault(), { passive: false });
 
 // Ask the browser to keep our database even when the device is low on space.
 navigator.storage?.persist?.().catch(() => {});

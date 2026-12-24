@@ -512,7 +512,7 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
       {trades.length > 0 && onOpenEntry && (
         <div className="field">
           <span className="field-label">{t('as.trades')}</span>
-          <div className="list"><TradeList trades={trades} unitKey={unitOf} onOpen={(e) => { onClose(); onOpenEntry(e); }} /></div>
+          <TradeList trades={trades} unitKey={unitOf} onOpen={(e) => { onClose(); onOpenEntry(e); }} />
         </div>
       )}
       {movable.map((id) => <button key={id} type="button" className="link-btn move-link" onClick={() => setMoving(wallets.find((w) => w.id === id) ?? null)}><ArrowLeftRight size={16} aria-hidden="true" /> {t('coin.move')}{movable.length > 1 && ` · ${placeName(id)}`}</button>)}

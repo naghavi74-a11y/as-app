@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   setup (docs/SERVER-SETUP.md). **Last step: Google Cloud setup** (docs/GOOGLE-SETUP.md), Claude reminds the team.
 
 ## Waiting for test
+- [Shahab, 2026-12-24] 0.18.5 Home's total without exchange / broker cash, lighter Home and swiping, bank required and loan name optional, new loan page,
+  instalment table and buy / sell cards. To test on a real phone: swiping the accounts and assets rows on Home.
 - [Shahab, 2026-12-24] 0.18.4 One page and one form for coins and stocks, full editing with the pencil, purchase price / average / total that agree,
   new order of accounts on Home, change and value on asset boxes.
 - [Shahab, 2026-12-24] 0.18.3 Exchange and broker pages that keep long amounts on one line, cash at exchanges, no gold or banknotes at an exchange, crypto
