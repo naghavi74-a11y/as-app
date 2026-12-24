@@ -6,6 +6,12 @@ export const toRials = (value: number, unit: Unit) => Math.round(unit === 'toman
 /** Convert rials into the display unit. */
 export const fromRials = (rials: number, unit: Unit) => (unit === 'toman' ? rials / 10 : rials);
 
+/**
+ * The whole part of an amount in the display unit: what is under one Toman is dropped, never rounded up (Shahab, 0.20.0:
+ * 132,428,759 rials = 13,242,875 Toman). Only for showing: the rials stay as they are.
+ */
+export const whole = (value: number) => Math.trunc(value + Math.sign(value) * 1e-4); // 1e-4: 12.999999999 is a 13 the computer wrote badly
+
 const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 
@@ -98,7 +104,7 @@ function wordsEn(n: number): string {
 /** e.g. "یک میلیون و دویست و پنجاه هزار تومان" — helps with long numbers. */
 export function amountInWords(value: number, unit: Unit, lang: Lang): string {
   if (!value) return '';
-  const v = Math.round(value);
+  const v = whole(value);
   return lang === 'fa' ? `${wordsFa(v)} ${unit === 'toman' ? 'تومان' : 'ریال'}` : `${wordsEn(v)} ${unit === 'toman' ? 'Toman' : 'Rial'}`;
 }
 

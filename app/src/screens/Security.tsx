@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Cloud, CloudUpload, Download, KeyRound, LifeBuoy, LogOut, RefreshCw, RotateCcw, ShieldCheck, Upload, UserRound } from 'lucide-react';
+import { Cloud, CloudCheck, CloudDownload, CloudUpload, Download, KeyRound, LifeBuoy, LogOut, RefreshCw, RotateCcw, ShieldCheck, UserRound } from 'lucide-react';
 import { LockCard } from '../components/Lock';
 import { FieldError, need, useForm } from '../components/Form';
-import { Sheet, SubScreen, useToast } from '../components/ui';
+import { ActRow, Sheet, SubScreen, Switch, useToast } from '../components/ui';
 import { checkPassword, hasPassword, info, makeBackup, open as openBackup, restoreTables, setInfo, setPassword, type OpenError } from '../lib/backup';
 import { GoogleG } from '../components/GoogleSignIn';
 import { accountName, PhoneIcon, useLogin } from '../components/Login';
@@ -134,6 +134,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
     toast(t('bk.restored'));
   });
 
+  const saved = Math.max(b.last ?? 0, b.lastAuto ?? 0);
   const autoReady = hasPassword() && driveConnected();
 
   return (
@@ -141,7 +142,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
       {/* ---------- account (Part 6) ---------- */}
       <LoginCard />
       {user && (
-        <section className="card">
+        <section className="card account-card">
           <h2><UserRound size={18} /> {t('acc2.title')}</h2>
           <p className="small">{t('acc2.as').replace('{a}', user.phone ? localDigits(user.phone, lang) : accountName(user))}{user.phone && user.email ? ` · ${user.email}` : ''}</p>
           {state === 'locked' ? (
@@ -154,17 +155,17 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
             {pendingCount() > 0 && ` · ${t('acc2.pending').replace('{n}', localDigits(String(pendingCount()), lang))}`}
           </p>
           {sync.error && <p className="form-error">{t(syncErrorKey(sync.error))}</p>}
-          <div className="bk-actions">
+          <div className="act-list">
             {state !== 'locked' && (
               <>
-                <button type="button" className="btn-ghost" disabled={syncing} onClick={async () => { setSyncing(true); await syncNow(); setSyncing(false); }}><RefreshCw size={18} /> {t('acc2.syncNow')}</button>
-                <button type="button" className="btn-ghost" disabled={key.busy} onClick={key.change}><KeyRound size={18} /> {t('key.change')}</button>
-                <button type="button" className="btn-ghost" disabled={key.busy} onClick={key.code}><LifeBuoy size={18} /> {t('key.newCode')}</button>
+                <ActRow icon={<RefreshCw size={20} className={syncing ? 'is-turning' : ''} />} label={t('acc2.syncNow')} plain off={syncing} onClick={async () => { setSyncing(true); await syncNow(); setSyncing(false); }} />
+                <ActRow icon={<KeyRound size={20} />} label={t('key.change')} off={key.busy} onClick={key.change} />
+                <ActRow icon={<LifeBuoy size={20} />} label={t('key.newCode')} off={key.busy} onClick={key.code} />
               </>
             )}
-            {!user.phone && <button type="button" className="btn-ghost" onClick={login.openPhone}><PhoneIcon /> {t('acc2.addPhone')}</button>}
-            {!user.email && <button type="button" className="btn-ghost" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc2.addGoogle')}</button>}
-            <button type="button" className="link-btn" onClick={() => setOut(true)}><LogOut size={16} /> {t('acc2.logout')}</button>
+            {!user.phone && <ActRow icon={<PhoneIcon />} label={t('acc2.addPhone')} onClick={login.openPhone} />}
+            {!user.email && <ActRow icon={<GoogleG />} label={t('acc2.addGoogle')} off={login.busy} onClick={login.google} />}
+            <ActRow icon={<LogOut size={20} />} label={t('acc2.logout')} danger onClick={() => setOut(true)} />
           </div>
         </section>
       )}
@@ -172,47 +173,45 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
       <LockCard />
 
       {/* ---------- backup (Shahab, Part 6: only for a logged-in user) ---------- */}
-      <section className="card">
-        <h2><CloudUpload size={18} /> {t('bk.title')}</h2>
-        {!canBackup ? (
-          <p className="muted small">{t('bk.needLogin')}</p>
-        ) : (<>
-        <p className="small">{b.last ? t('bk.last').replace('{d}', whenText(b.last, lang)) : t('bk.never')}</p>
-
-        <div className="bk-actions">
-          <button type="button" className="btn-ghost" onClick={() => setPw({ a: '', b: '', old: '' })}><KeyRound size={18} /> {hasPassword() ? t('bk.changePw') : t('bk.setPw')}</button>
-          <button type="button" className="btn-ghost" disabled={busy} onClick={backupFile}><Download size={18} /> {t('bk.saveFile')}</button>
-          <label className="btn-ghost">
-            <Upload size={18} /> {t('bk.restoreFile')}
-            <input type="file" accept=".asbackup,application/json,application/octet-stream,text/plain" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ''; }} />
-          </label>
+      <section className={'card lock-card' + (canBackup && saved ? ' is-on' : '')}>
+        <div className="lock-state">
+          <span className="lock-badge" aria-hidden="true">{canBackup && saved ? <CloudCheck size={26} /> : <CloudUpload size={26} />}</span>
+          <div>
+            <h2>{t('bk.title')}</h2>
+            <p className="muted small">{!canBackup ? t('bk.needLogin') : saved ? t('bk.last').replace('{d}', whenText(saved, lang)) : t('bk.never')}</p>
+          </div>
         </div>
-
-        <h3 className="bk-sub"><Cloud size={16} /> {t('bk.drive')}</h3>
-        {!driveAvailable() ? (
-          <p className="muted small">{t('bk.driveSoon')}</p>
-        ) : driveConnected() ? (
+        {canBackup && (
           <>
-            <p className="small">{t('bk.driveAs').replace('{e}', driveAccount() || 'Google')}</p>
-            <button type="button" className="link-btn" onClick={disconnectDrive}><LogOut size={16} /> {t('acc.signOut')}</button>
-            <label className="check-row">
-              <input type="checkbox" checked={b.auto} disabled={!autoReady && !b.auto} onChange={(e) => setInfo({ auto: e.target.checked })} />
-              <span>{t('bk.auto')}</span>
-            </label>
-            {!hasPassword() && <p className="muted small">{t('bk.autoNeedsPw')}</p>}
-            {b.lastAuto && <p className="muted small">{t('bk.lastDrive').replace('{d}', whenText(b.lastAuto, lang))}</p>}
-            {b.lastAutoError && <p className="form-error">{t('bk.autoError')}</p>}
-            <div className="bk-actions">
-              <button type="button" className="btn-ghost" disabled={busy} onClick={toDrive}><CloudUpload size={18} /> {t('bk.driveNow')}</button>
-              <button type="button" className="btn-ghost" disabled={busy} onClick={showDriveList}><RotateCcw size={18} /> {t('bk.driveRestore')}</button>
+            <button type="button" className="btn-primary is-block" disabled={busy} onClick={backupFile}><Download size={20} aria-hidden="true" /> {t('bk.saveFile')}</button>
+            <div className="act-list">
+              <ActRow icon={<RotateCcw size={20} />} label={t('bk.restoreFile')} accept=".asbackup,application/json,application/octet-stream,text/plain" onFile={pickFile} />
+              <ActRow icon={<KeyRound size={20} />} label={hasPassword() ? t('bk.changePw') : t('bk.setPw')} onClick={() => setPw({ a: '', b: '', old: '' })} />
+            </div>
+            <div className="act-group">
+              <h3><GoogleG /> {t('bk.drive')}</h3>
+              {!driveAvailable() ? (
+                <p className="muted small">{t('bk.driveSoon')}</p>
+              ) : !driveConnected() ? (
+                <button type="button" className="btn-google is-block" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc.signIn')}</button>
+              ) : (
+                <>
+                  <p className="muted small">{t('bk.driveAs').replace('{e}', driveAccount() || 'Google')}</p>
+                  {b.lastAutoError && <p className="form-error">{t('bk.autoError')}</p>}
+                  <div className="act-list">
+                    <ActRow
+                      icon={<RefreshCw size={20} />} label={t('bk.auto')} sub={!hasPassword() ? t('bk.autoNeedsPw') : undefined}
+                      end={<Switch on={b.auto} label={t('bk.auto')} disabled={!autoReady && !b.auto} onChange={(auto) => setInfo({ auto })} />}
+                    />
+                    <ActRow icon={<CloudUpload size={20} />} label={t('bk.driveNow')} sub={b.lastAuto ? t('bk.lastDrive').replace('{d}', whenText(b.lastAuto, lang)) : undefined} plain off={busy} onClick={toDrive} />
+                    <ActRow icon={<CloudDownload size={20} />} label={t('bk.driveRestore')} off={busy} onClick={showDriveList} />
+                    <ActRow icon={<LogOut size={20} />} label={t('acc.signOut')} danger onClick={disconnectDrive} />
+                  </div>
+                </>
+              )}
             </div>
           </>
-        ) : (
-          <>
-            <button type="button" className="btn-google is-block" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc.signIn')}</button>
-          </>
         )}
-        </>)}
       </section>
 
       {login.ui}

@@ -200,7 +200,7 @@ export const REPORTS_FA = {
   // ---------- tags ----------
   'rp.tags.projects': 'گزارش پروژه‌ها',
   'rp.tags.events': 'گزارش رویدادها',
-  'rp.tags.members': 'گزارش اعضای خانواده',
+  'rp.tags.members': 'گزارش اعضا',
   'rp.expenseBy': 'هزینه به تفکیک',
   'rp.expenseByCategory': 'هزینه به تفکیک دسته',
   'rp.incomeByCategory': 'درآمد به تفکیک دسته',
@@ -526,7 +526,7 @@ export const REPORTS_EN: Record<keyof typeof REPORTS_FA, string> = {
 
   'rp.tags.projects': 'Projects report',
   'rp.tags.events': 'Events report',
-  'rp.tags.members': 'Household members report',
+  'rp.tags.members': 'Members’ reports',
   'rp.expenseBy': 'Expense by',
   'rp.expenseByCategory': 'Expense by category',
   'rp.incomeByCategory': 'Income by category',

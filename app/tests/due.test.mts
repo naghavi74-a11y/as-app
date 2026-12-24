@@ -51,7 +51,7 @@ const { deleteEntry } = await import('../src/lib/store.ts');
   ok(rows[0].interest > rows[11].interest, 'interest falls over time');
   ok(rows.every((x) => x.principal >= 0 && x.interest >= 0), 'no negative parts');
   ok(isoToJalali(rows[11].due).join('/') === '1406/9/5', 'last instalment date is 11 Jalali months later');
-  ok(rows.every((x) => Math.abs(rowAmount(x) - rowAmount(rows[0])) === 0), 'equal instalments');
+  ok(rows.slice(0, -1).every((x) => rowAmount(x) === rowAmount(rows[0])) && Math.abs(rowAmount(rows[11]) - rowAmount(rows[0])) <= 24, 'equal instalments, the last one what is left (0.20.0)', rowAmount(rows[11]));
   // Fixed amount: bought for 60,000,000 on 6 instalments of 11,000,000 → markup 6,000,000.
   const f = buildSchedule({ principal: 60_000_000, count: 6, first: '2026-01-10', amount: 11_000_000 });
   ok(f.reduce((s, x) => s + x.principal, 0) === 60_000_000 && f.reduce((s, x) => s + x.interest, 0) === 6_000_000, 'fixed instalments: principal + markup split');

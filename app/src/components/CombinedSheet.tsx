@@ -51,12 +51,13 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
   const savedToast = useSavedToast();
   const wallets = useWallets();
   const cats = useCategories();
-  const people = usePeople();
+  const everyone = usePeople(true);
   const entries = useEntries();
   /** Each source bank account can carry its own bank fee (0.6.2); cash has none (Shahab, 22 Dec), unless it was saved with one. */
   const canFee = (l: { id: string; type: RowType; side: Leg['side']; ref: string }) =>
     l.type === 'wallet' && l.side === 'from' && (!isCash(wallets, l.ref) || (edit?.meta.form === 'combined' && edit.meta.legs.some((x) => x.id === l.id && !!x.fee && x.ref === l.ref)));
   const [rows, setRows] = useState<Row[]>([]);
+  const people = everyone.filter((p) => !p.archived || rows.some((r) => r.type === 'person' && r.ref === p.id)); // a deleted person still names old rows
   /** A fee from before 0.6.2 that was paid from an account that is not one of the sources: kept as it was. */
   const [legacyFee, setLegacyFee] = useState<{ fee: number; walletId: string } | undefined>();
   const when = useWhen();

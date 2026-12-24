@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
 
 ## Waiting for test
+- [Shahab, 2026-12-24] 0.20.0 Exact last instalment, Toman cut instead of rounded, budget alerts at 85% and at the limit, new overall limit, deleting people and
+  records in "Debts and credits", new category delete and backup options. To test on a real phone: the budget notification while the app is in the background.
 - [Shahab, 2026-12-24] 0.19.1 Google login (and Google Drive backup) turned on. To test: log in with Google on the public link and in the Android app.
 - [Shahab, 2026-12-24] 0.19.0 Whole tomans everywhere, "000" in amount fields, loans and repeating items without a payment account, reminders only (nothing is recorded
   by itself), one way of writing due dates, new cheque section and cheque page, returned cheques in red.

@@ -179,7 +179,14 @@ export interface BudgetStatus {
   budget: Budget;
   spent: number;
   over: boolean;
+  /** 0 = fine, 1 = 85% or more is spent, 2 = the limit is reached (0.20.0, Shahab). */
+  level: BudgetLevel;
 }
+export type BudgetLevel = 0 | 1 | 2;
+/** From here a budget is red and the user is told: 85%, as it is written on the screen. */
+export const NEAR_LIMIT = 85;
+/** Percent spent, as shown: 100 only when the limit is really reached. */
+export const budgetPct = (spent: number, limit: number) => (limit <= 0 ? 100 : spent >= limit ? Math.floor((spent / limit) * 100) : Math.min(99, Math.max(0, Math.round((spent / limit) * 100))));
 
 /** Spending against every budget for one financial month. */
 export function budgetStatus(budgets: Budget[], entries: Entry[], cats: Category[], y: number, m: number): BudgetStatus[] {
@@ -189,7 +196,7 @@ export function budgetStatus(budgets: Budget[], entries: Entry[], cats: Category
   const totalExpense = [...totals].reduce((s, [id, v]) => (map.get(id)?.kind === 'expense' ? s + v : s), 0);
   return budgets.map((b) => {
     const spent = b.id === 'total' ? totalExpense : [...descendants(cats, b.id.slice(2))].reduce((s, id) => s + (totals.get(id) ?? 0), 0);
-    return { budget: b, spent, over: spent > b.amount };
+    return { budget: b, spent, over: spent > b.amount, level: spent >= b.amount ? 2 : budgetPct(spent, b.amount) >= NEAR_LIMIT ? 1 : 0 };
   });
 }
 

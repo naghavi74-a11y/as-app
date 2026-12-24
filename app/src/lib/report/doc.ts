@@ -5,7 +5,7 @@
  */
 import { isoToJalali } from '../jalali';
 import { formatMoney, unitLabel } from '../format';
-import { formatNumber, fromRials, localDigits } from '../money';
+import { formatNumber, fromRials, localDigits, whole } from '../money';
 import type { Lang } from '../i18n';
 import type { Unit } from '../settings';
 
@@ -154,7 +154,7 @@ export function cellText(type: CellType, v: Cell, unit: Unit, lang: Lang): strin
 }
 
 /** Number to put in Excel/CSV for a money cell (in the chosen unit), exact: Excel shows it whole, its sums stay right. */
-export const moneyValue = (rials: number, unit: Unit) => fromRials(rials, unit);
+export const moneyValue = (rials: number, unit: Unit) => (unit === 'toman' ? whole(fromRials(rials, unit)) : rials);
 
 /** The colour of a cell (column tone, row override, or sign). */
 export function cellTone(col: Col, row: Row): Tone | undefined {

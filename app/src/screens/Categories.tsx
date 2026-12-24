@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { ChevronDown, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon';
 import { IconChooser } from '../components/Inputs';
-import { PromptSheet, Segmented, SubScreen, useToast } from '../components/ui';
+import { ActRow, ConfirmPopup, PromptSheet, Segmented, SubScreen, useToast } from '../components/ui';
 import { notPickable, TRANSFER_FEE_CATEGORY } from '../data/categories';
 import type { Category } from '../lib/db';
 import { formatNumber } from '../lib/money';
@@ -24,6 +24,9 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
   const [showHidden, setShowHidden] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [icon, setIcon] = useState('Tag');
+  /** The category the user is asked about before it is deleted. */
+  const [ask, setAsk] = useState<Category | null>(null);
+  const askSubs = ask ? subtreeIds(cats, ask.id).length - 1 : 0;
   const used = useUsedCategoryIds();
   /** Why a category can't be deleted (it, or a sub-category, has entries; or the app needs it), or null. */
   const blockReason = (c: Category) => {
@@ -206,20 +209,9 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
           dialog?.mode === 'edit' ? (
             <>
               <IconChooser value={icon} onChange={setIcon} />
-              <button type="button" className="btn-ghost is-block" onClick={async () => { await hide(dialog.cat); setDialog(null); }}>
-                {t(dialog.cat.archived ? 'cats.unhide' : 'cats.hide')}
-              </button>
-              <div className="cat-danger">
-                {blockReason(dialog.cat) ? (
-                  <p className="hint">{blockReason(dialog.cat)}</p>
-                ) : (
-                  <button type="button" className="btn-danger" onClick={() => remove(dialog.cat)}>
-                    <Trash2 size={16} />
-                    {subtreeIds(cats, dialog.cat.id).length > 1
-                      ? t('cats.deleteWithSubs').replace('{name}', catName(dialog.cat, lang)).replace('{n}', formatNumber(subtreeIds(cats, dialog.cat.id).length - 1, lang))
-                      : t('cats.delete').replace('{name}', catName(dialog.cat, lang))}
-                  </button>
-                )}
+              <div className="act-list">
+                <ActRow icon={dialog.cat.archived ? <Eye size={20} /> : <EyeOff size={20} />} label={t(dialog.cat.archived ? 'cats.unhide' : 'cats.hide')} plain onClick={async () => { await hide(dialog.cat); setDialog(null); }} />
+                <ActRow icon={<Trash2 size={20} />} label={t('cats.del')} danger off={!!blockReason(dialog.cat)} sub={blockReason(dialog.cat) ?? undefined} onClick={() => setAsk(dialog.cat)} />
               </div>
             </>
           ) : null
@@ -231,6 +223,13 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
           if (icon !== dialog.cat.icon) await setCategoryIcon(dialog.cat.id, icon);
           setDialog(null);
         }}
+      />
+      <ConfirmPopup
+        open={!!ask}
+        title={ask ? t('cats.delQ').replace('{name}', catName(ask, lang)) : ''}
+        text={askSubs ? t('cats.delSubs').replace('{n}', formatNumber(askSubs, lang)) : undefined}
+        yes={[{ label: t('delete'), run: () => ask && remove(ask) }]}
+        onClose={() => setAsk(null)}
       />
     </SubScreen>
   );

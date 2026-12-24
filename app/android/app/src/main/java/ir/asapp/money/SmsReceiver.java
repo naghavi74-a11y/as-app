@@ -79,7 +79,10 @@ public class SmsReceiver extends BroadcastReceiver {
         if (parts == null || parts.length == 0 || parts[0] == null || !linked(ctx, parts[0].getDisplayOriginatingAddress())) return;
         StringBuilder body = new StringBuilder();
         for (SmsMessage p : parts) if (p != null && p.getDisplayMessageBody() != null) body.append(p.getDisplayMessageBody());
-        if (transaction(body.toString())) notifyUser(ctx);
+        if (!transaction(body.toString())) return;
+        notifyUser(ctx);
+        // The app still runs behind another one: it records the SMS now, so a budget that gets full is told at once (0.20.0).
+        if (plugin != null) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(plugin::newSms, 1500);
     }
 
     /** "A new bank transaction: record it." Several unseen ones are counted in one notification (only the count is kept). */

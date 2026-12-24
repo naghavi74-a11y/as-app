@@ -61,19 +61,20 @@ const sum = (rows: { principal: number }[]) => rows.reduce((s, r) => s + r.princ
 
 // ---------- the formula ----------
 const rows = buildSchedule({ principal: P, count: 18, first: '2026-01-10', rate: 23 });
-ok(rows.every((r) => rowAmount(r) === 132_428_759), 'Shahab: 200,000,000 toman, 23%, 18 months = 132,428,759 rials, all 18 the same', rows.map(rowAmount));
+ok(rows.slice(0, 17).every((r) => rowAmount(r) === 132_428_759), 'Shahab: 2,000,000,000 rials, 23%, 18 months = 132,428,759 rials', rows.map(rowAmount));
+ok(rowAmount(rows[17]) === 132_428_751, 'Shahab (0.20.0): and the last one 132,428,751', rowAmount(rows[17]));
 ok(sum(rows) === P && rows.every((r) => r.principal > 0 && r.interest > 0), 'the debt parts add up to the loan');
 for (const [p, n, rate] of [[123_456_789, 7, 18], [99_999_991, 24, 23], [5_000_003, 5, 30], [3_000_000_000, 120, 4], [1_000_000_000, 60, 0.5]] as const) {
   const g = buildSchedule({ principal: p, count: n, first: '2026-01-10', rate });
   const r = rate / 1200;
   const A = Math.round((p * r * (1 + r) ** n) / ((1 + r) ** n - 1));
-  ok(sum(g) === p && g.every((x) => rowAmount(x) === A && x.interest >= 0), `${p} at ${rate}% in ${n}: every instalment = ${A}`);
+  ok(sum(g) === p && g.slice(0, -1).every((x) => rowAmount(x) === A) && g.every((x) => x.interest >= 0 && x.principal >= 0) && Math.abs(rowAmount(g[n - 1]) - A) <= 2 * n, `${p} at ${rate}% in ${n}: every instalment = ${A}, the last one what is left`, rowAmount(g[n - 1]));
 }
 
 // ---------- on the screen ----------
-// 0.19.0 (Shahab): kept to the rial, shown in whole tomans.
-ok(formatMoney(132_428_759, 'toman', 'en') === '13,242,876' && formatMoney(132_428_759, 'rial', 'en') === '132,428,759', 'whole tomans on the screen, every rial in Rial', formatMoney(132_428_759, 'toman', 'en'));
-ok(amountInWords(13_242_875.9, 'toman', 'fa') === amountInWords(13_242_876, 'toman', 'fa'), 'in words too, without rials', amountInWords(13_242_875.9, 'toman', 'fa'));
+// 0.20.0 (Shahab): kept to the rial, shown in whole tomans without rounding up.
+ok(formatMoney(132_428_759, 'toman', 'en') === '13,242,875' && formatMoney(-132_428_759, 'toman', 'en') === '13,242,875' && formatMoney(130, 'toman', 'en') === '13' && formatMoney(132_428_759, 'rial', 'en') === '132,428,759', '13,242,875 Toman (never 13,242,876), every rial in Rial', formatMoney(132_428_759, 'toman', 'en'));
+ok(amountInWords(13_242_875.9, 'toman', 'fa') === amountInWords(13_242_875, 'toman', 'fa'), 'in words too, without rials', amountInWords(13_242_875.9, 'toman', 'fa'));
 
 // ---------- the bank's SMS ----------
 ok(instalmentFee(132_428_760, 132_428_759) === 0 && instalmentFee(132_428_759, 132_428_760) === 0, 'less than a toman of difference is the same instalment, no fee');
@@ -97,6 +98,28 @@ const now = (await db.plans.toArray()) as unknown as Saved[];
 check((id) => now.find((p) => p.id === id)!, 'upgrade');
 const back = upgradeTables({ plans: structuredClone(plans), entries: [structuredClone(entry)], categories: [], wallets: [] }, 14).plans as Saved[];
 check((id) => back.find((p) => p.id === id)!, 'old backup');
+
+// ---------- loans saved by 0.14.1 - 0.19.0: only the last instalment changes ----------
+const { startPlans, reschedule } = await import('../src/lib/due.ts');
+const { exactParts } = await import('../src/lib/plan-exact.ts');
+const eq = (id: string, over: object = {}) => ({ ...base, id, name: id, principal: P, rate: 23, rows: exactParts(P, 18, 23).map(([principal, interest], i) => ({ n: i + 1, due: `2027-${String((i % 12) + 1).padStart(2, '0')}-10`, principal, interest })), ...over });
+await db.plans.clear();
+await db.entries.clear();
+const done = eq('done');
+done.rows = done.rows.map((r) => ({ ...r, pre: true }));
+const typed = eq('typed');
+typed.rows[4] = { ...typed.rows[4], interest: typed.rows[4].interest + 1000 };
+await db.plans.bulkAdd(structuredClone([eq('open'), done, typed]) as never);
+await db.entries.add({ ...structuredClone(entry), id: 'x1', src: { ...entry.src, id: 'open', n: 1 } } as never);
+await startPlans();
+await startPlans();
+const after = async (id: string) => (await db.plans.get(id))!.rows;
+const o = await after('open');
+ok(o.slice(0, 17).every((r, i) => JSON.stringify(r) === JSON.stringify(eq('open').rows[i])) && rowAmount(o[17]) === 132_428_751 && sum(o) === P, 'an open loan: the last instalment becomes 132,428,751, the others stay', rowAmount(o[17]));
+ok(JSON.stringify(await after('done')) === JSON.stringify(done.rows) && JSON.stringify(await after('typed')) === JSON.stringify(typed.rows), 'a paid one and one with typed amounts stay');
+const plan = (await db.plans.get('open'))!;
+const again = reschedule(plan, await db.entries.toArray(), { principal: P, count: 18, next: '2027-02-10', rate: 23, pre: 0 });
+ok(sum(again) === P && again.slice(1, 17).every((r) => rowAmount(r) === 132_428_759), 'edited after a payment: the rest is still 132,428,759', again.map(rowAmount));
 
 console.log(fail ? `${fail} FAILED` : 'ALL PASSED');
 process.exit(fail ? 1 : 0);

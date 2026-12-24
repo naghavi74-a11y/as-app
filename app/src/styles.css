@@ -603,16 +603,6 @@ select.input { appearance: auto; }
 .fail-list { margin: var(--s-1) 0 0; padding-inline-start: var(--s-4h); }
 .fail-list code { font-size: var(--fs-xs); }
 
-/* Category edit: delete (Part 2c) */
-.cat-danger { margin-top: var(--s-3h); padding-top: var(--s-3); border-top: 1px solid var(--line); }
-.btn-danger {
-  display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3h);
-  border: 1px solid var(--red); border-radius: var(--r-md); background: transparent; color: var(--red);
-  font: inherit; font-weight: 600; cursor: pointer;
-}
-.btn-danger:hover { background: color-mix(in srgb, var(--red) 8%, transparent); }
-.btn-danger:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
-
 /* ---------- Digital wallet (0.4.0) ---------- */
 .dw-total .card-head { align-items: center; }
 .dw-live { display: inline-flex; align-items: center; gap: var(--s-1h); }
@@ -928,9 +918,6 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .balance-top p { margin: 0; }
 
 /* ---------- Part 5: lock and backup (0.8.0) ---------- */
-.bk-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-2) 0; }
-.bk-actions .btn-ghost { display: inline-flex; align-items: center; gap: var(--s-1h); cursor: pointer; }
-.bk-sub { display: flex; align-items: center; gap: var(--s-1h); font-size: var(--fs-md); margin: var(--s-4) 0 var(--s-1); }
 .card h2 svg { vertical-align: -3px; }
 
 /* ---------- Google sign-in + first launch (0.8.1) ---------- */
@@ -938,6 +925,8 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2h); min-height: 48px;
   border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: var(--r-md); padding: var(--s-2h) var(--s-4h); font-weight: 700;
 }
+.bk-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-2) 0; }
+.bk-actions .btn-ghost { display: inline-flex; align-items: center; gap: var(--s-1h); cursor: pointer; }
 .btn-google.is-block, .btn-ghost.is-block { width: 100%; }
 .btn-google:disabled { opacity: 0.6; }
 .card h2 svg { vertical-align: -3px; }
@@ -1106,11 +1095,11 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 .link-btn { color: var(--brand); font-weight: 700; border-radius: var(--r-sm); }
 
 /* Every tappable thing gives a small spring when pressed: the finger sees it worked. */
-.btn-primary, .btn-ghost, .btn-google, .btn-danger, .chip, .icon-btn, .wallet-tile, .tx-row, .list-row, .picker-btn,
+.btn-primary, .btn-ghost, .btn-google, .chip, .icon-btn, .wallet-tile, .tx-row, .list-row, .picker-btn,
 .quick-btn, .more-tile, .op-tile, .choice, .cat-tile, .export-format, .bank-chip, .cal-day {
   transition: transform 220ms var(--spring), background-color 160ms var(--ease), border-color 160ms var(--ease), box-shadow 160ms var(--ease);
 }
-.btn-primary:active, .btn-ghost:active, .btn-google:active, .btn-danger:active, .chip:active, .icon-btn:active,
+.btn-primary:active, .btn-ghost:active, .btn-google:active, .chip:active, .icon-btn:active,
 .wallet-tile:active, .quick-btn:active, .more-tile:active, .op-tile:active, .choice:active, .cat-tile:active,
 .export-format:active, .bank-chip:active, .cal-day:active { transform: scale(0.95); }
 .tx-row:active, .list-row:active { transform: scale(0.985); }
@@ -1986,3 +1975,62 @@ p.is-warn, .list-main small.is-warn { color: var(--warn); }
 .split-pen { flex: none; color: var(--brand); }
 .split-add { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--brand); font-weight: 700; font-size: var(--fs-sm); }
 @media (max-width: 389px) { [dir='ltr'] .seg-tight .segmented button { font-size: var(--fs-2xs); } }
+
+/* ---------- 0.20.0: lists of things to do (ActRow) ---------- */
+.act-list { display: grid; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.act-row { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 56px; padding: var(--s-2) var(--s-3); border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: start; }
+button.act-row, label.act-row { cursor: pointer; transition: background var(--d-fast) var(--ease); }
+button.act-row:active, label.act-row:active { background: var(--surface-2); }
+.act-row + .act-row { border-top: 1px solid var(--line); }
+.act-row:focus-visible, .act-row:focus-within:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-lg); }
+.act-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--surface-2); color: var(--brand); }
+.act-text { flex: 1; min-width: 0; display: grid; gap: var(--s-0h); }
+.act-text small { color: var(--muted); font-weight: 400; font-size: var(--fs-xs); }
+.act-go { flex: none; color: var(--muted); }
+.act-row.is-danger { color: var(--red); }
+.act-row.is-danger .act-icon { background: var(--red-soft); color: var(--red); }
+.act-row.is-off { color: var(--muted); cursor: default; opacity: 1; }
+.act-row.is-off .act-icon { background: var(--surface-2); color: var(--muted); }
+.account-card .act-list { margin-top: var(--s-3); }
+.act-group { display: grid; gap: var(--s-2h); }
+.act-group > * { margin: 0; }
+.act-group h3 { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-md); }
+.act-icon .is-turning { animation: spin 900ms linear infinite; }
+
+/* ---------- 0.20.0: budgets — the month's dial, the badge, the message on top ---------- */
+.budget-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); }
+.budget-badge { display: inline-flex; align-items: center; gap: var(--s-1); padding: var(--s-0h) var(--s-2); border-radius: var(--r-pill); background: var(--red); color: var(--on-red); font-size: var(--fs-2xs); font-weight: 700; white-space: nowrap; }
+.budget-total { display: grid; gap: var(--s-2); }
+.budget-total.is-none { justify-items: center; gap: var(--s-3); padding-block: var(--s-6); text-align: center; }
+.budget-none { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); }
+.dial { position: relative; width: min(100%, calc(248 * var(--u))); margin-inline: auto; }
+.dial svg { display: block; width: 100%; height: auto; overflow: visible; }
+[dir='rtl'] .dial svg { transform: scaleX(-1); }
+.dial path { fill: none; stroke-width: 15; stroke-linecap: round; }
+.dial-track { stroke: var(--surface-2); }
+.dial-fill { stroke: var(--brand); stroke-dasharray: var(--p) 200; animation: dial-in 900ms var(--ease); transition: stroke-dasharray var(--d-slow) var(--ease); }
+@keyframes dial-in { from { stroke-dasharray: 0 200; } }
+.dial .dial-mark { stroke: var(--red); stroke-width: 2.5; }
+.budget-total.is-near .dial-fill { stroke: var(--red); }
+.budget-total.is-near .dial-mark { display: none; }
+.dial-in { position: absolute; inset: auto 0 0; display: grid; justify-items: center; }
+.dial-in b { font-family: var(--display); font-weight: 400; font-size: var(--fs-4xl); line-height: 1.1; }
+.dial-in small { color: var(--muted); font-size: var(--fs-xs); }
+.budget-total.is-near .dial-in b { color: var(--red); }
+.budget-total-left { display: grid; justify-items: center; gap: var(--s-1); margin-top: var(--s-2); text-align: center; container-type: inline-size; }
+.budget-total-left .balance-value.is-fit { width: 100%; margin: 0; white-space: nowrap; font-size: min(var(--fs-3xl), calc(235cqi / var(--n, 14))); }
+.budget-facts { display: grid; margin: var(--s-1) 0 0; }
+.budget-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 var(--s-3); min-height: 44px; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.budget-facts dt { color: var(--muted); }
+.budget-facts dd { margin: 0; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Over every page and every open window; only the lock and the first-day guide are above it. */
+.budget-pop { position: fixed; z-index: 85; top: calc(var(--sa-t) + var(--s-2)); inset-inline: max(var(--gutter), calc(50% - 230px)); display: flex; align-items: center; border: 1px solid var(--red); border-radius: var(--r-lg); background: var(--surface); color: var(--ink); box-shadow: var(--lift); animation: pop-down var(--d-slow) var(--spring); }
+@keyframes pop-down { from { transform: translateY(-120%); opacity: 0; } }
+.budget-pop-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s-3); min-height: 64px; padding: var(--s-2h) var(--s-3); border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.budget-pop-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--red-soft); color: var(--red); }
+.budget-pop.is-full .budget-pop-icon { background: var(--red); color: var(--on-red); }
+.budget-pop-text { flex: 1; min-width: 0; display: grid; gap: var(--s-0h); }
+.budget-pop-text b { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.budget-pop-text small { color: var(--muted); font-size: var(--fs-sm); }
+.budget-pop-x { display: grid; place-items: center; flex: none; width: 48px; align-self: stretch; border: 0; background: none; color: var(--muted); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .budget-pop, .dial-fill, .act-icon .is-turning { animation: none; } }

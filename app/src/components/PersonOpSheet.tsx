@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import { isCash, OPENING_ACCOUNT, type Entry, type PersonOp } from '../lib/db';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
@@ -9,7 +9,7 @@ import { AmountInput, CategoryField, PersonField } from './Inputs';
 import { WalletField } from './PickField';
 import { FeeField, useWhen, WhenField } from './When';
 import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
-import { Segmented, Sheet, useSavedToast, useToast } from './ui';
+import { ConfirmPopup, DeleteButton, Segmented, Sheet, useSavedToast, useToast } from './ui';
 import { KindPicker, type AddKind } from './KindPicker';
 import { SmsKindRow, SmsSource } from './SmsKindSheet';
 
@@ -27,12 +27,14 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
   const { t, lang, unit } = useSettings();
   const toast = useToast();
   const savedToast = useSavedToast();
-  const people = usePeople();
+  const everyone = usePeople(true);
   const wallets = useWallets();
   const cats = useCategories();
 
+  const [asking, setAsking] = useState(false);
   const [op, setOp] = useState<PersonOp | ''>('');
   const [personId, setPersonId] = useState('');
+  const people = everyone.filter((p) => !p.archived || p.id === personId); // a deleted person still names their old records
   const [amount, setAmount] = useState(0);
   const [via, setVia] = useState<Via>('wallet');
   const [walletId, setWalletId] = useState('');
@@ -130,12 +132,7 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
       full
       form={form}
       footer={
-        <div className="foot-row">
-          {state.edit && (
-            <button type="button" className="btn-ghost is-danger" onClick={del} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
-          )}
-          <button type="button" className={'btn-primary is-block tone-' + tone} onClick={submit}>{t('save')}</button>
-        </div>
+        <button type="button" className={'btn-primary is-block tone-' + tone} onClick={submit}>{t('save')}</button>
       }
     >
       {/* 0.10.3 (Ali): receivables & payables is its own kind of "+", no longer under Transfer. */}
@@ -194,6 +191,9 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
         <span className="field-label">{t('op.note')} <small>({t('optional')})</small></span>
         <input className="input" value={note} placeholder={op === 'pay' ? t('op.notePhPay') : t('op.notePhReceive')} onChange={(e) => setNote(e.target.value)} />
       </label>
+
+      {state.edit && <DeleteButton label={t('people.delRecord')} onClick={() => setAsking(true)} />}
+      <ConfirmPopup open={asking} onClose={() => setAsking(false)} title={t('people.delRecordQ')} yes={[{ label: t('delete'), run: del }]} />
     </Sheet>
   );
 }

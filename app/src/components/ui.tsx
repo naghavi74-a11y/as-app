@@ -180,6 +180,35 @@ export function DeleteButton({ label, onClick }: { label: string; onClick: () =>
 }
 
 /**
+ * One thing to do in a list of things to do (0.20.0, Shahab): an icon on a soft disc, words, and an arrow when it opens
+ * something. `danger` = red words; `off` = can't be done now, with the reason in `sub`. `onFile`: the row picks a file.
+ */
+export function ActRow({ icon, label, sub, danger, off, plain, end, onClick, onFile, accept }: {
+  icon: ReactNode; label: string; sub?: ReactNode; danger?: boolean; off?: boolean; /** No arrow: it happens at once. */ plain?: boolean; end?: ReactNode;
+  onClick?: () => void; onFile?: (file: File | undefined) => void; accept?: string;
+}) {
+  const { dir } = useSettings();
+  const Go = dir === 'rtl' ? ChevronLeft : ChevronRight;
+  const cls = 'act-row' + (danger ? ' is-danger' : '') + (off ? ' is-off' : '');
+  const inside = (
+    <>
+      <span className="act-icon" aria-hidden="true">{icon}</span>
+      <span className="act-text">{label}{sub && <small>{sub}</small>}</span>
+      {end ?? (!plain && !off && !danger && <Go size={18} className="act-go" aria-hidden="true" />)}
+    </>
+  );
+  if (onFile) {
+    return (
+      <label className={cls}>
+        {inside}
+        <input type="file" className="sr-only" accept={accept} onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
+      </label>
+    );
+  }
+  return onClick ? <button type="button" className={cls} disabled={off} onClick={onClick}>{inside}</button> : <div className={cls}>{inside}</div>;
+}
+
+/**
  * "Delete this?" in a small box in the middle of the screen (Shahab, 24 Dec): the one way the app asks before deleting.
  * `yes`: the answers that delete (usually one). Back, Escape and a tap outside mean no.
  */

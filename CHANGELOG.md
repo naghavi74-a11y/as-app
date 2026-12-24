@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-24 · Shahab · 0.20.0 — Exact instalments, budget alerts, new overall limit, deleting debts and credits
+- **Instalments**: the unpaid part of a loan is now followed exactly, each month's interest is cut to whole rials, and the last instalment pays what is left. Example:
+  2,000,000,000 rials, 18 months, 23% = 17 × 132,428,759 and a last one of 132,428,751. Before, the last one was forced to equal the others. The payment formula
+  is unchanged. Saved loans get their last instalment corrected at the next start, only when it is still open and was made by the old rule.
+- **Toman is cut, never rounded**: 132,428,759 rials shows as 13,242,875 Toman, on every page and in PDF, Excel and CSV.
+- **Labels**: the filter of the cheques says "Issued" («صادرشده») / "Received" («دریافت‌شده»); "Members' reports" («گزارش اعضا»).
+- **Debts and credits can be deleted**: a person (with the records, or only the person and the records stay) and each record, with a question first and Undo.
+  Combined transactions, cheques and loans with that name stay and keep the name.
+- **Overall monthly limit** is a dial with a mark at 85%, what is left in big, and how much that is per day. The categories' rows look as before.
+- **Budget alerts**: from 85% the bar is red and the user is told once; at the limit once more, with a red "Limit reached" badge. In the app: a message at the
+  top of any page (tap = Budgets). App not on the screen: the phone's notification, without amounts. It starts again each financial month.
+  On Android an SMS that comes while the app is in the background is recorded at once, so its alert comes at once too. With the app fully closed nothing is recorded, so
+  the alert comes when the app is opened (the "new bank transaction" notification comes as before).
+- **Category window, budget window and Backup** are redesigned: one clear list of actions with words, delete in red with a question first; backup shows its state, one main
+  button and the rest below.
+- **Fixed**: a page that closes itself right after "Delete this?" sometimes stayed open.
+- **For Ali:** no database change. `bankParts()` / `lastExact()` in `plan-exact.ts`, `whole()` in money.ts, `deletePerson()` in store.ts, `BudgetStatus.level`, `lib/budget-alerts.ts`,
+  `components/BudgetAlert.tsx`, `ActRow` in ui.tsx. Test `npx tsx tests/budget-people.test.mts`.
+
 ## 2026-12-24 · Shahab · 0.19.1 — Google login is on
 - **Log in with Google** works next to the phone number, on the public link, the Liara address and in the Android app; it also turns on backup to
   the user's own Google Drive. The same account can have both a phone number and a Google account (Security → "Add Google").

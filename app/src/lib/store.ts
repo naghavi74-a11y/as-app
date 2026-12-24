@@ -3,9 +3,10 @@ import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { TRANSFER_FEE_CATEGORY } from '../data/categories';
 import { presetById } from '../data/assets';
-import { db, newId, type Budget, type Category, type Entry, type EntryKind, type EntryMeta, type EntrySource, type Person, type Tag, type Wallet } from './db';
+import { db, newId, type Budget, type Category, type Cheque, type Entry, type EntryKind, type EntryMeta, type EntrySource, type Person, type Plan, type Tag, type Wallet } from './db';
 import { budgetStatus, monthOf } from './reports';
 import type { Lang } from './i18n';
+import { todayISO } from './jalali';
 import { accountTotals, acctsOf, isBalanced, linesFor } from './ledger';
 import type { PriceMap } from './prices';
 import { digitalTotal } from './crypto/portfolio';
@@ -93,11 +94,13 @@ export function categoryPath(cats: Category[], id: string | undefined, lang: Lan
 // ---------------- entries ----------------
 export const useBudgets = () => useLiveQuery(() => db.budgets.toArray(), []) ?? [];
 
-/** Budgets that are over their limit in the entry's month; used to warn only when a save pushes one over. */
+/** Budgets over their limit in the month of an entry from the past; this month's are told by components/BudgetAlert.tsx (0.20.0). */
 async function overBudgets(date: string): Promise<Set<string>> {
   const budgets = await db.budgets.toArray();
   if (!budgets.length) return new Set();
   const { y, m } = monthOf(date);
+  const now = monthOf(todayISO());
+  if (y === now.y && m === now.m) return new Set();
   const [entries, cats] = await Promise.all([db.entries.toArray(), db.categories.toArray()]);
   return new Set(budgetStatus(budgets, entries, cats, y, m).filter((s) => s.over).map((s) => s.budget.id));
 }
@@ -273,6 +276,38 @@ export async function savePerson(p: Partial<Person> & Pick<Person, 'name'>) {
   const id = newId();
   await db.people.add({ role: 'other', archived: false, ...p, id, createdAt: Date.now() } as Person);
   return id;
+}
+
+/**
+ * What there is of a person (0.20.0): `own` = the debts and payments recorded with them, which can go with them; `linked` =
+ * combined transactions, cheques and old loans that also hold other things, so they always stay.
+ */
+export function personUse(id: string, entries: Entry[], cheques: Cheque[], plans: Plan[]): { own: Entry[]; linked: number } {
+  const all = entries.filter((e) => e.accts.includes('p:' + id));
+  const own = all.filter((e) => e.meta.form === 'person' && e.src?.kind !== 'cheque');
+  return { own, linked: all.length - own.length + cheques.filter((c) => c.personId === id || c.passedTo === id).length + plans.filter((p) => p.personId === id).length };
+}
+
+/**
+ * Deletes a person (Shahab, 0.20.0), with the records of their account or without them. When something with their name stays,
+ * they only leave the lists (like a deleted account), so that it keeps its name. Returns what puts everything back.
+ */
+export async function deletePerson(id: string, withRecords: boolean): Promise<() => Promise<void>> {
+  return db.transaction('rw', db.people, db.entries, db.cheques, db.plans, async () => {
+    const person = await db.people.get(id);
+    if (!person) return async () => undefined;
+    const { own, linked } = personUse(id, await db.entries.where('accts').equals('p:' + id).toArray(), await db.cheques.toArray(), await db.plans.toArray());
+    const gone = withRecords ? own : [];
+    await db.entries.bulkDelete(gone.map((e) => e.id));
+    if (linked || own.length > gone.length) await db.people.update(id, { archived: true });
+    else await db.people.delete(id);
+    return async () => {
+      await db.transaction('rw', db.people, db.entries, async () => {
+        await db.people.put(person);
+        await db.entries.bulkPut(gone);
+      });
+    };
+  });
 }
 
 export { TRANSFER_FEE_CATEGORY };

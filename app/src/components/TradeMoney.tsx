@@ -8,7 +8,7 @@ import type { Wallet } from '../lib/db';
 import { unitOne } from '../lib/assets';
 import { formatMoney, formatUnitPrice, unitLabel } from '../lib/format';
 import type { Key } from '../lib/i18n';
-import { digitsOnly, formatNumber, fromRials, localDigits, parseDecimal } from '../lib/money';
+import { digitsOnly, formatNumber, fromRials, localDigits, parseDecimal, whole as wholePart } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { tradePlan, type TradeAt, type TradePlan, type TradeSum } from '../lib/trade';
 import { STOCK_KINDS, type TradeKind } from '../lib/trade-fees';
@@ -90,7 +90,7 @@ export function TradeFeeField({ sum, setSum, plan, at, q, live, error }: { sum: 
   if (!plan.hasFee) return null;
   const usual = tradePlan({ ...sum, fee: undefined }, q, live, unit, at).fee;
   const u = unitLabel(unit, lang);
-  const n = (rials: number) => formatNumber(fromRials(rials, unit), lang);
+  const n = (rials: number) => formatNumber(wholePart(fromRials(rials, unit)), lang);
   const rate = plan.rate === undefined ? '' : ` (${formatNumber(plan.rate, lang, 5)}${lang === 'fa' ? '٪' : '%'})`;
   const buy = at.side === 'buy';
   return (

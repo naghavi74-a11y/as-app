@@ -846,7 +846,7 @@ function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Ent
           label={t('due.chqDir')}
           value={kind}
           onChange={(k) => { setKind(k); setAllSettled(false); }}
-          options={[{ value: 'all', label: t('rp.all') }, { value: 'out', label: t('due.chqOut') }, { value: 'in', label: t('due.chqIn') }]}
+          options={[{ value: 'all', label: t('rp.all') }, { value: 'out', label: t('due.chqOutTab') }, { value: 'in', label: t('due.chqInTab') }]}
         />
       </div>
       {groups.map((g) => (

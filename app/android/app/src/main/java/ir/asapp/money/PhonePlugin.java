@@ -94,6 +94,13 @@ public class PhonePlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** A budget is near or at its limit and the app is not on the screen (0.20.0): the text comes ready from the app. */
+    @PluginMethod
+    public void budgetNote(PluginCall call) {
+        Notes.show(getContext(), 8500, "budget", call.getString("channel", "Budget"), call.getString("title", ""), call.getString("text", ""), "budgets");
+        notifyStatus(call);
+    }
+
     @PluginMethod
     public void askNotify(PluginCall call) {
         if (Build.VERSION.SDK_INT < 33 || getPermissionState("notify") == PermissionState.GRANTED) notifyStatus(call);

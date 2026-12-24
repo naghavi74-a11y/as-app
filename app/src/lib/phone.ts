@@ -5,18 +5,20 @@
  * wake up by itself, so the notifications are in the Android app only.
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { webNote } from './due';
 import type { Key, Lang } from './i18n';
 import { isAndroidApp } from './sms-native';
 import { smsTodo } from './sms-record';
 
 /** What a notification or a menu item opens. */
-export type OpenTarget = 'sms' | 'add:expense' | 'add:invest' | 'add:budget';
-const TARGETS: OpenTarget[] = ['sms', 'add:expense', 'add:invest', 'add:budget'];
+export type OpenTarget = 'sms' | 'add:expense' | 'add:invest' | 'add:budget' | 'budgets';
+const TARGETS: OpenTarget[] = ['sms', 'add:expense', 'add:invest', 'add:budget', 'budgets'];
 
 interface PhonePlugin {
   openedFor(): Promise<{ target?: string }>;
   setState(o: { remind: boolean; lang: Lang; todo: number; addTx: string; addInvest: string; addBudget: string }): Promise<void>;
   notifyStatus(): Promise<{ on: boolean }>;
+  budgetNote(o: { channel: string; title: string; text: string }): Promise<{ on: boolean }>;
   askNotify(): Promise<{ on: boolean }>;
   addListener(event: 'open', fn: (e: { target: string }) => void): Promise<PluginListenerHandle>;
 }
@@ -32,6 +34,12 @@ export async function tellPhone(lang: Lang, t: (k: Key) => string) {
   if (!isAndroidApp()) return;
   const todo = (await smsTodo()).length;
   await Phone.setState({ remind: reminderOn(), lang, todo, addTx: t('ph.addTx'), addInvest: t('ph.addInvest'), addBudget: t('ph.addBudget') }).catch(() => undefined);
+}
+
+/** A budget near or at its limit while the app is not on the screen (0.20.0): the phone's own notification. False = not shown. */
+export async function budgetNote(channel: string, title: string, text: string): Promise<boolean> {
+  if (isAndroidApp()) return (await Phone.budgetNote({ channel, title, text }).catch(() => ({ on: false }))).on;
+  return webNote({ key: 'budget', title, body: text });
 }
 
 /** Turns the evening reminder on (asks Android for notifications) or off. False when Android refuses notifications. */

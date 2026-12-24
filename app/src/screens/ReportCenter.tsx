@@ -21,7 +21,7 @@ import { canShareFiles, download, share } from '../lib/export/share';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Key } from '../lib/i18n';
 import { addDaysISO, finMonthOf, finMonthRange, finYearRange, jalaliToISO, todayISO } from '../lib/jalali';
-import { formatNumber, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
+import { formatNumber, fromRials, localDigits, parseDecimal, toRials, whole } from '../lib/money';
 import { analyze } from '../lib/report/analysis';
 import { assetValue, unitPrice } from '../lib/assets';
 import { useWorthInput } from '../lib/use-worth';
@@ -705,7 +705,7 @@ export function ReportScreen({
             <label key={k} className="field">
               <span className="field-label">{t(`rp.${k}` as Key)} ({unitLabel(unit, lang)})</span>
               <span className="money-box">
-              <input className="input num-input" inputMode="numeric" dir="ltr" value={f[k] ? formatNumber(fromRials(f[k]!, unit), lang) : ''} onChange={(e) => { const n = parseDecimal(e.target.value); setFilter({ [k]: n ? toRials(n, unit) : undefined }); }} />
+              <input className="input num-input" inputMode="numeric" dir="ltr" value={f[k] ? formatNumber(whole(fromRials(f[k]!, unit)), lang) : ''} onChange={(e) => { const n = parseDecimal(e.target.value); setFilter({ [k]: n ? toRials(n, unit) : undefined }); }} />
               <ZerosButton value={fromRials(f[k] ?? 0, unit)} onChange={(v) => setFilter({ [k]: toRials(v, unit) })} />
               </span>
             </label>
