@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Ban, CheckCircle2, ClipboardPaste, Copy, Link2, MessageSquareText, Radio, Smartphone, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
-import { formatJalali } from '../components/Inputs';
+import { formatJalali, ZerosButton } from '../components/Inputs';
 import { BankBadge, WalletMark } from '../components/Bank';
 import { WalletField } from '../components/PickField';
 import { TxRow, type Lookups } from '../components/TxRow';
@@ -320,7 +320,10 @@ function ReviewItem({ r, banks, onRecorded }: { r: SmsRecord; banks: import('../
       <small className="muted">{r.by === 'ai' && <><Sparkles size={12} /> {t('sms.byAi')} · </>}{why}</small>
       <small className="sms-snippet">{r.body.slice(0, 160)}</small>
       <div className="foot-row">
+        <span className="money-box">
         <input className="input num-input" dir="ltr" inputMode="numeric" aria-label={t('sms.amount')} placeholder={unitLabel(unit, lang)} value={amount ? formatNumber(Number(amount), lang) : ''} onChange={(e) => setAmount(e.target.value.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/\D/g, ''))} />
+        <ZerosButton value={Number(amount)} onChange={(v) => setAmount(String(v))} />
+        </span>
         <Segmented<'out' | 'in'>
           tone
           label={t('rp.type')}

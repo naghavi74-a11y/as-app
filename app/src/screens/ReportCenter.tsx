@@ -11,7 +11,7 @@ import { Columns, Donut, DonutLegend, Ring } from '../components/Charts';
 import { MonthName } from '../components/MonthName';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CatIcon } from '../components/CatIcon';
-import { DateField, CategoryField } from '../components/Inputs';
+import { DateField, CategoryField, ZerosButton } from '../components/Inputs';
 import { PickField, WalletField } from '../components/PickField';
 import { Segmented, Sheet, useToast } from '../components/ui';
 import type { Entry, TagKind } from '../lib/db';
@@ -231,7 +231,7 @@ function Figures({ items, main }: { items: ReportDoc['summary']; main: number })
   const { lang, unit } = useSettings();
   if (!items.length) return null;
   const toneCls = (x?: string) => (x === 'in' ? ' is-in' : x === 'out' ? ' is-out' : '');
-  const text = (s: SummaryItem) => (s.type === 'date' ? jalaliText(String(s.value), lang) : cellText(s.type, s.value, unit, lang, s.exact));
+  const text = (s: SummaryItem) => (s.type === 'date' ? jalaliText(String(s.value), lang) : cellText(s.type, s.value, unit, lang));
   const big = items[Math.min(main, items.length - 1)];
   const rest = items.filter((x) => x !== big);
   return (
@@ -295,7 +295,7 @@ export function DocView({ doc, look, onOpenEntry, limit = 200 }: { doc: ReportDo
             // Columns shown under another column (the fee under the amount), not as columns of their own.
             const cols = tb.cols.filter((c) => !c.under);
             const numeric = (c: Col) => c.type === 'money' || c.type === 'num' || c.type === 'pct';
-            const cell = (c: Col, r: Row) => cellText(c.type, r.cells[c.key], unit, lang, c.exact);
+            const cell = (c: Col, r: Row) => cellText(c.type, r.cells[c.key], unit, lang);
             const line = (r: Row, k: number, total = false) => {
               const link = r.entryId && onOpenEntry ? () => onOpenEntry(r.entryId!) : undefined;
               return r.heading ? (
@@ -704,7 +704,10 @@ export function ReportScreen({
           {(['min', 'max'] as const).map((k) => (
             <label key={k} className="field">
               <span className="field-label">{t(`rp.${k}` as Key)} ({unitLabel(unit, lang)})</span>
+              <span className="money-box">
               <input className="input num-input" inputMode="numeric" dir="ltr" value={f[k] ? formatNumber(fromRials(f[k]!, unit), lang) : ''} onChange={(e) => { const n = parseDecimal(e.target.value); setFilter({ [k]: n ? toRials(n, unit) : undefined }); }} />
+              <ZerosButton value={fromRials(f[k] ?? 0, unit)} onChange={(v) => setFilter({ [k]: toRials(v, unit) })} />
+              </span>
             </label>
           ))}
         </div>

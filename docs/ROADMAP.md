@@ -90,7 +90,7 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - 0.5.1 (2026-12-14, Ali asked): in a combined transaction each expense/income row has its own project, event and member; reports count each row under its own labels.
 
 ## Part 3 "What's due" decisions (0.6.0, 2026-12-14)
-- Repeating items: Ali chose **per item**: "record it by itself" or "ask me first". Automatic items are recorded
+- Repeating items (until 0.18.5; since 0.19.0 the app only reminds, see below): Ali chose **per item**: "record it by itself" or "ask me first". Automatic items are recorded
   when the app opens (missed dates too). Months/years repeat on the Jalali calendar, clamped to the month's length.
 - Instalments: **loans I took** and **instalment purchases** (not loans given — those stay in People). Schedule from
   an annual rate (annuity, like Iranian banks) or a known instalment amount. The lender/seller was a person (until
@@ -222,12 +222,12 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - The financial month starts on the day the user picks; "this month" means that everywhere.
 - Accounts are always picked from a dropdown. Home stays short: swiped rows, no kind boxes (they are under "+").
 - Net worth always prices every asset (crypto, gold, coins, stocks); nothing is left out for a missing past price.
-- An instalment on "record by itself" takes the bank SMS of the same amount within a week of its due date.
+- (Until 0.18.5) An instalment on "record by itself" takes the bank SMS of the same amount within a week of its due date.
 - Everything about an instalment plan can be edited. Android reminds at 22:00 and for each new bank transaction.
 
 ## Shahab's 10 fixes (0.14.1, 2026-12-22)
 - Back is one step back everywhere; the bottom tab belongs to where the user came from.
-- Instalments are exact to the rial, never rounded.
+- Instalments are exact to the rial, never rounded (0.19.0: shown in whole tomans).
 - The user's own category order is the order in every form.
 - Names: "Debts and credits" (not "People, …") and "Tags" / «برچسب‌ها» (for projects, events and members).
 - Reports: the picture that fits the question (heat map, asset map, waterfall, timeline…), one row design, no sideways scrolling.
@@ -236,3 +236,11 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Bank list: Abank and Banket are off the list (accounts saved with them show the mother bank); Melal and Noor have their logos.
 - Home's last transactions name the account before the date. Paying an instalment shows no principal / interest split (the loan's report still does).
 - The bottom menu is smaller and round, with the add button standing out above it.
+
+## Shahab's 14 changes (0.19.0, 2026-12-24)
+- Every amount in Toman is shown whole; every calculation stays in rials.
+- Nothing due is recorded by itself: the app reminds, the user records. The only exception is the start of a loan / purchase on the day the user gave.
+- Instalments have no account of their own and repeating items may have none: the account is picked when it is paid. A loan only asks where its money came in.
+- A due day is "Today", "Tomorrow" or "Saturday, 5 Dey", everywhere.
+- A returned cheque is never hidden: red, with a warning sign, until it is paid, cancelled or deleted. It is in no sum.
+- A cleared cheque moves the account's balance once, and follows an edit of the cheque.

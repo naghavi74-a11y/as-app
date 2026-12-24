@@ -363,7 +363,8 @@ export interface Recurring {
   id: string;
   kind: 'expense' | 'income' | 'transfer';
   amount: number;
-  walletId: string;
+  /** Optional since 0.19.0 (Shahab), like `toWalletId`: without one it is asked each time the item is recorded. */
+  walletId?: string;
   toWalletId?: string;
   categoryId?: string;
   tags?: string[];
@@ -373,8 +374,8 @@ export interface Recurring {
   next: string;
   /** Last date it may happen (optional). */
   until?: string;
-  /** true = recorded by itself on the due date; false = asks first. */
-  auto: boolean;
+  /** Until 0.18.5: recorded by itself on the due date. Not used any more (0.19.0, Shahab): every due item only reminds. */
+  auto?: boolean;
   /** Remind this many days before (0 = on the day). */
   remind: number;
   paused?: boolean;
@@ -403,8 +404,11 @@ export interface Plan {
   lender?: string;
   /** Before 0.15.0 the lender / seller was a person; still shown for plans saved then (`lenderName()` in due-text.ts). */
   personId?: string;
-  /** Account the instalments are usually paid from. */
-  walletId: string;
+  /**
+   * Loans: the account the loan money came into. No account is set for the instalments (0.19.0, Shahab): it is asked when one
+   * is paid. Plans saved before may hold the account their instalments were paid from; it is never filled in from here.
+   */
+  walletId?: string;
   /** Amount borrowed / financed (after the down payment). */
   principal: number;
   /** Purchases: the full price and its expense category; the down payment. */
@@ -417,13 +421,14 @@ export interface Plan {
   fee?: number;
   /**
    * 0.8.3: a loan to be received (or a purchase made) on a later date. Nothing touches any balance until that day;
-   * then runAuto() records the opening entries and removes this.
+   * then startPlans() records the opening entries and removes this.
    */
   pendingStart?: { date: string; label: string; feeLabel?: string; downWalletId?: string };
   /** Category for the interest / markup part. */
   interestCategory: string;
   rows: PlanRow[];
-  auto: boolean;
+  /** Until 0.18.5, see Recurring.auto. */
+  auto?: boolean;
   remind: number;
   tags?: string[];
   note?: string;

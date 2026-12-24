@@ -80,9 +80,9 @@ button:disabled { opacity: 0.45; cursor: default; }
 .check input { width: 18px; height: 18px; accent-color: var(--brand); }
 
 .amount { display: grid; gap: var(--s-2); }
-.amount-row { display: flex; align-items: baseline; gap: var(--s-2); border-bottom: 2px solid var(--line); padding-bottom: var(--s-1h); }
+.amount-row { container-type: inline-size; display: flex; align-items: center; gap: var(--s-2); border-bottom: 2px solid var(--line); padding-bottom: var(--s-1h); }
 .amount.is-big .amount-row { border-bottom-width: 2px; }
-.amount-input { flex: 1; border: 0; background: none; color: inherit; font: inherit; font-weight: 800; font-size: var(--fs-2xl); padding: var(--s-1) 0; text-align: start; }
+.amount-input { flex: 1; min-width: 0; width: 100%; border: 0; background: none; color: inherit; font: inherit; font-weight: 800; font-size: var(--fs-2xl); padding: var(--s-1) 0; text-align: start; }
 .amount.is-big .amount-input { font-size: clamp(30px, 9vw, 40px); }
 .amount-input:focus { outline: none; }
 .amount-row:focus-within { border-color: var(--brand); }
@@ -91,7 +91,21 @@ button:disabled { opacity: 0.45; cursor: default; }
 .amount.tone-expense .amount-row:focus-within { border-color: var(--red); }
 .amount.tone-income .amount-input { color: var(--mint); }
 .amount.tone-income .amount-row:focus-within { border-color: var(--mint); }
-.amount-tools { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+/* "000" (0.19.0, Shahab): inside the box, across from the number. Numbers run left to right in Persian too, so there it sits on the right. */
+.amount-box { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--s-2); }
+.zeros {
+  flex: none; align-self: center; display: inline-grid; place-items: center; min-width: 52px; height: 44px; padding: 0 var(--s-2h); border: 0; border-radius: var(--r-md);
+  background: var(--surface-2); color: var(--brand); font: inherit; font-size: var(--fs-md); font-weight: 800; letter-spacing: 1px; transition: transform var(--d-fast) var(--ease), opacity var(--d-fast);
+}
+.zeros:active { transform: scale(0.95); }
+.zeros:disabled { color: var(--muted); opacity: 0.6; }
+.zeros:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+[dir='rtl'] .amount-row > .zeros { order: -1; }
+[dir='rtl'] .zeros { font-size: var(--fs-xl); /* a Persian zero is a dot */ }
+.sheet .card .zeros { background: var(--surface); }
+.money-box { position: relative; display: block; flex: 1; min-width: 0; direction: ltr; }
+.money-box .input { padding-inline-end: 64px; }
+.money-box .zeros, .sheet .card .money-box .zeros { position: absolute; inset-block: 4px; inset-inline-end: 4px; height: calc(100% - 8px); min-width: 50px; border-radius: var(--r-sm); background: var(--surface-2); }
 .amount-words { font-size: var(--fs-sm); color: var(--muted); min-height: 1.6em; }
 
 .segmented { display: flex; background: var(--surface-2); border-radius: var(--r-md); padding: 3px; gap: 3px; }
@@ -100,6 +114,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   transition: background 160ms var(--ease), color 160ms var(--ease);
 }
 .segmented button.is-on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(28, 26, 41, 0.12); }
+.seg-tight .segmented button { padding-inline: 0; white-space: nowrap; }
 .segmented.is-toned button.is-on.tone-expense { color: var(--red); }
 .segmented.is-toned button.is-on.tone-income { color: var(--mint); }
 .segmented.is-toned button.is-on.tone-transfer { color: var(--transfer); }
@@ -818,26 +833,79 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .sched .is-link { cursor: pointer; }
 .sched .is-link:active td { background: color-mix(in srgb, var(--brand-soft) 60%, var(--surface)); }
 .sched .is-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: var(--r-md); }
-.chq-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; margin-bottom: var(--s-2); }
-.chq-amount { font-size: var(--fs-2xl); font-weight: 800; }
-.chq-amount small { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
-.chq-status { font-size: var(--fs-sm); font-weight: 700; border-radius: var(--r-pill); padding: var(--s-1) var(--s-3); background: var(--surface-2); color: var(--muted); }
+/* A cheque's page (0.19.0): the cheque laid out like the paper one, with a coloured edge: red = I pay, green = I receive.
+   A returned one is red all over, with a warning sign. */
+.chq-paper { container-type: inline-size; color: var(--ink); display: grid; gap: var(--s-2); padding: var(--s-4); border: 1px solid var(--line); border-top: 4px solid var(--red); border-radius: var(--r-xl); background: var(--surface); }
+.chq-paper.is-in { border-top-color: var(--mint); }
+.chq-paper.is-returned { border-color: var(--red); background: var(--red-soft); }
+.chq-top { display: flex; align-items: center; gap: var(--s-2h); }
+.chq-bank { flex: 1; min-width: 0; display: grid; }
+.chq-bank small { color: var(--muted); font-size: var(--fs-xs); }
+.chq-bank b { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chq-paper .balance-value { margin: var(--s-2) 0 0; white-space: nowrap; font-family: var(--display); font-weight: 400; line-height: 1.2; font-size: min(var(--fs-3xl), calc(190cqi / var(--n, 14))); }
+.chq-paper .balance-value .unit { font-family: var(--font); font-size: 0.5em; color: var(--muted); }
+.chq-words { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.chq-lines { display: grid; margin: var(--s-1) 0 0; }
+.chq-lines > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-top: 1px dashed var(--line); font-size: var(--fs-sm); }
+.chq-lines > div:last-child { padding-bottom: 0; }
+.chq-lines dt { flex: none; color: var(--muted); }
+.chq-lines dd { margin: 0; min-width: 0; text-align: end; font-weight: 700; overflow-wrap: anywhere; }
+.chq-lines dd small { display: block; font-weight: 600; }
+.chq-paper.is-returned .chq-lines > div { border-top-color: color-mix(in srgb, var(--red) 28%, transparent); }
+.chq-paper.is-returned :is(small, dt, .chq-words, .unit) { color: var(--ink); }
+.chq-status { flex: none; display: inline-flex; align-items: center; gap: var(--s-1); white-space: nowrap; font-size: var(--fs-sm); font-weight: 700; border-radius: var(--r-pill); padding: var(--s-1) var(--s-3); background: var(--surface-2); color: var(--muted); }
 .chq-status.st-waiting { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
 .chq-status.st-cashed { background: var(--mint-soft); color: var(--mint); }
-.chq-status.st-bounced { background: var(--red-soft); color: var(--red); }
+.chq-status.st-bounced { background: var(--red); color: var(--surface); }
 .chq-status.st-passed { background: var(--brand-soft); color: var(--brand); }
 .facts { display: grid; gap: 0; margin: 0 0 var(--s-3); }
 .facts > div { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; text-align: end; font-weight: 600; overflow-wrap: anywhere; }
-.chq-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-2) 0; }
-.chq-actions > button { flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1h); }
+.chq-actions { display: grid; gap: var(--s-2); margin: var(--s-3) 0; }
+.chq-more { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.chq-actions button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1h); }
+.chq-more > button { flex: 1 1 40%; min-width: 0; padding-inline: var(--s-2); font-size: var(--fs-sm); }
 .action-card { display: grid; gap: var(--s-2h); margin: var(--s-2) 0; }
 .action-card h3 { font-size: var(--fs-md); font-weight: 800; }
 .action-card .field { margin: 0; }
-.chq-history { list-style: none; margin: var(--s-1) 0 var(--s-3); padding: 0; display: grid; gap: var(--s-1); font-size: var(--fs-sm); color: var(--muted); }
-.chq-history li { display: flex; align-items: center; gap: var(--s-1h); }
-.chq-foot { margin-top: var(--s-2); }
+.chq-history { list-style: none; margin: var(--s-1) 0 var(--s-3); padding: 0; font-size: var(--fs-sm); }
+.chq-history li { position: relative; display: flex; align-items: center; gap: var(--s-2); min-height: 32px; color: var(--muted); }
+.chq-history li + li::before { content: ''; position: absolute; inset-inline-start: 6px; bottom: calc(50% + 7px); height: 18px; border-inline-start: 2px solid var(--line); }
+.chq-history li:first-child { color: var(--ink); font-weight: 700; }
+.chq-history li small { margin-inline-start: auto; font-weight: 400; color: var(--muted); }
+.chq-history .st-cashed svg { color: var(--mint); }
+.chq-history .st-bounced, .chq-history .st-bounced:first-child { color: var(--red); }
+
+/* Two sums, red to pay and green to receive: words and amount on one line at any size (--n = characters). */
+.sum-rows { display: grid; gap: var(--s-2); }
+.sum-row { container-type: inline-size; position: relative; display: flex; align-items: center; gap: var(--s-2h); padding: var(--s-3); border-radius: var(--r-lg); background: var(--red-soft); color: var(--red); }
+.sum-row.is-in { background: var(--mint-soft); color: var(--mint); }
+.sum-line { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); white-space: nowrap; font-size: min(var(--fs-md), calc(150cqi / var(--n, 24))); }
+.sum-line > span { color: var(--ink); }
+.sum-line b { font-weight: 800; }
+.sum-line small { font-size: 0.8em; font-weight: 400; }
+.chq-add { display: flex; gap: var(--s-2h); }
+.chq-add > button { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-inline: var(--s-2); }
+
+/* A returned cheque in any list: red, with a warning sign, never hidden. */
+.tx-row.is-returned { background: var(--red-soft); border-bottom-color: transparent; padding-inline: var(--s-2h); margin-inline: calc(-1 * var(--s-2h)); width: calc(100% + 2 * var(--s-2h)); }
+.tx-row.is-returned .tx-icon { background: var(--red); color: var(--surface); }
+.tx-row.is-returned .tx-main b { color: var(--red); }
+.tx-list li + li > .tx-row.is-returned { margin-top: var(--s-1); }
+.list-title.is-out { color: var(--red); }
+/* How late it is must be read whole. */
+.tx-main small.is-out, .tx-main:has(> .mini-bar) small { white-space: normal; }
+.tx-row.is-settled .tx-main b, .tx-row.is-settled .tx-amount, .tx-row.is-settled .tx-icon { opacity: 0.65; }
+
+/* When to remind (0.19.0): all the choices in one row. */
+.remind-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s-1h); }
+.remind-opt { display: grid; justify-items: center; align-content: center; gap: var(--s-0h); min-height: 64px; padding: var(--s-1h) var(--s-1); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--ink); font: inherit; transition: border-color var(--d-fast), background-color var(--d-fast); }
+.remind-opt b { display: grid; place-items: center; height: 24px; font-size: var(--fs-lg); font-weight: 800; }
+.remind-opt span { font-size: var(--fs-2xs); line-height: 1.3; color: var(--muted); text-align: center; }
+.remind-opt.is-on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+.remind-opt.is-on span { color: var(--brand); font-weight: 700; }
+.remind-opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .foot-row .btn-ghost { white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s-1h); }
 
 /* ---------- Part 4: bank SMS (0.7.0) ---------- */
@@ -904,7 +972,7 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 
 /* 0.9.1: SMS review and set-aside lists */
 .sms-review { display: grid; gap: var(--s-2); }
-.sms-review .foot-row .input { flex: 1; min-width: 0; }
+.sms-review .foot-row .money-box { flex: 1; min-width: 0; }
 .foot-row > .segmented { flex: none; }
 .foot-row > .segmented button { flex: 1 0 calc(64 * var(--u)); }
 .sms-aside summary { cursor: pointer; display: flex; align-items: center; gap: var(--s-1h); font-weight: 600; }
@@ -945,7 +1013,8 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .asset-val { display: grid; justify-items: end; gap: var(--s-0h); }
 .asset-val small { font-size: var(--fs-xs); }
 .qty-row { display: flex; align-items: center; gap: var(--s-2); }
-.qty-row .input { max-width: 180px; }
+.qty-row > .input { max-width: 180px; }
+.qty-row > .money-box { max-width: 240px; }
 /* Search and pick (components/Picked.tsx, 0.18.3): the same for coins and stocks. The answers have no scrolling of their
    own: with the keyboard open a list inside the page caught every swipe and the page stood still. */
 .search-box { position: relative; display: grid; align-items: center; }
@@ -1080,7 +1149,7 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .segmented.is-toned button.is-on[class*='tone-'] { color: var(--bg); } }
 
 /* Big amount in the add form: poster type, coloured by what the money does. */
-.amount.is-big .amount-input { font-family: var(--display); font-weight: 400; font-size: clamp(38px, 12vw, 52px); line-height: 1.3; }
+.amount.is-big .amount-input { font-family: var(--display); font-weight: 400; font-size: min(clamp(38px, 12vw, 52px), calc((100cqi - 118px) * 2.1 / var(--n, 1))); line-height: 1.3; min-height: calc(62 * var(--u)); }
 .amount.tone-transfer .amount-input { color: var(--transfer); }
 .amount-row { border-bottom-width: 2px; }
 
@@ -1916,3 +1985,4 @@ p.is-warn, .list-main small.is-warn { color: var(--warn); }
 .split-amount { flex: none; font-weight: 700; white-space: nowrap; font-size: min(var(--fs-lg), calc(125cqi / var(--n, 14))); }
 .split-pen { flex: none; color: var(--brand); }
 .split-add { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--brand); font-weight: 700; font-size: var(--fs-sm); }
+@media (max-width: 389px) { [dir='ltr'] .seg-tight .segmented button { font-size: var(--fs-2xs); } }

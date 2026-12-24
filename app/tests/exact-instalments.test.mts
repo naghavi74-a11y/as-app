@@ -54,7 +54,7 @@ old.close();
 
 const { db } = await import('../src/lib/db.ts');
 const { buildSchedule, instalmentFee, rowAmount } = await import('../src/lib/due.ts');
-const { exactMoney } = await import('../src/lib/format.ts');
+const { formatMoney } = await import('../src/lib/format.ts');
 const { amountInWords } = await import('../src/lib/money.ts');
 const { upgradeTables } = await import('../src/lib/backup.ts');
 const sum = (rows: { principal: number }[]) => rows.reduce((s, r) => s + r.principal, 0);
@@ -71,9 +71,9 @@ for (const [p, n, rate] of [[123_456_789, 7, 18], [99_999_991, 24, 23], [5_000_0
 }
 
 // ---------- on the screen ----------
-ok(exactMoney(132_428_759, 'toman', 'en') === '13,242,875.9' && exactMoney(132_428_759, 'rial', 'en') === '132,428,759', 'shown to the last rial, in Toman and in Rial', exactMoney(132_428_759, 'toman', 'en'));
-ok(exactMoney(132_428_760, 'toman', 'en') === '13,242,876', 'whole tomans look as before');
-ok(amountInWords(13_242_875.9, 'toman', 'fa').endsWith('تومان و نه ریال'), 'in words, with the rials', amountInWords(13_242_875.9, 'toman', 'fa'));
+// 0.19.0 (Shahab): kept to the rial, shown in whole tomans.
+ok(formatMoney(132_428_759, 'toman', 'en') === '13,242,876' && formatMoney(132_428_759, 'rial', 'en') === '132,428,759', 'whole tomans on the screen, every rial in Rial', formatMoney(132_428_759, 'toman', 'en'));
+ok(amountInWords(13_242_875.9, 'toman', 'fa') === amountInWords(13_242_876, 'toman', 'fa'), 'in words too, without rials', amountInWords(13_242_875.9, 'toman', 'fa'));
 
 // ---------- the bank's SMS ----------
 ok(instalmentFee(132_428_760, 132_428_759) === 0 && instalmentFee(132_428_759, 132_428_760) === 0, 'less than a toman of difference is the same instalment, no fee');

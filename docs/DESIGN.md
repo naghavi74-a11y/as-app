@@ -138,3 +138,12 @@ The coin ties it to money and to Coin, the mascot. Files are in `app/public/bran
   is the first thing on the other side; then price per unit and fee (quiet), total (bold), and for a sale a strip with profit or loss.
 - **Moving parts stay light**: fixed bars are solid (no blur), swipe rows don't snap, and nothing on the page listens to touches with `passive: false`.
 - In Persian, a cell or flex item with `.num` runs left to right: put `.num` on a span inside, and margins on its neighbour.
+
+## Amounts, reminders and cheques (0.19.0, Shahab)
+- **Amount field** (`AmountInput`, small ones `.money-box`): the number, its unit, and one "000" button (`ZerosButton`) at the far end. No other buttons; the words below.
+- **Reminder** (`RemindField`): four equal tiles in one row, a number (or a bell) over two words.
+- **A sum to pay and a sum to receive** (`SumRows`): two full-width rows, red and green, each with its arrow, words and amount on one line; both rows
+  have the same text size (`--n` = characters of the longer one).
+- **Cheque page** (`.chq-paper`): laid out like the paper cheque: bank and status, amount, words, who, when, Sayad ID. A red or green top edge says pay or receive.
+  Under it one main button, the rarer ones smaller, then details, history and Delete.
+- **Returned** = the whole row / card on `--red-soft`, a filled red warning sign and the heading "Returned cheques": never colour alone.

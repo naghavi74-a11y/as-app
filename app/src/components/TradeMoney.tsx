@@ -13,11 +13,11 @@ import { useSettings } from '../lib/settings';
 import { tradePlan, type TradeAt, type TradePlan, type TradeSum } from '../lib/trade';
 import { STOCK_KINDS, type TradeKind } from '../lib/trade-fees';
 import { FieldError } from './Form';
-import { AmountInput } from './Inputs';
+import { AmountInput, ZerosButton } from './Inputs';
 import { PickField } from './PickField';
 
-/** A number with decimals, grouped by thousands while it is typed. `value` 0 = empty. `text`: how a number not typed here looks. */
-export function NumBox({ value, onChange, label, unit, text, error }: { value: number; onChange: (v: number) => void; label: string; unit: string; text?: string; error?: string }) {
+/** An amount in a box, grouped by thousands while it is typed. `value` 0 = empty. `text`: how a number not typed here looks. `whole`: no decimals (all but the price of one unit). */
+export function NumBox({ value, onChange, label, unit, text, error, whole: only }: { value: number; onChange: (v: number) => void; label: string; unit: string; text?: string; error?: string; whole?: boolean }) {
   const { lang } = useSettings();
   const id = useId();
   const [typed, setTyped] = useState('');
@@ -29,14 +29,17 @@ export function NumBox({ value, onChange, label, unit, text, error }: { value: n
     <div className="field">
       <label className="field-label" htmlFor={id}>{label}</label>
       <span className="qty-row">
-        <input id={id} className="input num-input" inputMode="decimal" autoComplete="off" value={shown} placeholder={localDigits('0', lang)}
+        <span className="money-box">
+        <input id={id} className="input num-input" inputMode={only ? 'numeric' : 'decimal'} autoComplete="off" value={shown} placeholder={localDigits('0', lang)}
           onChange={(e) => {
             // A decimal point is '.' or '٫'; ',' and '٬' only group the thousands.
             const [a, ...rest] = e.target.value.replace(/[٬,]/g, '').split(/[.٫]/);
-            const next = digitsOnly(a).slice(0, 15) + (rest.length ? '.' + digitsOnly(rest.join('')).slice(0, 8) : '');
+            const next = digitsOnly(a).slice(0, 15) + (rest.length && !only ? '.' + digitsOnly(rest.join('')).slice(0, 8) : '');
             setTyped(next);
             onChange(parseDecimal(next));
           }} />
+        <ZerosButton value={value} onChange={onChange} />
+        </span>
         <span className="muted">{unit}</span>
       </span>
       <FieldError text={error} />
@@ -61,8 +64,7 @@ export function PriceFields({ sum, setSum, plan, q, live, unitKey, side, label, 
 }) {
   const { t, lang, unit } = useSettings();
   const p1 = fromRials(plan.price, unit);
-  // Exact to the rial: a share at 5,234 rials is 523.4 Toman, not 523.
-  const priceText = p1 >= 100 ? formatNumber(p1, lang, unit === 'toman' ? 1 : 0) : formatUnitPrice(plan.price, unit, lang);
+  const priceText = formatUnitPrice(plan.price, unit, lang);
   const total = label ?? t(plan.hasFee ? 'tr.total' : side === 'buy' ? 'as.paid' : 'as.received');
   return (
     <>
@@ -88,7 +90,7 @@ export function TradeFeeField({ sum, setSum, plan, at, q, live, error }: { sum: 
   if (!plan.hasFee) return null;
   const usual = tradePlan({ ...sum, fee: undefined }, q, live, unit, at).fee;
   const u = unitLabel(unit, lang);
-  const n = (rials: number) => formatNumber(fromRials(rials, unit), lang, unit === 'toman' ? 1 : 0);
+  const n = (rials: number) => formatNumber(fromRials(rials, unit), lang);
   const rate = plan.rate === undefined ? '' : ` (${formatNumber(plan.rate, lang, 5)}${lang === 'fa' ? '٪' : '%'})`;
   const buy = at.side === 'buy';
   return (
@@ -99,7 +101,7 @@ export function TradeFeeField({ sum, setSum, plan, at, q, live, error }: { sum: 
           <PickField label={t('tr.kind')} placeholder={t('cmb.pick')} value={plan.kind} onChange={(k) => setSum({ ...sum, kind: k as TradeKind, fee: undefined })} options={STOCK_KINDS.map((k) => ({ id: k, name: t(`tr.k.${k}` as Key) }))} />
         </div>
       )}
-      <NumBox label={t('tr.fee') + rate} unit={u} value={fromRials(plan.fee, unit)} text={n(plan.fee)} onChange={(fee) => setSum({ ...sum, fee })} error={error} />
+      <NumBox label={t('tr.fee') + rate} unit={u} value={fromRials(plan.fee, unit)} text={n(plan.fee)} whole onChange={(fee) => setSum({ ...sum, fee })} error={error} />
       {sum.fee !== undefined && plan.gross > 0 && plan.fee !== usual && (
         <button type="button" className="link-btn is-tiny fee-default" onClick={() => setSum({ ...sum, fee: undefined })}>{t('tr.auto').replace('{v}', `${n(usual)} ${u}`)}</button>
       )}

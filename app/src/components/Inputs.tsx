@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import type { Category, Person } from '../lib/db';
 import {
   addDaysISO, isoToJalali, jalaliMonthLength, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO, weekdayOf,
 } from '../lib/jalali';
-import { amountInWords, digitsOnly, formatNumber } from '../lib/money';
+import { amountInWords, digitsOnly, formatNumber, localDigits } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { addCategory, catName, childrenOf, savePerson } from '../lib/store';
 import { notPickable } from '../data/categories';
@@ -14,7 +14,21 @@ import { PickField } from './PickField';
 import { PromptSheet, Sheet, useToast } from './ui';
 
 // ---------------- Amount ----------------
-/** Amount typed in the display unit (Toman or Rial), with quick zero buttons and the amount in words. */
+/**
+ * "000" inside every box an amount is typed into (0.19.0, Shahab): adds three zeros to the number as it is shown. Always on
+ * the side across from the number. The keyboard stays as it is: a tap here never takes the focus away from the box.
+ */
+export function ZerosButton({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const { t, lang } = useSettings();
+  const next = (value < 1 ? value : Math.round(value)) * 1000;
+  return (
+    <button type="button" className="zeros num" aria-label={t('tx.zeros')} title={t('tx.zeros')} disabled={!value || next >= 1e15} onPointerDown={(e) => e.preventDefault()} onClick={() => onChange(next)}>
+      {localDigits('000', lang)}
+    </button>
+  );
+}
+
+/** Amount typed in the display unit (Toman or Rial), with "000" and the amount in words. */
 export function AmountInput({
   value,
   onChange,
@@ -31,47 +45,28 @@ export function AmountInput({
   error?: string;
 }) {
   const { t, lang, unit } = useSettings();
-  // In Toman one decimal is a rial: an exact amount (an instalment) is shown and kept whole (0.14.1).
-  const [point, setPoint] = useState(false);
-  const mark = lang === 'fa' ? '٫' : '.';
-  const shown = value || point ? formatNumber(value, lang, unit === 'toman' ? 1 : 0) + (point && Number.isInteger(value) ? mark : '') : '';
-  const set = (raw: string) => {
-    const [whole, rial] = unit === 'toman' ? raw.split(/[.٫]/) : [raw];
-    const d = digitsOnly(whole).slice(0, 15);
-    const last = digitsOnly(rial ?? '').slice(0, 1);
-    setPoint(rial !== undefined && !!d);
-    onChange(d ? Number(last ? `${d}.${last}` : d) : 0);
-  };
-  const times = (z: number) => onChange(value ? Math.round(value * z * 10) / 10 : z);
+  // Only whole numbers are shown and typed (0.19.0). An amount with rials under a Toman keeps them until it is changed here.
+  const shown = value ? formatNumber(value, lang) : '';
+  const set = (raw: string) => onChange(Number(digitsOnly(raw.split(/[.٫]/)[0]).slice(0, 15)) || 0);
   return (
     <div className={'amount' + (big ? ' is-big' : '') + (tone ? ' tone-' + tone : '')}>
-      <label className="amount-row">
-        <span className="sr-only">{label}</span>
-        <input
-          className="amount-input num"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder={formatNumber(0, lang)}
-          value={shown}
-          onChange={(e) => set(e.target.value)}
-          aria-label={label}
-        />
-        <span className="amount-unit">{t(unit === 'toman' ? 'unit.toman' : 'unit.rial')}</span>
-      </label>
-      <FieldError text={error} />
-      <div className="amount-tools">
-        <button type="button" className="chip" onClick={() => times(1000)}>
-          {t('tx.thousand')}
-        </button>
-        <button type="button" className="chip" onClick={() => times(1_000_000)}>
-          {t('tx.million')}
-        </button>
-        {value > 0 && (
-          <button type="button" className="chip is-quiet" onClick={() => onChange(0)}>
-            {t('tx.clear')}
-          </button>
-        )}
+      <div className="amount-row" style={{ '--n': Math.max(shown.length, 1) } as CSSProperties}>
+        <label className="amount-box">
+          <span className="sr-only">{label}</span>
+          <input
+            className="amount-input num"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder={formatNumber(0, lang)}
+            value={shown}
+            onChange={(e) => set(e.target.value)}
+            aria-label={label}
+          />
+          <span className="amount-unit">{t(unit === 'toman' ? 'unit.toman' : 'unit.rial')}</span>
+        </label>
+        <ZerosButton value={value} onChange={onChange} />
       </div>
+      <FieldError text={error} />
       <p className="amount-words">{amountInWords(value, unit, lang)}</p>
     </div>
   );

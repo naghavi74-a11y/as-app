@@ -2,6 +2,26 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-24 · Shahab · 0.19.0 — Whole tomans, "000" button, simpler loans and reminders, new cheque pages
+- **Amounts in Toman are always whole numbers**, on every page, in reports, PDF, Excel and CSV. Inside, everything is still calculated and kept to the rial.
+  Only a unit price below 1 Toman (some coins) keeps its decimals.
+- **Amount fields**: "thousand", "million" and "clear" are gone. A "000" button inside the field, across from the number, adds three zeros.
+- **Loans and instalment purchases**: no account is asked for the instalments; the account is picked when an instalment is paid. A new loan asks only which account
+  the money came into. "Loan I took" is now "Loan" («وام»).
+- **Reminders**: the choice between "record by itself" and "ask me first" is gone everywhere; the app only reminds. The four choices fit in one row.
+  **Items that recorded themselves until now wait for you from today**; what was already recorded stays.
+  (Ali: this replaces your "record by itself / ask me first" choice of Part 3.)
+- **Repeating items** can be saved without an account; it is asked when the item is recorded.
+- **Due dates** say the day the same way everywhere: "Today", "Tomorrow", else "Saturday, 5 Dey". Only a late one also says how late.
+- **Cheques**: the section and the cheque's page are redesigned. "I wrote" / "I received" are now "Issue a cheque" («صدور چک») / "Receive a cheque" («دریافت چک»).
+  A returned cheque stays, in red with a warning sign, in Cheques, in Upcoming, on Home and in the cheque report, until it is paid, cancelled or deleted.
+- **A cleared cheque moves the account's money** (issued = out, received = in). Now also when a cleared cheque is edited: its transaction follows.
+- **Fixed**: the fee of a new loan was saved without an account, so it wasn't taken from any balance. New loans take it from the account the money came into.
+- **For Ali:** no database change. `Recurring.walletId`, `Plan.walletId` are optional (a loan's = where its money came in), `Recurring.auto` / `Plan.auto` are no longer
+  read or written. `runAuto()` is now `startPlans()` (only the start of a loan or purchase whose day has come). `payInstalment()` / `recordRecurring()` need an account.
+  `returnedCheques()`, `saveCheque()` in due.ts, `ZerosButton` in Inputs.tsx, `RemindField` in DueForms.tsx, `SumRows` in Due.tsx; `exactMoney()` is gone (`formatMoney()`).
+  Bank SMS: an instalment is taken by itself only from an account the plan knows and with the exact amount; else it is offered in "What was this?" (`SmsMatch` kind 'plan').
+
 ## 2026-12-24 · Shahab · 0.18.5 — New loan page, instalment table and buy / sell cards; lighter Home
 - **Home's total** no longer counts the cash at exchanges and brokers. That cash still shows on their own boxes, in Assets and in the net worth.
 - **Home is lighter**: nothing on the page can hold a swipe back any more, the rows of accounts and assets glide freely (no snapping), the bottom menu

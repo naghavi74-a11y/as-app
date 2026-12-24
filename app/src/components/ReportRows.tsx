@@ -30,7 +30,7 @@ export function ReportRows({ tb, rows: given, look, onOpenEntry }: { tb: Table; 
   const rows = p.group ? together(given, p.group) : given;
   const col = (key?: string) => tb.cols.find((c) => c.key === key);
   const text = (c: Col, r: Row) => {
-    const raw = cellText(c.type, r.cells[c.key], unit, lang, c.exact);
+    const raw = cellText(c.type, r.cells[c.key], unit, lang);
     const s = /^\d+\/\d+$/.test(raw) ? localDigits(raw, lang) : raw; // "3/24"
     // A change says its direction with an arrow, not only with a colour.
     return c.type === 'pct' && (c.tone === 'sign' || c.tone === 'signOut' || c.key === 'pct') && typeof r.cells[c.key] === 'number' ? `${Number(r.cells[c.key]) < 0 ? '▼' : '▲'} ${s.replace(/^[-−\u200e]+/, '')}` : s;

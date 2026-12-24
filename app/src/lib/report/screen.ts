@@ -277,7 +277,7 @@ export function lookOf(ctx: RCtx, doc: ReportDoc, span: Span, ref?: string): Loo
       doc.tables.forEach((tb, i) => { if (!tb.mobile) look(i, { phone: TREE, fold: true }); });
       break;
     case 'cheques': {
-      const rows = (i: number) => doc.tables[i].rows.filter((r) => r.tones?.amount !== 'move').map((r) => ({ date: String(r.cells.due), amount: Number(r.cells.amount) }));
+      const rows = (i: number) => doc.tables[i].rows.filter((r) => r.tones?.amount !== 'move' && r.cells.status !== t('due.st.bounced')).map((r) => ({ date: String(r.cells.due), amount: Number(r.cells.amount) }));
       add(t('viz.due'), mirrorOf(ctx, [...rows(1).map((r) => ({ date: r.date, up: r.amount, down: 0 })), ...rows(0).map((r) => ({ date: r.date, up: 0, down: r.amount }))], [t('due.chqIn'), t('due.chqOut')]));
       look(0, { phone: DUE });
       look(1, { phone: DUE });

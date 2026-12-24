@@ -3,7 +3,7 @@ import { TrendingUp, Trash2 } from 'lucide-react';
 import { db, newId, type Entry, type EntryKind, type Repeat, isCash, isMoney } from '../lib/db';
 import { addRepeat } from '../lib/due';
 import { isoToJalali } from '../lib/jalali';
-import { AutoField, RepeatField } from './DueForms';
+import { RepeatField } from './DueForms';
 import { fromRials, toRials } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useWallets } from '../lib/store';
@@ -62,13 +62,11 @@ export function TxSheet({
   const [tags, setTags] = useState<string[]>([]);
   const [repeatOn, setRepeatOn] = useState(false);
   const [repeat, setRepeat] = useState<Repeat>({ unit: 'month', n: 1 });
-  const [auto, setAuto] = useState(false);
 
   useEffect(() => {
     if (!state.open) return;
     setRepeatOn(false);
     setRepeat({ unit: 'month', n: 1 });
-    setAuto(false);
     const e = state.edit;
     if (e && e.meta.form === 'simple') {
       const m = e.meta;
@@ -139,7 +137,7 @@ export function TxSheet({
       const id = newId();
       await db.recurring.put({
         id, kind, amount: toRials(plan.sent, unit), walletId, toWalletId: kind === 'transfer' ? toWalletId : undefined, categoryId: kind === 'transfer' ? undefined : categoryId,
-        repeat: rep, next: addRepeat(date, rep), auto, remind: 1, note: note.trim() || undefined, createdAt: Date.now(),
+        repeat: rep, next: addRepeat(date, rep), remind: 1, note: note.trim() || undefined, createdAt: Date.now(),
       });
       src = { kind: 'rec', id, due: date };
     }
@@ -258,10 +256,7 @@ export function TxSheet({
         <div className="repeat-box">
           <label className="check-row"><input type="checkbox" checked={repeatOn} onChange={(e) => setRepeatOn(e.target.checked)} /> <span>{t('due.repeatThis')}</span></label>
           {repeatOn && (
-            <>
-              <RepeatField value={repeat} onChange={setRepeat} />
-              <AutoField value={auto} onChange={setAuto} />
-            </>
+            <RepeatField value={repeat} onChange={setRepeat} />
           )}
         </div>
       )}
