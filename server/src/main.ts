@@ -1,5 +1,5 @@
 /**
- * A&S server (Part 6), made for Liara (Node platform). One small program, no outside packages:
+ * TraWealth server (Part 6), made for Liara (Node platform). One small program, no outside packages:
  * - /api/…  login (phone code, Google) and sync (api.ts), data in SQLite (store.ts)
  * - /x/…    prices: asked once for everybody and kept (prices.ts); blockchain calls: forwarded to the allowed services
  *           (the same allow-list as the app)
@@ -67,7 +67,7 @@ function serveFile(dir: string, req: IncomingMessage, res: ServerResponse) {
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(root, 'index.html'); // the app's own pages
   if (!existsSync(file)) {
     res.statusCode = 404;
-    return res.end('A&S server is running. The web app is not here yet.');
+    return res.end('TraWealth server is running. The web app is not here yet.');
   }
   const ext = extname(file);
   res.setHeader('Content-Type', TYPES[ext] ?? 'application/octet-stream');

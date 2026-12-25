@@ -1,4 +1,4 @@
-# A&S design system: "Graphite & Turquoise" (0.12.0)
+# TraWealth design system: "Graphite & Turquoise" (0.12.0)
 
 The look of the app on the web and in the Android app. Everything here is in code:
 the tokens are in `app/src/styles/tokens.css` and the components are in `app/src/styles.css`. Change the token, not the screens.
@@ -83,8 +83,7 @@ Motion answers the user, with one moment on load (the vault's sheen and the tota
 - All of it is off under `prefers-reduced-motion`. No animation blocks a tap.
 
 ## Brand
-The mark is the **"&" coin**: a turquoise coin with a minted dotted rim and a graphite "&". The "&" is the "and" in A&S (Ali & Shahab).
-The coin ties it to money and to Coin, the mascot. Files are in `app/public/brand`, made by `docs/brand/make_brand.py`, and the PNGs come from `docs/brand/render.cjs`.
+The mark is the **M with a check mark** on a steel-teal tile (0.14.0, from Shahab's picture). The wordmark beside it is the name, TraWealth, in Lalezar (0.24.0). Files are in `app/public/brand`, made by `docs/brand/make_brand.py`, and the PNGs come from `docs/brand/render.cjs`.
 | File | Use |
 |---|---|
 | `mark.svg` | The mark alone, on any background (`<LogoMark>`) |

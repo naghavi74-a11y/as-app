@@ -115,8 +115,8 @@ export async function enableBio(texts: { title: string; cancel: string }): Promi
     const cred = (await navigator.credentials.create({
       publicKey: {
         challenge: random(32),
-        rp: { name: 'A&S', id: location.hostname },
-        user: { id: random(16), name: 'A&S', displayName: 'A&S' },
+        rp: { name: 'TraWealth', id: location.hostname },
+        user: { id: random(16), name: 'TraWealth', displayName: 'TraWealth' },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
         timeout: 60_000,

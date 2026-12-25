@@ -1,4 +1,4 @@
-/* A&S design tokens (0.12.0) — the one place for colour, type, spacing, radius, elevation and motion.
+/* TraWealth design tokens (0.12.0) — the one place for colour, type, spacing, radius, elevation and motion.
    styles.css uses only these names; documented in docs/DESIGN.md. */
 :root {
   /* The phone's own size (Shahab, 22 Dec). --u is "one pixel of the 390px design": it grows and shrinks with the width of
@@ -43,7 +43,7 @@
 }
 @media (min-width: 700px) { :root { --u: 1px; } }
 
-/* A&S — "Graphite & Turquoise" (0.12.0, Shahab: no blue, no yellow). Persian turquoise (firoozeh) on graphite.
+/* TraWealth — "Graphite & Turquoise" (0.12.0, Shahab: no blue, no yellow). Persian turquoise (firoozeh) on graphite.
    60-30-10: 60% quiet neutral surfaces (--bg, --surface), 30% graphite (the vault, the dock, titles, main buttons),
    10% turquoise (the add button, picked things, links).
    Money colours carry meaning and sit outside the 60-30-10: red = every expense / withdrawal / debt increase,

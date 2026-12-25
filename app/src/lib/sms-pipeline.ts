@@ -241,7 +241,7 @@ export function processPending(): Promise<{ recorded: number; review: number }> 
   return running;
 }
 
-/** Makes the account's balance in A&S equal the bank's at this SMS, by changing its opening balance. */
+/** Makes the account's balance in TraWealth equal the bank's at this SMS, by changing its opening balance. */
 export async function fixBalance(r: SmsRecord): Promise<boolean> {
   if (r.balanceDiff === undefined || !r.entryId) return false;
   const e = await db.entries.get(r.entryId);

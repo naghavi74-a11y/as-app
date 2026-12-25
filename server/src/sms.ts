@@ -55,7 +55,7 @@ export const smsirLine = (key: string, line: string, fetcher: typeof fetch = fet
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/plain', 'x-api-key': key },
       // lineNumber written as the exact digits (a JS number would round a long line)
-      body: `{"lineNumber":${current},"messageText":${JSON.stringify(`کد ورود A&S: ${code}\nاین کد را به کسی ندهید.`)},"mobiles":[${JSON.stringify(local(phone))}]}`,
+      body: `{"lineNumber":${current},"messageText":${JSON.stringify(`کد ورود TraWealth: ${code}\nاین کد را به کسی ندهید.`)},"mobiles":[${JSON.stringify(local(phone))}]}`,
       signal: AbortSignal.timeout(15000),
     });
     return { r, j: (await r.json().catch(() => ({}))) as { status?: number; message?: string } };

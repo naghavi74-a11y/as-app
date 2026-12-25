@@ -202,7 +202,7 @@ export async function recordSms(p: ParsedSms, walletId?: string): Promise<SmsRes
 
   let balanceDiff: number | undefined;
   if (p.balance !== undefined) {
-    // The account's balance in A&S right after this SMS's moment, against what the bank says.
+    // The account's balance in TraWealth right after this SMS's moment, against what the bank says.
     const upTo = `${date} ${time} ~`;
     const after = await db.entries.where('accts').equals('w:' + wallet.id).toArray();
     const sum = after.filter((e) => sortKey(e) <= upTo).reduce((s, e) => s + e.lines.reduce((t, l) => (l.a === 'w:' + wallet!.id ? t + l.dr - l.cr : t), 0), 0);

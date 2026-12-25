@@ -1,7 +1,7 @@
-"""A&S brand assets: the M with a check mark (Shahab's picture, 0.14.0), redrawn as clean shapes.
+"""TraWealth brand assets: the M with a check mark (Shahab's picture, 0.14.0), redrawn as clean shapes.
 Writes every SVG (app/public/brand), the Android vector icons, and jobs.json for the PNGs.
 Run from the repo: pip install fonttools brotli shapely; python3 docs/brand/make_brand.py; node docs/brand/render.cjs
-"A&S" are Lalezar glyphs (OFL), turned into plain paths so the files need no font."""
+"TraWealth" are Lalezar glyphs (OFL), turned into plain paths so the files need no font."""
 import os
 ROOT=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))+'/'
 import json, os
@@ -50,9 +50,9 @@ def tiled(cx,cy,size): return f'<path d="{rounded(cx,cy,size)}" fill="{TILE}"/><
 def mono(cx,cy,size,color): return f'<path d="{mark(cx,cy,size)}" fill="{color}"/>'
 def svg(w,h,inner): return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{inner}</svg>\n'
 def word(color, x, base, k):
-    out=''; 
-    for ch in 'A&S':
-        d,adv=glyph(ch,k,x,base); out+=f'<path d="{d}" fill="{color}"/>'; x+=adv+ (8 if ch!='S' else 0)
+    out=''
+    for ch in 'TraWealth':
+        d,adv=glyph(ch,k,x,base); out+=f'<path d="{d}" fill="{color}"/>'; x+=adv
     return out, x
 B=ROOT+'app/public/brand/'
 files={}
@@ -68,7 +68,7 @@ w,x=word(DEEP,124,82,0.105); files['logo-horizontal-mono.svg']=svg(int(x)+6,108,
 for n,t in files.items(): open(B+n,'w').write(t)
 open(ROOT+'app/public/icon.svg','w').write(files['app-icon.svg'])
 # Android vector drawables (108dp canvas; the launcher shows the middle 72dp, which is the picture's tile)
-def avd(paths): return '<?xml version="1.0" encoding="utf-8"?>\n<!-- A&amp;S mark: the M with a check. Made by docs/brand/make_brand.py (see docs/DESIGN.md). -->\n<vector xmlns:android="http://schemas.android.com/apk/res/android"\n    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">\n'+paths+'</vector>\n'
+def avd(paths): return '<?xml version="1.0" encoding="utf-8"?>\n<!-- TraWealth mark: the M with a check. Made by docs/brand/make_brand.py (see docs/DESIGN.md). -->\n<vector xmlns:android="http://schemas.android.com/apk/res/android"\n    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">\n'+paths+'</vector>\n'
 layer=lambda d,color: f'    <path android:fillColor="{color}" android:pathData="{d}"/>\n'
 json.dump({'fg':avd(layer(mark(54,54,72),INK)),'mono':avd(layer(mark(54,54,72),'#FFFFFFFF')),'splash':avd(layer(rounded(54,54,46),TILE)+layer(mark(54,54,46),INK))},open(ROOT+'docs/brand/android.json','w'))
 print(sorted(files))

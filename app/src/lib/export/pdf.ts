@@ -50,7 +50,7 @@ export function makePdf(pages: PdfPage[], landscape: boolean, title: string): Bl
   obj(2, `<< /Type /Pages /Count ${n} /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] >>`);
   const d = new Date();
   const stamp = `D:${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}${String(d.getUTCHours()).padStart(2, '0')}${String(d.getUTCMinutes()).padStart(2, '0')}00Z`;
-  obj(3, `<< /Title ${pdfText(title)} /Producer (A&S) /Creator (A&S) /CreationDate (${stamp}) >>`);
+  obj(3, `<< /Title ${pdfText(title)} /Producer (TraWealth) /Creator (TraWealth) /CreationDate (${stamp}) >>`);
   pages.forEach((p, i) => {
     const id = pageIds[i];
     const content = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;

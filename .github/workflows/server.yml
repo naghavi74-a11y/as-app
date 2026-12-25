@@ -3,7 +3,7 @@
 # Deploying needs two settings (repo owner, once): Settings → Secrets and variables → Actions →
 #   Secrets:   LIARA_API_TOKEN  (Liara → Account → API)
 #   Variables: LIARA_APP        (the app's name in Liara)
-# Without them the job only builds and tests (and keeps the package in the run's Artifacts: A-and-S-server).
+# Without them the job only builds and tests (and keeps the package in the run's Artifacts: TraWealth-server).
 # Full steps: docs/SERVER-SETUP.md
 name: Server (Liara)
 
@@ -53,7 +53,7 @@ jobs:
           cp server/deploy/package.json server/deploy/liara.json deploy/
       - uses: actions/upload-artifact@v4
         with:
-          name: A-and-S-server
+          name: TraWealth-server
           path: deploy
           retention-days: 14
       - name: Deploy to Liara

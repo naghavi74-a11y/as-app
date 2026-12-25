@@ -605,10 +605,10 @@ export function DueScreen({ onBack, onOpenEntry }: { onBack: () => void; onOpenE
     const all = dueItems({ recurring, plans, cheques, entries }, todayISO(), 366).filter((i) => i.days >= -31);
     if (!all.length) return toast({ text: t('due.calEmpty') });
     const blob = buildIcs(
-      all.map((i) => ({ key: i.key, date: i.date, title: `${itemTitle(i, look)} — ${fmt(i.amount)} ${u}`, detail: `A&S · ${t(i.type === 'cheque' ? 'due.tabCheques' : i.type === 'plan' ? 'due.tabPlans' : 'due.tabRecurring')}`, remind: i.remind })),
+      all.map((i) => ({ key: i.key, date: i.date, title: `${itemTitle(i, look)} — ${fmt(i.amount)} ${u}`, detail: `TraWealth · ${t(i.type === 'cheque' ? 'due.tabCheques' : i.type === 'plan' ? 'due.tabPlans' : 'due.tabRecurring')}`, remind: i.remind })),
       t('due.calName'),
     );
-    const r = await share(blob, 'A&S-due.ics', t('due.calName'));
+    const r = await share(blob, 'TraWealth-due.ics', t('due.calName'));
     if (r !== 'cancelled') toast({ text: t('due.calDone') });
   };
 

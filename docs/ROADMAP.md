@@ -1,7 +1,7 @@
-# A&S — Roadmap and decisions
+# TraWealth — Roadmap and decisions
 
 Full roadmap (long version) is a doc in Ali's Claude project; this file is the shared summary.
-Working name: A&S. Mascot (placeholder): Coin (سکه), a smiling gold coin.
+Name: TraWealth (Shahab, 25 Dec 2026; before that A&S). Mascot (placeholder): Coin (سکه), a smiling gold coin.
 
 ## How we build it (agreed Dec 2026)
 Vibe coding, part by part. Each part loops: Claude asks what it needs → builds → automatic checks → short test list → Ali tests on laptop and phone → feedback → fixes → repeat until Ali approves.
@@ -112,8 +112,8 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   closed it shows a notification and records on opening. Test APKs come from GitHub Actions, signed with a test key.
 - Money to a card of the user's own account = a transfer; same SMS twice is skipped; the account is found by
   account number / card digits / the only account of that bank, else asked once and remembered.
-- Balance in the SMS is compared with A&S; "Match the bank" changes the account's opening balance.
-- 0.8.1 (Shahab): share-to-A&S removed; the paste box stays for now and later only in the iPhone version (iPhone
+- Balance in the SMS is compared with TraWealth; "Match the bank" changes the account's opening balance.
+- 0.8.1 (Shahab): share-to-TraWealth removed; the paste box stays for now and later only in the iPhone version (iPhone
   can't read SMS). SMS are read automatically (Android
   app only: iPhone and browsers can't read SMS; Google Play doesn't allow SMS reading for this kind of app, so the
   Android app goes to Cafe Bazaar / Myket). Every SMS passes `lib/sms-classify.ts`, ready for an AI classifier.

@@ -23,14 +23,14 @@ add secrets and variables.
 Every login code is one SMS and costs a small fee; there is no free option. Pick one service (Claude's code supports
 both), sign up (national ID needed), top up a small amount:
 - **Kavenegar** (kavenegar.com): Panel → *Verify / lookup* → new template, text e.g.
-  `کد ورود A&S: %token%` → wait for approval. Then on Liara: `SMS_PROVIDER` = `kavenegar`, `SMS_API_KEY` = the API key
+  `کد ورود TraWealth: %token%` → wait for approval. Then on Liara: `SMS_PROVIDER` = `kavenegar`, `SMS_API_KEY` = the API key
   from the panel, `SMS_TEMPLATE` = the template's name.
 - **SMS.ir** (sms.ir, Shahab signed up 16 Dec):
   1. Finish the identity check (احراز هویت) and add a little credit.
   2. Panel → Developers (برنامه‌نویسان) → API keys → create a new key → copy it. It is a secret: never send it in
      a chat or put it on GitHub.
   3. Panel → Fast send / verify templates (ارسال سریع → قالب‌ها) → new template. Text, with the parameter written
-     exactly like this: `کد ورود A&S: #CODE#` → send for approval, wait, then note the template's number (شناسه).
+     exactly like this: `کد ورود TraWealth: #CODE#` → send for approval, wait, then note the template's number (شناسه).
   4. On the server: `SMS_PROVIDER` = `smsir`, `SMS_API_KEY` = the key, `SMS_TEMPLATE` = the template number.
      Until a template is approved: `SMS_LINE` = the account's sending line as the API lists it, without 98 (Shahab's:
      `500031613164490`; with 98 it is accepted too since 0.9.4) instead of

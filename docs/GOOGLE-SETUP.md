@@ -7,7 +7,7 @@ No credit card is needed for this: if Google offers a "free trial" / billing acc
 Drive API and making OAuth clients work without billing. (Shahab, 16 Dec: Google asked for a card; until this is
 done, Google login stays off and phone login is used.)
 
-Backups go to the app's **hidden folder** in each user's own Drive (scope `drive.appdata`): A&S sees only its own
+Backups go to the app's **hidden folder** in each user's own Drive (scope `drive.appdata`): TraWealth sees only its own
 files, never the user's other files. The files are encrypted with the user's main password before they leave the
 phone.
 
@@ -18,14 +18,14 @@ Liara setting in steps 4 and 6 are only needed to use other ones. Registered web
 `https://as-app-server.liara.run`. A new address (a .ir domain, localhost) must be added to the Web client **and** to `google-config.ts`.
 
 ## Steps (about 15 minutes)
-1. Open https://console.cloud.google.com and sign in. Top bar → project list → **New project**, name it `A&S`.
+1. Open https://console.cloud.google.com and sign in. Top bar → project list → **New project**, name it `TraWealth`.
 2. **APIs & Services → Library** → search **Google Drive API** → **Enable**.
 3. **APIs & Services → OAuth consent screen** (or "Google Auth Platform"):
-   - User type **External**. App name `A&S`, support email, developer email.
+   - User type **External**. App name `TraWealth`, support email, developer email.
    - Scopes: add `.../auth/drive.appdata` and `email`.
    - Test users: add your own Gmail addresses (while the app is in "Testing", only these can sign in; up to 100).
 4. **Credentials → Create credentials → OAuth client ID → Web application**:
-   - Name `A&S web`.
+   - Name `TraWealth web`.
    - Authorized JavaScript origins: `https://naghavi74-a11y.github.io`, `http://localhost:5173` and the server's
      address from Part 6 (e.g. `https://as-app.liara.run`).
    - Create, then copy the **Client ID** (ends in `.apps.googleusercontent.com`). It is not a secret. Put it in:
@@ -43,7 +43,7 @@ Liara setting in steps 4 and 6 are only needed to use other ones. Registered web
    log in with the phone number instead.
 
 ## Open it to everyone
-While the project (Scrooge, `scrooge-518710`) is in "Testing", only the test users listed under **Audience** can log in (up to 100) and Google asks each of
+While the project (`scrooge-518710`; the name Google shows is still Scrooge until 0.24.0 is published, then change it to TraWealth under **Branding**) is in "Testing", only the test users listed under **Audience** can log in (up to 100) and Google asks each of
 them again after 7 days. To open it:
 1. **Branding**: home page `https://naghavi74-a11y.github.io/as-app/about.html`, privacy policy `…/as-app/privacy.html`, terms `…/as-app/terms.html`
    (files in `app/public/`). "Publish app" stays grey until these links are saved.

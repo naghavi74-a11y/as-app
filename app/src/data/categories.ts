@@ -1,5 +1,5 @@
 /**
- * Default category tree for A&S.
+ * Default category tree for TraWealth.
  * Built for everyday life in Iran. Users can rename, hide, or add categories at any level.
  * `id` values are stable keys: never change them once released, or users' data loses its link.
  */

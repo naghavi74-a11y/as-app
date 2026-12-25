@@ -167,7 +167,7 @@ const balanced = async () => {
   ok(st.done === 1 && st.next?.n === 2, 'deleting a payment opens that instalment again');
 }
 
-// Old loan from before A&S: 36 instalments of 20m, 10 already paid → opening debt only, accounts unchanged.
+// Old loan from before TraWealth: 36 instalments of 20m, 10 already paid → opening debt only, accounts unchanged.
 {
   const rows = buildSchedule({ principal: 600_000_000, count: 36, first: '2026-03-05', amount: 20_000_000 });
   for (const r of rows) if (r.n <= 10) r.pre = true;
@@ -385,7 +385,7 @@ ok(await balanced(), 'every entry balances');
 
 // Calendar file
 {
-  const blob = buildIcs([{ key: 'rec:rent:2026-12-22', date: '2026-12-22', title: 'اجاره خانه — ۱۵٬۰۰۰٬۰۰۰ تومان', detail: 'A&S', remind: 3 }], 'A&S');
+  const blob = buildIcs([{ key: 'rec:rent:2026-12-22', date: '2026-12-22', title: 'اجاره خانه — ۱۵٬۰۰۰٬۰۰۰ تومان', detail: 'TraWealth', remind: 3 }], 'TraWealth');
   const text = await blob.text();
   ok(text.includes('BEGIN:VEVENT') && text.includes('DTSTART;VALUE=DATE:20261222') && text.includes('TRIGGER:-PT63H'), 'calendar event with an alarm 3 days before at 09:00');
   ok(text.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75), 'calendar lines folded');

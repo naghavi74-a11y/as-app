@@ -1,8 +1,8 @@
 # Builds the Android test app (APK) — Part 4: the app that reads bank SMS by itself.
 # Runs on pushes that change the app (main and Claude's work branches) and by hand from the Actions tab.
 # From main, the newest APK is put on the repo's Releases page (0.11.4, Ali), always at the same address:
-#   https://github.com/naghavi74-a11y/as-app/releases/download/android-latest/A-and-S.apk
-# Every run also keeps its APKs (with the "check" one) in "Artifacts" (A-and-S-android) for 30 days.
+#   https://github.com/naghavi74-a11y/as-app/releases/download/android-latest/TraWealth.apk
+# Every run also keeps its APKs (with the "check" one) in "Artifacts" (TraWealth-android) for 30 days.
 # Test builds share one fixed test key (app/android/app/test-signing.keystore), so each installs over the last.
 name: Android test app (APK)
 
@@ -52,21 +52,21 @@ jobs:
         env:
           AS_VERSION_CODE: ${{ github.run_number }}
       # Kept outside the build folder: the second build below empties it.
-      - run: mkdir -p apk-out && mv android/app/build/outputs/apk/debug/app-debug.apk "apk-out/A-and-S-${{ github.run_number }}.apk"
+      - run: mkdir -p apk-out && mv android/app/build/outputs/apk/debug/app-debug.apk "apk-out/TraWealth-${{ github.run_number }}.apk"
       # Play Protect test (Shahab, 18 Dec): the same app under another app id, name and test key. It installs next to
       # the normal one. If only this one passes, Google judges our old key / app id, not the code.
       - name: Side-by-side "check" APK (other app id and key)
         run: |
-          sed -i 's|<string name="app_name">A&amp;S</string>|<string name="app_name">A\&amp;S check</string>|' android/app/src/main/res/values/strings.xml
+          sed -i 's|<string name="app_name">TraWealth</string>|<string name="app_name">TraWealth check</string>|' android/app/src/main/res/values/strings.xml
           cd android && ./gradlew assembleDebug --no-daemon
-          mv app/build/outputs/apk/debug/app-debug.apk "../apk-out/A-and-S-${{ github.run_number }}-check.apk"
+          mv app/build/outputs/apk/debug/app-debug.apk "../apk-out/TraWealth-${{ github.run_number }}-check.apk"
         env:
           AS_VERSION_CODE: ${{ github.run_number }}
           AS_APP_ID: ir.asapp.money.check
           AS_SIGN: check
       - uses: actions/upload-artifact@v4
         with:
-          name: A-and-S-android
+          name: TraWealth-android
           path: app/apk-out/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: A-and-S-android
+          name: TraWealth-android
           path: apk
       - name: Put the newest APK on the Releases page
         env:
@@ -92,12 +92,12 @@ jobs:
         run: |
           version=$(grep -oE "Version [0-9]+(\.[0-9]+)+" app/src/lib/i18n.ts | head -1 | cut -d' ' -f2)
           test -n "$version"
-          cp "apk/A-and-S-$RUN.apk" A-and-S.apk
-          title="A&S for Android - $version (build $RUN)"
+          cp "apk/TraWealth-$RUN.apk" TraWealth.apk
+          title="TraWealth for Android - $version (build $RUN)"
           {
             echo "Android test app, version **$version**, build $RUN."
             echo
-            echo "1. On the Android phone, tap **A-and-S.apk** below and download it."
+            echo "1. On the Android phone, tap **TraWealth.apk** below and download it."
             echo "2. Open the file and allow installing from the browser if the phone asks."
             echo "3. It installs over the older test app; your data stays."
             echo
@@ -105,8 +105,10 @@ jobs:
           } > notes.md
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true > /dev/null
-            gh release upload "$TAG" A-and-S.apk --clobber
+            gh release upload "$TAG" TraWealth.apk --clobber
+            # The file under the app's old name (until 0.24.0) would stay at an old build.
+            gh release delete-asset "$TAG" A-and-S.apk -y 2> /dev/null || true
             gh release edit "$TAG" --title "$title" --notes-file notes.md --latest
           else
-            gh release create "$TAG" A-and-S.apk --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --latest
+            gh release create "$TAG" TraWealth.apk --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --latest
           fi

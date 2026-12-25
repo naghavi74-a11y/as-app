@@ -9,7 +9,7 @@ export const STATS_PAGE = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>A&amp;S</title>
+<title>TraWealth</title>
 <style>
 :root { color-scheme: light; --bg: #f3f5f4; --surface: #fff; --ink: #14191b; --muted: #59656a; --line: #dde3e2; --brand: #0a7672; --bar: #0b8f86; --red: #cb2323; }
 @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg: #0d1011; --surface: #161b1d; --ink: #edf2f1; --muted: #9ba8aa; --line: #293133; --brand: #4fe0d2; --bar: #14a89c; --red: #ff7b7b; } }
@@ -55,8 +55,8 @@ form button { background: var(--ink); color: var(--surface); padding: 12px; font
 <script>
 (function () {
   var T = {
-    fa: { title: 'کاربران A&S', other: 'English', devices: 'دستگاه‌هایی که برنامه را باز کرده‌اند', today: 'امروز', week: '۷ روز گذشته', month: '۳۰ روز گذشته', accounts: 'حساب‌ها', total: 'همه حساب‌ها', online: 'همین حالا', aweek: 'فعال در ۷ روز', amonth: 'فعال در ۳۰ روز', chart: 'دستگاه‌ها در ۳۰ روز گذشته', day: 'روز', dev: 'دستگاه', fresh: 'دستگاه تازه', acc: 'حساب تازه', table: 'همه عددها', note: 'دستگاه: هر گوشی یا کامپیوتر، با ورود یا بدون ورود؛ از نسخه ۰.۲۴.۰ شمرده می‌شود. حساب: کسی که وارد شده. اینجا نام، شماره یا اطلاعات هیچ کاربری نیست.', at: 'به‌روز شده در', key: 'کلید این صفحه', go: 'نمایش', bad: 'کلید درست نیست.', off: 'سرور جواب نداد. یک دقیقه دیگر دوباره امتحان می‌شود.' },
-    en: { title: 'A&S users', other: 'فارسی', devices: 'Devices that opened the app', today: 'Today', week: 'Last 7 days', month: 'Last 30 days', accounts: 'Accounts', total: 'All accounts', online: 'Right now', aweek: 'Active in 7 days', amonth: 'Active in 30 days', chart: 'Devices in the last 30 days', day: 'Day', dev: 'Devices', fresh: 'New devices', acc: 'New accounts', table: 'All numbers', note: "Device: each phone or computer, logged in or not; counted since version 0.24.0. Account: someone who logged in. No user's name, number or data is here.", at: 'Updated at', key: 'The key of this page', go: 'Show', bad: 'The key is not right.', off: "The server didn't answer. It tries again in a minute." }
+    fa: { title: 'کاربران TraWealth', other: 'English', devices: 'دستگاه‌هایی که برنامه را باز کرده‌اند', today: 'امروز', week: '۷ روز گذشته', month: '۳۰ روز گذشته', accounts: 'حساب‌ها', total: 'همه حساب‌ها', online: 'همین حالا', aweek: 'فعال در ۷ روز', amonth: 'فعال در ۳۰ روز', chart: 'دستگاه‌ها در ۳۰ روز گذشته', day: 'روز', dev: 'دستگاه', fresh: 'دستگاه تازه', acc: 'حساب تازه', table: 'همه عددها', note: 'دستگاه: هر گوشی یا کامپیوتر، با ورود یا بدون ورود؛ از نسخه ۰.۲۴.۰ شمرده می‌شود. حساب: کسی که وارد شده. اینجا نام، شماره یا اطلاعات هیچ کاربری نیست.', at: 'به‌روز شده در', key: 'کلید این صفحه', go: 'نمایش', bad: 'کلید درست نیست.', off: 'سرور جواب نداد. یک دقیقه دیگر دوباره امتحان می‌شود.' },
+    en: { title: 'TraWealth users', other: 'فارسی', devices: 'Devices that opened the app', today: 'Today', week: 'Last 7 days', month: 'Last 30 days', accounts: 'Accounts', total: 'All accounts', online: 'Right now', aweek: 'Active in 7 days', amonth: 'Active in 30 days', chart: 'Devices in the last 30 days', day: 'Day', dev: 'Devices', fresh: 'New devices', acc: 'New accounts', table: 'All numbers', note: "Device: each phone or computer, logged in or not; counted since version 0.24.0. Account: someone who logged in. No user's name, number or data is here.", at: 'Updated at', key: 'The key of this page', go: 'Show', bad: 'The key is not right.', off: "The server didn't answer. It tries again in a minute." }
   };
   var $ = function (id) { return document.getElementById(id); };
   var lang = localStorage.getItem('as.stats.lang') || 'fa', data = null, timer = 0;

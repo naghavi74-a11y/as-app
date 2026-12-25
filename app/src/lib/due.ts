@@ -326,7 +326,7 @@ const startId = (p: Pick<Plan, 'id'>, act: 'start' | 'down') => `plan.${p.id}.${
  * The entries that open a plan (only money that really moves):
  * - Loan, new: the loan comes into the account as income; its fees / down payment (if any) go out as an expense.
  * - Purchase, new: the down payment (if any) is an expense of the purchase's category.
- * - From before A&S: nothing (account balances already include it); the remaining instalments are in the schedule.
+ * - From before TraWealth: nothing (account balances already include it); the remaining instalments are in the schedule.
  */
 export async function openPlan(p: Plan, o: { start: 'new' | 'old'; date: string; downWalletId?: string; label: string; feeLabel?: string }, today = todayISO()) {
   if (o.start === 'old') return;
@@ -544,7 +544,7 @@ function fold(line: string): string {
 
 export function buildIcs(items: { key: string; date: string; title: string; detail: string; remind: number }[], calName: string): Blob {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//A&S//Due dates//FA', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsText(calName)}`];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TraWealth//Due dates//FA', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsText(calName)}`];
   for (const i of items) {
     const d = i.date.replace(/-/g, '');
     const end = addDaysISO(i.date, 1).replace(/-/g, '');

@@ -13,7 +13,7 @@ import { VENUE_EN, VENUE_FA } from './i18n-venue';
 export type Lang = 'fa' | 'en';
 
 const fa = {
-  appName: 'A&S',
+  appName: 'TraWealth',
   'nav.home': 'خانه',
   'nav.transactions': 'تراکنش‌ها',
   'nav.add': 'افزودن',
@@ -406,7 +406,7 @@ const fa = {
 export type Key = keyof typeof fa;
 
 const en: Record<Key, string> = {
-  appName: 'A&S',
+  appName: 'TraWealth',
   'nav.home': 'Home',
   'nav.transactions': 'Transactions',
   'nav.add': 'Add',

@@ -177,5 +177,5 @@ export function fileName(doc: ReportDoc, ext: string, from?: string, to?: string
     return `${y}${String(m).padStart(2, '0')}${String(dd).padStart(2, '0')}`;
   };
   const range = from && to && from > '0001' && to < '9999' ? `-${d(from)}-${d(to)}` : '';
-  return `AS-${doc.slug}${range}.${ext}`;
+  return `TraWealth-${doc.slug}${range}.${ext}`;
 }

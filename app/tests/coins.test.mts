@@ -110,7 +110,7 @@ x = await sell('usdt', 'trust', 49, 73_500_000);
 s = await all(); r = s.row('usdt');
 ok(x.c.cost === left && x.c.openQ === -1 && r.book === 0 && r.cost === 0 && r.qty === 0, 'the last one: the whole cost goes, the lost 1 USDT too', [x.c, r.book, r.cost]);
 
-// ---- owned before A&S: no made-up profit ----
+// ---- owned before TraWealth: no made-up profit ----
 await H.addOwned(s.w('nob'), 'btc', 0.02);
 s = await all(); r = s.row('btc');
 ok(r.qty === 0.02 && !r.saved && r.gain === 0 && r.value === 3_000_000_000, 'typed: value, but no profit without a cost', [r.qty, r.gain, r.value]);

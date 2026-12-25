@@ -123,7 +123,7 @@ export function feeFrom(e: Entry, walletId: string): number {
 /**
  * What a person's balance moved for (0.10.1, a tester: goods/services on credit vs money):
  * 'goods' = goods or services bought or sold on credit (the other side is a category), 'money' = money given or got
- * (the other side is an account), 'opening' = a balance from before A&S. dr = they owe you more / you owe them less.
+ * (the other side is an account), 'opening' = a balance from before TraWealth. dr = they owe you more / you owe them less.
  * The parts of one person always add up to that person's balance.
  */
 export type PersonPartKind = 'goods' | 'money' | 'opening';

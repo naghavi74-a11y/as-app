@@ -1,7 +1,7 @@
 /**
  * Part 5 "Safe and tidy" (0.8.0): backups.
  *
- * A backup is one text file (`A&S-backup-<date>.asbackup`): a small JSON envelope with every database table inside,
+ * A backup is one text file (`TraWealth-backup-<date>.asbackup`): a small JSON envelope with every database table inside,
  * zipped and encrypted (AES-256-GCM, @noble libraries, so it works on plain-http test addresses too). It is handed to the
  * phone's share sheet (Google Drive, Telegram, e-mail, Files…) or, with automatic backup, uploaded to the user's own
  * Google Drive (hidden app folder, google-drive.ts).
@@ -28,6 +28,7 @@ export const BACKUP_FORMAT = 2;
 const INFO_STORE = 'as.backup.info.v1';
 
 export interface Envelope {
+  /** The mark of our files, not a name anyone sees: 'A&S' (the app's name until 0.24.0) stays, or old and new files wouldn't open. */
   app: 'A&S';
   format: number;
   /** Database version the data comes from (Dexie verno). */
@@ -197,7 +198,7 @@ export async function restoreTables(tables: Record<string, unknown[]>) {
   afterRestore(before, await keys()); // logged in: the restored data replaces the account's too (Part 6)
 }
 
-export const fileName = (d = new Date()) => `A&S-backup-${d.toISOString().slice(0, 10)}.asbackup`;
+export const fileName = (d = new Date()) => `TraWealth-backup-${d.toISOString().slice(0, 10)}.asbackup`;
 
 // ---------------- settings and making one (this device only) ----------------
 export function info(): BackupInfo {

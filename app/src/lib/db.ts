@@ -54,7 +54,7 @@ export interface AssetInfo {
   fullName?: string;
   /** Unit word key: 'gram' | 'mesghal' | 'piece' | 'unit' | 'share' | 'kg' | 'ounce'; coins: 'sym:USDT'. */
   unit: string;
-  /** Quantity owned when added (before A&S); trades add `entry.aq.q`. */
+  /** Quantity owned when added (before TraWealth); trades add `entry.aq.q`. */
   qty0: number;
   /** What was owned before or written down later, one by one (0.24.0, lots.ts): `qty0` and `initialBalance` are their sums. Missing = all in one. */
   lots?: OwnedLot[];
@@ -297,7 +297,7 @@ export interface CoinSide {
   /** That wallet's amount of this coin is read from its address: the trade tells only the cost, the quantity is not added. */
   read?: boolean;
   /**
-   * Sale of units whose cost was never known (owned before A&S): `openQ` units, `open` rials of the price. That part is
+   * Sale of units whose cost was never known (owned before TraWealth): `openQ` units, `open` rials of the price. That part is
    * opening capital (no profit or loss is made up). Negative `openQ` = units lost on the way (network fees).
    */
   open?: number;
@@ -384,7 +384,7 @@ export interface SmsPart {
 }
 
 /**
- * The "other side" of a person entry for balances from before the user started with A&S
+ * The "other side" of a person entry for balances from before the user started with TraWealth
  * (e.g. an old loan). Shown as "opening balance"; the trial balance shows it as opening capital.
  */
 export const OPENING_ACCOUNT = 'e:opening';
@@ -430,7 +430,7 @@ export interface PlanRow {
   principal: number;
   /** Interest / markup / fee part (an expense). */
   interest: number;
-  /** Paid before the plan was added to A&S (no entry). */
+  /** Paid before the plan was added to TraWealth (no entry). */
   pre?: boolean;
 }
 
@@ -578,7 +578,7 @@ export interface SmsRecord {
   /** Reading of the transaction (amount in rials, dir…) for review and recording. */
   parsed?: import('./sms').ParsedSms;
   entryId?: string;
-  /** A&S balance minus the bank's balance in the SMS right after it (when they differ). */
+  /** TraWealth balance minus the bank's balance in the SMS right after it (when they differ). */
   balanceDiff?: number;
   tries?: number;
   updatedAt: number;

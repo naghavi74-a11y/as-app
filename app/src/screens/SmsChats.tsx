@@ -113,7 +113,7 @@ export function SmsChatScreen({ id, forWallet, onBack, onAccounts }: { id: strin
   const [linking, setLinking] = useState(false);
   const linked = linkedWallets(id, wallets);
   const refused = useLiveQuery(() => db.smsSenders.get(id), [id])?.status === 'other';
-  // The bank's balance in the newest recorded SMS, when A&S says something else (old SMS were just added).
+  // The bank's balance in the newest recorded SMS, when TraWealth says something else (old SMS were just added).
   const last = useLiveQuery(async () => (await db.smsInbox.where('status').equals('recorded').toArray()).filter((r) => senderKey(r.from) === id).sort((a, b) => b.at - a.at)[0] as SmsRecord | undefined, [id]);
   useEffect(() => {
     phoneChat(id).then(setList, () => setFailed(true));

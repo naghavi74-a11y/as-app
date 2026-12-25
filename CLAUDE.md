@@ -1,4 +1,4 @@
-# A&S — rules for any Claude working on this repo
+# TraWealth — rules for any Claude working on this repo
 
 Two people build this app, **Ali** and his friend, each with their own Claude account.
 Neither of them writes code: Claude does the coding, the git work and the checks, and gives them
@@ -30,6 +30,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
    then run `Start-Test.bat` again.
 
 ## The app in short
+- Name: **TraWealth** (Shahab, 25 Dec 2026), in Latin letters in Persian texts too until Shahab gives a Persian spelling. Never "A&S" or "Scrooge" where a user can see it. What stays on purpose, because users' data or
+  links hang on it: `app: 'A&S'` inside backup files, storage names (`as.…`), `.asbackup`, the Android id `ir.asapp.money`, the repo and web addresses.
 - Personal accounting app for young Iranians. Persian (RTL) by default, English too. Money shown in
   Toman by default (Rial optional). Jalali calendar everywhere.
 - Web app first (React 19 + TypeScript + Vite 7, PWA); Android/iOS/Windows later from the same code

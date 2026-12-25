@@ -6,7 +6,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  */
 const config: CapacitorConfig = {
   appId: 'ir.asapp.money',
-  appName: 'A&S',
+  appName: 'TraWealth',
   webDir: 'dist',
   plugins: {
     // Outside services (prices, blockchains) are called through Android, so browsers' CORS limits don't apply.

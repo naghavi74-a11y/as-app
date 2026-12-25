@@ -723,7 +723,7 @@ export function trialBalance(ctx: RCtx, span: Span): ReportDoc {
   for (const e of ctx.entries) {
     if (e.date > span.to) continue;
     for (const l of e.lines) {
-      // Old debts added with "from before A&S" are opening capital too.
+      // Old debts added with "from before TraWealth" are opening capital too.
       const a = l.a.startsWith('e:') ? 'equity' : l.a;
       cum.set(a, (cum.get(a) ?? 0) + l.dr - l.cr);
       if (e.date >= span.from) {

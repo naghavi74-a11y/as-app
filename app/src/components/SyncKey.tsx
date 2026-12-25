@@ -236,7 +236,7 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
           <p className="key-code" dir="ltr">{step.code.split('-').map((g) => <span key={g}>{g}</span>)}</p>
           <div className="bk-actions">
             {!!navigator.clipboard?.writeText && <button type="button" className="btn-ghost" onClick={() => navigator.clipboard.writeText(step.code).then(() => setCopied(true), () => toast({ text: t('key.cantCopy'), tone: 'warn' }))}><Copy size={18} /> {t(copied ? 'key.copied' : 'key.copy')}</button>}
-            <button type="button" className="btn-ghost" onClick={() => shareText(`${t('key.fileText').replace('{a}', accountName(user))}\n${step.code}\n`, 'A&S-recovery-code.txt', t('key.keepTitle')).catch(() => toast({ text: t('form.badShare'), tone: 'warn' }))}><Download size={18} /> {t('key.save')}</button>
+            <button type="button" className="btn-ghost" onClick={() => shareText(`${t('key.fileText').replace('{a}', accountName(user))}\n${step.code}\n`, 'TraWealth-recovery-code.txt', t('key.keepTitle')).catch(() => toast({ text: t('form.badShare'), tone: 'warn' }))}><Download size={18} /> {t('key.save')}</button>
           </div>
           <div className="field">
             <label className="check-row"><input type="checkbox" checked={kept} onChange={(e) => setKept(e.target.checked)} /><span>{t('key.kept')}</span></label>
