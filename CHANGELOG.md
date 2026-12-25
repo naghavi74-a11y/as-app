@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-25 · Shahab · 0.20.1 — About, privacy and terms pages
+- Three small pages, in Persian and English, that Google needs before Google login opens to everyone: `about.html`, `privacy.html`, `terms.html` (next to the
+  app, e.g. https://naghavi74-a11y.github.io/as-app/privacy.html). Nothing inside the app changed.
+- **For Ali:** the privacy page is a promise to users. When something it describes changes (what is sent where, SMS, AI, Google permissions), change
+  `app/public/privacy.html` in both languages, with its date.
+
 ## 2026-12-24 · Shahab · 0.20.0 — Exact instalments, budget alerts, new overall limit, deleting debts and credits
 - **Instalments**: the unpaid part of a loan is now followed exactly, each month's interest is cut to whole rials, and the last instalment pays what is left. Example:
   2,000,000,000 rials, 18 months, 23% = 17 × 132,428,759 and a last one of 132,428,751. Before, the last one was forced to equal the others. The payment formula

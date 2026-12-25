@@ -43,6 +43,11 @@ Liara setting in steps 4 and 6 are only needed to use other ones. Registered web
    log in with the phone number instead.
 
 ## Open it to everyone
-While the project is in "Testing", only the test users listed under **Audience** can log in (up to 100) and Google asks each of them again after 7
-days. To open it: **Google Auth Platform → Audience → Publish app**. `email` and `drive.appdata` are both non-sensitive permissions, so Google's
-long security review is not needed; showing the app's own name and logo on Google's page needs its short brand check (home page and privacy policy).
+While the project (Scrooge, `scrooge-518710`) is in "Testing", only the test users listed under **Audience** can log in (up to 100) and Google asks each of
+them again after 7 days. To open it:
+1. **Branding**: home page `https://naghavi74-a11y.github.io/as-app/about.html`, privacy policy `…/as-app/privacy.html`, terms `…/as-app/terms.html`
+   (files in `app/public/`). "Publish app" stays grey until these links are saved.
+2. **Audience → Publish app**.
+
+`email` and `drive.appdata` are both non-sensitive permissions, so Google's long security review is not needed. Until Google's short brand check is done
+(it needs a domain we own), Google's page shows the site's address instead of the app's name and logo; login works the same.
