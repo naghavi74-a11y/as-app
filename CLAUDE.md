@@ -216,7 +216,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `--brand-deep`, `--btn`) / turquoise (`--accent`: add button and markers; `--brand`: links, picked items). Transfers use `--transfer` (violet).
   Titles and big amounts use `var(--display)` (Lalezar); body Vazirmatn. Motion respects reduced-motion.
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
-  Logo (0.14.0, from Shahab's picture) = the M with a check mark on a steel-teal tile (`components/Logo.tsx`, `public/brand/`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
+  Logo (0.24.0, Shahab's final picture `docs/brand/trawealth-logo.jpeg`) = T and W with two arrows + the name in script, `#00f2ec` on `#00020b` (`components/Logo.tsx`, `public/brand/`, start-up motion in `index.html`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
 - **Calculated to the rial, shown in whole tomans, cut and never rounded** (Shahab, 0.20.0: 132,428,759 rials = 13,242,875 Toman; `whole()`): never round a stored amount, never show a decimal in Toman
   (`formatMoney()`; only a unit price under 1 Toman keeps decimals, `formatUnitPrice()`).
 - **Nothing due is recorded by itself** (Shahab, 0.19.0): reminders only; the account is asked when it is paid, never a default for instalments.

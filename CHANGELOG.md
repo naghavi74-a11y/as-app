@@ -10,8 +10,9 @@ Newest first. Each entry: date · who · version — what changed, and notes for
   backups too. Old backup files still open with the password they were made with.
 - **Automatic backup** asks for no password of its own any more and makes the first backup when it is turned on. In a browser Google's permission ends after an hour, so the app offers one tap once a day.
 - The question "Which bank does this card belong to?" is gone from the account form; the bank choices stay.
-- **The app's name is TraWealth** (Shahab; before: A&S, on Google's page Scrooge): app, Android, login SMS, reports and files, calendar, about / privacy / terms pages, the word in the logo. The picture
-  (the M with a check) stays. New files are called `TraWealth-…`; older backups open as before.
+- **The app's name is TraWealth** (Shahab; before: A&S, on Google's page Scrooge): app, Android, login SMS, reports and files, calendar, about / privacy / terms pages. New files are called `TraWealth-…`; older backups open as before.
+- **New logo** (Shahab's final picture): app icon on the web and Android, lock and welcome screens, browser tab, notifications. **New start-up motion**: the two arrows run in opposite directions, the T and the W
+  are drawn, then the name writes itself.
 - **How many users**: a private page on our server, `/stats#KEY`, with only numbers: devices today, in 7 and in 30 days, accounts, accounts online now, a chart of 30 days.
 - **For Ali:** db v18 (`AssetInfo.lots`, `sub: 'leveraged'`). `lib/lots.ts` (the "owned before" lines), `lib/same-asset.ts` (`assetKey()`, `unifyAssets()` after start, sync, merge and restore),
   `components/OwnedSheet.tsx`, `lib/old-backup-pw.ts`; backup files are format 2 (the locked key is inside), older files still open. `lib/count.ts` ↔ `server/src/stats.ts`, `stats-page.ts`; the page

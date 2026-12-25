@@ -1,10 +1,19 @@
+import { barsAfterIntro } from './phone';
+
+/** The bars of the browser or phone: the logo's dark during the motion, the app's graphite after it. */
+const bars = () => {
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#171c1f');
+  barsAfterIntro();
+};
+
 /** Ends the start-up motion of index.html: when it has played (or on a tap), it fades and the app is there. */
 export function endIntro() {
   const el = document.getElementById('intro');
-  if (!el) return;
+  if (!el) return bars();
   const out = () => {
     if (el.classList.contains('is-out')) return;
     el.classList.add('is-out');
+    bars();
     setTimeout(() => el.remove(), 360);
   };
   el.addEventListener('pointerdown', out);

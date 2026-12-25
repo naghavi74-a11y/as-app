@@ -1,100 +1,74 @@
-"""TraWealth brand assets: the M with a check mark (Shahab's picture, 0.14.0), redrawn as clean shapes.
-Writes every SVG (app/public/brand), the Android vector icons, and jobs.json for the PNGs.
-Run from the repo: pip install fonttools brotli shapely; python3 docs/brand/make_brand.py; node docs/brand/render.cjs
-"TraWealth" are Lalezar glyphs (OFL), turned into plain paths so the files need no font."""
-import os
+"""TraWealth brand assets (0.24.0): Shahab's final logo (docs/brand/trawealth-logo.jpeg) redrawn as clean shapes.
+Writes every SVG (app/public/brand), the Android vector icons, and jobs.json for the PNGs. The start-up motion in app/index.html
+has the same shapes, one by one: change both. Run from the repo: python3 docs/brand/make_brand.py; node docs/brand/render.cjs"""
+import json, os, re, struct
 ROOT=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))+'/'
-import json, os
-from fontTools.ttLib import TTFont
-from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.pens.transformPen import TransformPen
-f=TTFont(ROOT+'app/node_modules/@fontsource/lalezar/files/lalezar-latin-400-normal.woff2')
-gs=f.getGlyphSet(); cmap=f.getBestCmap()
-def glyph(ch, k, tx, ty):
-    """path of a glyph scaled by k, flipped (y down), its origin moved to tx,ty (baseline)."""
-    pen=SVGPathPen(gs, ntos=lambda v: ('%.2f' % v).rstrip('0').rstrip('.'))
-    gs[cmap[ord(ch)]].draw(TransformPen(pen,(k,0,0,-k,tx,ty)))
-    return pen.getCommands(), gs[cmap[ord(ch)]].width*k
+CYAN='#00f2ec'; NIGHT='#00020b'   # the two colours of the picture
+GHOST='#002930'                   # the symbol before it lights up: 16% of CYAN on NIGHT (also in index.html)
+# In the picture's own pixels (1024 x 1024). The four curves share one centre, (511,-223).
+SYMBOL=[  # the arrow to the right; the arrow to the left with the leg of the T; the W
+ 'M317.5 233.8A496.3 496.3 0 0 0 623.2 260.4L611 212L719.4 270.8A535.1 535.1 0 0 1 302.6 269.8Z',
+ 'M292.3 306A572.3 572.3 0 0 0 728.9 306.2L744.5 341.5A610.9 610.9 0 0 1 530.4 387.6V486.2Q510 484.9 492 490.7V387.6A610.9 610.9 0 0 1 375.4 372.7L363.2 421.4Z',
+ 'M348.2 474H391.2L448 591.7L481.4 522.4C488.4 508 503 502.4 531.3 505.1L574.4 591.3L642 449.4L697.7 424L595.5 635.2H553L511 548.9L469.1 635.2H426.7Z']
+SYM=(292.3,212,744.5,635.2)       # its box
+# The name in script, traced from the picture.
+WORD='M343.6 748.4C339.6 746.9 338.2 743.1 339.3 736.7C339.5 735.7 339.9 733.2 340.2 731.2C340.6 727.9 341.0 725.3 342.0 719.7C342.5 716.5 345.7 701.3 346.5 698.3C346.7 697.3 347.2 695.5 347.5 694.2C347.8 692.9 348.2 691.3 348.4 690.5C349.0 688.2 347.3 687.7 339.4 687.7C328.1 687.7 321.9 691.3 321.9 697.7C322.0 700.7 324.9 704.2 328.3 705.5C330.3 706.2 330.5 707.1 328.8 708.1C324.0 710.9 315.7 706.3 314.0 699.8C313.4 697.9 313.8 694.0 314.7 692.3C317.4 686.9 321.9 683.9 330.8 681.7C333.7 680.9 345.9 680.8 349.8 681.5C351.7 681.8 354.1 682.2 355.3 682.3C356.5 682.5 358.6 682.8 360.0 683.0C373.3 685.0 382.9 684.8 386.7 682.4C389.0 680.9 389.6 681.0 390.2 682.9C390.9 685.4 388.1 689.0 384.5 690.2C378.7 692.2 374.9 692.3 364.2 690.6C358.5 689.7 358.7 689.5 357.3 695.5C356.6 698.4 355.9 701.7 355.7 702.8C355.5 703.9 355.1 705.9 354.8 707.2C353.6 713.0 352.9 716.6 352.7 718.3C352.5 719.3 352.1 721.4 351.8 723.0C350.6 729.1 349.7 736.8 349.4 743.3C349.2 747.7 349.2 747.7 347.9 748.4C346.2 749.1 345.6 749.1 343.6 748.4ZM462.5 745.6C456.7 742.8 454.8 734.4 457.0 721.7C457.4 719.6 457.8 717.0 458.0 715.9C458.2 714.9 458.4 713.9 458.5 713.7C458.6 713.6 458.8 712.6 459.0 711.5C459.2 710.4 459.5 708.5 459.8 707.2C462.2 696.4 462.7 691.7 461.8 688.7C461.2 686.7 460.4 686.0 458.3 686.0C456.0 686.0 454.1 687.0 451.9 689.2C448.4 692.9 447.1 696.6 447.5 702.0C447.8 705.0 448.0 705.6 449.2 707.1C451.8 710.2 448.4 711.7 443.7 709.4C440.9 708.1 438.3 703.7 438.3 700.1C438.3 695.1 441.6 689.5 446.7 685.7C455.6 679.1 466.5 679.7 470.1 686.9C472.0 690.8 472.1 694.7 470.4 704.5C470.2 705.6 469.9 707.5 469.7 708.7C469.5 709.9 469.0 712.0 468.7 713.5C467.4 719.2 467.2 719.9 467.0 721.8C465.8 730.1 465.8 736.0 466.8 738.0C468.7 741.5 471.2 740.1 475.2 733.3C476.1 731.8 477.1 730.0 477.4 729.3C477.7 728.7 478.3 727.3 478.8 726.2C480.9 721.5 485.4 707.3 487.0 700.3C488.0 696.1 490.2 694.8 494.5 696.0C497.3 696.8 497.8 698.4 496.9 702.7C496.6 703.9 496.2 706.4 496.0 708.3C495.8 710.3 495.5 712.7 495.3 713.7C494.6 717.0 494.8 733.5 495.5 735.8C498.2 744.8 505.4 738.7 510.7 723.0C512.2 718.7 513.3 714.1 514.0 709.1C514.4 705.9 514.4 693.8 514.0 691.8C513.2 688.4 511.9 684.8 510.8 683.1C509.4 681.0 509.4 680.4 511.2 679.4C515.3 677.1 520.5 681.4 522.1 688.4C523.1 692.5 522.6 704.9 521.4 709.2C520.9 710.8 520.3 713.4 520.0 715.0C519.7 716.8 517.4 723.7 515.9 727.5C512.4 736.4 507.5 743.0 502.6 745.4C500.2 746.7 495.1 746.8 492.7 745.6C490.9 744.7 488.5 742.0 487.6 740.0C486.6 737.8 486.4 737.0 485.3 729.0C485.0 727.4 484.7 726.2 484.5 726.2C484.3 726.3 483.8 727.3 483.3 728.4C481.8 732.1 479.2 737.1 477.8 739.1C476.7 740.7 472.8 744.4 471.4 745.2C469.1 746.5 464.8 746.7 462.5 745.6ZM534.7 745.0C527.2 743.1 523.0 737.3 523.0 729.3C522.9 719.5 529.1 708.4 536.0 706.0C536.8 705.7 537.8 705.3 538.2 705.1C538.5 705.0 540.6 704.8 542.7 704.8C547.0 704.9 549.2 705.6 550.8 707.8C554.4 712.4 553.3 718.4 548.0 723.7C544.5 727.2 541.2 728.8 536.4 729.3C533.2 729.7 532.9 730.0 533.1 732.3C533.6 737.9 538.6 741.2 543.9 739.5C550.2 737.3 556.6 730.2 558.0 723.8C559.0 719.3 559.9 717.5 564.2 711.2C565.5 709.3 570.0 706.4 572.7 705.6C577.6 704.3 582.1 705.2 585.3 708.2C586.3 709.0 586.6 709.0 587.4 707.6C588.6 705.8 592.7 705.5 594.5 707.2C595.8 708.4 595.7 709.1 593.4 718.7C592.4 722.6 592.0 724.6 592.0 725.7C592.0 726.3 591.8 728.0 591.5 729.4C589.4 740.6 594.2 742.7 600.9 733.5C603.4 729.9 604.1 728.0 603.9 725.4C603.5 721.3 604.3 712.4 605.5 706.7C605.8 705.5 606.0 704.1 606.0 703.7C606.0 702.8 607.3 698.4 608.9 693.7C612.5 682.9 619.2 677.3 625.7 679.6C630.6 681.3 632.2 688.0 629.9 696.7C629.4 698.4 628.9 700.2 628.8 700.7C628.3 702.5 625.2 709.4 623.4 712.3C621.1 716.2 619.7 718.1 616.9 721.2C613.5 725.0 613.2 725.4 613.4 727.4C614.4 736.6 616.4 739.7 620.7 739.2C626.1 738.6 633.4 729.1 635.3 720.4C635.7 718.6 636.2 716.5 636.4 715.7C636.6 714.8 636.9 713.3 637.0 712.3C637.2 711.3 637.5 709.1 637.9 707.4C638.2 705.7 638.4 704.3 638.3 704.2C638.2 704.1 637.0 703.9 635.7 703.9C633.1 703.7 632.3 703.4 631.5 702.2C630.2 700.3 631.6 699.2 636.0 698.7C639.3 698.3 640.0 698.0 640.0 697.0C640.0 696.7 640.2 695.7 640.5 694.8C640.9 693.2 641.7 690.2 642.1 688.3C642.8 685.3 649.4 685.4 650.6 688.3C651.1 689.3 651.1 689.5 649.9 695.2C649.3 698.4 648.9 698.2 654.3 698.3C659.6 698.4 660.3 698.6 660.3 700.4C660.3 702.5 658.3 703.3 652.6 703.6C650.3 703.7 648.5 703.9 648.3 704.2C648.1 704.5 647.1 708.7 646.4 712.8C646.2 713.8 645.9 715.4 645.6 716.5C645.2 718.9 644.8 721.7 644.3 727.8C643.6 736.5 644.5 739.2 648.0 739.1C651.1 739.0 654.4 735.9 657.6 730.0C661.0 723.7 660.4 725.8 662.2 711.3C663.9 697.1 666.0 690.0 670.0 684.1C674.7 677.1 683.9 676.6 686.9 683.3C689.3 688.7 685.6 699.6 678.6 707.5C677.8 708.4 676.7 709.7 676.2 710.3C675.7 710.9 674.5 712.0 673.6 712.8C672.7 713.5 671.8 714.4 671.6 714.8C670.7 716.4 669.9 723.3 670.6 723.3C671.0 723.3 672.0 722.2 672.0 721.9C672.0 721.2 677.4 713.7 679.1 712.0C686.1 705.1 693.6 704.6 696.5 710.8C697.8 713.6 697.6 715.8 694.9 727.3C693.4 733.7 693.2 735.4 693.8 737.3C694.5 739.3 695.8 740.1 697.4 739.6C699.9 738.7 705.0 731.9 706.3 727.9C707.0 725.8 708.7 724.8 709.8 725.9C710.9 727.2 710.1 730.1 707.6 734.6C702.0 744.3 694.0 747.9 687.8 743.7C684.1 741.2 683.2 736.0 685.2 728.3C685.9 725.4 686.2 723.8 686.6 721.8C686.8 720.9 687.1 719.7 687.3 719.2C687.9 717.8 687.8 714.8 687.1 714.2C685.4 712.4 681.8 715.2 677.6 721.5C675.8 724.1 672.7 730.2 672.7 730.9C672.7 731.1 672.1 732.5 671.5 734.1C670.9 735.8 670.3 737.5 670.3 737.9C670.3 740.4 668.9 743.8 667.6 744.5C665.8 745.5 662.6 745.1 661.0 743.7C659.9 742.8 659.9 742.8 659.9 739.8C660.0 735.5 659.4 735.0 657.6 737.8C654.3 742.9 647.9 746.1 642.9 745.0C638.8 744.2 636.4 741.9 635.0 737.5C634.1 734.6 633.6 734.4 632.4 736.2C630.7 738.6 626.2 742.5 623.5 743.8C621.0 745.1 620.7 745.2 617.7 745.2C613.9 745.2 612.6 744.8 610.3 742.9C608.6 741.6 606.0 738.0 606.0 737.0C606.0 736.7 605.8 736.2 605.5 736.0C605.0 735.6 604.8 735.7 603.9 736.8C599.0 743.0 595.5 745.2 590.7 744.9C586.4 744.7 584.5 743.2 582.8 738.7C582.0 736.3 581.6 736.3 580.0 738.5C576.0 743.9 570.1 746.3 564.8 744.5C561.8 743.4 558.7 740.2 557.9 737.1C557.5 735.2 556.7 735.2 555.2 737.3C553.2 740.2 548.5 743.2 544.5 744.5C543.4 744.8 542.1 745.2 541.5 745.4C540.1 745.8 537.1 745.7 534.7 745.0ZM382.4 745.0C379.5 744.4 377.0 741.9 376.1 738.5C375.0 734.4 375.9 729.5 379.4 718.9C380.1 716.8 380.6 714.9 380.5 714.7C380.2 714.2 372.6 714.6 372.1 715.1C371.9 715.3 371.3 716.9 370.7 718.6C370.1 720.3 369.5 721.9 369.3 722.3C369.2 722.6 368.6 723.8 368.0 725.1C366.7 728.1 364.9 730.0 363.5 730.0C361.4 730.0 361.3 729.0 363.1 725.1C365.0 720.8 366.1 718.0 366.8 715.4C367.4 713.4 367.4 713.4 365.8 711.6C361.8 707.2 363.3 701.3 368.7 700.5C372.2 700.0 374.3 702.4 373.9 706.4C373.6 709.3 373.9 709.5 377.9 709.2C379.7 709.1 381.9 708.8 382.6 708.5C389.7 706.0 392.6 709.2 389.9 716.5C386.1 726.6 385.5 729.0 385.5 734.2C385.5 737.7 385.6 738.0 386.3 738.8C388.5 741.1 392.2 738.7 396.0 732.3C397.1 730.5 397.7 729.2 397.7 728.5C397.7 727.0 398.5 723.4 399.5 720.7C403.2 710.8 410.0 705.0 417.9 705.0C421.0 705.0 425.5 706.9 426.1 708.5C426.4 709.4 427.3 709.1 428.0 707.8C429.2 705.9 432.4 705.5 435.0 707.0C436.0 707.7 436.1 707.7 435.9 709.6C435.8 710.6 435.6 712.1 435.4 712.8C435.1 714.1 434.3 718.0 433.1 723.8C432.9 725.3 432.5 727.2 432.3 728.1C431.7 731.0 431.8 736.7 432.5 737.9C434.8 741.8 439.3 738.0 444.5 728.1C445.9 725.4 446.8 724.8 447.7 726.0C448.8 727.3 448.2 730.1 446.3 733.6C441.8 741.8 437.2 745.3 431.3 744.9C427.0 744.6 425.0 743.0 423.5 738.6C423.1 737.5 422.7 736.7 422.5 736.7C422.3 736.7 421.4 737.6 420.5 738.7C413.9 746.9 404.1 747.1 399.5 739.2C399.0 738.3 398.4 737.7 398.2 737.7C398.0 737.7 396.6 738.9 395.0 740.5C390.8 744.5 386.9 746.0 382.4 745.0ZM415.1 737.9C419.0 735.3 424.1 724.6 425.2 716.8C425.6 713.7 422.7 710.3 419.7 710.3C414.8 710.3 409.4 717.8 407.8 726.7C406.1 736.3 409.6 741.6 415.1 737.9ZM573.9 738.2C579.1 734.9 585.3 720.3 584.0 714.5C583.3 711.3 579.7 709.5 576.5 710.8C569.6 713.7 564.3 729.8 567.9 737.1C568.9 739.1 571.7 739.7 573.9 738.2ZM536.7 725.3C539.7 724.2 543.6 720.7 545.2 717.6C546.4 715.2 546.5 712.1 545.3 710.8C544.2 709.6 541.3 709.8 539.5 711.1C537.3 712.8 534.7 717.7 533.8 722.0C533.0 725.6 533.7 726.3 536.7 725.3ZM617.6 712.7C622.5 704.8 625.4 696.4 625.5 690.0C625.5 685.8 625.2 685.0 623.8 685.0C622.1 685.0 619.2 689.4 617.9 694.0C615.5 702.3 614.4 708.5 614.1 714.0C613.9 717.5 613.9 717.5 614.8 716.7C615.2 716.3 616.5 714.5 617.6 712.7ZM676.6 703.0C678.8 699.7 681.6 694.1 682.1 692.2C683.3 687.3 682.6 684.3 680.4 684.3C677.4 684.3 674.7 690.8 673.0 701.7C672.8 702.9 672.5 704.5 672.3 705.4C671.5 709.1 673.2 708.2 676.6 703.0Z'
+WORD_BOX=(313.4,678.5,709.9,748.7)
 
-# ---------- the mark (Shahab's picture, 22 Dec 2026): an "M" with a check mark woven through it ----------
-# Drawn in the picture's own pixels: the tile is 102..921, the strokes are 40 wide with round ends.
-from shapely.geometry import LineString
-from shapely.geometry.polygon import orient
-TILE='#4892ab'; INK='#0b2035'; GRAPHITE='#171c1f'; DEEP='#171c1f'
-W=40; GAP=80   # the M is cut where the check passes: 20 of air on both sides of it
-D=(0.5105,0.8599)  # the direction of every slanted line
-M_PATH='M320 701V415A54 54 0 0 1 420.4 387.4L512 541.7L603.6 387.4A54 54 0 0 1 704 415V701'
-CHECK_PATH='M387 543L464.7 674A55 55 0 0 0 559.3 674L746 361'
-def arc(cx,cy,r,a0,a1,n=24):
-    import math
-    return [(cx+r*math.cos(math.radians(a0+(a1-a0)*i/n)), cy+r*math.sin(math.radians(a0+(a1-a0)*i/n))) for i in range(n+1)]
-m_line=[(320,701)]+arc(374,415,54,180,329.3)+[(512,541.7)]+arc(650,415,54,210.7,360)+[(704,701)]
-c_line=[(387,543)]+arc(512,646,55,149.3,30.7)+[(746,361)]
-far=lambda k: (746-D[0]*k, 361+D[1]*k)
-cut=LineString([far(-120),far(300)]).buffer(GAP/2,cap_style=2)
-m_shape=LineString(m_line).buffer(W/2,join_style=1).difference(cut)
-c_shape=LineString(c_line).buffer(W/2,join_style=1)
-def outline(shape,k,tx,ty):
-    """the filled outline of a shape, scaled by k around the tile's centre and moved to tx,ty."""
-    out=''
-    for g in (shape.geoms if hasattr(shape,'geoms') else [shape]):
-        for ring in [orient(g.simplify(0.15)).exterior,*g.simplify(0.15).interiors]:
-            pts=[(tx+(x-511.5)*k, ty+(y-511.5)*k) for x,y in ring.coords[:-1]]
-            out+='M'+'L'.join(f'{x:.2f},{y:.2f}' for x,y in pts)+'Z'
-    return out
-def mark(cx,cy,size): 
-    """the M and the check; `size` = the side of the tile they belong to."""
-    k=size/819; return outline(m_shape,k,cx,cy)+outline(c_shape,k,cx,cy)
+def place(d,k,tx,ty,ox,oy):
+    """the path d (absolute M L C Q A H V Z) scaled by k around ox,oy, which moves to tx,ty."""
+    out=[]
+    for c,a in re.findall(r'([MLCQAHVZ])([^MLCQAHVZ]*)',d):
+        n=[float(v) for v in re.findall(r'-?[\d.]+',a)]
+        X=lambda v:f'{(v-ox)*k+tx:.2f}'; Y=lambda v:f'{(v-oy)*k+ty:.2f}'
+        if c=='H': out.append(c+X(n[0]))
+        elif c=='V': out.append(c+Y(n[0]))
+        elif c=='A': out.append('A'+' '.join([f'{n[0]*k:.2f}',f'{n[1]*k:.2f}','0',str(int(n[3])),str(int(n[4])),X(n[5]),Y(n[6])]))
+        else: out.append(c+' '.join(X(v) if i%2==0 else Y(v) for i,v in enumerate(n)))
+    return ''.join(out)
+def mark(cx,cy,w):
+    """the symbol, w wide, its box centred on cx,cy."""
+    k=w/(SYM[2]-SYM[0]); return ''.join(place(d,k,cx,cy,(SYM[0]+SYM[2])/2,(SYM[1]+SYM[3])/2) for d in SYMBOL)
 def rounded(cx,cy,size): r=size*143/819; h=size/2; return f'M{cx-h+r:.2f},{cy-h:.2f}h{size-2*r:.2f}a{r:.2f},{r:.2f} 0 0 1 {r:.2f},{r:.2f}v{size-2*r:.2f}a{r:.2f},{r:.2f} 0 0 1 {-r:.2f},{r:.2f}h{-(size-2*r):.2f}a{r:.2f},{r:.2f} 0 0 1 {-r:.2f},{-r:.2f}v{-(size-2*r):.2f}a{r:.2f},{r:.2f} 0 0 1 {r:.2f},{-r:.2f}Z'
-def tiled(cx,cy,size): return f'<path d="{rounded(cx,cy,size)}" fill="{TILE}"/><path d="{mark(cx,cy,size)}" fill="{INK}"/>'
-def mono(cx,cy,size,color): return f'<path d="{mark(cx,cy,size)}" fill="{color}"/>'
+def tiled(cx,cy,size,part=.66): return f'<path d="{rounded(cx,cy,size)}" fill="{NIGHT}"/><path d="{mark(cx,cy,size*part)}" fill="{CYAN}"/>'
+def mono(cx,cy,w,color): return f'<path d="{mark(cx,cy,w)}" fill="{color}"/>'
 def svg(w,h,inner): return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{inner}</svg>\n'
-def word(color, x, base, k):
-    out=''
-    for ch in 'TraWealth':
-        d,adv=glyph(ch,k,x,base); out+=f'<path d="{d}" fill="{color}"/>'; x+=adv
-    return out, x
 B=ROOT+'app/public/brand/'
 files={}
-files['mark.svg']=svg(108,108,tiled(54,54,104))
-files['mark-mono-dark.svg']=svg(108,108,mono(54,54,170,DEEP))
-files['mark-mono-light.svg']=svg(108,108,mono(54,54,170,'#ffffff'))
-files['app-icon.svg']=svg(108,108,tiled(54,54,108))
-files['favicon.svg']=files['app-icon.svg']
-for name,color in (('logo-horizontal-light.svg',DEEP),('logo-horizontal-dark.svg','#ffffff')):
-    w,x=word(color,124,82,0.105)
-    files[name]=svg(int(x)+6,108,tiled(54,54,92)+w)
-w,x=word(DEEP,124,82,0.105); files['logo-horizontal-mono.svg']=svg(int(x)+6,108,mono(54,54,160,DEEP)+w)
+files['mark.svg']=svg(108,108,tiled(54,54,108))
+files['mark-mono-dark.svg']=svg(108,108,mono(54,54,104,NIGHT))
+files['mark-mono-light.svg']=svg(108,108,mono(54,54,104,'#ffffff'))
+files['app-icon.svg']=files['mark.svg']
+files['favicon.svg']=svg(108,108,tiled(54,54,108,.8))   # a browser tab is tiny: the symbol fills it
+# The symbol with the name beside it. The name sits a little low, on the foot of the W.
+K=1.18; side=f'{mark(57,54,110)}{place(WORD,K,128,66,WORD_BOX[0],(WORD_BOX[1]+WORD_BOX[3])/2)}'
+W=int(128+(WORD_BOX[2]-WORD_BOX[0])*K)+4
+for name,color in (('light',NIGHT),('dark',CYAN),('mono','#000000')): files[f'logo-horizontal-{name}.svg']=svg(W,108,f'<path d="{side}" fill="{color}"/>')
 for n,t in files.items(): open(B+n,'w').write(t)
 open(ROOT+'app/public/icon.svg','w').write(files['app-icon.svg'])
-# Android vector drawables (108dp canvas; the launcher shows the middle 72dp, which is the picture's tile)
-def avd(paths): return '<?xml version="1.0" encoding="utf-8"?>\n<!-- TraWealth mark: the M with a check. Made by docs/brand/make_brand.py (see docs/DESIGN.md). -->\n<vector xmlns:android="http://schemas.android.com/apk/res/android"\n    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">\n'+paths+'</vector>\n'
-layer=lambda d,color: f'    <path android:fillColor="{color}" android:pathData="{d}"/>\n'
-json.dump({'fg':avd(layer(mark(54,54,72),INK)),'mono':avd(layer(mark(54,54,72),'#FFFFFFFF')),'splash':avd(layer(rounded(54,54,46),TILE)+layer(mark(54,54,46),INK))},open(ROOT+'docs/brand/android.json','w'))
-print(sorted(files))
 
-# ---------- Android icons as files ----------
-a=json.load(open(ROOT+'docs/brand/android.json')); os.remove(ROOT+'docs/brand/android.json')
+# ---------- Android icons as files (108dp canvas; the launcher shows the middle 72dp) ----------
+def avd(d,color,size=108): return f'<?xml version="1.0" encoding="utf-8"?>\n<!-- TraWealth symbol. Made by docs/brand/make_brand.py (see docs/DESIGN.md). -->\n<vector xmlns:android="http://schemas.android.com/apk/res/android"\n    android:width="{size}dp" android:height="{size}dp" android:viewportWidth="108" android:viewportHeight="108">\n    <path android:fillColor="{color}" android:pathData="{d}"/>\n</vector>\n'
 RES=ROOT+'app/android/app/src/main/res/'
-open(RES+'drawable-v24/ic_launcher_foreground.xml','w').write(a['fg'])
-open(RES+'drawable/ic_launcher_monochrome.xml','w').write(a['mono'])
-open(RES+'drawable/ic_splash.xml','w').write(a['splash'])
-open(RES+'drawable/ic_stat_as.xml','w').write(avd(layer(mark(54,54,170),'#FFFFFFFF')).replace('108dp','24dp'))
+SPLASH=.34   # the symbol's width on the start-up screen, of the screen's short side; index.html has the same
+open(RES+'drawable-v24/ic_launcher_foreground.xml','w').write(avd(mark(54,54,46),CYAN))
+open(RES+'drawable/ic_launcher_monochrome.xml','w').write(avd(mark(54,54,46),'#FFFFFFFF'))
+open(RES+'drawable/ic_splash.xml','w').write(avd(mark(54,54,46),GHOST))   # 46 of 108 = 34% of a 360dp phone in Android 12's 288dp box
+open(RES+'drawable/ic_stat_as.xml','w').write(avd(mark(54,54,100),'#FFFFFFFF',24))
 
 # ---------- PNG jobs (rendered by render.cjs with the preinstalled Playwright) ----------
-import struct
 jobs=[]
 def sq(path,size,inner): jobs.append({'path':path,'w':size,'h':size,'svg':f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 108 108">{inner}</svg>'})
-full=f'<rect width="108" height="108" fill="{TILE}"/>'
+full=f'<rect width="108" height="108" fill="{NIGHT}"/>'
 P=ROOT+'app/'
 sq(P+'public/icon-192.png',192,tiled(54,54,108))
 sq(P+'public/icon-512.png',512,tiled(54,54,108))
-sq(P+'public/icon-maskable-512.png',512,full+mono(54,54,100,INK))
-sq(P+'public/apple-touch-icon.png',180,full+mono(54,54,108,INK))
+sq(P+'public/icon-maskable-512.png',512,full+mono(54,54,64,CYAN))
+sq(P+'public/apple-touch-icon.png',180,full+mono(54,54,71,CYAN))
 for d,k in {'mdpi':1,'hdpi':1.5,'xhdpi':2,'xxhdpi':3,'xxxhdpi':4}.items():
     sq(RES+f'mipmap-{d}/ic_launcher.png',int(48*k),tiled(54,54,100))
-    sq(RES+f'mipmap-{d}/ic_launcher_round.png',int(48*k),f'<circle cx="54" cy="54" r="52" fill="{TILE}"/>'+mono(54,54,100,INK))
-    sq(RES+f'mipmap-{d}/ic_launcher_foreground.png',int(108*k),mono(54,54,72,INK))
+    sq(RES+f'mipmap-{d}/ic_launcher_round.png',int(48*k),f'<circle cx="54" cy="54" r="52" fill="{NIGHT}"/>'+mono(54,54,64,CYAN))
+    sq(RES+f'mipmap-{d}/ic_launcher_foreground.png',int(108*k),mono(54,54,46,CYAN))
 # The long-press menu of the installed web app (manifest.webmanifest): lucide shapes, like ic_sc_*.xml.
 for name,ds in {'add':['M5 12h14','M12 5v14'],'invest':['M16 7h6v6','m22 7-8.5 8.5-5-5L2 17'],'budget':['m12 14 4-4','M3.34 19a10 10 0 1 1 17.32 0']}.items():
     sq(P+f'public/brand/shortcut-{name}.png',96,'<circle cx="54" cy="54" r="54" fill="#e6f4f2"/><g transform="translate(27 27) scale(2.25)" fill="none" stroke="#0a7672" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+''.join(f'<path d="{d}"/>' for d in ds)+'</g>')
@@ -102,7 +76,7 @@ for dirn in sorted(os.listdir(RES)):
     f=RES+dirn+'/splash.png'
     if not dirn.startswith('drawable') or not os.path.exists(f): continue
     w,h=struct.unpack('>II',open(f,'rb').read(24)[16:24]); m=min(w,h)
-    # The same tile, place and size as the start-up motion in index.html, so one follows the other without a jump.
-    jobs.append({'path':f,'w':w,'h':h,'opaque':True,'svg':f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><rect width="{w}" height="{h}" fill="{GRAPHITE}"/>{tiled(w/2,h/2,m*0.3)}</svg>'})
+    # The same symbol, place and size as the start-up motion in index.html begins with, so one follows the other without a jump.
+    jobs.append({'path':f,'w':w,'h':h,'opaque':True,'svg':f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><rect width="{w}" height="{h}" fill="{NIGHT}"/>{mono(w/2,h/2,m*SPLASH,GHOST)}</svg>'})
 json.dump(jobs,open(ROOT+'docs/brand/jobs.json','w'))
 print('svgs', len(files), 'pngs to render', len(jobs))

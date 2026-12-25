@@ -55,6 +55,16 @@ public class PhonePlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** The start-up motion is over (lib/intro.ts): the bars get the app's graphite (styles.xml). */
+    @PluginMethod
+    public void introDone(PluginCall call) {
+        if (getActivity() instanceof MainActivity) {
+            MainActivity a = (MainActivity) getActivity();
+            a.runOnUiThread(() -> a.bars(0xFF171C1F));
+        }
+        call.resolve();
+    }
+
     /** The user's choice for the evening reminder, the language, and how many transactions wait for details now. */
     @PluginMethod
     public void setState(PluginCall call) {
