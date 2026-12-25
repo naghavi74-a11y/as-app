@@ -10,7 +10,8 @@ add secrets and variables.
 ## 1. Liara account and app (free plan, Shahab's choice, 16 Dec)
 1. Sign up at https://liara.ir (Iranian mobile number and national ID verification).
 2. **Create app** → platform **Node.js** → name it e.g. `as-app` (this name is the address: `https://as-app.liara.run`)
-   → pick the **free plan** (or the smallest one).
+   → pick the **free plan** (or the smallest one). **The `.liara.run` address works for one week after the first deploy only** (new apps since Aug 2026) and
+   can't be turned on again (this closed ours on 25 Dec 2026): connect our own domain within that week (app → Domains).
 3. **Disks** → create a disk named `data` (the smallest size is plenty). The database lives on it, so data survives
    every update. If the free plan has no disk: the server still runs, but its data is lost on each update. Then
    tell Claude, and pick the smallest paid plan with a disk before real users join.
