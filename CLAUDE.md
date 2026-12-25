@@ -161,6 +161,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.20.0 (Shahab): budgets: `BudgetStatus.level` (1 from `NEAR_LIMIT` 85%, 2 at the limit), who is told what = `lib/budget-alerts.ts`, shown by `components/BudgetAlert.tsx` (message on
   top, or `budgetNote()` in `phone.ts` when the app isn't on the screen; no amounts there). `deletePerson()` / `personUse()` (store.ts). Rows of actions = `ActRow` (ui.tsx), never
   a pile of buttons. Test `npx tsx tests/budget-people.test.mts`.
+- 0.21.0 (Shahab): **several bank SMS in one combined entry**: `lib/sms-group.ts` (`smsPicks()`, `legsOf()`, `saveGroup()`, `splitGroup()`; every SMS kept in `src.parts`, its row has `Leg.sms`),
+  `components/SmsPicker.tsx`, short rows in `CombinedSheet`. A chosen SMS loses its own entry in the same save and gets it back when taken out: never delete or save a group any other way.
+  Transactions' month card = `MonthSum`. Test `npx tsx tests/sms-group.test.mts`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed

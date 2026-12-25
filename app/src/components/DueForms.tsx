@@ -534,7 +534,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
           <span className="field-label">{t('due.count')}</span>
           <div className="count-row">
             {num(count, setCount, t('due.count'))}
-            {[12, 24, 36, 60].map((n) => (
+            {[12, 18, 24, 36].map((n) => (
               <button key={n} type="button" className={'chip is-select' + (count === n ? ' is-on' : '')} aria-pressed={count === n} onClick={() => setCount(n)}>{formatNumber(n, lang)}</button>
             ))}
           </div>

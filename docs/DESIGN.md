@@ -155,3 +155,10 @@ The coin ties it to money and to Coin, the mascot. Files are in `app/public/bran
 - **Overall limit** (`.budget-total`): the only dial in Budgets; categories keep their bars. Turquoise, red from 85%; the mark on the dial is the 85%.
 - **Badge** (`.budget-badge`): a filled red pill with a sign and words, only for "Limit reached".
 - **Message on top** (`.budget-pop`): for something that happened and matters now; over every window, 9 seconds, closes with X, a tap opens the page. Everything else stays a toast.
+
+## Month card and choosing SMS (0.21.0, Shahab)
+- **Month card** (`.month-sum`): income, expense, net; one amount per line, never boxes side by side. All three amounts share one size (`--n` = characters of the longest). The bars are
+  shares of the bigger one of income and expense.
+- **Choosing several things** (`.sms-pick`): the whole row is the tick box (24px box, at least 64px high), chosen = `--brand-soft` and a filled tick, never colour alone. Count and sums
+  stay in view above the button, and the button says what it will do ("Combine 3 SMS").
+- **A row the app filled in** (`.cmb-sms`): short, one line and a small line; the pencil opens its fields.

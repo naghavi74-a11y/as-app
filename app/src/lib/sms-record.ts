@@ -140,7 +140,7 @@ export async function recordSms(p: ParsedSms, walletId?: string): Promise<SmsRes
   await ensureUnsorted();
   const key = smsKey(p.raw);
   const entries = await db.entries.toArray();
-  const dup = entries.find((e) => (e.src?.kind === 'sms' && e.src.id === key) || e.src?.sms === key);
+  const dup = entries.find((e) => (e.src?.kind === 'sms' && e.src.id === key) || e.src?.sms === key || !!e.src?.parts?.some((x) => x.id === key));
   if (dup) return { status: 'duplicate', id: dup.id };
 
   const wallets = await db.wallets.toArray();

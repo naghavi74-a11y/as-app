@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import { ArrowLeftRight, CheckCircle2, Landmark, MessageSquareText, Repeat2, ScrollText, Trash2 } from 'lucide-react';
-import type { Entry } from '../lib/db';
+import type { Entry, SmsPart } from '../lib/db';
 import { instalmentLabel } from '../lib/due-text';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Key } from '../lib/i18n';
@@ -19,14 +19,15 @@ import { ADD_KINDS, KindPicker, type AddKind } from './KindPicker';
 import { TxRow, type Lookups } from './TxRow';
 import { Sheet, useToast } from './ui';
 
-/** The SMS an entry came from, folded, for the top of any form. */
-export function SmsSource({ entry }: { entry?: Entry }) {
-  const { t } = useSettings();
-  if (!fromSms(entry) || !entry!.src!.text) return null;
+/** The SMS an entry came from, folded, for the top of any form. `parts`: the several SMS of a combined transaction (0.21.0). */
+export function SmsSource({ entry, parts }: { entry?: Entry; parts?: SmsPart[] }) {
+  const { t, lang } = useSettings();
+  const texts = parts ? parts.flatMap((p) => p.text ?? []) : fromSms(entry) && entry!.src!.text ? [entry!.src!.text] : [];
+  if (!texts.length) return null;
   return (
     <details className="sms-source">
-      <summary><MessageSquareText size={16} /> {t('sms.fromSms')}{entry!.src!.act === 'todo' ? ` · ${t('sms.needDetails')}` : ''}</summary>
-      <pre dir="rtl">{entry!.src!.text}</pre>
+      <summary><MessageSquareText size={16} /> {t('sms.fromSms')}{texts.length > 1 ? ` (${localDigits(String(texts.length), lang)})` : ''}{entry?.src?.act === 'todo' ? ` · ${t('sms.needDetails')}` : ''}</summary>
+      {texts.map((x, i) => <pre key={i} dir="rtl">{x}</pre>)}
     </details>
   );
 }

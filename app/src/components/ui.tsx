@@ -210,9 +210,9 @@ export function ActRow({ icon, label, sub, danger, off, plain, end, onClick, onF
 
 /**
  * "Delete this?" in a small box in the middle of the screen (Shahab, 24 Dec): the one way the app asks before deleting.
- * `yes`: the answers that delete (usually one). Back, Escape and a tap outside mean no.
+ * `yes`: the answers that delete (usually one); `safe` = an answer that deletes nothing, so it is not red. Back, Escape and a tap outside mean no.
  */
-export function ConfirmPopup({ open, title, text, yes, onClose }: { open: boolean; title: string; text?: string; yes: { label: string; run: () => unknown }[]; onClose: () => void }) {
+export function ConfirmPopup({ open, title, text, yes, onClose }: { open: boolean; title: string; text?: string; yes: { label: string; run: () => unknown; safe?: boolean }[]; onClose: () => void }) {
   const { t } = useSettings();
   return (
     <Sheet open={open} onClose={onClose} title={title} popup ask>
@@ -221,7 +221,7 @@ export function ConfirmPopup({ open, title, text, yes, onClose }: { open: boolea
         <h2>{title}</h2>
         {text && <p>{text}</p>}
         <div className={'confirm-acts' + (yes.length > 1 ? ' is-stack' : '')}>
-          {yes.map((y) => <button key={y.label} type="button" className="btn-primary tone-expense" onClick={() => { onClose(); y.run(); }}>{y.label}</button>)}
+          {yes.map((y) => <button key={y.label} type="button" className={'btn-primary' + (y.safe ? '' : ' tone-expense')} onClick={() => { onClose(); y.run(); }}>{y.label}</button>)}
           <button type="button" className="btn-ghost" onClick={onClose}>{t('cancel')}</button>
         </div>
       </div>

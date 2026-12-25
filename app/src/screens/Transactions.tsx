@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { formatJalali } from '../components/Inputs';
 import { Mascot } from '../components/Mascot';
 import { MonthName } from '../components/MonthName';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { Segmented } from '../components/ui';
 import type { Entry, EntryKind } from '../lib/db';
-import { formatMoney } from '../lib/format';
+import { formatMoney, unitLabel } from '../lib/format';
 import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
 import { periodTotals, sortKey } from '../lib/ledger';
 import { useKept } from '../lib/back';
@@ -14,7 +14,7 @@ import { useSettings } from '../lib/settings';
 import { categoryPath, useCategories, useEntriesBetween, usePeople, usePlans, useWallets, walletName, useTags } from '../lib/store';
 
 export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e: Entry) => void }) {
-  const { t, lang, unit, dir } = useSettings();
+  const { t, lang, dir } = useSettings();
   const [ty, tm] = finMonthOf(todayISO());
   const [ym, setYm] = useKept<[number, number]>('tx.month', [ty, tm]);
   const [q, setQ] = useState('');
@@ -64,7 +64,6 @@ export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e:
   const isCurrent = ym[0] === ty && ym[1] === tm;
   const Prev = dir === 'rtl' ? ChevronRight : ChevronLeft;
   const Next = dir === 'rtl' ? ChevronLeft : ChevronRight;
-  const money = (r: number) => formatMoney(r, unit, lang);
 
   return (
     <div className="screen">
@@ -76,11 +75,7 @@ export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e:
         <button type="button" className="icon-btn" onClick={() => step(1)} disabled={isCurrent} aria-label="next month"><Next size={20} /></button>
       </div>
 
-      <div className="month-totals">
-        <div className="stat is-in"><small>{t('kind.income')}</small><b className="num">{money(totals.income)}</b></div>
-        <div className="stat is-out"><small>{t('kind.expense')}</small><b className="num">{money(totals.expense)}</b></div>
-        <div className="stat"><small>{t('tx.net')}</small><b className={'num' + (totals.income - totals.expense < 0 ? ' is-out' : '')}>{totals.income - totals.expense < 0 ? '−' : ''}{money(Math.abs(totals.income - totals.expense))}</b></div>
-      </div>
+      <MonthSum income={totals.income} expense={totals.expense} />
 
       <label className="search">
         <Search size={18} aria-hidden="true" />
@@ -125,5 +120,34 @@ export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e:
         ))
       )}
     </div>
+  );
+}
+
+/**
+ * The month's income, expense and net (0.21.0, Shahab: long amounts broke out of the three small boxes): one card, one amount
+ * per line over the full width. All three share one text size, made smaller only when the longest one needs it (`--n`). The
+ * bars compare income and expense.
+ */
+function MonthSum({ income, expense }: { income: number; expense: number }) {
+  const { t, lang, unit } = useSettings();
+  const net = income - expense;
+  const money = (r: number) => formatMoney(r, unit, lang);
+  const sign = net < 0 ? '−' : '';
+  const most = Math.max(income, expense);
+  const n = Math.max(money(income).length, money(expense).length, (sign + money(net)).length);
+  const amount = (text: string) => <b><span className="num">{text}</span> <small>{unitLabel(unit, lang)}</small></b>;
+  const row = (kind: 'income' | 'expense', value: number) => (
+    <div className={'month-line is-' + (kind === 'income' ? 'in' : 'out')}>
+      <span className="month-ico" aria-hidden="true">{kind === 'income' ? <ArrowDown size={20} /> : <ArrowUp size={20} />}</span>
+      <p><span>{t(`kind.${kind}`)}</span>{amount(money(value))}</p>
+      <span className="month-bar-line" aria-hidden="true"><span style={{ width: `${most ? (value / most) * 100 : 0}%` }} /></span>
+    </div>
+  );
+  return (
+    <section className="card month-sum" style={{ '--n': n } as CSSProperties}>
+      {row('income', income)}
+      {row('expense', expense)}
+      <div className={'month-net' + (net < 0 ? ' is-out' : '')}><p><span>{t('tx.net')}</span>{amount(sign + money(net))}</p></div>
+    </section>
   );
 }

@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-25 · Shahab · 0.21.0 — Several SMS in one combined transaction, new month card, loan periods
+- **Combined transactions from bank SMS**: "Choose from bank SMS" on top of the form opens the recorded SMS by day; tick the ones that belong together (one purchase paid
+  from three accounts). Each becomes a short row with its bank, time, amount and fee, and one row takes the rest, so only the category (or person, account, asset) is left to
+  pick. An SMS that already had its details brings them along. The SMS stop being transactions of their own, so nothing counts twice; the X of a row, or "Change",
+  takes one out again. Deleting such a transaction asks whether its SMS stay as separate transactions.
+- **Transactions**: the month's income, expense and net are one card with one amount per line; long amounts stay inside it. Two bars compare income and expense.
+- **Loans and instalment purchases**: the quick choices for the number of instalments are 12, 18, 24 and 36 (60 is gone; any number can still be typed).
+- The tag "Household member" («عضو خانواده») is now "Members" («اعضا») everywhere.
+- **For Ali:** no new database version. New optional fields: `Entry.src.parts` (every SMS of a group, `SmsPart` in db.ts) and `Leg.sms` (the SMS of a row). New files
+  `lib/sms-group.ts` and `components/SmsPicker.tsx`; a group is saved and taken apart only by `saveGroup()` / `splitGroup()`. `smsCore()` gives nothing for a group.
+  Test `npx tsx tests/sms-group.test.mts`.
+
 ## 2026-12-25 · Shahab · 0.20.1 — About, privacy and terms pages
 - Three small pages, in Persian and English, that Google needs before Google login opens to everyone: `about.html`, `privacy.html`, `terms.html` (next to the
   app, e.g. https://naghavi74-a11y.github.io/as-app/privacy.html). Nothing inside the app changed.
