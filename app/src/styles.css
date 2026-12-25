@@ -2035,7 +2035,7 @@ button.act-row:active, label.act-row:active { background: var(--surface-2); }
 .month-line { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--s-3); row-gap: var(--s-1h); }
 .month-ico { grid-row: span 2; display: grid; place-items: center; width: calc(42 * var(--u)); height: calc(42 * var(--u)); border-radius: 50%; }
 .month-sum p { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); margin: 0; white-space: nowrap; color: var(--muted); font-size: var(--fs-sm); }
-.month-sum b { font-family: var(--display); font-weight: 400; line-height: 1.25; font-size: min(var(--fs-2xl), calc(120cqi / var(--n, 14))); }
+.month-sum b { font-family: var(--display); font-weight: 400; line-height: 1.25; font-size: min(var(--fs-2xl), calc(112cqi / var(--n, 14))); }
 .month-sum b small { font-family: var(--font); font-size: var(--fs-2xs); color: var(--muted); }
 .month-bar-line { display: block; height: calc(5 * var(--u)); border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
 .month-bar-line > span { display: block; height: 100%; border-radius: inherit; background: currentColor; transition: width var(--d-slow) var(--ease); }
