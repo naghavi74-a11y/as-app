@@ -56,6 +56,8 @@ export interface ApiOptions {
   showCodes?: boolean;
   /** The AI that reads unclear SMS (ai.ts), or null. */
   ai?: AiConfig | null;
+  /** More for /api/health: the age of the prices, the last backup. */
+  health?: () => Record<string, unknown>;
   /** For tests: replaces the AI service. */
   aiChat?: ChatFn;
   /** For tests: replaces Google's token check. */
@@ -144,15 +146,22 @@ function send(res: ServerResponse, status: number, data: Json) {
   res.end(JSON.stringify(data));
 }
 
-/** Small in-memory limit per key (IP or phone): at most `n` in `ms`. */
+/**
+ * Small in-memory limit per key: at most `n` in `ms`. Many phones of one operator share an address, so for logins only what did NOT
+ * end in a login is counted (0.23.0): `take` at the start, `forgive` when it turned out to be a real person.
+ */
 class Limit {
   private hits = new Map<string, number[]>();
   constructor(private n: number, private ms: number) {}
+  private list = (key: string) => (this.hits.get(key) ?? []).filter((t) => Date.now() - t < this.ms);
+  full = (key: string) => this.list(key).length >= this.n;
+  forgive(key: string) {
+    this.hits.get(key)?.pop();
+  }
   take(key: string) {
-    const now = Date.now();
-    const list = (this.hits.get(key) ?? []).filter((t) => now - t < this.ms);
+    const list = this.list(key);
     if (list.length >= this.n) return false;
-    list.push(now);
+    list.push(Date.now());
     this.hits.set(key, list);
     if (this.hits.size > 50_000) this.hits.clear();
     return true;
@@ -167,8 +176,14 @@ async function googleTokenInfo(token: string) {
 
 // ---------------- the handler ----------------
 export function makeApi(o: ApiOptions) {
-  const codesPerIp = new Limit(10, 3_600_000);
-  const loginsPerIp = new Limit(30, 600_000);
+  /** Codes not used yet, per address and in all: the last one keeps the SMS credit safe when someone sends from many addresses. */
+  const codesPerIp = new Limit(30, 3_600_000);
+  const codesInAll = new Limit(600, 3_600_000);
+  let saidPaused = 0;
+  /** Who asked for the code of a phone, to forgive it when the code is used. */
+  const askedFrom = new Map<string, string[]>();
+  /** Failed tries per address. */
+  const triesPerIp = new Limit(60, 600_000);
   const aiPerUser = new Limit(o.ai?.daily ?? 300, 86_400_000);
   const googleCheck = o.googleCheck ?? googleTokenInfo;
 
@@ -232,7 +247,7 @@ export function makeApi(o: ApiOptions) {
   const codeHash = (phone: string, code: string) => createHmac('sha256', o.secret).update(`code:${phone}:${code}`).digest();
 
   const routes: Record<string, (req: IncomingMessage) => Promise<[number, Json]>> = {
-    'GET /api/health': async () => [200, { ok: true, sms: !!o.sms, google: o.googleClients.length > 0, ai: !!o.ai }],
+    'GET /api/health': async () => [200, { ok: true, sms: !!o.sms, google: o.googleClients.length > 0, ai: !!o.ai, ...o.health?.() }],
 
     'POST /api/ai/sms': async (req) => {
       const u = mustUser(req);
@@ -258,7 +273,16 @@ export function makeApi(o: ApiOptions) {
       if (!o.sms) throw new Fail(503, 'sms-not-set-up');
       const last = o.store.code(phone);
       if (last && Date.now() - last.sent < RESEND_GAP) return [429, { error: 'wait', wait: Math.ceil((RESEND_GAP - (Date.now() - last.sent)) / 1000) }];
-      if (!codesPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
+      const ip = ipOf(req);
+      if (codesInAll.full('*')) {
+        if (Date.now() - saidPaused > 600_000) console.error('[sms] too many codes that nobody uses: paused');
+        saidPaused = Date.now();
+        throw new Fail(429, 'too-many');
+      }
+      if (!codesPerIp.take(ip)) throw new Fail(429, 'too-many');
+      codesInAll.take('*');
+      if (askedFrom.size > 50_000) askedFrom.clear();
+      askedFrom.set(phone, [...(askedFrom.get(phone) ?? []), ip].slice(-30));
       const code = String(randomInt(10000, 100000));
       o.store.setCode(phone, codeHash(phone, code).toString('base64'), Date.now() + CODE_LIFE);
       const r = await o.sms.send(phone, code);
@@ -275,7 +299,7 @@ export function makeApi(o: ApiOptions) {
       const phone = normPhone(b.phone);
       const code = typeof b.code === 'string' ? b.code.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).trim() : '';
       if (!phone || !/^\d{5}$/.test(code)) throw new Fail(400, 'bad-code');
-      if (!loginsPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
+      if (!triesPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
       const c = o.store.code(phone);
       if (!c || c.exp < Date.now()) throw new Fail(400, 'code-expired');
       if (c.tries >= MAX_TRIES) {
@@ -285,6 +309,12 @@ export function makeApi(o: ApiOptions) {
       o.store.tryCode(phone);
       if (!timingSafeEqual(Buffer.from(c.hash, 'base64'), codeHash(phone, code))) throw new Fail(400, 'wrong-code');
       o.store.dropCode(phone);
+      triesPerIp.forgive(ipOf(req));
+      for (const from of askedFrom.get(phone) ?? []) {
+        codesPerIp.forgive(from);
+        codesInAll.forgive('*');
+      }
+      askedFrom.delete(phone);
       return [200, loginAs(req, 'phone', phone, b)];
     },
 
@@ -292,7 +322,7 @@ export function makeApi(o: ApiOptions) {
       const b = await body(req, 8192);
       if (!o.googleClients.length) throw new Fail(503, 'google-not-set-up');
       if (typeof b.accessToken !== 'string' || !b.accessToken) throw new Fail(400, 'bad-token');
-      if (!loginsPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
+      if (!triesPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
       let info: Awaited<ReturnType<typeof googleCheck>>;
       try {
         info = await googleCheck(b.accessToken);
@@ -302,6 +332,7 @@ export function makeApi(o: ApiOptions) {
       const okClient = info && [info.aud, info.azp].some((x) => !!x && o.googleClients.includes(x));
       const verified = info?.email_verified === true || info?.email_verified === 'true';
       if (!info || !okClient || !info.email || !verified) throw new Fail(401, 'bad-token');
+      triesPerIp.forgive(ipOf(req));
       return [200, loginAs(req, 'email', info.email.toLowerCase(), b)];
     },
 

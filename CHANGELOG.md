@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-25 · Shahab · 0.23.0 — The server is ready for more users: shared prices, login limits, daily backup
+- **Prices are asked once for everybody.** Our server asks Nobitex, Bitpin, tgju, the Tehran exchange and CoinGecko, keeps the last answer on its disk and gives every user that one. However many
+  users there are, a site hears from us at most: Nobitex and Bitpin every 30 seconds, tgju every minute, each stock every minute while the market is open (every 15 minutes
+  otherwise), CoinGecko one call for all coins every 5 minutes, past prices every 6 to 12 hours. When a site is down or refuses us, the last price stays, with its own time.
+- The phone link and the Android app also take prices from our server first; they ask the sites themselves only when it doesn't answer.
+- **Login**: people who share an internet address (mobile operators) are no longer refused. Only codes that nobody uses are counted: 30 an hour from one address and 600 an hour in all.
+- **Daily backup** of the server's database, the last 7 days kept on the server's disk.
+- **For Ali:** server: `src/prices.ts` (one rule per price address in `ruleFor()`; a new price address = a new rule, else every user asks the site), `src/backup.ts`, `/api/health` shows the
+  last backup and the age of the prices. App: every price goes through `lib/price-fetch.ts` (`fetchJson()`; `at` = when our server got it). No new database version. Tests:
+  `cd server && npm test`. The privacy page says that the server keeps daily copies for 7 days.
+
 ## 2026-12-25 · Shahab · 0.22.0 — "Merge the data?" when logging in, joining a phone account and a Google account
 - **Logging in to an account that has data, on a device that has data too**: the app asks "Merge the data?" with what is on each side: merge both, or only the
   account's data. Nothing is mixed without asking. If one side is empty there is no question.

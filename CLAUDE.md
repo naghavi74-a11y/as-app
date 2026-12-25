@@ -167,6 +167,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.22.0 (Shahab): **two sets of data are never mixed without asking**: `lib/join.ts` (`join()`, pure: same id = newer wins, same content = one, look-alike accounts = a question,
   the balance picked = the balance after), `lib/sync.ts` (`waitingMerge()`, `finishMerge()`, `joinAccount()`), `components/MergeData.tsx` (`useMerge()`), `lib/before-merge.ts` (both sides kept 30
   days). A new synced table or a new field that points to another record must also be handled in `join.ts`. Test `npx tsx tests/merge.test.mts` (real server); run it with `vault.test.mts`.
+- 0.23.0 (Shahab): **the price sites hear only from our server, once for everybody**: `server/src/prices.ts` (`ruleFor()` = address, how often, what a good answer is; the last answer is kept
+  and given when a site is down), app `lib/price-fetch.ts` (`fetchJson()`, server first). Never call a price site any other way; a new address needs a rule. `server/src/backup.ts` = daily copy.
+  Login limits count only what didn't end in a login (`Limit.forgive()` in `api.ts`). Test `cd server && npm test`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed

@@ -1,6 +1,6 @@
 import { COINS } from './crypto/coins';
-import { getJson } from './crypto/net';
 import { db, type Price, type Wallet } from './db';
+import { fetchJson } from './price-fetch';
 
 /**
  * Prices in rials, for every coin the user holds.
@@ -9,7 +9,7 @@ import { db, type Price, type Wallet } from './db';
  * 3. A global price (CoinGecko, in USD) × the Nobitex USDT price, for anything else.
  * 4. The price the service that read the token gave (e.g. TON jettons), × USDT.
  * A price typed by the user always wins.
- * Calls go through /x/<host> (see crypto/net.ts): the test server now, our server in Iran later.
+ * All of it comes from our server, which asks the exchanges once for everybody (price-fetch.ts); `at` = when it got the price.
  */
 const STALE_MS = 60 * 1000;
 
@@ -75,10 +75,15 @@ export async function refreshPrices(force = false, extra?: string): Promise<{ ok
     const tried = new Set(existing.filter((p) => p.at && Date.now() - p.at < STALE_MS).map((p) => p.asset));
     const untried = [...keys].some((k) => !k.startsWith('tok:') && !tried.has(k) && !existing.some((p) => p.asset === k && p.manualRials));
     if (!force && Date.now() - newest < STALE_MS && !untried) return { ok: true };
-    const [nb, bp] = await Promise.all([
-      getJson<NobitexAll>('https://apiv2.nobitex.ir/market/stats').catch(() => null),
-      getJson<BitpinTicker[]>('https://api.bitpin.ir/api/v1/mkt/tickers/').catch(() => null),
+    const [nbr, bpr] = await Promise.all([
+      fetchJson<NobitexAll>('https://apiv2.nobitex.ir/market/stats'),
+      fetchJson<BitpinTicker[]>('https://api.bitpin.ir/api/v1/mkt/tickers/'),
     ]);
+    const nb = nbr.ok ? nbr.data : null;
+    const bp = bpr.ok && Array.isArray(bpr.data) ? bpr.data : null;
+    const now = Date.now();
+    const nbAt = nbr.ok ? nbr.at : now;
+    const bpAt = bpr.ok ? bpr.at : now;
     if (!nb?.stats && !bp) return { ok: false, error: 'no exchange answered' };
     const nbStats = nb?.stats ?? {};
     const bpBy = new Map((bp ?? []).map((x) => [x.symbol, x]));
@@ -98,12 +103,12 @@ export async function refreshPrices(force = false, extra?: string): Promise<{ ok
       const s = nbStats[`${code}-rls`];
       if (!s || s.isClosed) return null;
       const v = Number(s.latest || s.bestSell);
-      return v ? { rials: v / mult, change24: Number(s?.dayChange) || 0, src: 'nobitex' as const } : null;
+      return v ? { rials: v / mult, change24: Number(s?.dayChange) || 0, src: 'nobitex' as const, at: nbAt } : null;
     };
     const fromBitpin = (sym: string) => {
       const t = bpBy.get(`${sym}_IRT`);
       const v = Number(t?.price);
-      return v ? { rials: v * 10, change24: Number(t?.daily_change_price) || 0, src: 'bitpin' as const } : null;
+      return v ? { rials: v * 10, change24: Number(t?.daily_change_price) || 0, src: 'bitpin' as const, at: bpAt } : null;
     };
     const priceOf = (key: string, depth = 0): Omit<Price, 'asset'> | null => {
       if (key.startsWith('tok:') || depth > 2) return null;
@@ -123,7 +128,7 @@ export async function refreshPrices(force = false, extra?: string): Promise<{ ok
         if (p) return p;
       }
       if (d?.peg) return priceOf(d.peg, depth + 1);
-      if (d?.usd && usdtRials) return { rials: usdtRials, change24: 0, src: 'nobitex' };
+      if (d?.usd && usdtRials) return { rials: usdtRials, change24: 0, src: 'nobitex', at: nbAt };
       return null;
     };
 
@@ -136,20 +141,20 @@ export async function refreshPrices(force = false, extra?: string): Promise<{ ok
     }
     if (needGlobal.length && usdtRials) {
       const ids = [...new Set(needGlobal.map((k) => COINS[k].cg!))];
-      const g = await getJson<Record<string, { usd?: number; usd_24h_change?: number }>>(
+      const gr = await fetchJson<Record<string, { usd?: number; usd_24h_change?: number }>>(
         `https://api.coingecko.com/api/v3/simple/price?ids=${ids.join(',')}&vs_currencies=usd&include_24hr_change=true`,
-      ).catch(() => null);
+      );
+      const g = gr.ok ? gr.data : null;
       for (const k of needGlobal) {
         const q = g?.[COINS[k].cg!];
-        if (q?.usd) found.set(k, { rials: q.usd * usdtRials, change24: q.usd_24h_change ?? 0, src: 'global' });
+        if (q?.usd) found.set(k, { rials: q.usd * usdtRials, change24: q.usd_24h_change ?? 0, src: 'global', at: gr.ok ? Math.min(gr.at, nbAt) : now });
         else if (usdHints.get(k)) found.set(k, { rials: usdHints.get(k)! * usdtRials, change24: 0, src: 'service' });
       }
     }
-    const at = Date.now();
     await db.transaction('rw', db.prices, async () => {
       for (const [asset, p] of found) {
         const old = await db.prices.get(asset);
-        await db.prices.put({ ...old, asset, ...p, rials: Math.round(p.rials! * 1e6) / 1e6, at });
+        await db.prices.put({ ...old, asset, ...p, rials: Math.round(p.rials! * 1e6) / 1e6, at: p.at ?? now });
       }
     });
     return { ok: !!nb?.stats, error: nb?.stats ? undefined : 'nobitex' };

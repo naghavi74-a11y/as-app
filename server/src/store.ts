@@ -42,6 +42,8 @@ export interface LockedRow {
 
 export class Store {
   db: DatabaseSync;
+  /** Called after an account's readable data was removed (the daily copies must lose it too: backup.ts). */
+  onScrub?: () => void;
 
   constructor(file: string) {
     if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
@@ -206,6 +208,7 @@ export class Store {
     if (n('SELECT count(*) n FROM locked WHERE user = ?', user) < n('SELECT count(*) n FROM rows WHERE user = ? AND seq <= ?', user, seq)) return false;
     this.db.prepare('DELETE FROM rows WHERE user = ? AND seq <= ?').run(user, seq);
     this.scrub();
+    this.onScrub?.();
     return true;
   }
   private scrub() {

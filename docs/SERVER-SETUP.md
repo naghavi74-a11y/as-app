@@ -84,6 +84,10 @@ Done on 24 Dec 2026 (docs/GOOGLE-SETUP.md): both client IDs are in `server/src/m
   (`app/src/lib/vault.ts`: scrypt, XChaCha20-Poly1305). Nobody with the server, its disk or its backups can read it, and we can't reset it.
 - When a user joins two accounts (0.22.0), their device opens both, joins the data and sends it back locked; the server only moves the login over and deletes the other account's
   records. It keeps the old account's number in the table `merged`, so that account's devices know where it went.
+- Daily copies of the database (0.23.0), the last 7 days, on the same disk: `/data/backups/as-YYYY-MM-DD.sqlite`. They hold the same things as the database, locked in the same way.
+  To go back to one: stop the app in Liara, rename `/data/as.sqlite` (and delete `as.sqlite-wal` and `as.sqlite-shm`), copy the chosen file to `/data/as.sqlite`, start the app. Do this
+  with Claude: the counter in the table `meta` must also be raised above the old one, or devices miss later changes, and changes synced after the copy are only on the devices. If the disk itself is lost these copies are lost too: use Liara's disk backup as well.
+- Prices of the market (0.23.0): `/data/prices.sqlite`, nothing about users. It may be deleted at any time.
 - Login codes only as a hash, for 10 minutes. Each device's login is a random token (only its hash is stored); logging out ends it.
 - Accounts that synced before 0.17.0 keep their old readable rows until their owner opens the new app and chooses a password; then the rows are
   moved and deleted. The server prints how many such accounts are left each time it starts (Liara → Logs). Backups of the disk made before

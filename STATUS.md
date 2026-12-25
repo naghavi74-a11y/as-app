@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
 
 ## Waiting for test
+- [Shahab, 2026-12-25] 0.23.0 Server for more users: shared prices, fairer login limits, daily backup (same pull request as 0.22.0; the server goes first).
+  To check after the server update: prices on Home, `/api/health` (ages of the prices, last backup).
 - [Shahab, 2026-12-25] 0.22.0 "Merge the data?" at login, joining a phone account and a Google account (pull request, not on main yet; the server goes first).
   To test: two real devices with different data, one by phone and one by Google; a real Google login.
 - [Shahab, 2026-12-25] 0.21.0 Several bank SMS in one combined transaction, new month card in Transactions, loan periods 12 / 18 / 24 / 36, "Members" tag.

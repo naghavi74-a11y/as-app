@@ -1,7 +1,8 @@
 /**
  * A&S server (Part 6), made for Liara (Node platform). One small program, no outside packages:
  * - /api/…  login (phone code, Google) and sync (api.ts), data in SQLite (store.ts)
- * - /x/…    forwards price and blockchain calls to the allowed services (the same allow-list as the app)
+ * - /x/…    prices: asked once for everybody and kept (prices.ts); blockchain calls: forwarded to the allowed services
+ *           (the same allow-list as the app)
  * - every other path: the web app itself (the "test website"), from PUBLIC_DIR
  *
  * Settings (environment variables; on Liara: the app → Settings → Environment variables):
@@ -22,6 +23,8 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { forward } from '../../app/src/lib/crypto/forward';
 import { makeApi } from './api';
+import { Backups } from './backup';
+import { makePrices } from './prices';
 import { smsFromEnv } from './sms';
 import { aiFromEnv } from './ai';
 import { defaultFile, Store } from './store';
@@ -77,6 +80,9 @@ const GOOGLE_CLIENTS =
 export function startServer() {
   const dataDir = process.env.DATA_DIR || (existsSync('/data') ? '/data' : './data');
   const store = new Store(defaultFile(dataDir));
+  const prices = makePrices({ file: join(dataDir, 'prices.sqlite') });
+  const backups = new Backups(store, dataDir);
+  store.onScrub = () => void backups.renew();
   const api = makeApi({
     store,
     sms: smsFromEnv(),
@@ -84,12 +90,14 @@ export function startServer() {
     googleClients: (process.env.GOOGLE_CLIENT_IDS || GOOGLE_CLIENTS).split(',').map((s) => s.trim()).filter(Boolean),
     ai: aiFromEnv(),
     oldApps: process.env.OLD_APPS === '1',
+    health: () => ({ backup: backups.days().pop() ?? null, prices: prices.ages() }),
   });
   console.log(`[as] accounts with readable data from before 0.17.0: ${store.readableAccounts()}`);
   const pub = process.env.PUBLIC_DIR || './public';
   const server = createServer(async (req, res) => {
     try {
       if (await api(req, res)) return;
+      if (await prices.handle(req, res)) return;
       if ((req.url ?? '').startsWith('/x/')) return void (await forward(req as never, res as never, () => undefined));
       serveFile(pub, req, res);
     } catch (e) {
@@ -99,8 +107,11 @@ export function startServer() {
     }
   });
   const port = Number(process.env.PORT || 3000);
-  server.listen(port, () => console.log(`[as] listening on ${port}; data in ${dataDir}`));
-  const stop = () => server.close(() => (store.close(), process.exit(0)));
+  server.listen(port, () => {
+    console.log(`[as] listening on ${port}; data in ${dataDir}`);
+    backups.start();
+  });
+  const stop = () => server.close(() => (backups.stop(), prices.close(), store.close(), process.exit(0)));
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
   return server;
