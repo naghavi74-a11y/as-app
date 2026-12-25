@@ -3,10 +3,11 @@
  * phone number / Google account that has an account of its own. The joining itself: lib/join.ts, saving it: lib/sync.ts.
  *   ask      this device and the account both have data: merge, or only the account's
  *   other    the added login has its own account: its sync password (or recovery code) opens that data
- *   pick     accounts that look the same on both sides: which balance is right, or that they are two different ones
+ *   pick     accounts that look the same on both sides, one at a time (Shahab): which balance is right, or that they are two different ones
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import { Check, History, Smartphone, UserRound } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Check, Equal, History, Plus, Smartphone, Split, UserRound, UserRoundPlus } from 'lucide-react';
+import { useBackClose } from '../lib/back';
 import { restoreTables } from '../lib/backup';
 import { before, dropBefore, type Before } from '../lib/before-merge';
 import { qtyText } from '../lib/assets';
@@ -39,19 +40,28 @@ export function useMerge(onDone?: () => void): { open: () => Promise<void>; acco
   const toast = useToast();
   const [step, setStep] = useState<Step | null>(null);
   const [picked, setPicked] = useState<Record<string, Answer>>({});
+  /** Which account is being asked about. */
+  const [at, setAt] = useState(0);
+  const top = useRef<HTMLDivElement>(null);
+  const q = step?.k === 'pick' ? step.list[at] : undefined;
+  const last = step?.k !== 'pick' || at === step.list.length - 1;
   const [pw, setPw] = useState('');
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
-  const form = useForm([step?.k], () => [
+  const form = useForm([step?.k, at], () => [
     need(step?.k === 'other' && !pw.trim(), 'pw', t('mg.accNeed')),
-    ...(step?.k === 'pick' ? step.list.map((q) => need(!picked[q.id], q.id, t('mg.need'))) : []),
+    need(q && !picked[q.id], q?.id ?? '', t('mg.need')),
   ]);
+  // Back goes to the account before, and closes the window only from the first one.
+  useBackClose(at > 0, () => setAt(at - 1));
+  useEffect(() => { if (q) top.current?.parentElement?.scrollTo(0, 0); }, [q]);
   const d = (s: string) => localDigits(s, lang);
   const count = (c: { entries: number; accounts: number }) => t('mg.count').replace('{e}', formatNumber(c.entries, lang)).replace('{w}', formatNumber(c.accounts, lang));
 
   const go = (s: Step | null) => {
     setPw('');
     setPicked({});
+    setAt(0);
     setStep(s);
   };
   const end = (said: Key) => {
@@ -116,8 +126,9 @@ export function useMerge(onDone?: () => void): { open: () => Promise<void>; acco
       else go({ k: 'other', o, vault });
     });
 
-  const save = form.save(() =>
-    run(async () => {
+  const save = form.save(() => {
+    if (!last) return setAt(at + 1);
+    return run(async () => {
       if (step?.k === 'other') {
         const key = keyFromCode(step.vault, pw) ?? (await openVault(step.vault, pw));
         if (!key) return form.show('pw', t('mg.accWrong'));
@@ -129,8 +140,8 @@ export function useMerge(onDone?: () => void): { open: () => Promise<void>; acco
           end('mg.done');
         }
       }
-    }),
-  );
+    });
+  });
 
   const heldText = (w: Wallet, h: Held) => {
     const money = `${formatMoney(h.rials, unit, lang)} ${unitLabel(unit, lang)}`;
@@ -139,20 +150,25 @@ export function useMerge(onDone?: () => void): { open: () => Promise<void>; acco
     return [...(isMoney(w) && (h.rials || !coins.length) ? [money] : []), ...coins].join(' · ');
   };
   const added = (a: Held, b: Held): Held => ({ rials: a.rials + b.rials, qty: a.qty + b.qty, coins: Object.fromEntries([...new Set([...Object.keys(a.coins), ...Object.keys(b.coins)])].map((k) => [k, (a.coins[k] ?? 0) + (b.coins[k] ?? 0)])) });
-  const options = (q: Question, other?: OtherAccount): { v: Answer; label: string; sub?: string }[] => {
+  const options = (q: Question, other?: OtherAccount): { v: Answer; icon: ReactNode; label: string; amount?: boolean; sub?: string }[] => {
     const here = other ? t('mg.this') : t('mg.account').replace('{a}', d(nameOf(sessionUser())));
     const there = other ? t('mg.account').replace('{a}', d(nameOf(other.user))) : t('mg.device');
     const equal = sameHeld(q.a, q.b);
+    // Two names for what looks like one account: each balance says its own.
+    const [n1, n2] = [walletName(q.ours, lang), walletName(q.theirs, lang)];
+    const where = (s: string, name: string) => t('mg.on').replace('{s}', s) + (n1 !== n2 && name ? ` · ${name}` : '');
     return [
-      { v: 'ours', label: heldText(q.ours, q.a), sub: equal ? t('mg.onBoth') : t('mg.on').replace('{s}', here) },
-      ...(equal ? [] : [{ v: 'theirs' as const, label: heldText(q.theirs, q.b), sub: t('mg.on').replace('{s}', there) }]),
-      ...(q.apart === 'sum' ? [{ v: 'apart' as const, label: heldText(q.ours, added(q.a, q.b)), sub: t('mg.sum') }] : q.apart ? [{ v: 'apart' as const, label: t(q.ours.type === 'asset' ? 'mg.twoAsset' : 'mg.two') }] : []),
+      { v: 'ours', icon: equal ? <Equal size={20} /> : <UserRound size={20} />, amount: true, label: heldText(q.ours, q.a), sub: equal ? t('mg.onBoth') : where(here, n1) },
+      ...(equal ? [] : [{ v: 'theirs' as const, icon: other ? <UserRoundPlus size={20} /> : <Smartphone size={20} />, amount: true, label: heldText(q.theirs, q.b), sub: where(there, n2) }]),
+      ...(q.apart === 'sum' ? [{ v: 'apart' as const, icon: <Plus size={20} />, amount: true, label: heldText(q.ours, added(q.a, q.b)), sub: t('mg.sum') }] : q.apart ? [{ v: 'apart' as const, icon: <Split size={20} />, label: t(q.ours.type === 'asset' ? 'mg.twoAsset' : 'mg.two') }] : []),
     ];
   };
 
   const mine = session()?.user;
   const lost = step?.k === 'other' && mine ? ([[step.o.user.phone, mine.phone], [step.o.user.email, mine.email]] as const).find(([x, y]) => x && y && x !== y) : undefined;
   const added2 = step?.k === 'other' ? d((mine?.phone && step.o.user.email) || (mine?.email && step.o.user.phone) || nameOf(step.o.user)) : '';
+
+  const title = t(!q ? 'mg.accTitle' : sameHeld(q.a, q.b) ? 'mg.pickSame' : q.ours.type === 'asset' ? 'mg.pickQty' : 'mg.pickTitle');
 
   const ui = (
     <>
@@ -188,9 +204,14 @@ export function useMerge(onDone?: () => void): { open: () => Promise<void>; acco
       <Sheet
         open={step?.k === 'other' || step?.k === 'pick'}
         onClose={close}
-        title={t(step?.k === 'pick' ? 'mg.pickTitle' : 'mg.accTitle')}
+        title={title}
         form={form}
-        footer={<button type="button" className="btn-primary is-block" disabled={busy} onClick={save}>{t(step?.k === 'pick' ? 'mg.go' : 'mg.accNext')}</button>}
+        footer={
+          <div className="foot-row">
+            {at > 0 && <button type="button" className="btn-ghost" disabled={busy} onClick={() => setAt(at - 1)}>{t('back')}</button>}
+            <button type="button" className="btn-primary is-block" disabled={busy} onClick={save}>{t(q && last ? 'mg.go' : 'mg.accNext')}</button>
+          </div>
+        }
       >
         {step?.k === 'other' && (
           <>
@@ -204,24 +225,31 @@ export function useMerge(onDone?: () => void): { open: () => Promise<void>; acco
             </label>
           </>
         )}
-        {step?.k === 'pick' && (
-          <>
-            <p className="small">{t('mg.pickText')}</p>
-            {step.list.map((q) => (
-              <div className="field merge-q" key={q.id}>
-                <h3><WalletMark w={q.ours} size={32} /> <span>{walletName(q.ours, lang) || walletName(q.theirs, lang)}</span></h3>
-                <div className="act-list" role="radiogroup" aria-label={walletName(q.ours, lang)}>
-                  {options(q, step.other?.o).map((x) => (
-                    <button key={x.v} type="button" role="radio" aria-checked={picked[q.id] === x.v} className={'act-row' + (picked[q.id] === x.v ? ' is-on' : '')} onClick={() => setPicked({ ...picked, [q.id]: x.v })}>
-                      <span className="act-text">{x.label}{x.sub && <small>{x.sub}</small>}</span>
-                      <span className="merge-tick" aria-hidden="true">{picked[q.id] === x.v && <Check size={16} />}</span>
-                    </button>
-                  ))}
-                </div>
-                <FieldError text={form.err(q.id)} />
-              </div>
-            ))}
-          </>
+        {step?.k === 'pick' && q && (
+          <div className="merge-q" key={q.id} ref={top}>
+            {step.list.length > 1 && (
+              <span className="merge-steps" role="img" aria-label={t('sec.step').replace('{n}', formatNumber(at + 1, lang)).replace('{all}', formatNumber(step.list.length, lang))}>
+                {step.list.map((x, i) => <i key={x.id} className={i <= at ? 'is-on' : ''} />)}
+              </span>
+            )}
+            <h3 className="merge-who"><WalletMark w={q.ours} size={56} /><span>{walletName(q.ours, lang) || walletName(q.theirs, lang)}</span></h3>
+            <div className="merge-opts" role="radiogroup" aria-label={title}>
+              {options(q, step.other?.o).map((x) => {
+                const on = picked[q.id] === x.v;
+                return (
+                  <button key={x.v} type="button" role="radio" aria-checked={on} className={'merge-opt' + (on ? ' is-on' : '')} onClick={() => setPicked({ ...picked, [q.id]: x.v })}>
+                    <span className="act-icon" aria-hidden="true">{x.icon}</span>
+                    <span className="act-text">
+                      {x.amount ? <b style={{ '--n': x.label.length } as CSSProperties}>{x.label}</b> : x.label}
+                      {x.sub && <small>{x.sub}</small>}
+                    </span>
+                    <span className="merge-tick" aria-hidden="true">{on && <Check size={16} />}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <FieldError text={form.err(q.id)} />
+          </div>
         )}
       </Sheet>
     </>

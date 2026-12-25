@@ -1992,13 +1992,23 @@ button.act-row:active, label.act-row:active { background: var(--surface-2); }
 .act-group h3 { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-md); }
 .act-icon .is-turning { animation: spin 900ms linear infinite; }
 
-/* ---------- 0.22.0: merging two sets of data — one question per account ---------- */
-.merge-q { gap: var(--s-2); }
-.merge-q h3 { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
-.merge-q .act-text { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.merge-q .act-row.is-on { background: var(--brand-soft); }
+/* ---------- 0.22.0: merging two sets of data — one account at a time, its balances as big choices ---------- */
+.merge-q { display: grid; gap: var(--s-3); }
+.merge-steps { display: flex; gap: var(--s-1h); }
+.merge-steps i { flex: 1; height: 4px; border-radius: var(--r-pill); background: var(--line); }
+.merge-steps i.is-on { background: var(--brand); }
+.merge-who { display: grid; justify-items: center; gap: var(--s-2); margin: var(--s-2) 0; text-align: center; font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.merge-opts { display: grid; gap: var(--s-2h); }
+.merge-opt {
+  display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 72px; padding: var(--s-3) var(--s-3h); text-align: start; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); transition: background-color var(--d-fast) var(--ease), border-color var(--d-fast) var(--ease);
+}
+.merge-opt .act-text { container-type: inline-size; font-weight: 600; overflow-wrap: anywhere; }
+.merge-opt b { display: block; font-family: var(--display); font-weight: 400; line-height: 1.35; font-size: max(var(--fs-md), min(var(--fs-2xl), calc(190cqi / var(--n, 14)))); }
+.merge-opt.is-on { background: var(--brand-soft); border-color: var(--brand); }
+.merge-opt.is-on .act-icon { background: var(--surface); }
 .merge-tick { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%; }
-.merge-q .is-on .merge-tick { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.is-on > .merge-tick { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 
 /* ---------- 0.20.0: budgets — the month's dial, the badge, the message on top ---------- */
 .budget-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); }

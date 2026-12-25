@@ -8,7 +8,7 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - **Adding a phone number or Google that already has its own account** (Security): the two accounts can be joined into one with the other one's sync password or
   recovery code; after that both logins open the same account. Devices of the old account are logged out and get the joined data at their next login.
 - **What is merged how**: a transaction that is on both sides counts once; the same people, tags and categories become one. Accounts that look the same (cash,
-  the same bank) are asked about, and the balance picked is the balance after the merge.
+  the same bank) are asked about one at a time, and the balance picked is the balance after the merge.
 - **Undo**: "Data from before the merge" in Security keeps both sides on that device for 30 days.
 - **Fixed**: a loan or purchase that started while two devices were apart could be recorded twice, once by each. Renamed built-in categories, and accounts or
   people edited while logged out, went back to the older version at login.

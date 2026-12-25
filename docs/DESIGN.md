@@ -162,3 +162,7 @@ The coin ties it to money and to Coin, the mascot. Files are in `app/public/bran
 - **Choosing several things** (`.sms-pick`): the whole row is the tick box (24px box, at least 64px high), chosen = `--brand-soft` and a filled tick, never colour alone. Count and sums
   stay in view above the button, and the button says what it will do ("Combine 3 SMS").
 - **A row the app filled in** (`.cmb-sms`): short, one line and a small line; the pencil opens its fields.
+
+## Merging accounts (0.22.0, Shahab)
+- **One question at a time** (`.merge-q`): bars for the steps, the account's logo and name in the middle, then its balances as big cards (`.merge-opt`: icon, amount in Lalezar,
+  where it is from, a tick). Never a list of several accounts with their choices on one page. Back goes to the account before; what was picked stays.
