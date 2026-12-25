@@ -30,7 +30,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
    then run `Start-Test.bat` again.
 
 ## The app in short
-- Name: **TraWealth** (Shahab, 25 Dec 2026), in Latin letters in Persian texts too until Shahab gives a Persian spelling. Never "A&S" or "Scrooge" where a user can see it. What stays on purpose, because users' data or
+- Name: **TraWealth** (Shahab, 25 Dec 2026), in Latin letters in the Persian app too (Shahab). The Persian spelling is «تراولث», only for pages people find or read about the app (about page, the page description). Never "A&S" or "Scrooge" where a user can see it. What stays on purpose, because users' data or
   links hang on it: `app: 'A&S'` inside backup files, storage names (`as.…`), `.asbackup`, the Android id `ir.asapp.money`, the repo and web addresses.
 - Personal accounting app for young Iranians. Persian (RTL) by default, English too. Money shown in
   Toman by default (Rial optional). Jalali calendar everywhere.
