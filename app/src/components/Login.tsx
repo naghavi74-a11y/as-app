@@ -5,7 +5,7 @@
  * Google: the Google account is picked with the existing Google sign-in (GoogleSignIn.tsx, which also connects
  * Google Drive), then its token is checked by our server. If our server isn't reachable, Google sign-in still
  * connects Google Drive backups as before.
- * After the login the account's data is opened with the sync password (SyncKey.tsx); nothing is synced before that. Then, if
+ * After the login the account's data is opened with the main password (SyncKey.tsx); nothing is synced before that. Then, if
  * this device and the account both have data, the user is asked whether to merge them (MergeData.tsx, 0.22.0). Adding a phone
  * number or Google account that already has an account of its own leads there too.
  */

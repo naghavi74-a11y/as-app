@@ -78,9 +78,15 @@ Check: open `https://as-app.liara.run/api/health` → `{"ok":true,"sms":true,...
 ## 5. Last step: Google Cloud setup (Shahab, 16 Dec: the last step of Part 6)
 Done on 24 Dec 2026 (docs/GOOGLE-SETUP.md): both client IDs are in `server/src/main.ts`. `GOOGLE_CLIENT_IDS` on Liara is only needed to use others.
 
+## How many people use the app (0.24.0)
+A private page with only numbers. It is off until a key is set:
+1. Make a long random key (24 characters or more, letters and digits) and set it on Liara as `STATS_KEY`.
+2. Open `https://as-app-server.liara.run/stats#KEY` and keep it as a bookmark. Whoever has the link sees the numbers, so don't post it anywhere, and never write the key in this repo.
+3. To close the page or change who can see it: change `STATS_KEY` on Liara; the old link stops working.
+
 ## What the server keeps (0.17.0)
 - Per account, readable: the phone number and/or Google email, when each record was changed, how many there are and their rough size.
-- Per account, locked: every record of the app. It is locked on the user's device with a key that only the user's sync password or recovery code opens
+- Per account, locked: every record of the app. It is locked on the user's device with a key that only the user's main password or recovery code opens
   (`app/src/lib/vault.ts`: scrypt, XChaCha20-Poly1305). Nobody with the server, its disk or its backups can read it, and we can't reset it.
 - When a user joins two accounts (0.22.0), their device opens both, joins the data and sends it back locked; the server only moves the login over and deletes the other account's
   records. It keeps the old account's number in the table `merged`, so that account's devices know where it went.
@@ -88,9 +94,10 @@ Done on 24 Dec 2026 (docs/GOOGLE-SETUP.md): both client IDs are in `server/src/m
   To go back to one: stop the app in Liara, rename `/data/as.sqlite` (and delete `as.sqlite-wal` and `as.sqlite-shm`), copy the chosen file to `/data/as.sqlite`, start the app. Do this
   with Claude: the counter in the table `meta` must also be raised above the old one, or devices miss later changes, and changes synced after the copy are only on the devices. If the disk itself is lost these copies are lost too: use Liara's disk backup as well.
 - Prices of the market (0.23.0): `/data/prices.sqlite`, nothing about users. It may be deleted at any time.
+- How many use the app (0.24.0): the table `counts` holds, for each day, how many devices were opened and how many days they had been away. No id, address or account is with it.
 - Login codes only as a hash, for 10 minutes. Each device's login is a random token (only its hash is stored); logging out ends it.
 - Accounts that synced before 0.17.0 keep their old readable rows until their owner opens the new app and chooses a password; then the rows are
   moved and deleted. The server prints how many such accounts are left each time it starts (Liara → Logs). Backups of the disk made before
   that still hold the old rows: delete them in Liara when the number is 0.
-- `OLD_APPS=1` lets accounts without a sync password still sync from older apps (readable). Only while people update.
+- `OLD_APPS=1` lets accounts without a main password still sync from older apps (readable). Only while people update.
 - The web version is delivered by the same server, so its users trust us to deliver the real app; the Android app doesn't have this limit.

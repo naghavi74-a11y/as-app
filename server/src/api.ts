@@ -16,6 +16,8 @@
  *   POST /api/account/join    { other, proof?, seq }      → { user } the account of the login `other` becomes part of this one
  *   DELETE /api/account                                    → the account and all its data are deleted
  *   POST /api/ai/sms          { text, from }               → { result } the AI's checked reading of one SMS (ai.ts)
+ *   POST /api/count           { away, fresh }              → one more device today; nothing about which one (stats.ts)
+ *   GET  /api/stats           (key)                        → only numbers, for the private page /stats
  *
  * A device sends `Authorization: Bearer <token>`. When it is already logged in, logging in with the other kind (phone
  * or Google) adds it to the same account, so both lead to the same data. When that phone / email already has an account of its
@@ -28,6 +30,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { SmsSender } from './sms';
 import { openAiChat, readSms, type AiConfig, type ChatFn } from './ai';
+import { Counter } from './stats';
 import type { Store, User } from './store';
 
 /** App tables that are synced (prices are only a cache and are not). */
@@ -58,6 +61,8 @@ export interface ApiOptions {
   ai?: AiConfig | null;
   /** More for /api/health: the age of the prices, the last backup. */
   health?: () => Record<string, unknown>;
+  /** The key of the private page with the number of users; without it there is no such page. */
+  statsKey?: string;
   /** For tests: replaces the AI service. */
   aiChat?: ChatFn;
   /** For tests: replaces Google's token check. */
@@ -185,6 +190,8 @@ export function makeApi(o: ApiOptions) {
   /** Failed tries per address. */
   const triesPerIp = new Limit(60, 600_000);
   const aiPerUser = new Limit(o.ai?.daily ?? 300, 86_400_000);
+  const countsPerIp = new Limit(2000, 3_600_000);
+  const counter = new Counter(o.store);
   const googleCheck = o.googleCheck ?? googleTokenInfo;
 
   const publicUser = (u: User) => {
@@ -248,6 +255,24 @@ export function makeApi(o: ApiOptions) {
 
   const routes: Record<string, (req: IncomingMessage) => Promise<[number, Json]>> = {
     'GET /api/health': async () => [200, { ok: true, sms: !!o.sms, google: o.googleClients.length > 0, ai: !!o.ai, ...o.health?.() }],
+
+    // No login is asked or looked at: who it was is not known here.
+    'POST /api/count': async (req) => {
+      const b = await body(req, 256);
+      if (!countsPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
+      counter.add(b);
+      return [200, { ok: true }];
+    },
+
+    'GET /api/stats': async (req) => {
+      if (!o.statsKey) throw new Fail(404, 'not-found');
+      if (triesPerIp.full(ipOf(req))) throw new Fail(429, 'too-many');
+      if (!timingSafeEqual(Buffer.from(sha(tokenOf(req) ?? '')), Buffer.from(sha(o.statsKey)))) {
+        triesPerIp.take(ipOf(req));
+        throw new Fail(401, 'wrong-key');
+      }
+      return [200, { ...counter.read() }];
+    },
 
     'POST /api/ai/sms': async (req) => {
       const u = mustUser(req);

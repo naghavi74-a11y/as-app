@@ -94,7 +94,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `.github/workflows/server.yml`). App side: `lib/server.ts` (address, login token), `lib/sync.ts` (change notes via Dexie
   hooks, push/pull, newest wins, account switch), `components/Login.tsx`. A new synced table goes in `SYNCED` in both
   `sync.ts` and `server/src/api.ts`. The vite test server has the same `/api` (codes shown, data in `app/.data/`).
-- 0.17.0 (Shahab): **synced data is locked on the device** `lib/vault.ts` (data key; vault = that key locked with the sync password and with the
+- 0.17.0 (Shahab): **synced data is locked on the device** `lib/vault.ts` (data key; vault = that key locked with the main password (called sync password before 0.24.0) and with the
   recovery code; `locker()` = rows + proof), `lib/sync.ts` (`createPassword`, `openAccount`, `recoverAccount`, `startAgain`, `moveOld`), steps in
   `components/SyncKey.tsx`, `components/Account.tsx` (login card on top of More, never on Home (Shahab); no account button on Home and no account row in More (0.18.1): the account is on Security; `accountState()` out / locked / code / weak / on).
   Password rule (Shahab): 8+ with letter, number and sign: `passwordRules()` / `weakPassword()`. Test
@@ -170,6 +170,11 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.23.0 (Shahab): **the price sites hear only from our server, once for everybody**: `server/src/prices.ts` (`ruleFor()` = address, how often, what a good answer is; the last answer is kept
   and given when a site is down), app `lib/price-fetch.ts` (`fetchJson()`, server first). Never call a price site any other way; a new address needs a rule. `server/src/backup.ts` = daily copy.
   Login limits count only what didn't end in a login (`Limit.forgive()` in `api.ts`). Test `cd server && npm test`.
+- 0.24.0 (Shahab): **the same asset is one record** (`lib/same-asset.ts`: `assetKey()`, `unifyAssets()`; run after start, sync, merge, restore): always add through `addAsset()` / `addCoins()`, never a new asset wallet by hand.
+  What was owned before the app = `AssetInfo.lots` (`lib/lots.ts`; `qty0` / `cost0` are always their sums, `withLots()`), history = `historyOf()` in `TradeList.tsx`, one line = `OwnedSheet`. Fund kinds: `fundKind()`.
+  **One password** for sync and backups (`backupVault()`, `oneForAll()` in `sync.ts`; backup format 2 has the vault inside); an old backup password lives only in `lib/old-backup-pw.ts` until it is typed once
+  (account state 'two'); never ask for a separate one. **Users are only counted**: `lib/count.ts` ↔ `server/src/stats.ts` (sums, no ids), page `/stats#KEY` (`STATS_KEY` on Liara): never add anything about a single
+  user there. Tests `npx tsx tests/same-asset.test.mts`, `vault`, `backup`, `cd server && npm test`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed
@@ -180,7 +185,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **No form stays silent** (Ali, 0.15.0): every form uses `useForm()` (`components/Form.tsx`): Save is never `disabled` because something is
   missing; each `need(...)` has a `FieldError` at its field; `<Sheet form={form}>` (or `<FormAlert>`) shows the line above the button;
   the save runs inside `form.save()`, so a failure is shown too. Messages say what to do, never blame. Test: `npx tsx tests/forms.test.mts`.
-- **The server never gets readable user data** (Shahab, 0.17.0): whatever is synced goes through `locker()`; the sync password, the data key and the
+- **The server never gets readable user data** (Shahab, 0.17.0): whatever is synced goes through `locker()`; the main password, the data key and the
   recovery code are never sent or logged. A new server feature must work without reading the data. (SMS for the AI are masked and not stored.)
 - **A person's statement is sent to that person** (Ali, 0.15.1): of a combined transaction only what `personShare()` (`ledger.ts`) gives, on
   the person's page and in every export; never the whole note, other rows, accounts or people. A new field on a row stays out of it.

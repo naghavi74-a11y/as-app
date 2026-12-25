@@ -26,7 +26,8 @@ import { DueScreen, DueWatcher } from './screens/Due';
 import { BudgetWatcher } from './components/BudgetAlert';
 import { SmsScreen, useSmsTodo } from './screens/Sms';
 import { SecurityScreen } from './screens/Security';
-import { startAutoBackup } from './lib/auto-backup';
+import { backupToDrive, startAutoBackup } from './lib/auto-backup';
+import { prepareGoogle } from './lib/google-drive';
 import { checkInbox, isAndroidApp, startSmsWatch } from './lib/sms-native';
 import { askOnce, tellPhone, watchTargets, type OpenTarget } from './lib/phone';
 import { useSettings } from './lib/settings';
@@ -179,7 +180,11 @@ export function App() {
     // A bank SMS while the app is open: offer to record it at once (0.14.0).
     startSmsWatch(() => toast({ text: text.current('ph.newTx'), action: { label: text.current('ph.record'), run: () => target.current('sms') } }));
     const offTargets = watchTargets((x) => target.current(x));
-    startAutoBackup();
+    startAutoBackup(text.current('more.version'), () => {
+      prepareGoogle();
+      const run = () => backupToDrive(text.current('more.version'), true).then(() => toast({ text: text.current('bk.driveDone'), tone: 'ok' }), () => toast({ text: text.current('bk.driveFailed'), tone: 'warn' }));
+      toast({ text: text.current('bk.autoAsk'), action: { label: text.current('bk.autoGo'), run } });
+    });
     return () => {
       window.removeEventListener('hashchange', onHash);
       offBack();

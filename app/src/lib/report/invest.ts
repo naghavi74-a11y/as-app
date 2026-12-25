@@ -11,6 +11,7 @@ import type { Entry, Wallet } from '../db';
 import type { Key } from '../i18n';
 import { assetMoves, isUnlinkedInvestment, sortKey, type AssetMove } from '../ledger';
 import { coinKeyOf, qtyText as qtyWords } from '../assets';
+import { ownedOn } from '../lots';
 import { localDigits } from '../money';
 import { walletName } from '../store';
 import { descendants } from '../reports';
@@ -62,8 +63,7 @@ export function portfolioReport(ctx: RCtx, span: Span): ReportDoc {
   const list = assetsOf(ctx);
   for (const c of coins?.values() ?? []) if (!c.saved) list.push(c.w);
   for (const w of list) {
-    let q = w.asset!.qty0;
-    let cost = w.initialBalance || 0;
+    let { qty: q, cost } = ownedOn(w, to);
     let real = 0;
     for (const e of ctx.entries) {
       if (e.date > to) continue;

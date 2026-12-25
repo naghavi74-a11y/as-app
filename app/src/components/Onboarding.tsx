@@ -62,7 +62,7 @@ export function Onboarding({ children }: { children: ReactNode }) {
       seen++;
       if (openWindows() || typing()) return;
       const state = accountState();
-      if (state === 'on') finish(false);
+      if (state === 'on' || state === 'two') finish(false);
       else if (state === 'out' && seen >= SHOW_AFTER) setShow(true);
     }, 1000);
     return () => window.clearInterval(timer);

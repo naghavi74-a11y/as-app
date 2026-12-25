@@ -12,6 +12,7 @@ import { CrashGuard } from './components/Form';
 import { Onboarding } from './components/Onboarding';
 import { ToastProvider } from './components/ui';
 import { SettingsProvider } from './lib/settings';
+import { startCount } from './lib/count';
 import { startSync } from './lib/sync';
 import { startBack } from './lib/back';
 import { endIntro } from './lib/intro';
@@ -27,6 +28,8 @@ document.addEventListener('gesturechange', noZoom, { passive: false });
 navigator.storage?.persist?.().catch(() => {});
 // Part 6: note every change from now on and sync with the account when logged in.
 startSync();
+// How many devices use the app, a number and nothing more (0.24.0).
+startCount();
 // Back closes the newest open window first, then goes to the screen before (0.14.1).
 startBack();
 

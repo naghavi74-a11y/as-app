@@ -2,7 +2,7 @@
  * "Merge the data?" (0.22.0, Shahab): when someone logs in to an account that has data while this device has data too, or adds a
  * phone number / Google account that has an account of its own. The joining itself: lib/join.ts, saving it: lib/sync.ts.
  *   ask      this device and the account both have data: merge, or only the account's
- *   other    the added login has its own account: its sync password (or recovery code) opens that data
+ *   other    the added login has its own account: its main password (or recovery code) opens that data
  *   pick     accounts that look the same on both sides, one at a time (Shahab): which balance is right, or that they are two different ones
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -160,7 +160,7 @@ export function useMerge(onDone?: () => void): { open: () => Promise<void>; acco
     return [
       { v: 'ours', icon: equal ? <Equal size={20} /> : <UserRound size={20} />, amount: true, label: heldText(q.ours, q.a), sub: equal ? t('mg.onBoth') : where(here, n1) },
       ...(equal ? [] : [{ v: 'theirs' as const, icon: other ? <UserRoundPlus size={20} /> : <Smartphone size={20} />, amount: true, label: heldText(q.theirs, q.b), sub: where(there, n2) }]),
-      ...(q.apart === 'sum' ? [{ v: 'apart' as const, icon: <Plus size={20} />, amount: true, label: heldText(q.ours, added(q.a, q.b)), sub: t('mg.sum') }] : q.apart ? [{ v: 'apart' as const, icon: <Split size={20} />, label: t(q.ours.type === 'asset' ? 'mg.twoAsset' : 'mg.two') }] : []),
+      ...(q.apart === 'sum' ? [{ v: 'apart' as const, icon: <Plus size={20} />, amount: true, label: heldText(q.ours, added(q.a, q.b)), sub: t('mg.sum') }] : q.apart ? [{ v: 'apart' as const, icon: <Split size={20} />, label: t('mg.two') }] : []),
     ];
   };
 

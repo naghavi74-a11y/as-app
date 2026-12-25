@@ -48,14 +48,16 @@ export interface AssetInfo {
   group: 'metal' | 'coin' | 'currency' | 'crypto' | 'stock' | 'fund' | 'bond' | 'other';
   /** Preset id from data/assets.ts ('gold18', 'emami', 'usd'…), or 'custom'. */
   preset: string;
-  /** Funds (0.9.8): 'fixed' (درآمد ثابت), 'commodity' (کالایی), 'equity' (سهامی و مختلط). */
-  sub?: 'fixed' | 'commodity' | 'equity';
+  /** Funds (0.9.8): 'fixed' (درآمد ثابت), 'leveraged' (اهرمی, 0.24.0; see `fundKind()`), 'equity' (سهامی و مختلط), 'commodity' (کالایی). */
+  sub?: 'fixed' | 'leveraged' | 'equity' | 'commodity';
   /** Exchange instruments: the official full name on tsetmc (the wallet name is the symbol). */
   fullName?: string;
   /** Unit word key: 'gram' | 'mesghal' | 'piece' | 'unit' | 'share' | 'kg' | 'ounce'; coins: 'sym:USDT'. */
   unit: string;
   /** Quantity owned when added (before A&S); trades add `entry.aq.q`. */
   qty0: number;
+  /** What was owned before or written down later, one by one (0.24.0, lots.ts): `qty0` and `initialBalance` are their sums. Missing = all in one. */
+  lots?: OwnedLot[];
   /** What one unit of `qty0` cost, as the user typed it (0.18.4): shown instead of total ÷ quantity, which rounds. */
   price0?: number;
   src: AssetSource;
@@ -71,6 +73,24 @@ export interface AssetInfo {
   market?: 'otc';
   /** Owned before, cost not given and no price yet: the first price found sets the cost (profit counts from then). */
   costTBD?: boolean;
+}
+/** Some of an asset the user wrote down as owned (not bought in the app). Read with `lotsOf()`, saved with `withLots()` (lots.ts). */
+export interface OwnedLot {
+  id: string;
+  q: number;
+  /** Rials, all of it (0 = not known). */
+  cost: number;
+  /** The price of one, as typed. */
+  price?: number;
+  /** The broker, exchange or wallet it is kept at. */
+  at?: string;
+  /** The day (and time) it was added to an asset that was there already; missing = owned before everything else. */
+  date?: string;
+  time?: string;
+  /** The name it had as an asset of its own, before the same assets became one. */
+  note?: string;
+  /** No cost given: the first price found becomes it. */
+  tbd?: true;
 }
 /** Networks of the first digital-wallet version (before 0.4.0); kept to convert old data. */
 export type Network = 'tron' | 'ton' | 'evm' | 'btc';
@@ -1046,6 +1066,9 @@ export class ASDatabase extends Dexie {
       .upgrade(async (tx) => {
         await tx.table('wallets').toCollection().modify((w: Wallet) => void Object.assign(w, v17Wallet(w)));
       });
+    // 0.24.0: `asset.lots`. Nothing to change in the data here (lotsOf() reads both; the same assets become one in same-asset.ts, on
+    // every start); the new number keeps older apps from changing an asset's quantity without its list.
+    this.version(18).stores({});
     this.on('populate', (tx) => {
       tx.table('wallets').add(cashWallet());
       tx.table('categories').bulkAdd(seedCategories());

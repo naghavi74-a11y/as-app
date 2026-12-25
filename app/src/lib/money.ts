@@ -24,6 +24,9 @@ export function digitsOnly(s: string): string {
 }
 
 /** Accepts a decimal number in any digits ("۰٫۵", "0.5", "0,5"). */
+/** A quantity as it is typed: 0.0000001, never 1e-7. */
+export const qtyStr = (q: number) => (q ? q.toFixed(8).replace(/\.?0+$/, '') : '');
+
 export function parseDecimal(s: string): number {
   const norm = s
     .replace(/[۰-۹]/g, (d) => String(FA_DIGITS.indexOf(d)))

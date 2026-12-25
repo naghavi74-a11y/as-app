@@ -168,8 +168,7 @@ function WalletForm({ open, type, wallet, onClose, onSaved }: { open: boolean; t
             {bank && <p className="hint">{t('wallets.bank')}: <b>{lang === 'fa' ? bank.fa : bank.en}</b>{bank.parent && <> · {t('wallets.neoOf')} {lang === 'fa' ? bankByCode(bank.parent)?.fa : bankByCode(bank.parent)?.en}</>}</p>}
             {family.length > 1 && (
               <div className="field is-tight">
-                <span className="field-label">{t('wallets.neoAsk')}</span>
-                <div className="bank-grid">
+                <div className="bank-grid" role="group" aria-label={t('wallets.bank')}>
                   {family.map((b) => (
                     <button key={b.code} type="button" className={'bank-chip' + (bankCode === b.code ? ' is-on' : '')} aria-pressed={bankCode === b.code} onClick={() => setManualBank(b.code)}>
                       <BankBadge code={b.code} size={26} />

@@ -13,6 +13,8 @@
  * - Proof: a value made from the data key. The server takes and gives rows only to a device that has it.
  *
  * Password and code both lost = the server's copy can't be opened by anyone. Data on the user's devices is not affected.
+ * The same password and code open the backup files (0.24.0, Shahab: one password): a file carries the vault and is locked with a
+ * key made from the data key (`backupKey`, lib/backup.ts).
  * @noble libraries, not the browser's crypto: that one is missing on plain-http test addresses.
  */
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js';
@@ -39,6 +41,8 @@ export interface Vault {
   rec: string;
   /** The password was chosen under the rules of passwordRules(). Missing: chosen before them; the app asks for a new one. */
   strong?: true;
+  /** It is the password of the backups too (0.24.0). Missing: chosen before, a device may still have its own backup password. */
+  one?: true;
 }
 /** A device's opened key, as kept with its login (server.ts). */
 export interface DataKey {
@@ -136,12 +140,15 @@ async function lockWithPassword(key: Uint8Array, kid: string, password: string, 
 }
 const lockWithCode = (key: Uint8Array, kid: string, code: string) => lock(fromCode(readRecoveryCode(code)!, kid), `as key ${kid} rec`, key);
 
+/** Only a device's old backup password may break the rules (sync.ts `oneForAll`): it is not `strong` then. */
+const marks = (password: string) => ({ one: true as const, strong: weakPassword(password) ? undefined : (true as const) });
+
 /** A new data key with its password and a new recovery code. */
 export async function makeVault(password: string, cost = COST): Promise<{ vault: Vault; key: DataKey; code: string }> {
   const kid = b64url(random(12));
   const key = random(32);
   const code = newRecoveryCode();
-  return { vault: { v: 1, strong: true, kid, ...(await lockWithPassword(key, kid, password, cost)), rec: lockWithCode(key, kid, code) }, key: { kid, key: b64(key) }, code };
+  return { vault: { v: 1, ...marks(password), kid, ...(await lockWithPassword(key, kid, password, cost)), rec: lockWithCode(key, kid, code) }, key: { kid, key: b64(key) }, code };
 }
 /** null = wrong password. */
 export async function openWithPassword(v: Vault, password: string): Promise<DataKey | null> {
@@ -165,12 +172,15 @@ export function openWithCode(v: Vault, text: string): DataKey | null {
   }
 }
 /** The same data key with a new password: other devices and the recovery code keep working. */
-export const withPassword = async (v: Vault, key: DataKey, password: string, cost = COST): Promise<Vault> => ({ ...v, strong: true, ...(await lockWithPassword(unb64(key.key), v.kid, password, cost)) });
+export const withPassword = async (v: Vault, key: DataKey, password: string, cost = COST): Promise<Vault> => ({ ...v, ...marks(password), ...(await lockWithPassword(unb64(key.key), v.kid, password, cost)) });
 /** The same data key with a new recovery code; the old code stops working. */
 export function withNewCode(v: Vault, key: DataKey): { vault: Vault; code: string } {
   const code = newRecoveryCode();
   return { vault: { ...v, rec: lockWithCode(unb64(key.key), v.kid, code) }, code };
 }
+
+/** What locks a backup file of the account. */
+export const backupKey = (k: DataKey) => hkdf(sha256, unb64(k.key), utf8ToBytes(k.kid), utf8ToBytes('as backup'), 32);
 
 // ---------------- rows ----------------
 export interface Locker {

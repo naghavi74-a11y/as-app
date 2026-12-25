@@ -191,8 +191,9 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
     const { date, time } = when.commit();
     const base = { id: edit?.id, date, time, note: note.trim(), tags };
     await readyAsset(asset.id);
-    // Stocks bought or sold at a broker are kept there.
-    const side = { ...(coin ? coinSideOf(at, placeIs, sale?.openQ) : venue ? { at: venue.id } : {}), ...feeSide(deal.fee, deal.kind) };
+    // Stocks bought or sold at a broker are kept there; one paid from a bank account keeps the broker it already names.
+    const home = !coin && !venue && was?.w === asset.id && was.at && !edit!.accts.includes('w:' + was.at) ? was.at : venue?.id;
+    const side = { ...(coin ? coinSideOf(at, placeIs, sale?.openQ) : home ? { at: home } : {}), ...feeSide(deal.fee, deal.kind) };
     const each = pricePerUnit(sum, deal, deal.hasFee ? deal.gross : rials, q);
     const res =
       mode === 'buy'

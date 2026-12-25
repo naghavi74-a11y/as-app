@@ -58,8 +58,8 @@ export const ASSET_PRESETS: AssetPreset[] = [
   { id: 'iqd', group: 'currency', fa: 'دینار عراق', en: 'Iraqi dinar', unit: 'unit', src: { kind: 'tgju', key: 'price_iqd' }, badge: 'IQD' },
 ];
 
-/** Kinds of funds (Ali, 18 Dec: fixed-income funds must be easy to find). */
-export const FUND_KINDS = ['fixed', 'commodity', 'equity'] as const;
+/** Kinds of funds, in Shahab's order (25 Dec); Ali, 18 Dec: fixed-income funds must be easy to find. */
+export const FUND_KINDS = ['fixed', 'leveraged', 'equity', 'commodity'] as const;
 export type FundKind = (typeof FUND_KINDS)[number];
 
 /** The groups in the order of the Assets screen. Cash, accounts and crypto are the existing wallets. */

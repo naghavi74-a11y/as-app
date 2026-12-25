@@ -146,6 +146,9 @@ async function token(interactive: boolean, choose = false): Promise<string | nul
   });
 }
 
+/** Google's permission for the next backup; call it first in a tap, before anything slow, or a browser blocks its window. */
+export const askDrive = async () => !!(await token(true));
+
 async function api(path: string, init: RequestInit & { interactive?: boolean } = {}) {
   const t = await token(!!init.interactive);
   if (!t) throw new Error('not-signed-in');

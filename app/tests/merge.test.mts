@@ -105,7 +105,7 @@ const refsOk = (t: Any) => {
   const hand = (t: Any, w: string, k: string) => (t.wallets.find((x: Any) => x.id === w).holdings ?? []).filter((h: Any) => h.asset === k).reduce((s: number, h: Any) => s + Number(h.amount), 0) + (tradedCoins(t.entries).get(w)?.get(k) ?? 0);
   const qty = (t: Any, id: string) => A.assetQty(t.wallets.find((w: Any) => w.id === id), t.entries);
   const two = J.join({ ours: a, theirs: b, src: 'B', answers: { nB: 'apart', gB: 'apart' } }).tables as Any;
-  ok(hand(two, 'nA', 'btc') === 2 && hand(two, 'nB', 'btc') === 3 && bal(two, 'coin.btc') === 500 && qty(two, 'gA') === 5 && qty(two, 'gB') === 3 && refsOk(two), 'two different exchange accounts: coins and their cost add up');
+  ok(hand(two, 'nA', 'btc') === 2 && hand(two, 'nB', 'btc') === 3 && bal(two, 'coin.btc') === 500 && qty(two, 'gA') === 8 && !two.wallets.some((w: Any) => w.id === 'gB') && refsOk(two), 'two different exchange accounts: coins and their cost add up; the same gold is one record');
   ok(two.plans.length === 1 && two.entries.filter((e: Any) => e.src?.n === 1).length === 1 && two.entries.find((e: Any) => e.id === 'i3').src.id === 'PA' && bal(two, 'nB') === 900 - 300 - 102, 'one loan; an instalment paid on both sides counts once; balances stay', bal(two, 'nB'));
   const one = J.join({ ours: a, theirs: b, src: 'B', answers: { nB: 'ours', gB: 'theirs' } }).tables as Any;
   ok(hand(one, 'nA', 'btc') === 2 && hand(one, 'nA', 'eth') === 2 && bal(one, 'nA') === 800 && qty(one, 'gA') === 3 && bal(one, 'gA') === 33 && refsOk(one), 'the same exchange account: exactly the side that was picked', [hand(one, 'nA', 'btc'), hand(one, 'nA', 'eth'), bal(one, 'nA'), qty(one, 'gA')]);

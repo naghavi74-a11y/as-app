@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-25 · Shahab · 0.24.0 — One password, one record per asset, funds by kind, how many users
+- **Funds** are one card with their total and, inside it, the kinds the user has: fixed-income, leveraged (new), equity, commodity, each with its own sum.
+- **The same asset is one record.** Adding or buying more of a stock, fund, gold, currency or coin you have goes into it, at any broker or exchange, and records that are already double become one.
+  The asset's page keeps every purchase, sale and "owned before" line with its place; an "owned before" line can be changed or deleted by itself.
+- **One password** ("main password") opens both the synced data and the backups. A backup password chosen earlier becomes it: it is typed once, nothing is deleted or reset, and the recovery code works for
+  backups too. Old backup files still open with the password they were made with.
+- **Automatic backup** asks for no password of its own any more and makes the first backup when it is turned on. In a browser Google's permission ends after an hour, so the app offers one tap once a day.
+- The question "Which bank does this card belong to?" is gone from the account form; the bank choices stay.
+- **How many users**: a private page on our server, `/stats#KEY`, with only numbers: devices today, in 7 and in 30 days, accounts, accounts online now, a chart of 30 days.
+- **For Ali:** db v18 (`AssetInfo.lots`, `sub: 'leveraged'`). `lib/lots.ts` (the "owned before" lines), `lib/same-asset.ts` (`assetKey()`, `unifyAssets()` after start, sync, merge and restore),
+  `components/OwnedSheet.tsx`, `lib/old-backup-pw.ts`; backup files are format 2 (the locked key is inside), older files still open. `lib/count.ts` ↔ `server/src/stats.ts`, `stats-page.ts`; the page
+  is off until `STATS_KEY` is set on Liara (docs/SERVER-SETUP.md). The privacy page says what is counted. Tests `same-asset`, `vault`, `backup`, `cd server && npm test`.
+
 ## 2026-12-25 · Shahab · 0.23.0 — The server is ready for more users: shared prices, login limits, daily backup
 - **Prices are asked once for everybody.** Our server asks Nobitex, Bitpin, tgju, the Tehran exchange and CoinGecko, keeps the last answer on its disk and gives every user that one. However many
   users there are, a site hears from us at most: Nobitex and Bitpin every 30 seconds, tgju every minute, each stock every minute while the market is open (every 15 minutes

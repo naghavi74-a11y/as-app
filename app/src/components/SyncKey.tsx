@@ -1,18 +1,21 @@
 /**
- * The sync password (0.17.0, Shahab): after logging in, the account's data is opened with a password only the user knows
+ * The main password (0.17.0, Shahab; for sync and backups since 0.24.0): after logging in, the account's data is opened with a password only the user knows
  * (lib/vault.ts). One sheet, one step at a time:
  *   new     first device: choose the password        → keep (the recovery code)
  *   unlock  next devices: enter it                    → done · forgot → code
  *   code    recovery code                             → fresh (a new password) · lost too → reset
  *   reset   both lost: the server's copy is deleted, a new password → keep
  *   change  a new password, from a device that is open
+ *   one     this device has a backup password from before 0.24.0: typed once, it becomes the main password (Shahab) · forgot → the
+ *           account's password is for both (a new account: → new)
  * When both this device and the account have data, the merge question (MergeData.tsx) comes after the password.
  *   keep    the recovery code, shown once; closing without the tick leaves a card on Home that asks for it
  */
 import { useState, type ReactNode } from 'react';
 import { Check, Circle, Copy, Download, Eye, EyeOff } from 'lucide-react';
 import { ApiError, accountState, session } from '../lib/server';
-import { changePassword, codeKept, createPassword, dropMerge, getVault, loginKind, mergeWaits, keyFromCode, newCode, openAccount, recoverAccount, startAgain } from '../lib/sync';
+import { hasOldPassword, isOldPassword } from '../lib/old-backup-pw';
+import { changePassword, codeKept, createPassword, dropMerge, getVault, keepAccountPassword, loginKind, mergeWaits, keyFromCode, newCode, oneForAll, openAccount, recoverAccount, startAgain } from '../lib/sync';
 import { passwordRules, weakPassword, type DataKey, type Vault } from '../lib/vault';
 import { shareText } from '../lib/save-file';
 import { useSettings } from '../lib/settings';
@@ -25,12 +28,13 @@ import { Sheet, useToast } from './ui';
 
 type Step =
   | { k: 'new' | 'change' | 'reset' }
+  | { k: 'one'; first: boolean }
   | { k: 'unlock' | 'code'; vault: Vault }
   | { k: 'fresh'; vault: Vault; key: DataKey }
   | { k: 'keep'; code: string };
 
-const TITLE: Record<Step['k'], Key> = { new: 'key.newTitle', change: 'key.changeTitle', reset: 'key.resetTitle', unlock: 'key.unlockTitle', code: 'key.codeTitle', fresh: 'key.changeTitle', keep: 'key.keepTitle' };
-const BUTTON: Record<Step['k'], Key> = { new: 'key.lock', change: 'save', reset: 'key.resetOk', unlock: 'key.unlock', code: 'key.next', fresh: 'key.lock', keep: 'key.finish' };
+const TITLE: Record<Step['k'], Key> = { new: 'key.newTitle', change: 'key.changeTitle', reset: 'key.resetTitle', unlock: 'key.unlockTitle', code: 'key.codeTitle', fresh: 'key.changeTitle', keep: 'key.keepTitle', one: 'key.oneTitle' };
+const BUTTON: Record<Step['k'], Key> = { new: 'key.lock', change: 'save', reset: 'key.resetOk', unlock: 'key.unlock', code: 'key.next', fresh: 'key.lock', keep: 'key.finish', one: 'key.next' };
 
 /** `onDone`: the sheet was finished or closed. */
 export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; change: () => void; code: () => Promise<void>; busy: boolean; ui: ReactNode } {
@@ -73,7 +77,7 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
   const form = useForm([step?.k], () => [
     need(choosing && weak, 'a', t(`key.${weak ?? 'short'}` as Key)),
     need(choosing && !weak && a !== b, 'b', t('key.mismatch')),
-    need(step?.k === 'unlock' && !a, 'pw', t('key.needPw')),
+    need((step?.k === 'unlock' || step?.k === 'one') && !a, 'pw', t('key.needPw')),
     need(step?.k === 'code' && !a.trim(), 'code', t('key.codeBad')),
     need(step?.k === 'keep' && !kept, 'kept', t('key.needKept')),
   ]);
@@ -84,6 +88,12 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
     setBusy(true);
     try {
       if (step.k === 'new') go({ k: 'keep', code: await createPassword(a) });
+      else if (step.k === 'one') {
+        if (!isOldPassword(a)) return form.show('pw', t('key.wrong'));
+        if (step.first) return go({ k: 'keep', code: await createPassword(a) });
+        await oneForAll(a);
+        end('key.oneDone');
+      }
       else if (step.k === 'reset') go({ k: 'keep', code: await startAgain(a) });
       else if (step.k === 'change') {
         await changePassword(a);
@@ -93,6 +103,7 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
         end('key.open');
       } else if (step.k === 'unlock') {
         if (!(await openAccount(step.vault, a))) return form.show('pw', t('key.wrong'));
+        if (accountState() === 'two') return go({ k: 'one', first: false });
         // Chosen before the rules: a stronger one now; closing leaves the card on Home that asks for it.
         if (accountState() === 'weak') return go({ k: 'change' });
         end('key.open');
@@ -108,7 +119,7 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
       if (!(e instanceof ApiError)) throw e;
       // Another device chose the password a moment ago, or started again: ask for that one.
       if (e.code === 'vault-exists' || e.code === 'vault-changed') return await open();
-      form.show(step.k === 'unlock' ? 'pw' : step.k === 'code' ? 'code' : 'a', t(loginErrorKey(e)));
+      form.show(step.k === 'unlock' || step.k === 'one' ? 'pw' : step.k === 'code' ? 'code' : 'a', t(loginErrorKey(e)));
     } finally {
       setBusy(false);
     }
@@ -131,11 +142,27 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
   /** Whatever the account still needs on this device. */
   const open = async () => {
     if (accountState() === 'code') return code();
+    if (accountState() === 'two') return go({ k: 'one', first: false });
     if (accountState() === 'weak') return go({ k: 'change' });
     setBusy(true);
     try {
       const vault = await getVault();
-      go(vault ? { k: 'unlock', vault } : { k: 'new' });
+      go(vault ? { k: 'unlock', vault } : hasOldPassword() ? { k: 'one', first: true } : { k: 'new' });
+    } catch (e) {
+      failed(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** The backup password is lost: a new account chooses one, an open one keeps its own for both. */
+  const oneForgot = async () => {
+    if (step?.k !== 'one') return;
+    if (step.first) return go({ k: 'new' });
+    setBusy(true);
+    try {
+      await keepAccountPassword();
+      end('key.oneDone');
     } catch (e) {
       failed(e);
     } finally {
@@ -183,6 +210,13 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
           <p className="small">{t('key.unlockText').replace('{a}', name)}</p>
           {field('pw', 'key.unlockPw', a, setA)}
           <button type="button" className="link-btn" disabled={busy} onClick={() => go({ k: 'code', vault: step.vault })}>{t('key.forgot')}</button>
+        </>
+      )}
+      {step?.k === 'one' && (
+        <>
+          <p className="small">{t(step.first ? 'key.oneFirst' : 'key.oneText')}</p>
+          {field('pw', 'key.onePw', a, setA)}
+          <button type="button" className="link-btn" disabled={busy} onClick={oneForgot}>{t(step.first ? 'key.oneNew' : 'key.oneForgot')}</button>
         </>
       )}
       {step?.k === 'code' && (

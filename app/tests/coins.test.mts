@@ -21,6 +21,11 @@ const { accountTotals, assetMoves, entryAmount, linesFor, isBalanced } = await i
 const B = await import('../src/lib/report/build.ts');
 const { portfolioReport, tradesReport } = await import('../src/lib/report/invest.ts');
 const { translate } = await import('../src/lib/i18n.ts');
+/** A cost written before 0.18.4: only on the asset, the sales stayed as they were. */
+const oldCost = async (key: string, qty: number, cost: number) => {
+  const w = await H.ensureCoinWallet(key);
+  await db.wallets.update(w.id, { initialBalance: cost, asset: { ...w.asset!, qty0: qty } });
+};
 import type { Key } from '../src/lib/i18n.ts';
 import type { Wallet } from '../src/lib/db.ts';
 await db.open();
@@ -114,7 +119,7 @@ s = await all(); r = s.row('btc');
 ok(x.c.open === 700_000_000 && x.c.cost === 0 && x.c.openQ === 0.005 && r.qty === 0.015 && r.book === 0, 'sold part of it: no profit, no loss', [x.c, r.qty]);
 const se = s.entries.find((e) => e.id === x.id)!;
 ok(assetMoves(se)[0].gain === 0 && se.lines.some((l) => l.a === 'e:opening' && l.cr === 700_000_000) && entryAmount(se) === 700_000_000, 'it is opening capital', se.lines);
-await H.setCoinCost('btc', 0.015, 1_800_000_000);
+await oldCost('btc', 0.015, 1_800_000_000);
 s = await all(); r = s.row('btc');
 ok(r.book === 0.015 && r.trackedCost === 1_800_000_000 && r.gain === 2_250_000_000 - 1_800_000_000, 'the user writes the cost: now there is a profit', [r.book, r.gain]);
 // more bought, then more sold than has a known cost

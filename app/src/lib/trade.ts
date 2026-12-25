@@ -10,6 +10,7 @@ import { assetQty, isOwnAsset } from './assets';
 import type { AssetInfo, Entry, Wallet } from './db';
 import { isVenue } from './db';
 import { assetMoves, pricePer, sortKey } from './ledger';
+import { lotsOf } from './lots';
 import { fromRials, toRials } from './money';
 import type { Unit } from './settings';
 import { grossOf, kindOfAsset, tradeFee, tradeRate, type TradeKind, type TradeSide } from './trade-fees';
@@ -38,7 +39,8 @@ export const coinPercent = (w?: Wallet) => w?.tradeFee ?? venueByCode(w?.venue)?
  */
 export function heldAt(w: Wallet, entries: Entry[]): Map<string, number> {
   const home = w.asset?.broker ?? '';
-  const at = new Map<string, number>([[home, w.asset?.qty0 ?? 0]]);
+  const at = new Map<string, number>();
+  for (const l of lotsOf(w)) at.set(l.at ?? home, (at.get(l.at ?? home) ?? 0) + l.q);
   const list = entries.filter((e) => e.accts.includes('w:' + w.id) || e.aq?.w === w.id).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
   for (const e of list)
     for (const m of assetMoves(e)) {

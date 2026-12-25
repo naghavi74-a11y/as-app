@@ -1,6 +1,6 @@
 /**
  * The account on the screens (0.17.0, Shahab: "as long as the user is not logged in, show the login card").
- * - LoginCard: on top of More (never on Home: Shahab, 23 Dec) and on Security until everything is set: log in → sync password → recovery code kept (and a password that follows the rules).
+ * - LoginCard: on top of More (never on Home: Shahab, 23 Dec) and on Security until everything is set: log in → main password → recovery code kept (one password for sync and backups; and a password that follows the rules).
  * Once set, the account is only on the Security screen: no account button on Home and no account row in More (Shahab, 23 Dec).
  */
 import { useEffect, useState } from 'react';
@@ -45,7 +45,7 @@ export function LoginCard() {
   useEffect(() => {
     if (state === 'out') serverHealth().then((h) => setGoogle(!!h?.google));
   }, [state]);
-  const [Icon, title] = state === 'locked' ? [KeyRound, 'card.locked' as Key] : state === 'code' ? [LifeBuoy, 'card.code' as Key] : state === 'weak' ? [KeyRound, 'card.weak' as Key] : [MonitorSmartphone, 'card.out' as Key];
+  const [Icon, title] = state === 'locked' ? [KeyRound, 'card.locked' as Key] : state === 'code' ? [LifeBuoy, 'card.code' as Key] : state === 'two' ? [KeyRound, 'card.two' as Key] : state === 'weak' ? [KeyRound, 'card.weak' as Key] : [MonitorSmartphone, 'card.out' as Key];
   return (
     <>
       {state !== 'on' && serverPossible() && (
@@ -57,7 +57,7 @@ export function LoginCard() {
               {google && <button type="button" className="btn-google is-block" disabled={login.busy} onClick={login.google}><GoogleG /> {t('acc.signIn')}</button>}
             </>
           ) : (
-            <button type="button" className="btn-primary is-block" disabled={busy} onClick={open}>{t(state === 'locked' ? 'card.lockedBtn' : state === 'weak' ? 'card.weakBtn' : 'card.codeBtn')}</button>
+            <button type="button" className="btn-primary is-block" disabled={busy} onClick={open}>{t(state === 'locked' || state === 'two' ? 'card.lockedBtn' : state === 'weak' ? 'card.weakBtn' : 'card.codeBtn')}</button>
           )}
         </section>
       )}

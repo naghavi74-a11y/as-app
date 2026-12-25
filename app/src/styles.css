@@ -1038,6 +1038,7 @@ input[type='search']::-webkit-search-cancel-button { appearance: none; width: 18
 .trade-section { display: grid; gap: var(--s-2); }
 .trades { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2h); }
 .trade { --tone: var(--transfer); --tone-soft: var(--transfer-soft); display: grid; gap: var(--s-3); width: 100%; text-align: start; padding: var(--s-3h); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); transition: transform 220ms var(--spring); }
+.trade.is-owned { --tone: var(--ink); --tone-soft: var(--surface-2); }
 .trade.is-sell { --tone: var(--mint); --tone-soft: var(--mint-soft); }
 .trade:active { transform: scale(0.985); }
 .trade:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -1679,6 +1680,7 @@ input, textarea, select { font-size: max(var(--fs-field), 1em); }
 .sms-kind.is-person .choice-icon { background: var(--people-soft); color: var(--people); }
 .sms-kind.is-combined .choice-icon { background: var(--brand-soft); color: var(--brand); }
 /* 0.13.0 (Ali): crypto coins as assets */
+.asset-part { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); margin: var(--s-3) 0 0; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
 .coin-places-title { margin: var(--s-3) 0 0; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
 .list-row.coin-place { min-height: 48px; padding-block: var(--s-2); }
 .coin-acts { flex-wrap: wrap; }

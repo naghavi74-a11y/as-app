@@ -15,6 +15,7 @@
  *   SMS_PROVIDER, SMS_API_KEY, SMS_TEMPLATE   the SMS service for login codes (sms.ts)
  *   GOOGLE_CLIENT_IDS  comma-separated OAuth client IDs, only to use others than GOOGLE_CLIENTS below
  *   AI_API_KEY, AI_BASE_URL, AI_MODEL          the AI that reads unclear bank SMS (ai.ts)
+ *   STATS_KEY       the secret in the link of the page with the number of users (/stats#KEY, stats.ts); at least 24 characters
  *   PUBLIC_DIR      the built web app (default ./public)
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -27,6 +28,7 @@ import { Backups } from './backup';
 import { makePrices } from './prices';
 import { smsFromEnv } from './sms';
 import { aiFromEnv } from './ai';
+import { STATS_PAGE } from './stats-page';
 import { defaultFile, Store } from './store';
 
 const TYPES: Record<string, string> = {
@@ -83,12 +85,15 @@ export function startServer() {
   const prices = makePrices({ file: join(dataDir, 'prices.sqlite') });
   const backups = new Backups(store, dataDir);
   store.onScrub = () => void backups.renew();
+  const statsKey = process.env.STATS_KEY ?? '';
+  if (statsKey && statsKey.length < 24) console.warn('[as] STATS_KEY is too short: /stats is off');
   const api = makeApi({
     store,
     sms: smsFromEnv(),
     secret: secretFrom(dataDir),
     googleClients: (process.env.GOOGLE_CLIENT_IDS || GOOGLE_CLIENTS).split(',').map((s) => s.trim()).filter(Boolean),
     ai: aiFromEnv(),
+    statsKey: statsKey.length >= 24 ? statsKey : undefined,
     oldApps: process.env.OLD_APPS === '1',
     health: () => ({ backup: backups.days().pop() ?? null, prices: prices.ages() }),
   });
@@ -99,6 +104,14 @@ export function startServer() {
       if (await api(req, res)) return;
       if (await prices.handle(req, res)) return;
       if ((req.url ?? '').startsWith('/x/')) return void (await forward(req as never, res as never, () => undefined));
+      if ((req.url ?? '').split('?')[0] === '/stats') {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('X-Robots-Tag', 'noindex');
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+        return void res.end(STATS_PAGE);
+      }
       serveFile(pub, req, res);
     } catch (e) {
       console.error(e);

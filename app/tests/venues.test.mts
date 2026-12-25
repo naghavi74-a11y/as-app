@@ -49,7 +49,7 @@ old.close();
 const { db, inHomeTotal, isMoney, v17Wallet } = await import('../src/lib/db.ts');
 await db.open();
 const get = async (id: string) => (await db.wallets.get(id))!;
-ok(db.verno === 17, 'opens at v17', db.verno);
+ok(db.verno >= 17, 'opens at v17', db.verno);
 ok((await get('nob')).type === 'exchange' && (await get('nob')).venue === 'nobitex' && (await get('nob')).holdings?.[0].amount === 20, 'a place named after an exchange is now its account, coins kept', await get('nob'));
 ok((await get('nobaddr')).type === 'digital' && (await get('trust')).type === 'digital', 'wallets with an address or another name stay as they were');
 const again = v17Wallet(await get('nob'));
@@ -57,8 +57,8 @@ ok(again.type === 'exchange' && again.venue === 'nobitex', 'running the upgrade 
 
 const { seal, open: openBackup, deriveKey } = await import('../src/lib/backup.ts');
 const salt = crypto.getRandomValues(new Uint8Array(16));
-const env = { ...seal({ wallets: v16, entries: [], categories: [] }, deriveKey('p', salt, 2000), salt, 'test', 2000), schema: 16 };
-const opened = openBackup(JSON.stringify(env), 'p');
+const env = { ...seal({ wallets: v16, entries: [], categories: [] }, deriveKey('p', salt, 2000), { salt, iter: 2000 }, 'test'), schema: 16 };
+const opened = await openBackup(JSON.stringify(env), 'p');
 const bw = 'tables' in opened ? (opened.tables.wallets as { id: string; type: string; venue?: string }[]) : [];
 ok(bw.find((w) => w.id === 'nob')?.venue === 'nobitex' && bw.find((w) => w.id === 'trust')?.type === 'digital', 'an old backup is upgraded the same way');
 

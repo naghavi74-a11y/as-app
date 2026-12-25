@@ -13,6 +13,7 @@
  *             ids, amounts, names and notes can't be read here. Readable: the device time of the change (`at`, newest
  *             wins) and a server counter (`seq`) that devices use to ask "what's new since…".
  * - merged    accounts that became part of another one (0.22.0): old account id → the account now.
+ * - counts    how many devices opened the app each day, only sums (0.24.0, stats.ts).
  * - rows      data synced before 0.17.0, readable. A device moves its account's rows to `locked` and they are deleted here.
  */
 import { DatabaseSync } from 'node:sqlite';
@@ -145,7 +146,8 @@ export class Store {
   session(hash: string): string | undefined {
     const s = this.db.prepare('SELECT user, last FROM sessions WHERE hash = ?').get(hash) as { user: string; last: number } | undefined;
     if (!s) return undefined;
-    if (Date.now() - s.last > 3_600_000) this.db.prepare('UPDATE sessions SET last = ? WHERE hash = ?').run(Date.now(), hash);
+    // Often enough to say how many are online now (stats.ts).
+    if (Date.now() - s.last > 240_000) this.db.prepare('UPDATE sessions SET last = ? WHERE hash = ?').run(Date.now(), hash);
     return s.user;
   }
   dropSession(hash: string) {

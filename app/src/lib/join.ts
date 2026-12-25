@@ -14,7 +14,9 @@
  */
 import { assetQty, isOwnAsset, roundQty } from './assets';
 import { tradedCoins } from './crypto/portfolio';
-import { acctsOf, holdsCoins, isVenue, newId, seedCategories, type Category, type Entry, type Holding, type Wallet } from './db';
+import { coinLots, lotsOf, withLots } from './lots';
+import { assetKey, moveTrades } from './same-asset';
+import { acctsOf, holdsCoins, isVenue, newId, seedCategories, type AssetInfo, type Category, type Entry, type Holding, type Wallet } from './db';
 import { accountTotals, assetMoves } from './ledger';
 import { faLetters } from './assets';
 
@@ -167,7 +169,8 @@ function match(a: Wallet, b: Wallet): 'surely' | 'maybe' | undefined {
     if (a.sources?.some((s) => b.sources?.some((x) => x.value === s.value))) return 'surely';
     return !a.sources?.length && !b.sources?.length && name ? 'maybe' : undefined;
   }
-  if (isOwnAsset(a) && isOwnAsset(b)) return a.asset!.preset === b.asset!.preset && JSON.stringify(a.asset!.src) === JSON.stringify(b.asset!.src) && (a.asset!.src.kind !== 'none' || name) ? 'maybe' : undefined;
+  // The same asset is always one record (0.24.0): only how many there are is asked.
+  if (isOwnAsset(a) && isOwnAsset(b)) return !!assetKey(a.asset!, a.name) && assetKey(a.asset!, a.name) === assetKey(b.asset!, b.name) ? 'maybe' : undefined;
 }
 
 export function join(o: JoinInput): Joined {
@@ -269,6 +272,8 @@ export function join(o: JoinInput): Joined {
     put('wallets', { ...(w as unknown as Row), order: lastOrder + 1 + (w.order || 0) });
     target.set(w.id, held(w, theirsE, totB));
   };
+  /** Assets whose trades must name their broker: [asset, broker]. */
+  const homes: [string, string | undefined][] = [];
   const become = (a: Wallet, b: Wallet, answer: Answer) => {
     const [x, y] = [held(a, oursE, totA), held(b, theirsE, totB)];
     const row = noteWas('wallets', fill(find('wallets', a.id)!, b as unknown as Row, ['smsKeys', 'smsFrom', 'hiddenTokens']), b.id);
@@ -277,6 +282,15 @@ export function join(o: JoinInput): Joined {
     const tokens = new Set((a.customTokens ?? []).map((c) => JSON.stringify(c)));
     if (b.customTokens?.length && a.customTokens?.length) row.customTokens = [...a.customTokens, ...b.customTokens.filter((c) => !tokens.has(JSON.stringify(c)))];
     if (holdsCoins(a)) row.holdings = [...(answer === 'theirs' ? [] : a.holdings ?? []), ...(answer === 'ours' ? [] : b.holdings ?? [])];
+    if (isOwnAsset(a)) {
+      const [la, lb] = [lotsOf(a), lotsOf(b).map((l) => point(l, m))];
+      const lots = answer === 'ours' ? la : answer === 'theirs' ? lb : [...la, ...lb.filter((l) => !la.some((o) => o.id === l.id))];
+      // Kept at different brokers: everything names its own.
+      const [ha, hb] = [a.asset!.broker, b.asset!.broker && (m.wallets.get(b.asset!.broker) ?? b.asset!.broker)];
+      if (ha !== hb) homes.push([a.id, ha], [b.id, hb]);
+      const { broker: _b, ...info } = row.asset as AssetInfo;
+      row.asset = { ...info, ...(ha && ha === hb ? { broker: ha } : {}), lots };
+    }
     // Our side's list of coins is read from the addresses: a new address needs a new reading.
     if (row.sources?.length !== a.sources?.length) delete row.crypto;
     put('wallets', row);
@@ -306,7 +320,7 @@ export function join(o: JoinInput): Joined {
     taken.add(a.id);
     const [x, y] = [held(a, oursE, totA), held(b, theirsE, totB)];
     const empty = (w: Wallet, e: Entry[]) => freshCash(w as unknown as Row) && !e.some((n) => n.accts.includes('w:cash'));
-    const how = b.id === 'cash' ? 'sum' : match(a, b) === 'surely' ? (a.type === 'digital' ? 'sum' : undefined) : ('two' as const);
+    const how = b.id === 'cash' || isOwnAsset(a) ? 'sum' : match(a, b) === 'surely' ? (a.type === 'digital' ? 'sum' : undefined) : ('two' as const);
     // Nothing to ask: an untouched cash wallet, the same card with the same balance, an address whose coins are read from the network.
     const clear: Answer | undefined = b.id === 'cash' && (empty(b, theirsE) || empty(a, oursE)) ? 'apart'
       : how === undefined && sameHeld(x, y) ? 'ours'
@@ -334,13 +348,16 @@ export function join(o: JoinInput): Joined {
       const same = (x.qty || x.rials) && (y.qty || y.rials) && at.length;
       const all = same && at.every((w) => answered.get(w.id) === 'ours' || read(w)) ? 'ours'
         : same && at.every((w) => answered.get(w.id) === 'theirs') && mine.every((w) => at.some((v) => m.wallets.get(v.id) === w.id)) ? 'theirs' : 'apart';
-      put('wallets', noteWas('wallets', a as unknown as Row, b.id));
+      // Its history: of the side that counts, or of both.
+      const [la, lb] = [coinLots(a, oursW), coinLots(b, theirsW).map((l) => point(l, m))];
+      const lots = all === 'ours' ? la : all === 'theirs' ? lb : [...la, ...lb.map((l) => (la.some((n) => n.id === l.id) ? { ...l, id: `${l.id}:${o.src}` } : l))];
+      put('wallets', noteWas('wallets', (all === 'ours' ? a : withLots(a, lots)) as unknown as Row, b.id));
       target.set(b.id, all === 'ours' ? x : all === 'theirs' ? y : plus(x, y));
     }
   }
   for (const t of ['recurring', 'plans', 'cheques'] as const) joinTable(t);
-  // An asset kept at a broker, whose account may have another id now.
-  for (const w of [...list('wallets')]) if (w.asset?.broker && m.wallets.has(w.asset.broker) && !(o.ours.wallets ?? []).includes(w)) put('wallets', point(w, m));
+  // An asset kept at a broker (or some of it), whose account may have another id now.
+  for (const w of [...list('wallets')]) if (w.asset && !(o.ours.wallets ?? []).includes(w) && point(w.asset, m) !== w.asset) put('wallets', { ...w, asset: point(w.asset, m) });
 
   // ---- transactions
   const entryIds = new Map<string, string>();
@@ -356,8 +373,10 @@ export function join(o: JoinInput): Joined {
     if (sameKey(e)) bySame.set(sameKey(e), [...(bySame.get(sameKey(e)) ?? []), e]);
   }
   const theirIds = new Set(theirsE.map((e) => e.id));
+  const stamp = (e: Entry, side: Wallet[]) => homes.reduce((x, [id, home]) => (home && side.some((w) => w.id === id) && x.accts.includes('w:' + id) ? moveTrades(x, id, id, home) : x), e);
+  if (homes.length) for (const e of oursE) if (stamp(e, oursW) !== e) put('entries', stamp(e, oursW) as unknown as Row);
   for (const raw of theirsE) {
-    const p = point(raw, m);
+    const p = point(stamp(raw, theirsW), m);
     const e: Entry = p === raw ? raw : { ...p, accts: acctsOf(p.lines) };
     const mine = find('entries', e.id);
     if (mine) {
@@ -414,9 +433,11 @@ export function join(o: JoinInput): Joined {
     if (sameHeld(is, want)) continue;
     const next: Row = { ...row, initialBalance: (w.initialBalance || 0) + want.rials - is.rials };
     if (w.asset && Math.abs(want.qty - is.qty) >= EPS) {
-      const { price0: _p, ...asset } = w.asset;
-      next.asset = { ...asset, qty0: roundQty(asset.qty0 + want.qty - is.qty) };
+      next.asset = { ...w.asset, qty0: roundQty(w.asset.qty0 + want.qty - is.qty) };
     }
+    // Its list of what was owned says the same: a difference becomes a line of its own.
+    if (w.asset?.lots) next.asset = withLots(next as unknown as Wallet, lotsOf(next as unknown as Wallet)).asset;
+    else if (w.asset && next.asset) delete next.asset.price0;
     if (holdsCoins(w)) {
       const more: Holding[] = [];
       for (const k of new Set([...Object.keys(want.coins), ...Object.keys(is.coins)])) {

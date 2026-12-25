@@ -18,7 +18,7 @@
  *   is sent or changed. Adding a phone number / Google account that has an account of its own: `joinAccount()`.
  * - Every change also puts its time in the record (`updatedAt`), so an edit made while logged out isn't lost to an older one.
  * - Everything is locked on the device before it is sent (0.17.0, vault.ts): the server stores scrambled rows it can't
- *   read. A device that is logged in but hasn't opened the account's key (sync password) sends and gets nothing; its
+ *   read. A device that is logged in but hasn't opened the account's key (the main password) sends and gets nothing; its
  *   changes are noted and wait. Data synced before 0.17.0 is moved by the first device that opens the key (moveOld):
  *   every readable row is fetched, locked, sent back, and only then deleted on the server.
  * - Records carry the app's database version (`_v`); a record from a newer app version stops syncing here until the
@@ -28,6 +28,8 @@ import type { Table, Transaction } from 'dexie';
 import { cashWallet, db, newId, seedCategories, v17Wallet, type Wallet } from './db';
 import { countOf, hasData, join, recTime, rowKey, type Answer, type Joined, type Question, type Row, type Tables } from './join';
 import { dropBefore, keepBefore } from './before-merge';
+import { dropOldPassword, hasOldPassword, isOldPassword } from './old-backup-pw';
+import { unifyAssets } from './same-asset';
 import { accountState, ApiError, call, loggedIn, saveSession, session, type AccountUser } from './server';
 import { locker, makeVault, openWithCode, openWithPassword, weakPassword, withNewCode, withPassword, type DataKey, type Locker, type LockedRow, type Rec, type Vault } from './vault';
 
@@ -129,6 +131,8 @@ export function afterRestore(before: Record<string, string[]>, after: Record<str
 // ---------------- one sync ----------------
 let running: Promise<void> | null = null;
 let again = false;
+/** Wallets or entries came from the server: the same asset may be there twice now. */
+let came = false;
 
 export function syncNow(): Promise<void> {
   if (!session()?.key) return Promise.resolve();
@@ -141,10 +145,18 @@ export function syncNow(): Promise<void> {
       do {
         again = false;
         await syncOnce();
+        if (came) {
+          came = false;
+          if (await unifyAssets()) again = true;
+        }
       } while (again && session()?.key);
       setState({ last: Date.now() });
-      // A password from before the rules: was it changed on another device meanwhile?
-      if (accountState() === 'weak' && (await getVault().catch(() => null))?.strong) isStrong();
+      // A password from before the rules, or a backup password of its own: was that settled on another device meanwhile?
+      if (accountState() === 'weak' || accountState() === 'two') {
+        const v = await getVault().catch(() => null);
+        if (v?.strong) setStrong(true);
+        if (v?.one) dropOldPassword();
+      }
     } catch (e) {
       if (e instanceof ApiError && e.code === 'vault-changed') return keyGone();
       const code = e instanceof ApiError ? (e.status === 0 ? 'offline' : e.code) : e instanceof Error ? e.message : 'error';
@@ -240,6 +252,7 @@ async function apply(list: Rec[]) {
       if (c.v === null) await db.table(c.t).delete(c.id);
       else {
         await db.table(c.t).put(today(c));
+        if (c.t === 'wallets' || c.t === 'entries') came = true;
       }
     }
   });
@@ -374,6 +387,7 @@ export async function finishMerge(how: 'both' | 'account', answers: Record<strin
   localStorage.setItem(OWNER, g.user.id);
   merge = null;
   if (how === 'account') await markAll();
+  else await unifyAssets();
   saveSession({ token: s.token, user: s.user, since: how === 'both' ? g.account.seq : 0, key: g.key, strong: g.strong, codeOpen: s.codeOpen });
   await syncNow();
 }
@@ -440,6 +454,7 @@ export async function joinAccount(o: OtherAccount, key: DataKey | null, answers:
             if (rows.length) await db.table(t).bulkPut(rows); // noted as changes by the hooks
           }
         });
+        await unifyAssets();
         await allSent();
       }
     }
@@ -459,34 +474,76 @@ export async function joinAccount(o: OtherAccount, key: DataKey | null, answers:
 function mustBeStrong(password: string) {
   if (weakPassword(password, session()?.user.phone)) throw new Error('weak password');
 }
-function isStrong() {
+function setStrong(strong: boolean) {
   const s = session();
-  if (s?.key) saveSession({ ...s, strong: true });
+  if (s?.key) saveSession({ ...s, strong });
 }
 
-/** The account's vault on the server; null = no sync password was ever chosen. */
-export const getVault = async () => (await call<{ vault: Vault | null }>('GET', '/api/vault')).vault;
-const putVault = (vault: Vault, key: DataKey) => call('PUT', '/api/vault', { vault, proof: locker(key).proof });
+const VAULT = 'as.backup.vault.v1';
+/** The account's vault on the server; null = no password was ever chosen. */
+export const getVault = async () => {
+  const { vault } = await call<{ vault: Vault | null }>('GET', '/api/vault');
+  if (vault) localStorage.setItem(VAULT, JSON.stringify(vault));
+  return vault;
+};
+const putVault = async (vault: Vault, key: DataKey) => {
+  await call('PUT', '/api/vault', { vault, proof: locker(key).proof });
+  localStorage.setItem(VAULT, JSON.stringify(vault));
+};
+/** What opens a backup file: this device's key and the vault its password and code open. Without internet, the vault as it was last seen. */
+export async function backupVault(): Promise<{ key: DataKey; vault: Vault } | null> {
+  const key = session()?.key;
+  if (!key) return null;
+  await Promise.race([getVault().catch(() => null), new Promise((r) => setTimeout(r, 4000))]);
+  const vault = JSON.parse(localStorage.getItem(VAULT) || 'null') as Vault | null;
+  if (vault?.kid !== key.kid) throw new ApiError(0, 'offline');
+  return { key, vault };
+}
 
 /** First password of the account. Gives the recovery code. ApiError 'vault-exists': another device was faster. */
 export async function createPassword(password: string): Promise<string> {
-  mustBeStrong(password);
+  if (!isOldPassword(password)) mustBeStrong(password);
   const { vault, key, code } = await makeVault(password);
   await putVault(vault, key);
-  await keyOpen(key, true, true);
+  dropOldPassword();
+  await keyOpen(key, !!vault.strong, true);
   return code;
+}
+/**
+ * One password for sync and backups (0.24.0, Shahab: "the existing backup password becomes the primary one"): this device's
+ * backup password, typed once more, now opens the account. The recovery code stays the same. false = not that password.
+ */
+export async function oneForAll(password: string): Promise<boolean> {
+  if (!isOldPassword(password)) return false;
+  const { key, vault } = await mine();
+  const next = await withPassword(vault, key, password);
+  await putVault(next, key);
+  setStrong(!!next.strong);
+  dropOldPassword();
+  return true;
+}
+/** The backup password is forgotten: the account's password is the one for both. */
+export async function keepAccountPassword() {
+  if (!hasOldPassword()) return;
+  const { key, vault } = await mine();
+  await putVault({ ...vault, one: true }, key);
+  dropOldPassword();
 }
 /** false = wrong password. */
 export async function openAccount(vault: Vault, password: string): Promise<boolean> {
   const key = await openWithPassword(vault, password);
-  if (key) await keyOpen(key, !!vault.strong);
-  return !!key;
+  if (!key) return false;
+  // Settled on another device, or it was the same password all along.
+  if (vault.one || isOldPassword(password)) dropOldPassword();
+  await keyOpen(key, !!vault.strong);
+  return true;
 }
 /** The key opened with the recovery code; a new password is chosen next (recoverAccount). null = wrong code. */
 export const keyFromCode = (vault: Vault, code: string) => openWithCode(vault, code);
 export async function recoverAccount(vault: Vault, key: DataKey, password: string) {
   mustBeStrong(password);
   await putVault(await withPassword(vault, key, password), key);
+  dropOldPassword();
   await keyOpen(key, true);
 }
 /** Password and code both lost: a new key. The server's copy is deleted; what is on this phone becomes the account's data. */
@@ -494,6 +551,7 @@ export async function startAgain(password: string): Promise<string> {
   mustBeStrong(password);
   const { vault, key, code } = await makeVault(password);
   await call('POST', '/api/vault/reset', { vault, proof: locker(key).proof });
+  dropOldPassword();
   await keyOpen(key, true, true);
   return code;
 }
@@ -511,7 +569,8 @@ export async function changePassword(password: string) {
   mustBeStrong(password);
   const { key, vault } = await mine();
   await putVault(await withPassword(vault, key, password), key);
-  isStrong();
+  dropOldPassword();
+  setStrong(true);
 }
 /** New recovery code (the old one stops working). */
 export async function newCode(): Promise<string> {
@@ -552,6 +611,7 @@ export async function logout(erase = false) {
     await call('POST', '/api/logout', {}, s.token).catch(() => undefined);
   }
   saveSession(null);
+  localStorage.removeItem(VAULT);
   merge = null;
   setState({});
   if (erase) {
@@ -576,7 +636,8 @@ export function startSync() {
   installSyncHooks();
   if (started) return;
   started = true;
-  syncNow();
+  // The same asset in two records, from before 0.24.0: one from now on, on every device.
+  unifyAssets().catch((e) => console.error('[assets]', e)).finally(syncNow);
   setInterval(() => {
     if (document.visibilityState === 'visible') syncNow();
   }, 60_000);

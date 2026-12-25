@@ -8,7 +8,7 @@ Drive API and making OAuth clients work without billing. (Shahab, 16 Dec: Google
 done, Google login stays off and phone login is used.)
 
 Backups go to the app's **hidden folder** in each user's own Drive (scope `drive.appdata`): A&S sees only its own
-files, never the user's other files. The files are encrypted with the user's backup password before they leave the
+files, never the user's other files. The files are encrypted with the user's main password before they leave the
 phone.
 
 ## Status: done by Shahab on 24 Dec 2026

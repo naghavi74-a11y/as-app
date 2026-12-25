@@ -19,6 +19,11 @@ const A = await import('../src/lib/assets.ts');
 const H = await import('../src/lib/crypto/holdings.ts');
 const E = await import('../src/lib/asset-edit.ts');
 const { heldAt, loadSum, newSum, pricePerUnit, tradePlan } = await import('../src/lib/trade.ts');
+/** A cost written before 0.18.4: only on the asset, the sales stayed as they were. */
+const oldCost = async (key: string, qty: number, cost: number) => {
+  const w = await H.ensureCoinWallet(key);
+  await db.wallets.update(w.id, { initialBalance: cost, asset: { ...w.asset!, qty0: qty } });
+};
 
 await db.open();
 await db.wallets.clear();
@@ -67,7 +72,7 @@ ok(c.gain === Math.round(0.00012345 * 100_000_000_000) - 11_110_500, 'and the pr
 await undo();
 s = await all();
 ok(s.coin('btc')!.cost === 0 && s.coin('btc')!.qty === 0.00012345 && !s.w('coin.btc'), 'undo: as before');
-await H.setCoinCost('btc', 0.00012345, 11_110_500, PRICE);
+await oldCost('btc', 0.00012345, 11_110_500);
 // another quantity and another exchange
 undo = await E.saveCoins('btc', { at: new Map([['wal', 0.5]]), lot: { qty: 0.5, cost: 45_000_000_000, price: PRICE } });
 s = await all(); c = s.coin('btc')!;
@@ -119,7 +124,7 @@ await E.saveCoins('eth', { lot: { qty: 1, cost: 0 } });
 s = await all();
 ok((await gainOf(s2.id)) === 0 && s.coin('eth')!.cost === 0 && s.balanced, 'cost taken back: unknown again');
 // before 0.18.4 the cost was written for what was left after the sale: a later correction of a buy must not shift it
-await H.setCoinCost('eth', 0.6, 2_400_000_000);
+await oldCost('eth', 0.6, 2_400_000_000);
 const b3 = await buy('coin.eth', 0.4, 2_000_000_000, '2026-12-10', { at: 'nob' });
 await E.saveBuy(b3.id, 'coin.eth', { qty: 0.4, cost: 1_600_000_000, price: 4_000_000_000, at: 'nob' });
 s = await all();
@@ -140,7 +145,7 @@ s = await all(); r = s.own(st.id);
 ok(s.w(st.id).name === 'فولاد' && r.qty === 1500 && r.cost === 9_000_000 && (await gainOf(s3.id)) === 500_000, 'undone');
 
 // ---- the only purchase, at a broker: another broker pays for it ----
-const one = await A.addAsset({ name: 'x', info: share, qty0: 0, cost0: 0 });
+const one = await A.addAsset({ name: 'x', info: { ...share, src: { kind: 'tse', insCode: '9', symbol: 'x' } }, qty0: 0, cost0: 0 });
 const b4 = await buy(one.id, 100, 1_000_000, '2026-12-02', { from: 'mof', at: 'mof', fee: 3_712 });
 const [m0, a0] = [await cash('mof'), await cash('aga')];
 ok(E.movesOf(one.id, (await all()).entries).one?.id === b4.id, 'one purchase');

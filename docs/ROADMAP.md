@@ -256,6 +256,12 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Accounts that look the same are asked about, never guessed; the balance the user picks is the balance after the merge.
 - Both sides are kept on that device for 30 days, to go back.
 
+## One password, one record per asset, number of users (0.24.0, 2026-12-25, Shahab)
+- The backup password and the sync password are one, the main password. A backup password chosen earlier stays and becomes it, also when it is weaker than today's rule.
+- The same asset is one record wherever it is bought; its page keeps the whole history.
+- Funds: one card, inside it fixed-income, leveraged, equity and commodity (their risks differ), only the kinds the user has.
+- We may count users, never look at them: only daily sums and numbers of accounts, on a private page. Nobody needs to open the database for it.
+
 ## Server for more users (0.23.0, 2026-12-25, Shahab)
 - Prices are read by our server only, as often as the sites allow, stored, and every user sees the last one.
 - SQLite stays for now. Move to PostgreSQL and more than one server at about 20,000 to 50,000 active users (an estimate; about 0.9 KB per synced transaction).
