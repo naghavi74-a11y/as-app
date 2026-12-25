@@ -82,6 +82,8 @@ Done on 24 Dec 2026 (docs/GOOGLE-SETUP.md): both client IDs are in `server/src/m
 - Per account, readable: the phone number and/or Google email, when each record was changed, how many there are and their rough size.
 - Per account, locked: every record of the app. It is locked on the user's device with a key that only the user's sync password or recovery code opens
   (`app/src/lib/vault.ts`: scrypt, XChaCha20-Poly1305). Nobody with the server, its disk or its backups can read it, and we can't reset it.
+- When a user joins two accounts (0.22.0), their device opens both, joins the data and sends it back locked; the server only moves the login over and deletes the other account's
+  records. It keeps the old account's number in the table `merged`, so that account's devices know where it went.
 - Login codes only as a hash, for 10 minutes. Each device's login is a random token (only its hash is stored); logging out ends it.
 - Accounts that synced before 0.17.0 keep their old readable rows until their owner opens the new app and chooses a password; then the rows are
   moved and deleted. The server prints how many such accounts are left each time it starts (Liara → Logs). Backups of the disk made before

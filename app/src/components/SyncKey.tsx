@@ -6,12 +6,13 @@
  *   code    recovery code                             → fresh (a new password) · lost too → reset
  *   reset   both lost: the server's copy is deleted, a new password → keep
  *   change  a new password, from a device that is open
+ * When both this device and the account have data, the merge question (MergeData.tsx) comes after the password.
  *   keep    the recovery code, shown once; closing without the tick leaves a card on Home that asks for it
  */
 import { useState, type ReactNode } from 'react';
 import { Check, Circle, Copy, Download, Eye, EyeOff } from 'lucide-react';
 import { ApiError, accountState, session } from '../lib/server';
-import { changePassword, codeKept, createPassword, getVault, keyFromCode, newCode, openAccount, recoverAccount, startAgain } from '../lib/sync';
+import { changePassword, codeKept, createPassword, dropMerge, getVault, loginKind, mergeWaits, keyFromCode, newCode, openAccount, recoverAccount, startAgain } from '../lib/sync';
 import { passwordRules, weakPassword, type DataKey, type Vault } from '../lib/vault';
 import { shareText } from '../lib/save-file';
 import { useSettings } from '../lib/settings';
@@ -19,6 +20,7 @@ import { localDigits } from '../lib/money';
 import type { Key } from '../lib/i18n';
 import { FieldError, need, useForm } from './Form';
 import { accountName, loginErrorKey } from './Login';
+import { useMerge } from './MergeData';
 import { Sheet, useToast } from './ui';
 
 type Step =
@@ -50,8 +52,17 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
     setCopied(false);
     setStep(s);
   };
-  const end = () => {
+  const merge = useMerge(onDone);
+  const close = () => {
+    dropMerge(); // closed before the question: the password is asked again
     go(null);
+    onDone?.();
+  };
+  /** Finished: if this device's data and the account's must be joined, that question comes now. `said` = what to say otherwise. */
+  const end = (said: Key) => {
+    go(null);
+    if (mergeWaits()) return merge.open();
+    toast({ text: t(said), tone: 'ok' });
     onDone?.();
   };
   const user = session()?.user;
@@ -76,26 +87,22 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
       else if (step.k === 'reset') go({ k: 'keep', code: await startAgain(a) });
       else if (step.k === 'change') {
         await changePassword(a);
-        toast({ text: t('key.changed'), tone: 'ok' });
-        end();
+        end('key.changed');
       } else if (step.k === 'fresh') {
         await recoverAccount(step.vault, step.key, a);
-        toast({ text: t('key.open'), tone: 'ok' });
-        end();
+        end('key.open');
       } else if (step.k === 'unlock') {
         if (!(await openAccount(step.vault, a))) return form.show('pw', t('key.wrong'));
         // Chosen before the rules: a stronger one now; closing leaves the card on Home that asks for it.
         if (accountState() === 'weak') return go({ k: 'change' });
-        toast({ text: t('key.open'), tone: 'ok' });
-        end();
+        end('key.open');
       } else if (step.k === 'code') {
         const key = keyFromCode(step.vault, a);
         if (!key) return form.show('code', t('key.codeBad'));
         go({ k: 'fresh', vault: step.vault, key });
       } else {
         codeKept();
-        toast({ text: t('lg.done'), tone: 'ok' });
-        end();
+        end('lg.done');
       }
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
@@ -149,15 +156,17 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
   );
 
   const ui = (
+    <>
+    {merge.ui}
     <Sheet
       open={!!step}
-      onClose={end}
+      onClose={close}
       title={step ? t(TITLE[step.k]) : ''}
       form={form}
       footer={step && <button type="button" className={'btn-primary is-block' + (step.k === 'reset' ? ' tone-expense' : '')} disabled={busy} onClick={work}>{t(BUTTON[step.k])}</button>}
     >
       {step?.k === 'new' && <p className="small">{t('key.newText')}</p>}
-      {step?.k === 'reset' && <p className="form-error">{t(session()?.replace ? 'key.resetOther' : 'key.resetText').replace(/\{a\}/g, name)}</p>}
+      {step?.k === 'reset' && <p className="form-error">{t(user && loginKind(user) !== 'fresh' && loginKind(user) !== 'same' ? 'key.resetOther' : 'key.resetText').replace(/\{a\}/g, name)}</p>}
       {choosing && (
         <>
           {field('a', 'key.pw', a, setA)}
@@ -202,6 +211,7 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
         </>
       )}
     </Sheet>
+    </>
   );
-  return { open, change: () => go({ k: 'change' }), code, busy, ui };
+  return { open, change: () => go({ k: 'change' }), code, busy: busy || merge.busy, ui };
 }

@@ -2,6 +2,21 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-25 · Shahab · 0.22.0 — "Merge the data?" when logging in, joining a phone account and a Google account
+- **Logging in to an account that has data, on a device that has data too**: the app asks "Merge the data?" with what is on each side: merge both, or only the
+  account's data. Nothing is mixed without asking. If one side is empty there is no question.
+- **Adding a phone number or Google that already has its own account** (Security): the two accounts can be joined into one with the other one's sync password or
+  recovery code; after that both logins open the same account. Devices of the old account are logged out and get the joined data at their next login.
+- **What is merged how**: a transaction that is on both sides counts once; the same people, tags and categories become one. Accounts that look the same (cash,
+  the same bank) are asked about, and the balance picked is the balance after the merge.
+- **Undo**: "Data from before the merge" in Security keeps both sides on that device for 30 days.
+- **Fixed**: a loan or purchase that started while two devices were apart could be recorded twice, once by each. Renamed built-in categories, and accounts or
+  people edited while logged out, went back to the older version at login.
+- **For Ali:** no new database version. New optional field `was` on merged rows (their earlier ids) and `updatedAt` on every record the user changes. A loan's start entry now has a fixed id (`plan.<id>.start` / `.down`). New files `lib/join.ts` (joining as plain
+  data, no screen), `lib/before-merge.ts` (own small database), `components/MergeData.tsx`, `lib/i18n-merge.ts`. Server: `POST /api/account/join`, table `merged`;
+  **the server must be updated before the app**, or adding a login that has its own account only says it belongs to another account. The merge window shows balances even when the
+  eye is off, because the user has to choose between them. Test `npx tsx tests/merge.test.mts`.
+
 ## 2026-12-25 · Shahab · 0.21.0 — Several SMS in one combined transaction, new month card, loan periods
 - **Combined transactions from bank SMS**: "Choose from bank SMS" on top of the form opens the recorded SMS by day; tick the ones that belong together (one purchase paid
   from three accounts). Each becomes a short row with its bank, time, amount and fee, and one row takes the rest, so only the category (or person, account, asset) is left to

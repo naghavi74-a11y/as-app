@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
 
 ## Waiting for test
+- [Shahab, 2026-12-25] 0.22.0 "Merge the data?" at login, joining a phone account and a Google account (pull request, not on main yet; the server goes first).
+  To test: two real devices with different data, one by phone and one by Google; a real Google login.
 - [Shahab, 2026-12-25] 0.21.0 Several bank SMS in one combined transaction, new month card in Transactions, loan periods 12 / 18 / 24 / 36, "Members" tag.
 - [Shahab, 2026-12-25] 0.20.1 About, privacy and terms pages for Google (docs/GOOGLE-SETUP.md, "Open it to everyone").
 - [Shahab, 2026-12-24] 0.20.0 Exact last instalment, Toman cut instead of rounded, budget alerts at 85% and at the limit, new overall limit, deleting people and

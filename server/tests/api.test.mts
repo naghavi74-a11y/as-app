@@ -83,6 +83,21 @@ r = await call('POST', '/api/auth/google', { accessToken: 'good' });
 ok(r.status === 200 && r.j.user.id === userId, 'Google alone now opens the same account');
 const tokG = r.j.token as string;
 
+// ---- a phone number that already has an account of its own (0.22.0)
+store.db.prepare('DELETE FROM codes').run();
+await call('POST', '/api/auth/code', { phone: '09361111111' });
+const own = (await call('POST', '/api/auth/phone', { phone: '09361111111', code: sent.at(-1)!.code })).j;
+store.db.prepare('DELETE FROM codes').run();
+await call('POST', '/api/auth/google', { accessToken: 'good' });
+r = await call('POST', '/api/auth/google', { accessToken: 'good' }, own.token);
+ok(r.status === 409 && r.j.error === 'linked-elsewhere', 'an older app: belongs to another account', r.j);
+r = await call('POST', '/api/auth/google', { accessToken: 'good', merge: true }, own.token);
+ok(r.status === 200 && r.j.conflict && !r.j.linked && r.j.user.id === userId, 'a newer app gets a login for that account, nothing is moved', r.j);
+ok((await call('POST', '/api/account/join', { other: own.token }, own.token)).status === 400 && (await call('POST', '/api/account/join', { other: 'x' }, own.token)).status === 400 && (await call('POST', '/api/account/join', { other: own.token })).status === 401, 'joining needs two logins of two accounts');
+r = await call('POST', '/api/account/join', { other: own.token }, tokA);
+ok(r.status === 200 && r.j.user.id === userId && r.j.user.phone === '09121234567' && r.j.user.was[0] === own.user.id, 'an empty account becomes part of this one; this one keeps its own number', r.j);
+ok((await call('GET', '/api/me', undefined, own.token)).status === 401 && !store.user(own.user.id), 'the other account and its logins are gone');
+
 // ---- sync
 r = await call('POST', '/api/sync', { since: 0, changes: [] });
 ok(r.status === 401, 'sync needs login');

@@ -7,6 +7,7 @@ import { checkPassword, hasPassword, info, makeBackup, open as openBackup, resto
 import { GoogleG } from '../components/GoogleSignIn';
 import { accountName, PhoneIcon, useLogin } from '../components/Login';
 import { LoginCard, syncErrorKey, useAccount, whenText } from '../components/Account';
+import { BeforeMergeRow } from '../components/MergeData';
 import { useSyncKey } from '../components/SyncKey';
 import { logout, pendingCount, syncNow } from '../lib/sync';
 import { dataOwner, sameAccount } from '../lib/account';
@@ -165,6 +166,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
             )}
             {!user.phone && <ActRow icon={<PhoneIcon />} label={t('acc2.addPhone')} onClick={login.openPhone} />}
             {!user.email && <ActRow icon={<GoogleG />} label={t('acc2.addGoogle')} off={login.busy} onClick={login.google} />}
+            {state !== 'locked' && <BeforeMergeRow />}
             <ActRow icon={<LogOut size={20} />} label={t('acc2.logout')} danger onClick={() => setOut(true)} />
           </div>
         </section>

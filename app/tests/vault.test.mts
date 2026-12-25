@@ -156,10 +156,12 @@ ok(rn.changes.length === 1000 && S.pendingCount() === 0, "device A's data is bac
 // ---------------- logging in to another account on this phone
 const o = await login('09122222222');
 ok(S.loginKind(o.user) === 'other', "this phone's data is another account's");
-S.finishLogin(o.token, o.user, true);
+S.finishLogin(o.token, o.user);
 ok((await db.table('people').count()) > 1000, 'nothing is erased before the password step is done');
 await S.createPassword('حساب دوم ۲۲#');
-ok((await db.table('people').count()) === 0 && !session()!.replace && S.loginKind(o.user) === 'same', 'then the phone starts with the other account');
+ok((await db.table('people').count()) > 1000 && S.mergeWaits() && accountState() === 'locked', 'nor after it, before the user says what happens to it (0.22.0)');
+await S.finishMerge('account');
+ok((await db.table('people').count()) === 0 && S.loginKind(o.user) === 'same', 'then the phone starts with the other account');
 await S.logout();
 ok(accountState() === 'out' && !mem.get('as.session.v1'), 'logging out removes the key from the phone');
 

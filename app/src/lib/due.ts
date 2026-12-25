@@ -319,6 +319,9 @@ export async function adoptSms(p: Plan, row: PlanRow, e: Entry, noteLabel: strin
   });
 }
 
+/** The same on every device (0.22.0): a device that hasn't synced for days also records a loan's start on its day, and it must count once. */
+const startId = (p: Pick<Plan, 'id'>, act: 'start' | 'down') => `plan.${p.id}.${act}`;
+
 /**
  * The entries that open a plan (only money that really moves):
  * - Loan, new: the loan comes into the account as income; its fees / down payment (if any) go out as an expense.
@@ -334,11 +337,11 @@ export async function openPlan(p: Plan, o: { start: 'new' | 'old'; date: string;
   }
   const note = `${p.name} — ${o.label}`;
   if (p.kind === 'loan') {
-    await saveEntry({ kind: 'income', date: o.date, note, meta: { form: 'simple', amount: p.principal, walletId: p.walletId ?? '', categoryId: LOAN_INCOME_CATEGORY }, src: { kind: 'plan', id: p.id, act: 'start' } });
-    if (p.fee) await saveEntry({ kind: 'expense', date: o.date, note: `${p.name} — ${o.feeLabel ?? o.label}`, meta: { form: 'simple', amount: p.fee, walletId: o.downWalletId || p.walletId || '', categoryId: p.interestCategory }, src: { kind: 'plan', id: p.id, act: 'down' } });
+    await saveEntry({ id: startId(p, 'start'), kind: 'income', date: o.date, note, meta: { form: 'simple', amount: p.principal, walletId: p.walletId ?? '', categoryId: LOAN_INCOME_CATEGORY }, src: { kind: 'plan', id: p.id, act: 'start' } });
+    if (p.fee) await saveEntry({ id: startId(p, 'down'), kind: 'expense', date: o.date, note: `${p.name} — ${o.feeLabel ?? o.label}`, meta: { form: 'simple', amount: p.fee, walletId: o.downWalletId || p.walletId || '', categoryId: p.interestCategory }, src: { kind: 'plan', id: p.id, act: 'down' } });
     return;
   }
-  if (p.down) await saveEntry({ kind: 'expense', date: o.date, note, meta: { form: 'simple', amount: p.down, walletId: o.downWalletId || p.walletId || '', categoryId: p.categoryId ?? 'loans.bnpl' }, src: { kind: 'plan', id: p.id, act: 'down' } });
+  if (p.down) await saveEntry({ id: startId(p, 'down'), kind: 'expense', date: o.date, note, meta: { form: 'simple', amount: p.down, walletId: o.downWalletId || p.walletId || '', categoryId: p.categoryId ?? 'loans.bnpl' }, src: { kind: 'plan', id: p.id, act: 'down' } });
 }
 
 // ---------------- editing a plan (0.14.0, Shahab: everything can be changed) ----------------

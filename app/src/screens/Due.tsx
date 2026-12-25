@@ -20,6 +20,7 @@ import {
   advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, daysBetween, deletePlan, doneToday, dueItems, needsAttention, notifyDue, notifyOn, notifySupported, NOTIFY_ON_KEY,
   passCheque, payInstalment, planStatus, recordRecurring, returnedCheques, rowAmount, setChequeState, startPlans, type DueItem,
 } from '../lib/due';
+import { syncNow } from '../lib/sync';
 import { chequeName, chequeStatusKey, dueDay, instalmentLabel, itemTitle, lenderName, lookMaps, namedByLender, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
 import { share } from '../lib/export/share';
 import { formatMoney, unitLabel } from '../lib/format';
@@ -501,7 +502,8 @@ export function DueWatcher({ onCount }: { onCount: (n: number) => void }) {
   useEffect(() => {
     if (ran.current) return;
     ran.current = true;
-    startPlans().then((n) => {
+    // What other devices did meanwhile comes first (at once when offline or not logged in).
+    syncNow().then(() => startPlans()).then((n) => {
       if (n) toast({ text: t('due.started') });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

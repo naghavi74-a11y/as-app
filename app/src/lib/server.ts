@@ -29,6 +29,8 @@ export interface AccountUser {
   id: string;
   phone: string | null;
   email: string | null;
+  /** Accounts that became part of this one (0.22.0): a device that still holds their data joins without asking. */
+  was?: string[];
 }
 interface Saved {
   token: string;
@@ -40,8 +42,6 @@ interface Saved {
   codeOpen?: boolean;
   /** The password follows today's rules. */
   strong?: boolean;
-  /** This phone's data is another account's: erased when the key is opened (the user already agreed). */
-  replace?: boolean;
 }
 
 export function session(): Saved | null {
@@ -90,7 +90,7 @@ export async function call<T = Record<string, unknown>>(method: string, path: st
   const j = (await r.json().catch(() => null)) as Record<string, unknown> | null;
   if (!j) throw new ApiError(r.status || 0, 'no-server');
   if (!r.ok) {
-    if (r.status === 401 && token && path === '/api/sync') saveSession(null); // logged out elsewhere (account deleted)
+    if (r.status === 401 && token && token === session()?.token && path === '/api/sync') saveSession(null); // logged out elsewhere (account deleted)
     throw new ApiError(r.status, String(j.error ?? 'error'), j);
   }
   return j as T;

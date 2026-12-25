@@ -249,3 +249,9 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Toman amounts are cut, not rounded. Instalments: interest cut to whole rials each month, the last instalment pays the exact rest (from Shahab's example of a real loan).
 - A budget is "near" from 85% (red, told once) and "full" at 100% (badge, told once more), every financial month anew. Phone notifications name no amounts.
 - People in "Debts and credits" and their records can be deleted; what else carries the name (combined transactions, cheques, loans) stays.
+
+## Merging data and accounts (0.22.0, 2026-12-25, Shahab)
+- Logging in where both the device and the account have data asks first: merge both, or only the account's data.
+- A phone account and a Google account can become one; both logins then open it. The other account's sync password or recovery code is needed, because the server can't read the data.
+- Accounts that look the same are asked about, never guessed; the balance the user picks is the balance after the merge.
+- Both sides are kept on that device for 30 days, to go back.

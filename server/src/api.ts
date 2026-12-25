@@ -13,11 +13,13 @@
  *   POST /api/sync            { proof, since, changes[] }  → { seq, changes[], more, old }  changes = { id, at, d } (locked)
  *   POST /api/old             { proof, since }             → { seq, changes[], more } readable data from before 0.17.0
  *   POST /api/old/done        { proof, seq }               → it was moved: deleted here
+ *   POST /api/account/join    { other, proof?, seq }      → { user } the account of the login `other` becomes part of this one
  *   DELETE /api/account                                    → the account and all its data are deleted
  *   POST /api/ai/sms          { text, from }               → { result } the AI's checked reading of one SMS (ai.ts)
  *
  * A device sends `Authorization: Bearer <token>`. When it is already logged in, logging in with the other kind (phone
- * or Google) adds it to the same account, so both lead to the same data.
+ * or Google) adds it to the same account, so both lead to the same data. When that phone / email already has an account of its
+ * own: "linked-elsewhere", or with `merge: true` (0.22.0) a login for that account (`conflict`), so the app can join the two.
  * Since 0.17.0 (Shahab) the data is locked on the device before it is sent (app/src/lib/vault.ts): the server keeps
  * scrambled text and has no key for it. Apps from before 0.17.0 send readable data: an account with a key refuses it
  * with "update" (those apps then say "update the app"); an account without one too, unless `oldApps` is on.
@@ -117,8 +119,6 @@ function deviceForm(t: string, data: string, key: Buffer): Json {
   return r;
 }
 
-const publicUser = (u: User) => ({ id: u.id, phone: u.phone ? '0' + u.phone.slice(2) : null, email: u.email });
-
 async function body(req: IncomingMessage, max = 8 << 20): Promise<Json> {
   const parts: Buffer[] = [];
   let n = 0;
@@ -172,6 +172,10 @@ export function makeApi(o: ApiOptions) {
   const aiPerUser = new Limit(o.ai?.daily ?? 300, 86_400_000);
   const googleCheck = o.googleCheck ?? googleTokenInfo;
 
+  const publicUser = (u: User) => {
+    const was = o.store.mergedInto(u.id);
+    return { id: u.id, phone: u.phone ? '0' + u.phone.slice(2) : null, email: u.email, ...(was.length ? { was } : {}) };
+  };
   const ipOf = (req: IncomingMessage) => String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress || '?';
   const tokenOf = (req: IncomingMessage) => /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? ''))?.[1];
   const who = (req: IncomingMessage): User | undefined => {
@@ -190,18 +194,24 @@ export function makeApi(o: ApiOptions) {
     return { token, user: publicUser(u) };
   };
   /** Logged in already → add this phone / email to that account; otherwise find or make its account. */
-  const loginAs = (req: IncomingMessage, kind: 'phone' | 'email', value: string, device: unknown) => {
+  const loginAs = (req: IncomingMessage, kind: 'phone' | 'email', value: string, b: Json) => {
     const cur = who(req);
     if (cur) {
-      if (!o.store.link(cur.id, kind, value)) throw new Fail(409, 'linked-elsewhere');
-      return { ...startSession(o.store.user(cur.id)!, device), linked: true };
+      if (!o.store.link(cur.id, kind, value)) {
+        if (b.merge !== true) throw new Fail(409, 'linked-elsewhere');
+        return { ...startSession(o.store.userBy(kind, value)!, b.device), conflict: true };
+      }
+      return { ...startSession(o.store.user(cur.id)!, b.device), linked: true };
     }
-    return startSession(o.store.findOrMake(kind, value, newId()), device);
+    return startSession(o.store.findOrMake(kind, value, newId()), b.device);
   };
   /** Only a device that has opened the account's key can read or write its data (a login by SMS alone can't). */
-  const mustProve = (u: User, proof: unknown) => {
+  const proves = (u: User, proof: unknown) => {
     const v = o.store.vault(u.id);
-    if (!v || typeof proof !== 'string' || !timingSafeEqual(Buffer.from(sha(proof)), Buffer.from(v.proof))) throw new Fail(409, 'vault-changed');
+    return !!v && typeof proof === 'string' && timingSafeEqual(Buffer.from(sha(proof)), Buffer.from(v.proof));
+  };
+  const mustProve = (u: User, proof: unknown) => {
+    if (!proves(u, proof)) throw new Fail(409, 'vault-changed');
   };
   const vaultOf = (b: Json) => {
     const text = b.vault && typeof b.vault === 'object' && !Array.isArray(b.vault) ? JSON.stringify(b.vault) : '';
@@ -275,7 +285,7 @@ export function makeApi(o: ApiOptions) {
       o.store.tryCode(phone);
       if (!timingSafeEqual(Buffer.from(c.hash, 'base64'), codeHash(phone, code))) throw new Fail(400, 'wrong-code');
       o.store.dropCode(phone);
-      return [200, loginAs(req, 'phone', phone, b.device)];
+      return [200, loginAs(req, 'phone', phone, b)];
     },
 
     'POST /api/auth/google': async (req) => {
@@ -292,7 +302,7 @@ export function makeApi(o: ApiOptions) {
       const okClient = info && [info.aud, info.azp].some((x) => !!x && o.googleClients.includes(x));
       const verified = info?.email_verified === true || info?.email_verified === 'true';
       if (!info || !okClient || !info.email || !verified) throw new Fail(401, 'bad-token');
-      return [200, loginAs(req, 'email', info.email.toLowerCase(), b.device)];
+      return [200, loginAs(req, 'email', info.email.toLowerCase(), b)];
     },
 
     'GET /api/me': async (req) => [200, { user: publicUser(mustUser(req)) }],
@@ -301,6 +311,20 @@ export function makeApi(o: ApiOptions) {
       const t = tokenOf(req);
       if (t) o.store.dropSession(sha(t));
       return [200, { ok: true }];
+    },
+
+    // Both logins were just proven (two tokens). Data of the other account goes only when this device has opened it (proof)
+    // and has seen all of it (seq): the app has joined it to this account before it asks.
+    'POST /api/account/join': async (req) => {
+      const u = mustUser(req);
+      const b = await body(req, 4096);
+      const id = typeof b.other === 'string' ? o.store.session(sha(b.other)) : undefined;
+      const other = id ? o.store.user(id) : undefined;
+      if (!other || other.id === u.id) throw new Fail(400, 'bad-account');
+      if (o.store.vault(other.id)) mustProve(other, b.proof);
+      if (o.store.hasReadable(other.id) || o.store.lastSeq(other.id) > sinceOf({ since: b.seq })) throw new Fail(409, 'account-changed');
+      o.store.join(u.id, other.id);
+      return [200, { user: publicUser(o.store.user(u.id)!) }];
     },
 
     'DELETE /api/account': async (req) => {
