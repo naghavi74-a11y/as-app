@@ -266,6 +266,8 @@ export interface Leg {
   read?: boolean;
   open?: number;
   openQ?: number;
+  /** 0.21.0: the bank SMS this row came from (`SmsPart.id`), so that it leaves together with its SMS. */
+  sms?: string;
 }
 
 /** What a buy or sale of a crypto coin says besides its quantity (0.13.0). Stocks (0.18.0): only `at`. */
@@ -341,6 +343,24 @@ export interface EntrySource {
   auto?: boolean;
   /** 0.8.3: fingerprint of the bank SMS that confirmed this entry (e.g. an instalment), so the SMS isn't recorded again. */
   sms?: string;
+  /** 0.21.0: every bank SMS grouped in this combined entry, when there is more than one (sms-group.ts). `id` / `text` are the first one's. */
+  parts?: SmsPart[];
+}
+
+/** One bank SMS of a combined entry: what is needed to record it on its own again. */
+export interface SmsPart {
+  /** Fingerprint of the SMS (sms.ts smsKey). */
+  id: string;
+  text?: string;
+  dir: 'in' | 'out';
+  walletId: string;
+  /** In rials, without the fee. */
+  amount: number;
+  fee?: number;
+  feeType?: TransferType;
+  date: string;
+  time?: string;
+  note?: string;
 }
 
 /**

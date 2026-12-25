@@ -37,7 +37,7 @@ export const kindOf = (e: Entry): SmsKind => (e.aq ? 'invest' : e.meta.form === 
 
 /** The SMS part of an entry, whatever form it has now; undefined when it can't be told apart any more (many rows). */
 export function smsCore(e: Entry): SmsCore | undefined {
-  if (!fromSms(e)) return undefined;
+  if (!fromSms(e) || (e.src?.parts?.length ?? 0) > 1) return undefined; // several SMS in one entry (0.21.0): no single kind
   const m = e.meta;
   const said = (): SmsDir | undefined => (e.src?.text ? parseSms(e.src.text)?.dir : undefined);
   if (m.form === 'simple') {

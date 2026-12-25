@@ -167,8 +167,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .balance-card { display: grid; gap: var(--s-0h); }
 .balance-value { font-size: clamp(26px, 8vw, 34px); font-weight: 800; line-height: 1.3; }
 .balance-value .unit { font-size: var(--fs-md); font-weight: 600; color: var(--muted); }
-.balance-split, .month-totals { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2h); margin-top: var(--s-3); }
-.month-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; gap: var(--s-2); }
+.balance-split { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2h); margin-top: var(--s-3); }
 .stat { display: flex; align-items: center; gap: var(--s-2); border-radius: var(--r-md); padding: var(--s-2h); background: var(--surface-2); color: var(--ink); }
 .stat small { display: block; font-size: var(--fs-xs); color: var(--muted); }
 .stat b { font-size: var(--fs-md); }
@@ -176,7 +175,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 .stat.is-in b, .stat.is-in .stat-icon { color: var(--mint); }
 .stat.is-out { background: var(--red-soft); }
 .stat.is-out b, .stat.is-out .stat-icon { color: var(--red); }
-.month-totals .stat { display: grid; gap: 0; }
 .stat-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--surface); flex: none; }
 
 /* Accounts and assets on Home: one row to swipe, however many there are (Shahab, 22 Dec: the only sideways scroll). It runs
@@ -945,9 +943,6 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-family: ui-monosp
 .tx-row.is-done small { color: var(--mint); }
 
 /* Transactions summary (0.8.4): amounts in the billions stay inside their cards. */
-.month-totals .stat { min-width: 0; container-type: inline-size; }
-.month-totals .stat { padding: var(--s-2h) var(--s-2); }
-.month-totals .stat b { display: block; min-width: 0; white-space: nowrap; font-size: clamp(9px, 12.5cqi, 15px); letter-spacing: -0.3px; }
 .balance-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .balance-split .stat { min-width: 0; container-type: inline-size; }
 .balance-split .stat > span:not(.stat-icon) { min-width: 0; }
@@ -1636,7 +1631,7 @@ input, textarea, select { font-size: max(var(--fs-field), 1em); }
 .chip { max-width: 100%; }
 .chip > .card-tail { flex: none; }
 .segmented button { font-size: var(--fs-sm); padding-inline: var(--s-1); }
-.vault .balance-split .stat b, .month-totals .stat b { letter-spacing: 0; }
+.vault .balance-split .stat b { letter-spacing: 0; }
 
 /* ---------- phones on their side: the dock moves to the side, so the content keeps the height ---------- */
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1179px) {
@@ -2034,3 +2029,59 @@ button.act-row:active, label.act-row:active { background: var(--surface-2); }
 .budget-pop-text small { color: var(--muted); font-size: var(--fs-sm); }
 .budget-pop-x { display: grid; place-items: center; flex: none; width: 48px; align-self: stretch; border: 0; background: none; color: var(--muted); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .budget-pop, .dial-fill, .act-icon .is-turning { animation: none; } }
+
+/* Transactions: the month's income, expense and net (0.21.0, Shahab). One amount per line; --n = characters of the longest one. */
+.month-sum { container-type: inline-size; display: grid; gap: var(--s-3h); }
+.month-line { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--s-3); row-gap: var(--s-1h); }
+.month-ico { grid-row: span 2; display: grid; place-items: center; width: calc(42 * var(--u)); height: calc(42 * var(--u)); border-radius: 50%; }
+.month-sum p { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); margin: 0; white-space: nowrap; color: var(--muted); font-size: var(--fs-sm); }
+.month-sum b { font-family: var(--display); font-weight: 400; line-height: 1.25; font-size: min(var(--fs-2xl), calc(112cqi / var(--n, 14))); }
+.month-sum b small { font-family: var(--font); font-size: var(--fs-2xs); color: var(--muted); }
+.month-bar-line { display: block; height: calc(5 * var(--u)); border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+.month-bar-line > span { display: block; height: 100%; border-radius: inherit; background: currentColor; transition: width var(--d-slow) var(--ease); }
+.month-line.is-in .month-ico { background: var(--mint-soft); color: var(--mint); }
+.month-line.is-out .month-ico { background: var(--red-soft); color: var(--red); }
+.month-line.is-in b, .month-line.is-in .month-bar-line { color: var(--mint); }
+.month-line.is-out b, .month-line.is-out .month-bar-line, .month-net.is-out b { color: var(--red); }
+.month-net { border-top: 1px solid var(--line); padding-top: var(--s-3); }
+.month-net p > span { color: var(--ink); font-weight: 700; font-size: var(--fs-md); }
+.month-net b { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .month-bar-line > span { transition: none; } }
+
+/* Several bank SMS in one combined transaction (0.21.0, Shahab): the list to choose from, and their short rows in the form. */
+/* A clipped box in a sheet would be squeezed to nothing by the rows around it. */
+.act-list.sms-grp { overflow: visible; }
+.sms-grp .act-row { border-radius: inherit; }
+.sms-grp-end { flex: none; color: var(--brand); font-size: var(--fs-sm); }
+.sms-source pre + pre { border-top: 1px solid var(--line); padding-top: var(--s-2); }
+.sms-pick-day { display: grid; gap: var(--s-2); }
+.sms-pick-day h3 { margin: 0; font-size: var(--fs-sm); color: var(--muted); font-weight: 500; }
+.sms-pick-list { display: grid; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--surface); }
+.sms-pick { container-type: inline-size; display: flex; align-items: center; gap: var(--s-2h); width: 100%; min-height: 64px; padding: var(--s-2) var(--s-3); border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; transition: background var(--d-fast) var(--ease); }
+.sms-pick + .sms-pick { border-top: 1px solid var(--line); }
+.sms-pick.is-on { background: var(--brand-soft); }
+.sms-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-lg); }
+.sms-pick-tick { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border: 2px solid var(--muted); border-radius: var(--r-xs); color: var(--on-brand); }
+.sms-pick.is-on .sms-pick-tick { background: var(--brand); border-color: var(--brand); }
+.sms-pick-main { flex: 1; min-width: 0; display: grid; }
+.sms-pick-main b, .sms-pick-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sms-pick-main small { color: var(--muted); font-size: var(--fs-xs); }
+.sms-pick-amount { flex: none; white-space: nowrap; font-size: var(--fs-md); }
+.sms-pick-amount.is-out, .sms-pick-sum.is-out b { color: var(--red); }
+.sms-pick-amount.is-in, .sms-pick-sum.is-in b { color: var(--mint); }
+.sms-pick-foot { display: grid; gap: var(--s-2h); }
+.sms-pick-sum { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); margin: 0; white-space: nowrap; font-size: var(--fs-sm); color: var(--muted); }
+.sms-pick-sum b { font-size: var(--fs-lg); }
+.sms-pick-sum small { color: var(--muted); font-weight: 400; font-size: var(--fs-2xs); }
+.cmb-sms { display: flex; align-items: center; gap: var(--s-2h); }
+.cmb-sms-main { flex: 1; min-width: 0; display: grid; gap: var(--s-0h); }
+.cmb-sms-main p { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); margin: 0; }
+.cmb-sms-main p > b:first-child { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmb-sms-sum { flex: none; white-space: nowrap; }
+.cmb-sms.is-out .cmb-sms-sum { color: var(--red); }
+.cmb-sms.is-in .cmb-sms-sum { color: var(--mint); }
+.cmb-sms-main small { color: var(--muted); font-size: var(--fs-xs); }
+.cmb-sms-main small svg { vertical-align: -2px; }
+.cmb-sms-tag { flex: 1; display: inline-flex; align-items: center; gap: var(--s-1h); color: var(--muted); font-size: var(--fs-sm); }
+.cmb-sms-acts { display: flex; flex: none; margin-inline-end: calc(-1 * var(--s-1h)); }
+@media (prefers-reduced-motion: reduce) { .sms-pick { transition: none; } }
