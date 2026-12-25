@@ -24,7 +24,7 @@ public class BiometricPlugin extends Plugin {
 
     @PluginMethod
     public void verify(PluginCall call) {
-        String title = call.getString("title", "A&S");
+        String title = call.getString("title", "TraWealth");
         String cancel = call.getString("cancel", "Cancel");
         getActivity().runOnUiThread(() -> {
             BiometricPrompt prompt = new BiometricPrompt(

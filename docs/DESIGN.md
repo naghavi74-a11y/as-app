@@ -1,4 +1,4 @@
-# A&S design system: "Graphite & Turquoise" (0.12.0)
+# TraWealth design system: "Graphite & Turquoise" (0.12.0)
 
 The look of the app on the web and in the Android app. Everything here is in code:
 the tokens are in `app/src/styles/tokens.css` and the components are in `app/src/styles.css`. Change the token, not the screens.
@@ -83,8 +83,8 @@ Motion answers the user, with one moment on load (the vault's sheen and the tota
 - All of it is off under `prefers-reduced-motion`. No animation blocks a tap.
 
 ## Brand
-The mark is the **"&" coin**: a turquoise coin with a minted dotted rim and a graphite "&". The "&" is the "and" in A&S (Ali & Shahab).
-The coin ties it to money and to Coin, the mascot. Files are in `app/public/brand`, made by `docs/brand/make_brand.py`, and the PNGs come from `docs/brand/render.cjs`.
+The logo is Shahab's final one (25 Dec 2026, 0.24.0; the picture: `docs/brand/trawealth-logo.jpeg`): **a T and a W with two arrows** running in opposite directions, and the name in script. Colours `#00f2ec` on `#00020b`, only for the logo:
+the app's own colours stay. Where the name would be too small to read (icons, tabs) only the symbol is used. Files are in `app/public/brand`, made by `docs/brand/make_brand.py`, and the PNGs come from `docs/brand/render.cjs`.
 | File | Use |
 |---|---|
 | `mark.svg` | The mark alone, on any background (`<LogoMark>`) |
@@ -92,7 +92,7 @@ The coin ties it to money and to Coin, the mascot. Files are in `app/public/bran
 | `logo-horizontal-mono.svg`, `mark-mono-dark.svg`, `mark-mono-light.svg` | One colour, for print and stamps |
 | `app-icon.svg` (= `public/icon.svg`), `favicon.svg` | App icon, and the browser tab icon (simpler, no rim) |
 | `public/icon-192/512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` | PWA and iPhone home screen |
-| Android `mipmap-*/ic_launcher*.png`, `drawable-v24/ic_launcher_foreground.xml`, `drawable/ic_launcher_monochrome.xml`, `drawable*/splash.png` | Launcher icon, adaptive icon (graphite background, coin foreground, themed-icon layer) and splash screens |
+| Android `mipmap-*/ic_launcher*.png`, `drawable-v24/ic_launcher_foreground.xml`, `drawable/ic_launcher_monochrome.xml`, `drawable*/splash.png` | Launcher icon, adaptive icon (the logo's dark, the symbol, themed-icon layer) and splash screens |
 
 ## Accessibility
 - Text contrast is AA or better in both themes. Turquoise always carries dark text.
@@ -107,10 +107,10 @@ The coin ties it to money and to Coin, the mascot. Files are in `app/public/bran
   Money in stays green and money out stays red (`--chart-in`, `--chart-out`). Every chart has its numbers beside or under it.
 - Charts keep left-to-right time in English and right-to-left in Persian; the numbers of the axis have their own space.
 
-## Logo and start-up (0.14.0)
-- The mark: an M whose right leg passes behind a check mark, on a steel-teal tile (`#4892ab`, ink `#0b2035`). Made by `docs/brand/make_brand.py`.
-- Start-up: the tile stands still, the M is drawn, then the check, then it fades into the app (about 1.6 seconds, once per visit, a tap skips it).
-  With "reduce motion" the logo only stands there for a moment.
+## Start-up (0.24.0)
+- The symbol waits dim in the middle (Android's own start-up picture is the same, so nothing jumps); the two arrows run in opposite directions, the T grows down, the W is drawn
+  up to its tip, the name writes itself, then it fades into the app (about 2 seconds, once per visit, a tap skips it). With "reduce motion" the logo only stands there for a moment.
+- The bars of the phone and the browser have the logo's dark until then, the app's graphite after (`lib/intro.ts`, `PhonePlugin.introDone()`).
 
 ## Reports (0.14.1)
 - A report on the phone is: one big number, its picture, then rows (`components/ReportRows.tsx`: name, a small line under it, the amount at the end).
@@ -162,3 +162,7 @@ The coin ties it to money and to Coin, the mascot. Files are in `app/public/bran
 - **Choosing several things** (`.sms-pick`): the whole row is the tick box (24px box, at least 64px high), chosen = `--brand-soft` and a filled tick, never colour alone. Count and sums
   stay in view above the button, and the button says what it will do ("Combine 3 SMS").
 - **A row the app filled in** (`.cmb-sms`): short, one line and a small line; the pencil opens its fields.
+
+## Merging accounts (0.22.0, Shahab)
+- **One question at a time** (`.merge-q`): bars for the steps, the account's logo and name in the middle, then its balances as big cards (`.merge-opt`: icon, amount in Lalezar,
+  where it is from, a tick). Never a list of several accounts with their choices on one page. Back goes to the account before; what was picked stays.

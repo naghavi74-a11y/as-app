@@ -5,6 +5,7 @@ import { VIZ_EN, VIZ_FA } from './i18n-viz';
 import { ASSETS_EN, ASSETS_FA } from './i18n-assets';
 import { SMS_EN, SMS_FA } from './i18n-sms';
 import { SEC_EN, SEC_FA } from './i18n-sec';
+import { MERGE_EN, MERGE_FA } from './i18n-merge';
 import { UI_EN, UI_FA } from './i18n-ui';
 import { FORM_EN, FORM_FA } from './i18n-form';
 import { VENUE_EN, VENUE_FA } from './i18n-venue';
@@ -12,7 +13,7 @@ import { VENUE_EN, VENUE_FA } from './i18n-venue';
 export type Lang = 'fa' | 'en';
 
 const fa = {
-  appName: 'A&S',
+  appName: 'TraWealth',
   'nav.home': 'خانه',
   'nav.transactions': 'تراکنش‌ها',
   'nav.add': 'افزودن',
@@ -84,7 +85,6 @@ const fa = {
   'when.minute': 'دقیقه',
   'when.setTime': 'ثبت ساعت',
   'fee.check': 'کارمزد بانکی',
-  'wallets.neoAsk': 'این کارت مال کدام است؟ (بانک یا نئوبانکِ آن)',
   'wallets.neoOf': 'نئوبانکِ',
   'fee.amount': 'مبلغ کارمزد',
   'fee.need': 'مبلغ کارمزد را بنویس یا تیک کارمزد را بردار.',
@@ -220,7 +220,7 @@ const fa = {
   'more.themeLight': 'روشن',
   'more.themeDark': 'تیره',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۲۱.۰',
+  'more.version': 'نسخه ۰.۲۴.۰',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -397,6 +397,7 @@ const fa = {
   ...ASSETS_FA,
   ...SMS_FA,
   ...SEC_FA,
+  ...MERGE_FA,
   ...UI_FA,
   ...FORM_FA,
   ...VENUE_FA,
@@ -405,7 +406,7 @@ const fa = {
 export type Key = keyof typeof fa;
 
 const en: Record<Key, string> = {
-  appName: 'A&S',
+  appName: 'TraWealth',
   'nav.home': 'Home',
   'nav.transactions': 'Transactions',
   'nav.add': 'Add',
@@ -477,7 +478,6 @@ const en: Record<Key, string> = {
   'when.minute': 'Minute',
   'when.setTime': 'Set time',
   'fee.check': 'Bank fee',
-  'wallets.neoAsk': 'Which one is this card from? (the bank or its neo-bank)',
   'wallets.neoOf': 'neo-bank of',
   'fee.amount': 'Fee amount',
   'fee.need': 'Enter the fee amount, or untick Bank fee.',
@@ -613,7 +613,7 @@ const en: Record<Key, string> = {
   'more.themeLight': 'Light',
   'more.themeDark': 'Dark',
   'more.about': 'About',
-  'more.version': 'Version 0.21.0',
+  'more.version': 'Version 0.24.0',
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
@@ -790,6 +790,7 @@ const en: Record<Key, string> = {
   ...ASSETS_EN,
   ...SMS_EN,
   ...SEC_EN,
+  ...MERGE_EN,
   ...UI_EN,
   ...FORM_EN,
   ...VENUE_EN,

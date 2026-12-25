@@ -5,16 +5,18 @@
  * Google: the Google account is picked with the existing Google sign-in (GoogleSignIn.tsx, which also connects
  * Google Drive), then its token is checked by our server. If our server isn't reachable, Google sign-in still
  * connects Google Drive backups as before.
- * After the login the account's data is opened with the sync password (SyncKey.tsx); nothing is synced before that.
- * If this phone's data was synced with a different account, the user is asked before it is replaced.
+ * After the login the account's data is opened with the main password (SyncKey.tsx); nothing is synced before that. Then, if
+ * this device and the account both have data, the user is asked whether to merge them (MergeData.tsx, 0.22.0). Adding a phone
+ * number or Google account that already has an account of its own leads there too.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Smartphone } from 'lucide-react';
 import { googleAccessToken } from '../lib/google-drive';
 import { ApiError, call, deviceName, saveSession, session, type AccountUser } from '../lib/server';
-import { finishLogin, loginKind, syncNow } from '../lib/sync';
+import { finishLogin, syncNow } from '../lib/sync';
 import { useSettings } from '../lib/settings';
 import { useGoogleSignIn } from './GoogleSignIn';
+import { useMerge } from './MergeData';
 import { useSyncKey } from './SyncKey';
 import { FieldError } from './Form';
 import { Sheet, useToast } from './ui';
@@ -25,6 +27,8 @@ interface Login {
   token: string;
   user: AccountUser;
   linked?: boolean;
+  /** It has an account of its own: `token` is a login for that one. */
+  conflict?: boolean;
 }
 
 const KNOWN = ['bad-phone', 'bad-code', 'wrong-code', 'code-expired', 'wait', 'too-many', 'sms-not-set-up', 'sms-failed', 'google-not-set-up', 'google-unreachable', 'bad-token', 'linked-elsewhere', 'offline', 'no-server'];
@@ -43,7 +47,7 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
   const key = useSyncKey(onDone);
   const [step, setStep] = useState<Step>(null);
   const [busy, setBusy] = useState(false);
-  const [other, setOther] = useState<Login | null>(null);
+  const merge = useMerge(onDone);
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -62,11 +66,8 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
       syncNow();
       return onDone?.();
     }
-    if (loginKind(r.user) === 'other') {
-      setStep(null);
-      return setOther(r);
-    }
     setStep(null);
+    if (r.conflict) return merge.account(r);
     finishLogin(r.token, r.user);
     await key.open();
   };
@@ -90,7 +91,7 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
     if (step?.kind !== 'code') return;
     setBusy(true);
     try {
-      await done(await call<Login>('POST', '/api/auth/phone', { phone: step.phone, code, device: deviceName() }));
+      await done(await call<Login>('POST', '/api/auth/phone', { phone: step.phone, code, device: deviceName(), merge: true }));
     } catch (e) {
       setStep({ ...step, code, err: t(loginErrorKey(e)) });
     } finally {
@@ -104,7 +105,7 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
     if (!token) return;
     setBusy(true);
     try {
-      await done(await call<Login>('POST', '/api/auth/google', { accessToken: token, device: deviceName() }));
+      await done(await call<Login>('POST', '/api/auth/google', { accessToken: token, device: deviceName(), merge: true }));
     } catch (e) {
       // No server yet: Google Drive backup still works (as in Part 5); other errors are shown.
       if (!(e instanceof ApiError && (e.status === 0 || !e.data.error))) toast({ text: t(loginErrorKey(e)), tone: 'warn' });
@@ -169,30 +170,13 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
         )}
       </Sheet>
 
-      <Sheet
-        open={!!other}
-        onClose={() => {
-          if (other) call('POST', '/api/logout', {}, other.token).catch(() => undefined);
-          setOther(null);
-        }}
-        title={t('lg.otherTitle')}
-        footer={
-          <button type="button" className="btn-primary is-block tone-expense" disabled={busy} onClick={async () => {
-            if (!other) return;
-            finishLogin(other.token, other.user, true);
-            setOther(null);
-            await key.open();
-          }}>{t('lg.otherOk')}</button>
-        }
-      >
-        {other && <p>{t('lg.otherText').replace(/\{a\}/g, fmt(accountName(other.user)))}</p>}
-      </Sheet>
       {g.sheet}
       {key.ui}
+      {merge.ui}
     </>
   );
 
-  return { openPhone: () => setStep({ kind: 'phone', phone: '' }), google: g.signIn, busy: busy || g.busy || key.busy, ui };
+  return { openPhone: () => setStep({ kind: 'phone', phone: '' }), google: g.signIn, busy: busy || g.busy || key.busy || merge.busy, ui };
 }
 
 export const PhoneIcon = () => <Smartphone size={18} />;

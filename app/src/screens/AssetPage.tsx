@@ -1,13 +1,13 @@
 /**
  * One asset (0.18.4, Shahab): the same page for a coin, a stock, gold and everything else. What it is worth and the profit,
  * then four lines: how many, the average purchase price of one, the total paid, today's price; where it is; buy and sell;
- * the trades. The pen changes everything about it, the button at the end deletes it.
+ * the whole history. The pen changes everything about it, the button at the end deletes it.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Minus, Pencil, Plus } from 'lucide-react';
 import { AssetForm } from '../components/AssetForm';
 import { CoinBadge, WalletMark } from '../components/Bank';
-import { TradeList, tradesOf } from '../components/TradeList';
+import { TradeList, historyOf } from '../components/TradeList';
 import { BigAmount, ConfirmPopup, DeleteButton, SubScreen, useToast } from '../components/ui';
 import { deleteAsset } from '../lib/asset-edit';
 import { avgCost, priceChange, qtyText, refreshAssetPrices, unitOne } from '../lib/assets';
@@ -92,7 +92,8 @@ export function AssetDetail({ id: opened, onBack, onInvest, onOpenEntry, onOpenW
   const u1 = unitOne(view.unit, t, lang);
   const avg = avgCost(w, d.entries, view.cost, view.known);
   const pct = view.cost > 0 && view.gain ? (view.gain / view.cost) * 100 : 0;
-  const trades = tradesOf(d.entries, id);
+  const history = historyOf(w, d.entries, wallets);
+  const trades = history.filter((x) => 'e' in x).length;
   const remove = async () => {
     const undo = await deleteAsset(w);
     toast({ text: t('as.deleted'), action: { label: t('undo'), run: undo } });
@@ -147,10 +148,11 @@ export function AssetDetail({ id: opened, onBack, onInvest, onOpenEntry, onOpenW
         </section>
       )}
 
-      {trades.length > 0 && (
+      {/* All of it, wherever it was bought (Shahab, 0.24.0). One line that was owned before says nothing new. */}
+      {(trades > 0 || history.length > 1) && (
         <section className="trade-section">
-          <div className="section-head"><h2>{t('as.trades')}</h2><small className="muted">{formatNumber(trades.length, lang)}</small></div>
-          <TradeList trades={trades} unitKey={view.unit} onOpen={onOpenEntry} />
+          <div className="section-head"><h2>{t('as.history')}</h2><small className="muted">{formatNumber(history.length, lang)}</small></div>
+          <TradeList w={w} lines={history} unitKey={view.unit} onOpen={onOpenEntry} />
         </section>
       )}
 
@@ -159,7 +161,7 @@ export function AssetDetail({ id: opened, onBack, onInvest, onOpenEntry, onOpenW
         open={asking}
         onClose={() => setAsking(false)}
         title={t('deleteAsk').replace('{name}', view.name)}
-        text={[trades.length ? t('as.deleteTrades').replace('{n}', formatNumber(trades.length, lang)) : '', view.byAddress ? t('as.deleteAddress') : ''].filter(Boolean).join(' ') || undefined}
+        text={[trades ? t('as.deleteTrades').replace('{n}', formatNumber(trades, lang)) : '', view.byAddress ? t('as.deleteAddress') : ''].filter(Boolean).join(' ') || undefined}
         yes={[{ label: t('delete'), run: remove }]}
       />
       <AssetForm open={editing} edit={id} onClose={() => setEditing(false)} onSaved={setId} onOpenEntry={onOpenEntry} />

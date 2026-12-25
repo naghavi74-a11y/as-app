@@ -1,30 +1,34 @@
 /**
  * Part 5 "Safe and tidy" (0.8.0): backups.
  *
- * A backup is one text file (`A&S-backup-<date>.asbackup`): a small JSON envelope with every database table inside,
- * zipped and encrypted with the user's backup password (PBKDF2-SHA256 → AES-256-GCM, @noble libraries, so it works
- * on plain-http test addresses too). Without the password nobody can read it, us included. It is handed to the
+ * A backup is one text file (`TraWealth-backup-<date>.asbackup`): a small JSON envelope with every database table inside,
+ * zipped and encrypted (AES-256-GCM, @noble libraries, so it works on plain-http test addresses too). It is handed to the
  * phone's share sheet (Google Drive, Telegram, e-mail, Files…) or, with automatic backup, uploaded to the user's own
  * Google Drive (hidden app folder, google-drive.ts).
  *
- * The password itself is never stored. For automatic backups the derived key and its salt are kept on this device,
- * so a backup can be made without asking; a restore always needs the password.
+ * One password for sync and backups (0.24.0, Shahab; until then backups had their own and the automatic one waited for it):
+ * - Format 2: locked with a key made from the account's data key (vault.ts), with the account's vault inside the file. The main
+ *   password or the recovery code opens it, on any device, without our server; a device of the same account asks nothing.
+ * - Format 1: files from before, and those of a device whose old backup password isn't the account's yet (old-backup-pw.ts):
+ *   opened with the password they were made with, always.
  */
-import { afterRestore } from './sync';
+import { unifyAssets } from './same-asset';
+import { deriveKey, hasOldPassword, ITER, oldKey } from './old-backup-pw';
+import { session } from './server';
+import { afterRestore, backupVault } from './sync';
+import { backupKey, openWithCode, openWithPassword, type Vault } from './vault';
 import { exactPlan, paidByPlan } from './plan-exact';
 import { gcm } from '@noble/ciphers/aes.js';
-import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
-import { sha256 } from '@noble/hashes/sha2.js';
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { dataOwner } from './account';
 import { db, LOAN_IN_CATEGORY, ASSET_LOSS_CATEGORY, planEntryV9, v13Categories, v14Categories, v17Wallet, v13Entry, v13Wallet, type Category, type Entry, type Plan, type Wallet } from './db';
 
-export const BACKUP_FORMAT = 1;
-const ITER = 120_000;
-const KEY_STORE = 'as.backup.key.v1';
+export { deriveKey };
+export const BACKUP_FORMAT = 2;
 const INFO_STORE = 'as.backup.info.v1';
 
 export interface Envelope {
+  /** The mark of our files, not a name anyone sees: 'A&S' (the app's name until 0.24.0) stays, or old and new files wouldn't open. */
   app: 'A&S';
   format: number;
   /** Database version the data comes from (Dexie verno). */
@@ -32,7 +36,10 @@ export interface Envelope {
   /** App version text, for people. */
   version?: string;
   created: string;
-  kdf: { alg: 'pbkdf2-sha256'; iter: number; salt: string };
+  /** Format 1: how the key is made from the file's own password. */
+  kdf?: { alg: 'pbkdf2-sha256'; iter: number; salt: string };
+  /** Format 2: the account's vault. */
+  vault?: Vault;
   iv: string;
   data: string;
 }
@@ -45,6 +52,8 @@ export interface BackupInfo {
   /** Last automatic upload, ms, and what it was. */
   lastAuto?: number;
   lastAutoError?: string;
+  /** When the user was last asked to tap for it (browsers), ms. */
+  asked?: number;
 }
 
 // ---------------- helpers ----------------
@@ -59,7 +68,6 @@ const random = (n: number) => {
   crypto.getRandomValues(u);
   return u;
 };
-export const deriveKey = (password: string, salt: Uint8Array, iter = ITER) => pbkdf2(sha256, strToU8(password.normalize('NFC')), salt, { c: iter, dkLen: 32 });
 
 // ---------------- the data ----------------
 const TABLES = ['wallets', 'categories', 'entries', 'people', 'budgets', 'prices', 'tags', 'recurring', 'plans', 'cheques'] as const;
@@ -70,29 +78,44 @@ export async function collect(): Promise<Record<string, unknown[]>> {
   return out;
 }
 
-/** Encrypts the data with a key (from deriveKey) and its salt. */
-export function seal(tables: Record<string, unknown[]>, key: Uint8Array, salt: Uint8Array, version?: string, iter = ITER, account?: string): Envelope {
+/** Encrypts the data with a key and says in the file what opens it: a password's salt, or the account's vault. */
+export function seal(tables: Record<string, unknown[]>, key: Uint8Array, by: { salt: Uint8Array; iter?: number } | { vault: Vault }, version?: string, account?: string): Envelope {
   const iv = random(12);
   // `account` (0.8.1): the Google account the data belongs to; inside the encryption, so the file doesn't show it.
   const plain = gzipSync(strToU8(JSON.stringify(account ? { tables, account } : { tables })));
   const data = gcm(key, iv).encrypt(plain);
-  return { app: 'A&S', format: BACKUP_FORMAT, schema: db.verno, version, created: new Date().toISOString(), kdf: { alg: 'pbkdf2-sha256', iter, salt: b64(salt) }, iv: b64(iv), data: b64(data) };
+  const how = 'vault' in by ? { format: 2, vault: by.vault } : { format: 1, kdf: { alg: 'pbkdf2-sha256' as const, iter: by.iter ?? ITER, salt: b64(by.salt) } };
+  return { app: 'A&S', ...how, schema: db.verno, version, created: new Date().toISOString(), iv: b64(iv), data: b64(data) };
 }
 
 export type OpenError = 'notBackup' | 'wrongPassword' | 'newer';
-
-/** Reads a backup file's text with the password. */
-export function open(text: string, password: string): { tables: Record<string, unknown[]>; env: Envelope; account?: string } | { error: OpenError } {
-  let env: Envelope;
+const read = (text: string): Envelope | undefined => {
   try {
-    env = JSON.parse(text);
+    const env = JSON.parse(text) as Envelope;
+    return env?.app === 'A&S' && env.data && (env.kdf || env.vault || env.format > BACKUP_FORMAT) ? env : undefined;
   } catch {
-    return { error: 'notBackup' };
+    return undefined;
   }
-  if (env?.app !== 'A&S' || !env.data || !env.kdf) return { error: 'notBackup' };
+};
+/** What this file asks for: nothing (made by this account), the main password or recovery code, or the backup password it was made with. */
+export function opensWith(text: string): 'nothing' | 'account' | 'own' {
+  const env = read(text);
+  return !env?.vault ? 'own' : session()?.key?.kid === env.vault.kid ? 'nothing' : 'account';
+}
+
+/** Reads a backup file's text. */
+export async function open(text: string, password = ''): Promise<{ tables: Record<string, unknown[]>; env: Envelope; account?: string } | { error: OpenError }> {
+  const env = read(text);
+  if (!env) return { error: 'notBackup' };
   if (env.format > BACKUP_FORMAT || env.schema > db.verno) return { error: 'newer' };
   try {
-    const key = deriveKey(password, unb64(env.kdf.salt), env.kdf.iter);
+    let key: Uint8Array;
+    if (env.vault) {
+      const mine = session()?.key;
+      const k = mine?.kid === env.vault.kid ? mine : (openWithCode(env.vault, password) ?? (await openWithPassword(env.vault, password)));
+      if (!k) return { error: 'wrongPassword' };
+      key = backupKey(k);
+    } else key = deriveKey(password, unb64(env.kdf!.salt), env.kdf!.iter);
     const plain = gcm(key, unb64(env.iv)).decrypt(unb64(env.data));
     const { tables, account } = JSON.parse(strFromU8(gunzipSync(plain)));
     return { tables: upgradeTables(tables, env.schema), env, account: typeof account === 'string' ? account : undefined };
@@ -171,12 +194,13 @@ export async function restoreTables(tables: Record<string, unknown[]>) {
       if (Array.isArray(rows) && rows.length) await db.table(t).bulkAdd(rows);
     }
   });
+  await unifyAssets(); // a backup from before 0.24.0 may hold one asset twice
   afterRestore(before, await keys()); // logged in: the restored data replaces the account's too (Part 6)
 }
 
-export const fileName = (d = new Date()) => `A&S-backup-${d.toISOString().slice(0, 10)}.asbackup`;
+export const fileName = (d = new Date()) => `TraWealth-backup-${d.toISOString().slice(0, 10)}.asbackup`;
 
-// ---------------- the saved key and settings (this device only) ----------------
+// ---------------- settings and making one (this device only) ----------------
 export function info(): BackupInfo {
   try {
     return { auto: false, ...JSON.parse(localStorage.getItem(INFO_STORE) || '{}') };
@@ -189,39 +213,16 @@ export function setInfo(patch: Partial<BackupInfo>) {
   window.dispatchEvent(new Event('as-backup-changed'));
 }
 
-/** Whether a backup password has been chosen on this device. */
-export const hasPassword = () => !!localStorage.getItem(KEY_STORE);
+/** A backup can be made without asking anything: the account is open here, or this device has a backup password from before. */
+export const canBackUp = () => !!session()?.key || hasOldPassword();
 
-/** Sets (or changes) the backup password: keeps only the derived key and salt. */
-export function setPassword(password: string) {
-  const salt = random(16);
-  const key = deriveKey(password, salt);
-  localStorage.setItem(KEY_STORE, JSON.stringify({ salt: b64(salt), key: b64(key), iter: ITER }));
-  window.dispatchEvent(new Event('as-backup-changed'));
-}
-
-/** Checks a password against the saved one. */
-export function checkPassword(password: string): boolean {
-  const k = savedKey();
-  if (!k) return false;
-  const key = deriveKey(password, k.salt, k.iter);
-  return key.length === k.key.length && key.every((b, i) => b === k.key[i]);
-}
-
-function savedKey(): { salt: Uint8Array; key: Uint8Array; iter: number } | null {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY_STORE) || 'null');
-    return s ? { salt: unb64(s.salt), key: unb64(s.key), iter: s.iter } : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Makes a backup file with the saved password key. */
+/** Makes a backup file. Until this device's old backup password is the account's too, that one opens it: the user knows no other for backups. */
 export async function makeBackup(version?: string): Promise<{ text: string; name: string }> {
-  const k = savedKey();
-  if (!k) throw new Error('no-password');
-  const env = seal(await collect(), k.key, k.salt, version, k.iter, dataOwner());
+  const old = oldKey();
+  const mine = old ? null : await backupVault();
+  if (!old && !mine) throw new Error('no-password');
+  const tables = await collect();
+  const env = old ? seal(tables, old.key, old, version, dataOwner()) : seal(tables, backupKey(mine!.key), { vault: mine!.vault }, version, dataOwner());
   setInfo({ last: Date.now() });
   return { text: JSON.stringify(env), name: fileName() };
 }

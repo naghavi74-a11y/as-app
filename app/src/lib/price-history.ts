@@ -8,9 +8,9 @@
  * Sources: tgju.org (gold, coins, currencies), Nobitex and CoinGecko (coins), tsetmc.com (stocks, funds, bonds).
  * Kept on the device: every day of the last year and one price a week before that.
  */
-import { getJson } from './crypto/net';
 import { COINS } from './crypto/coins';
-import { coinKeyOf, fetchJson, priceKey, tgjuNumber, type PriceMap } from './assets';
+import { coinKeyOf, priceKey, tgjuNumber, type PriceMap } from './assets';
+import { fetchJson } from './price-fetch';
 import type { AssetSource, Wallet } from './db';
 import { addDaysISO, todayISO } from './jalali';
 
@@ -105,7 +105,7 @@ const tgju = async (key: string) => {
 };
 const nobitex = (code: string) => {
   const now = Math.floor(Date.now() / 1000);
-  return getJson<unknown>(`https://apiv2.nobitex.ir/market/udf/history?symbol=${code.toUpperCase()}IRT&resolution=D&from=${now - 480 * 86400}&to=${now}`).then(nobitexDays).catch((): DayPrices => []);
+  return fetchJson<unknown>(`https://apiv2.nobitex.ir/market/udf/history?symbol=${code.toUpperCase()}IRT&resolution=D&from=${now - 480 * 86400}&to=${now}`).then((r) => (r.ok ? nobitexDays(r.data) : []));
 };
 
 async function assetDays(s: AssetSource): Promise<DayPrices> {
@@ -128,9 +128,9 @@ async function coinDays(key: string): Promise<DayPrices> {
   if (nb.length || !def?.cg) return nb;
   const [usd, j] = await Promise.all([
     nobitex('usdt'),
-    getJson<{ prices?: [number, number][] }>(`https://api.coingecko.com/api/v3/coins/${def.cg}/market_chart?vs_currency=usd&days=365&interval=daily`).catch(() => null),
+    fetchJson<{ prices?: [number, number][] }>(`https://api.coingecko.com/api/v3/coins/${def.cg}/market_chart?vs_currency=usd&days=365&interval=daily`),
   ]);
-  return times((j?.prices ?? []).map(([ms, v]): [string, number] => [isoOf(ms / 1000), v]), usd);
+  return times(((j.ok ? j.data?.prices : null) ?? []).map(([ms, v]): [string, number] => [isoOf(ms / 1000), v]), usd);
 }
 
 /** The name of a thing's list: the same key as its price in the `prices` table. */

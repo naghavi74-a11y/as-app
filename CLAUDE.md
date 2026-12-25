@@ -1,4 +1,4 @@
-# A&S — rules for any Claude working on this repo
+# TraWealth — rules for any Claude working on this repo
 
 Two people build this app, **Ali** and his friend, each with their own Claude account.
 Neither of them writes code: Claude does the coding, the git work and the checks, and gives them
@@ -30,6 +30,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
    then run `Start-Test.bat` again.
 
 ## The app in short
+- Name: **TraWealth** (Shahab, 25 Dec 2026), in Latin letters in the Persian app too (Shahab). The Persian spelling is «تراولث», only for pages people find or read about the app (about page, the page description). Never "A&S" or "Scrooge" where a user can see it. What stays on purpose, because users' data or
+  links hang on it: `app: 'A&S'` inside backup files, storage names (`as.…`), `.asbackup`, the Android id `ir.asapp.money`, the repo and web addresses.
 - Personal accounting app for young Iranians. Persian (RTL) by default, English too. Money shown in
   Toman by default (Rial optional). Jalali calendar everywhere.
 - Web app first (React 19 + TypeScript + Vite 7, PWA); Android/iOS/Windows later from the same code
@@ -94,7 +96,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `.github/workflows/server.yml`). App side: `lib/server.ts` (address, login token), `lib/sync.ts` (change notes via Dexie
   hooks, push/pull, newest wins, account switch), `components/Login.tsx`. A new synced table goes in `SYNCED` in both
   `sync.ts` and `server/src/api.ts`. The vite test server has the same `/api` (codes shown, data in `app/.data/`).
-- 0.17.0 (Shahab): **synced data is locked on the device** `lib/vault.ts` (data key; vault = that key locked with the sync password and with the
+- 0.17.0 (Shahab): **synced data is locked on the device** `lib/vault.ts` (data key; vault = that key locked with the main password (called sync password before 0.24.0) and with the
   recovery code; `locker()` = rows + proof), `lib/sync.ts` (`createPassword`, `openAccount`, `recoverAccount`, `startAgain`, `moveOld`), steps in
   `components/SyncKey.tsx`, `components/Account.tsx` (login card on top of More, never on Home (Shahab); no account button on Home and no account row in More (0.18.1): the account is on Security; `accountState()` out / locked / code / weak / on).
   Password rule (Shahab): 8+ with letter, number and sign: `passwordRules()` / `weakPassword()`. Test
@@ -164,6 +166,17 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.21.0 (Shahab): **several bank SMS in one combined entry**: `lib/sms-group.ts` (`smsPicks()`, `legsOf()`, `saveGroup()`, `splitGroup()`; every SMS kept in `src.parts`, its row has `Leg.sms`),
   `components/SmsPicker.tsx`, short rows in `CombinedSheet`. A chosen SMS loses its own entry in the same save and gets it back when taken out: never delete or save a group any other way.
   Transactions' month card = `MonthSum`. Test `npx tsx tests/sms-group.test.mts`.
+- 0.22.0 (Shahab): **two sets of data are never mixed without asking**: `lib/join.ts` (`join()`, pure: same id = newer wins, same content = one, look-alike accounts = a question,
+  the balance picked = the balance after), `lib/sync.ts` (`waitingMerge()`, `finishMerge()`, `joinAccount()`), `components/MergeData.tsx` (`useMerge()`), `lib/before-merge.ts` (both sides kept 30
+  days). A new synced table or a new field that points to another record must also be handled in `join.ts`. Test `npx tsx tests/merge.test.mts` (real server); run it with `vault.test.mts`.
+- 0.23.0 (Shahab): **the price sites hear only from our server, once for everybody**: `server/src/prices.ts` (`ruleFor()` = address, how often, what a good answer is; the last answer is kept
+  and given when a site is down), app `lib/price-fetch.ts` (`fetchJson()`, server first). Never call a price site any other way; a new address needs a rule. `server/src/backup.ts` = daily copy.
+  Login limits count only what didn't end in a login (`Limit.forgive()` in `api.ts`). Test `cd server && npm test`.
+- 0.24.0 (Shahab): **the same asset is one record** (`lib/same-asset.ts`: `assetKey()`, `unifyAssets()`; run after start, sync, merge, restore): always add through `addAsset()` / `addCoins()`, never a new asset wallet by hand.
+  What was owned before the app = `AssetInfo.lots` (`lib/lots.ts`; `qty0` / `cost0` are always their sums, `withLots()`), history = `historyOf()` in `TradeList.tsx`, one line = `OwnedSheet`. Fund kinds: `fundKind()`.
+  **One password** for sync and backups (`backupVault()`, `oneForAll()` in `sync.ts`; backup format 2 has the vault inside); an old backup password lives only in `lib/old-backup-pw.ts` until it is typed once
+  (account state 'two'); never ask for a separate one. **Users are only counted**: `lib/count.ts` ↔ `server/src/stats.ts` (sums, no ids), page `/stats#KEY` (`STATS_KEY` on Liara): never add anything about a single
+  user there. Tests `npx tsx tests/same-asset.test.mts`, `vault`, `backup`, `cd server && npm test`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed
@@ -174,7 +187,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **No form stays silent** (Ali, 0.15.0): every form uses `useForm()` (`components/Form.tsx`): Save is never `disabled` because something is
   missing; each `need(...)` has a `FieldError` at its field; `<Sheet form={form}>` (or `<FormAlert>`) shows the line above the button;
   the save runs inside `form.save()`, so a failure is shown too. Messages say what to do, never blame. Test: `npx tsx tests/forms.test.mts`.
-- **The server never gets readable user data** (Shahab, 0.17.0): whatever is synced goes through `locker()`; the sync password, the data key and the
+- **The server never gets readable user data** (Shahab, 0.17.0): whatever is synced goes through `locker()`; the main password, the data key and the
   recovery code are never sent or logged. A new server feature must work without reading the data. (SMS for the AI are masked and not stored.)
 - **A person's statement is sent to that person** (Ali, 0.15.1): of a combined transaction only what `personShare()` (`ledger.ts`) gives, on
   the person's page and in every export; never the whole note, other rows, accounts or people. A new field on a row stays out of it.
@@ -203,7 +216,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `--brand-deep`, `--btn`) / turquoise (`--accent`: add button and markers; `--brand`: links, picked items). Transfers use `--transfer` (violet).
   Titles and big amounts use `var(--display)` (Lalezar); body Vazirmatn. Motion respects reduced-motion.
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
-  Logo (0.14.0, from Shahab's picture) = the M with a check mark on a steel-teal tile (`components/Logo.tsx`, `public/brand/`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
+  Logo (0.24.0, Shahab's final picture `docs/brand/trawealth-logo.jpeg`) = T and W with two arrows + the name in script, `#00f2ec` on `#00020b` (`components/Logo.tsx`, `public/brand/`, start-up motion in `index.html`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
 - **Calculated to the rial, shown in whole tomans, cut and never rounded** (Shahab, 0.20.0: 132,428,759 rials = 13,242,875 Toman; `whole()`): never round a stored amount, never show a decimal in Toman
   (`formatMoney()`; only a unit price under 1 Toman keeps decimals, `formatUnitPrice()`).
 - **Nothing due is recorded by itself** (Shahab, 0.19.0): reminders only; the account is asked when it is paid, never a default for instalments.

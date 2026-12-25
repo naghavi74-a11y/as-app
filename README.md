@@ -1,4 +1,4 @@
-# A&S — personal accounting app
+# TraWealth — personal accounting app
 
 A friendly personal finance app for young Iranians: record every income and expense, see where your
 money goes, keep track of who owes whom. Persian by default, Toman/Rial, Jalali calendar.

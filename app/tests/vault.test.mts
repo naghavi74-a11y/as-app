@@ -156,10 +156,12 @@ ok(rn.changes.length === 1000 && S.pendingCount() === 0, "device A's data is bac
 // ---------------- logging in to another account on this phone
 const o = await login('09122222222');
 ok(S.loginKind(o.user) === 'other', "this phone's data is another account's");
-S.finishLogin(o.token, o.user, true);
+S.finishLogin(o.token, o.user);
 ok((await db.table('people').count()) > 1000, 'nothing is erased before the password step is done');
 await S.createPassword('حساب دوم ۲۲#');
-ok((await db.table('people').count()) === 0 && !session()!.replace && S.loginKind(o.user) === 'same', 'then the phone starts with the other account');
+ok((await db.table('people').count()) > 1000 && S.mergeWaits() && accountState() === 'locked', 'nor after it, before the user says what happens to it (0.22.0)');
+await S.finishMerge('account');
+ok((await db.table('people').count()) === 0 && S.loginKind(o.user) === 'same', 'then the phone starts with the other account');
 await S.logout();
 ok(accountState() === 'out' && !mem.get('as.session.v1'), 'logging out removes the key from the phone');
 
@@ -180,6 +182,58 @@ await S.syncNow();
 ok(accountState() === 'on', 'another open device learns that it was changed');
 const secrets = [code, code.replace(/-/g, ''), 'گل‌های باغ', 'رمز دیگر', 'بعد از بازیابی', 'حالا قوی‌تر', 'از دستگاه اول', keyA.key, session()!.key!.key];
 ok(wire.length > 100_000 && !secrets.some((x) => wire.includes(x)), 'password, recovery code, data key and data were never sent, in any request', secrets.filter((x) => wire.includes(x)));
+
+// ---------------- 0.24.0: one password for sync and backups
+const B = await import('../src/lib/backup.ts');
+const P = await import('../src/lib/old-backup-pw.ts');
+const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64');
+/** What a device kept that had chosen a backup password before 0.24.0. */
+const hadBackupPassword = (p: string) => {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  mem.set('as.backup.key.v1', JSON.stringify({ salt: b64(salt), key: b64(P.deriveKey(p, salt, 2000)), iter: 2000 }));
+};
+await db.table('people').put({ id: 'bk', name: 'در پشتیبان', role: 'other', archived: false, createdAt: 1 });
+const file1 = (await B.makeBackup('t')).text;
+ok(JSON.parse(file1).format === 2 && !file1.includes('در پشتیبان') && B.opensWith(file1) === 'nothing' && 'tables' in (await B.open(file1)), 'no backup password needed: the account makes the file and opens it');
+hadBackupPassword('پشت۱۲');
+ok(accountState() === 'two' && B.canBackUp(), 'a device with its own backup password: asked to make them one');
+const file2 = (await B.makeBackup('t')).text;
+ok(JSON.parse(file2).format === 1 && B.opensWith(file2) === 'own' && 'tables' in (await B.open(file2, 'پشت۱۲')), 'until then its backups go on with that password');
+const c4 = await S.newCode();
+S.codeKept();
+ok(!(await S.oneForAll('غلط')) && accountState() === 'two', 'a wrong one changes nothing');
+ok((await S.oneForAll('پشت۱۲')) && accountState() === 'weak' && !P.hasOldPassword(), 'the backup password is now the main one, though it is short; a stronger one is only suggested');
+const vOne = (await S.getVault())!;
+ok(vOne.one && !vOne.strong && !!(await V.openWithPassword(vOne, 'پشت۱۲')) && !!V.openWithCode(vOne, c4) && !(await V.openWithPassword(vOne, 'حالا قوی‌تر ۱۲#')), 'it opens the account on every device, the recovery code still works');
+const file3 = (await B.makeBackup('t')).text;
+const keep = session()!;
+await S.logout();
+ok(B.opensWith(file3) === 'account' && 'tables' in (await B.open(file3, 'پشت۱۲')) && 'tables' in (await B.open(file3, c4)) && 'error' in (await B.open(file3, 'غلط')), 'on a new phone the file opens with the main password or the recovery code');
+ok('tables' in (await B.open(file2, 'پشت۱۲')) && !B.canBackUp(), 'files from before still open with the password they were made with');
+// the second device of the account still has another backup password
+const w2 = await login('09123333333');
+hadBackupPassword('مال این دستگاه');
+S.finishLogin(w2.token, w2.user);
+ok((await S.openAccount(vOne, 'پشت۱۲')) && accountState() === 'weak' && !P.hasOldPassword() && session()!.key!.kid === keep.key!.kid, 'settled on one device: the others are not asked');
+// forgotten; and a first password that is the backup password
+hadBackupPassword('یادم رفته');
+await S.changePassword('خیلی محکم ۱۲#');
+ok(accountState() === 'on' && !P.hasOldPassword(), 'a new main password is the one for both');
+hadBackupPassword('یادم رفته');
+await S.keepAccountPassword();
+ok(accountState() === 'on' && !!(await V.openWithPassword((await S.getVault())!, 'خیلی محکم ۱۲#')), 'backup password forgotten: the account password stays for both');
+await S.logout(true);
+const n1 = await login('09124444444');
+hadBackupPassword('قدیمی');
+S.finishLogin(n1.token, n1.user);
+ok(!!(await S.createPassword('قدیمی')) && !P.hasOldPassword() && !!(await V.openWithPassword((await S.getVault())!, 'قدیمی')), "a new account starts with the device's backup password");
+S.codeKept();
+// no internet
+const f = globalThis.fetch;
+globalThis.fetch = (async () => { throw new Error('offline'); }) as typeof fetch;
+ok('tables' in (await B.open((await B.makeBackup('t')).text)), 'a backup can be made without internet');
+globalThis.fetch = f;
+ok(!['پشت۱۲', 'مال این دستگاه', 'یادم رفته', 'قدیمی', c4].some((x) => wire.includes(x)), 'none of these passwords was ever sent');
 
 server.close();
 console.log(bad ? `${bad} FAILED` : 'all vault tests passed');

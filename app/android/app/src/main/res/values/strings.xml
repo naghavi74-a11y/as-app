@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">A&amp;S</string>
-    <string name="title_activity_main">A&amp;S</string>
+    <string name="app_name">TraWealth</string>
+    <string name="title_activity_main">TraWealth</string>
     <string name="package_name">ir.asapp.money</string>
     <string name="custom_url_scheme">ir.asapp.money</string>
 </resources>

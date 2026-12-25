@@ -83,6 +83,21 @@ r = await call('POST', '/api/auth/google', { accessToken: 'good' });
 ok(r.status === 200 && r.j.user.id === userId, 'Google alone now opens the same account');
 const tokG = r.j.token as string;
 
+// ---- a phone number that already has an account of its own (0.22.0)
+store.db.prepare('DELETE FROM codes').run();
+await call('POST', '/api/auth/code', { phone: '09361111111' });
+const own = (await call('POST', '/api/auth/phone', { phone: '09361111111', code: sent.at(-1)!.code })).j;
+store.db.prepare('DELETE FROM codes').run();
+await call('POST', '/api/auth/google', { accessToken: 'good' });
+r = await call('POST', '/api/auth/google', { accessToken: 'good' }, own.token);
+ok(r.status === 409 && r.j.error === 'linked-elsewhere', 'an older app: belongs to another account', r.j);
+r = await call('POST', '/api/auth/google', { accessToken: 'good', merge: true }, own.token);
+ok(r.status === 200 && r.j.conflict && !r.j.linked && r.j.user.id === userId, 'a newer app gets a login for that account, nothing is moved', r.j);
+ok((await call('POST', '/api/account/join', { other: own.token }, own.token)).status === 400 && (await call('POST', '/api/account/join', { other: 'x' }, own.token)).status === 400 && (await call('POST', '/api/account/join', { other: own.token })).status === 401, 'joining needs two logins of two accounts');
+r = await call('POST', '/api/account/join', { other: own.token }, tokA);
+ok(r.status === 200 && r.j.user.id === userId && r.j.user.phone === '09121234567' && r.j.user.was[0] === own.user.id, 'an empty account becomes part of this one; this one keeps its own number', r.j);
+ok((await call('GET', '/api/me', undefined, own.token)).status === 401 && !store.user(own.user.id), 'the other account and its logins are gone');
+
 // ---- sync
 r = await call('POST', '/api/sync', { since: 0, changes: [] });
 ok(r.status === 401, 'sync needs login');
@@ -173,6 +188,39 @@ ok(smsirLineNumber('3000 1234') === '30001234', 'SMS.ir line: short line kept');
   bodies.length = 0;
   res = await smsirLine('k', '999', fake).send('989121234567', '12345');
   ok(res.ok && bodies.length === 2, "SMS.ir line: a refused line falls back to the account's own line", bodies);
+}
+
+// ---- 0.24.0: how many users, only numbers
+{
+  const { Counter, tehranDay } = await import('../src/stats.ts');
+  const s = new Store(':memory:');
+  const c = new Counter(s);
+  const now = Date.parse('2026-12-24T21:00:00Z'); // already Friday 25 December (4 Dey) in Tehran
+  ok(tehranDay(now) === '2026-12-25', 'a day is a day in Tehran');
+  // Three devices with ids only this test knows: what the server says must be the true number of different ones.
+  const opened: Record<string, string[]> = { a: ['2026-11-20', '2026-12-01', '2026-12-19', '2026-12-24', '2026-12-25'], b: ['2026-12-18', '2026-12-25'], c: ['2026-11-26', '2026-12-10'] };
+  for (const [who, days] of Object.entries(opened)) days.forEach((d, i) => c.add(i ? { away: (Date.parse(d) - Date.parse(days[i - 1])) / 86_400_000 } : { fresh: who === 'c' }, d));
+  const u = s.findOrMake('phone', '989120000001', 'u1');
+  s.findOrMake('phone', '989120000002', 'u2');
+  s.addSession('h1', u.id, 'a'); s.addSession('h2', u.id, 'b');
+  const st = c.read(now);
+  ok(st.devices.today === 2 && st.devices.week === 2 && st.devices.month === 3 && st.days.length === 30 && st.days.at(-1)!.day === '2026-12-25' && st.days[0].fresh === 1 && st.days[0].devices === 1, 'different devices today, in 7 days and in 30 days, without knowing who they are', st.devices);
+  const real = c.read();
+  ok(real.accounts.total === 2 && real.accounts.online === 1 && real.days.at(-1)!.accounts === 2, 'accounts; two devices of one account are one', real.accounts);
+  ok((await call('GET', '/api/stats')).status === 404, 'without a key set there is no such page');
+  const key = 'k'.repeat(32);
+  const api2 = makeApi({ store: s, sms: null, secret: 'x', googleClients: [], statsKey: key });
+  const srv = createServer(async (q, r) => void (await api2(q, r))).listen(0);
+  await new Promise((r) => srv.once('listening', r));
+  const at = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+  const get = (k?: string) => fetch(at + '/api/stats', { headers: k ? { Authorization: `Bearer ${k}` } : {} });
+  ok((await get()).status === 401 && (await get('nope')).status === 401, 'nobody sees it without the key');
+  const before = c.read().devices.today;
+  await fetch(at + '/api/count', { method: 'POST', body: JSON.stringify({ away: '09120000001', fresh: false, phone: '09120000001' }) });
+  const text = await (await get(key)).text();
+  ok(JSON.parse(text).devices.today === before + 1 && !/9120000|u1|h1|phone|email/.test(text), 'the answer has only numbers and dates', text.slice(0, 200));
+  ok(!JSON.stringify(s.db.prepare('SELECT * FROM counts').all()).includes('0912'), 'and nothing else about a device is kept');
+  srv.close();
 }
 
 server.close();

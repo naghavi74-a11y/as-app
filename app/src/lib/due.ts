@@ -319,11 +319,14 @@ export async function adoptSms(p: Plan, row: PlanRow, e: Entry, noteLabel: strin
   });
 }
 
+/** The same on every device (0.22.0): a device that hasn't synced for days also records a loan's start on its day, and it must count once. */
+const startId = (p: Pick<Plan, 'id'>, act: 'start' | 'down') => `plan.${p.id}.${act}`;
+
 /**
  * The entries that open a plan (only money that really moves):
  * - Loan, new: the loan comes into the account as income; its fees / down payment (if any) go out as an expense.
  * - Purchase, new: the down payment (if any) is an expense of the purchase's category.
- * - From before A&S: nothing (account balances already include it); the remaining instalments are in the schedule.
+ * - From before TraWealth: nothing (account balances already include it); the remaining instalments are in the schedule.
  */
 export async function openPlan(p: Plan, o: { start: 'new' | 'old'; date: string; downWalletId?: string; label: string; feeLabel?: string }, today = todayISO()) {
   if (o.start === 'old') return;
@@ -334,11 +337,11 @@ export async function openPlan(p: Plan, o: { start: 'new' | 'old'; date: string;
   }
   const note = `${p.name} — ${o.label}`;
   if (p.kind === 'loan') {
-    await saveEntry({ kind: 'income', date: o.date, note, meta: { form: 'simple', amount: p.principal, walletId: p.walletId ?? '', categoryId: LOAN_INCOME_CATEGORY }, src: { kind: 'plan', id: p.id, act: 'start' } });
-    if (p.fee) await saveEntry({ kind: 'expense', date: o.date, note: `${p.name} — ${o.feeLabel ?? o.label}`, meta: { form: 'simple', amount: p.fee, walletId: o.downWalletId || p.walletId || '', categoryId: p.interestCategory }, src: { kind: 'plan', id: p.id, act: 'down' } });
+    await saveEntry({ id: startId(p, 'start'), kind: 'income', date: o.date, note, meta: { form: 'simple', amount: p.principal, walletId: p.walletId ?? '', categoryId: LOAN_INCOME_CATEGORY }, src: { kind: 'plan', id: p.id, act: 'start' } });
+    if (p.fee) await saveEntry({ id: startId(p, 'down'), kind: 'expense', date: o.date, note: `${p.name} — ${o.feeLabel ?? o.label}`, meta: { form: 'simple', amount: p.fee, walletId: o.downWalletId || p.walletId || '', categoryId: p.interestCategory }, src: { kind: 'plan', id: p.id, act: 'down' } });
     return;
   }
-  if (p.down) await saveEntry({ kind: 'expense', date: o.date, note, meta: { form: 'simple', amount: p.down, walletId: o.downWalletId || p.walletId || '', categoryId: p.categoryId ?? 'loans.bnpl' }, src: { kind: 'plan', id: p.id, act: 'down' } });
+  if (p.down) await saveEntry({ id: startId(p, 'down'), kind: 'expense', date: o.date, note, meta: { form: 'simple', amount: p.down, walletId: o.downWalletId || p.walletId || '', categoryId: p.categoryId ?? 'loans.bnpl' }, src: { kind: 'plan', id: p.id, act: 'down' } });
 }
 
 // ---------------- editing a plan (0.14.0, Shahab: everything can be changed) ----------------
@@ -541,7 +544,7 @@ function fold(line: string): string {
 
 export function buildIcs(items: { key: string; date: string; title: string; detail: string; remind: number }[], calName: string): Blob {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//A&S//Due dates//FA', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsText(calName)}`];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TraWealth//Due dates//FA', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsText(calName)}`];
   for (const i of items) {
     const d = i.date.replace(/-/g, '');
     const end = addDaysISO(i.date, 1).replace(/-/g, '');

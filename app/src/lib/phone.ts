@@ -15,6 +15,7 @@ export type OpenTarget = 'sms' | 'add:expense' | 'add:invest' | 'add:budget' | '
 const TARGETS: OpenTarget[] = ['sms', 'add:expense', 'add:invest', 'add:budget', 'budgets'];
 
 interface PhonePlugin {
+  introDone(): Promise<void>;
   openedFor(): Promise<{ target?: string }>;
   setState(o: { remind: boolean; lang: Lang; todo: number; addTx: string; addInvest: string; addBudget: string }): Promise<void>;
   notifyStatus(): Promise<{ on: boolean }>;
@@ -28,6 +29,9 @@ const REMIND_KEY = 'as.eveningReminder';
 const ASKED_KEY = 'as.notifyAsked';
 /** The evening reminder is on until the user turns it off. */
 export const reminderOn = () => localStorage.getItem(REMIND_KEY) !== 'off';
+
+/** The start-up motion is over: Android's bars get the app's colour. */
+export const barsAfterIntro = () => void (isAndroidApp() && Phone.introDone().catch(() => undefined));
 
 /** Tells Android the user's choice, the menu's names and how many bank transactions still wait for details. */
 export async function tellPhone(lang: Lang, t: (k: Key) => string) {

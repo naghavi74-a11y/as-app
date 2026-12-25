@@ -19,7 +19,15 @@ public class MainActivity extends BridgeActivity {
         // 0.14.0: menu on a long press of the icon, evening reminder.
         registerPlugin(PhonePlugin.class);
         super.onCreate(savedInstanceState);
+        // The start-up motion is on the logo's own dark; PhonePlugin.introDone() gives the bars the app's graphite back.
+        bars(0xFF00020B);
         keyboardFirst();
+    }
+
+    /** The colour of Android's own bars above and below the app. */
+    void bars(int color) {
+        getWindow().setStatusBarColor(color);
+        getWindow().setNavigationBarColor(color);
     }
 
     /**

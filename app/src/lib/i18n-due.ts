@@ -50,7 +50,7 @@ export const DUE_FA = {
   'due.notifyTurnOff': 'خاموش کن',
   'due.notifyOnToast': 'از این به بعد سر موعد خبرت می‌کنیم',
   'due.addCalendar': 'افزودن به تقویم',
-  'due.calName': 'سررسیدهای A&S',
+  'due.calName': 'سررسیدهای TraWealth',
   'due.calDone': 'فایل تقویم آماده شد؛ بازش کن تا به تقویمت اضافه شود',
   'due.calEmpty': 'چیزی برای افزودن به تقویم نیست',
 
@@ -319,7 +319,7 @@ export const DUE_EN: Record<keyof typeof DUE_FA, string> = {
   'due.notifyTurnOff': 'Turn off',
   'due.notifyOnToast': "We'll let you know when things are due",
   'due.addCalendar': 'Add to my calendar',
-  'due.calName': 'A&S due dates',
+  'due.calName': 'TraWealth due dates',
   'due.calDone': 'Calendar file ready; open it to add the dates to your calendar',
   'due.calEmpty': 'Nothing to add to the calendar',
 

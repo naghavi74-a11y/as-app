@@ -12,14 +12,16 @@
  *   stocks, exchange-traded funds and bonds. Called through our server's /x/ (the test server, or Liara in the phone
  *   versions), kept in the `prices` table. A price typed by the user is used when there is no live price.
  */
-import { ASSET_GAIN_CATEGORY, ASSET_LOSS_CATEGORY, db, newId, type AssetInfo, type AssetSource, type CoinSide, type Entry, type Leg, type Price, type Wallet } from './db';
+import { ASSET_GAIN_CATEGORY, ASSET_LOSS_CATEGORY, db, newId, type AssetInfo, type AssetSource, type CoinSide, type Entry, type Leg, type OwnedLot, type Price, type Wallet } from './db';
 import type { Key } from './i18n';
 import { formatNumber } from './money';
 import { unitPrice as coinPrice } from './prices';
-import { NO_PROXY, px } from './crypto/net';
-import { serverUrl } from './server';
+import { fetchJson, routes, setFetcher, type Fetched, type FetchFail } from './price-fetch';
 import { saveEntry } from './store';
 import { assetMoves, pricePer } from './ledger';
+import { lotsOf, nowParts, priceLots, withLots } from './lots';
+import { recost } from './recost';
+import { sameAsset } from './same-asset';
 import { presetById, type AssetPreset, type FundKind } from '../data/assets';
 import { TSE_NAMES } from '../data/tse-names';
 
@@ -183,19 +185,29 @@ export async function sellAsset(w: Wallet, t: Trade, held: number, cost: number)
   });
 }
 
-/** A new asset wallet. `qty0`/`cost0`: what was already owned before A&S (cost may be 0 = unknown). */
+/**
+ * Something the user owns, written down: `qty0` / `cost0` = how many and what they cost (0 = not known). The same asset is there
+ * already (0.24.0, Shahab)? Then they are added to it as a lot of today, and that one is returned; never a second record.
+ */
 export async function addAsset(o: { name: string; info: Omit<AssetInfo, 'qty0'>; qty0: number; cost0: number }): Promise<Wallet> {
+  const { price0, costTBD, ...info } = o.info;
+  const qty = roundQty(o.qty0);
+  const lot = (more: Partial<OwnedLot>): OwnedLot[] =>
+    qty > 0 ? [{ id: newId(), q: qty, cost: Math.max(0, Math.round(o.cost0)), ...(price0 ? { price: price0 } : {}), ...(info.broker ? { at: info.broker } : {}), ...(costTBD ? { tbd: true as const } : {}), ...more }] : [];
+  const have = sameAsset(await db.wallets.toArray(), info, o.name);
+  if (have) {
+    const { src, fullName, market, price, priceAt } = info;
+    const a = have.asset!;
+    const known: AssetInfo = { ...a, ...(a.src.kind === 'tse' && !a.src.insCode && src.kind === 'tse' ? { src } : {}), fullName: a.fullName ?? fullName, market: a.market ?? market, ...(price ? { price, priceAt } : {}) };
+    const now = nowParts();
+    const base: Wallet = { ...have, asset: known };
+    const next = qty > 0 ? withLots(base, [...lotsOf(have), ...lot(now)]) : base;
+    await db.wallets.put(next);
+    if (qty > 0) await recost([have.id], { from: `${now.date} ${now.time}` });
+    return next;
+  }
   const last = await db.wallets.orderBy('order').last();
-  const w: Wallet = {
-    id: newId(),
-    type: 'asset',
-    name: o.name,
-    initialBalance: Math.max(0, Math.round(o.cost0)),
-    archived: false,
-    order: (last?.order ?? 0) + 1,
-    createdAt: Date.now(),
-    asset: { ...o.info, qty0: roundQty(o.qty0) },
-  };
+  const w = withLots({ id: newId(), type: 'asset', name: o.name, initialBalance: 0, archived: false, order: (last?.order ?? 0) + 1, createdAt: Date.now(), asset: { ...info, qty0: 0 } }, lot({}));
   await db.wallets.add(w);
   return w;
 }
@@ -203,64 +215,7 @@ export async function addAsset(o: { name: string; info: Omit<AssetInfo, 'qty0'>;
 // =====================================================================================
 // Prices (0.9.8: several routes and a back-up, so a price always comes from somewhere)
 // =====================================================================================
-/**
- * Why a call failed, for the screen: 'server-old' = our server doesn't allow this site yet (it needs the latest
- * version), 'unreachable' = no answer from any route, 'bad' = the site answered something we can't read.
- */
-export type FetchFail = 'server-old' | 'unreachable' | 'bad';
-export type Fetched<T> = { ok: true; data: T } | { ok: false; why: FetchFail };
-
-/** Sites that answer a web page of another address too, so a phone asks them itself, without our server (0.14.0). */
-const OPEN = /^https:\/\/(api|call3|call5)\.tgju\.org\//;
-
-/** The routes to try for an outside site, in order. */
-export function routes(url: string): string[] {
-  const out: string[] = [];
-  if (NO_PROXY && OPEN.test(url)) return serverUrl() ? [url, `${serverUrl()}/x/${url.replace(/^https:\/\//, '')}`] : [url];
-  if (NO_PROXY && serverUrl()) out.push(`${serverUrl()}/x/${url.replace(/^https:\/\//, '')}`);
-  else out.push(px(url));
-  // Phone versions: also straight to the site (the Android app isn't limited by browsers' site rules).
-  if (NO_PROXY) out.push(url);
-  return out;
-}
-
-type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
-let fetcher: Fetcher = (url, init) => fetch(url, init);
-/** Tests replace the network. */
-export const setFetcher = (f: Fetcher) => (fetcher = f);
-
-export async function fetchJson<T>(url: string, timeoutMs = 20000): Promise<Fetched<T>> {
-  let why: FetchFail = 'unreachable';
-  for (const u of routes(url)) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const r = await fetcher(u, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
-        if (r.ok) {
-          const text = await r.text();
-          try {
-            return { ok: true, data: JSON.parse(text) as T };
-          } catch {
-            why = 'bad';
-            break;
-          }
-        }
-        if (r.status === 403) {
-          const text = await r.text().catch(() => '');
-          if (/host not allowed/i.test(text)) why = 'server-old';
-          break;
-        }
-        if (r.status >= 500 || r.status === 429) {
-          await new Promise((res) => setTimeout(res, 1200));
-          continue;
-        }
-        break;
-      } catch {
-        if (attempt === 0) await new Promise((res) => setTimeout(res, 800));
-      }
-    }
-  }
-  return { ok: false, why };
-}
+export { fetchJson, routes, setFetcher, type Fetched, type FetchFail };
 
 /** "2,865,000" / "1,302.60" / "۲٬۸۶۵٬۰۰۰" → number. */
 export const tgjuNumber = (s: unknown): number => {
@@ -377,8 +332,18 @@ export function tseKind(hit: { symbol: string; name: string }): TseKind | undefi
   if (!/^(واحدهای )?(صندوق|ص\. ?س)/.test(n)) return 'stock';
   if (/ثابت|[-ـ] ?د$/.test(n)) return 'fixed';
   if (/طلا|نقره|زعفران|کالا|سکه|شمش/.test(n)) return 'commodity';
-  if (/سهام|اهرم|مختلط|شاخص|بخشی|پالایش|واسطه|[-ـ] ?[سمب]$/.test(n)) return 'equity';
+  if (/اهرم/.test(n)) return 'leveraged';
+  if (/سهام|مختلط|شاخص|بخشی|پالایش|واسطه|[-ـ] ?[سمب]$/.test(n)) return 'equity';
   return undefined;
+}
+
+/**
+ * The kind of a fund (0.24.0). Until then leveraged funds were kept as equity ones: told by their name, nothing in the data changes.
+ */
+export function fundKind(w: Wallet): FundKind {
+  const a = w.asset!;
+  const kind = a.sub ?? 'equity';
+  return kind === 'equity' && tseKind({ symbol: a.src.kind === 'tse' ? a.src.symbol : w.name, name: a.fullName ?? '' }) === 'leveraged' ? 'leveraged' : kind;
 }
 
 /** Known names that fit what was typed (symbol or part of the name), without the exchange's site. */
@@ -451,10 +416,11 @@ export async function tgjuFile(): Promise<Fetched<TgjuFile>> {
   return last;
 }
 
-const STALE_MS = 5 * 60 * 1000;
+/** Our server keeps the prices, so asking it again is cheap (0.23.0; it was 5 minutes). */
+const STALE_MS = 60 * 1000;
 let busy: Promise<number> | null = null;
 
-/** Fetches the live prices of every asset the user holds (at most every 5 minutes). Returns how many were found. */
+/** Fetches the live prices of every asset the user holds (at most once a minute). Returns how many were found. */
 export function refreshAssetPrices(force = false): Promise<number> {
   if (busy) return busy;
   busy = (async () => {
@@ -486,7 +452,7 @@ export function refreshAssetPrices(force = false): Promise<number> {
       for (const w of market) {
         const s = w.asset!.src as Extract<AssetSource, { kind: 'tgju' | 'tgjuUsd' }>;
         const p = f.ok ? tgjuPrice(f.data, s) : null;
-        if (p) put.push({ asset: priceKey(s)!, rials: p.rials, change24: p.change24, at: now, src: 'tgju' });
+        if (p) put.push({ asset: priceKey(s)!, rials: p.rials, change24: p.change24, at: f.ok ? f.at : now, src: 'tgju' });
         else missing.push(w);
       }
       report.market = f.ok ? 'ok' : f.why;
@@ -515,7 +481,7 @@ export function refreshAssetPrices(force = false): Promise<number> {
     for (const code of tse) {
       const r = await fetchJson<unknown>(`https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceInfo/${code}`);
       const p = r.ok ? tsePrice(r.data) : null;
-      if (p) put.push({ asset: `tse:${code}`, rials: p.rials, change24: p.change24, at: now, src: 'tse' });
+      if (p) put.push({ asset: `tse:${code}`, rials: p.rials, change24: p.change24, at: r.ok ? r.at : now, src: 'tse' });
       report.exchange = p ? (report.exchange ?? 'ok') : r.ok ? 'bad' : r.why;
     }
     if (put.length) await db.prices.bulkPut(put);
@@ -529,7 +495,10 @@ export function refreshAssetPrices(force = false): Promise<number> {
     for (const w of assets) {
       const k = priceKey(w.asset!.src);
       const p = k ? found.get(k) : 0;
-      if (w.asset!.costTBD && p) await db.wallets.update(w.id, { initialBalance: Math.round(p * w.asset!.qty0), asset: { ...w.asset!, costTBD: undefined } });
+      if (w.asset!.costTBD && p) {
+        const { initialBalance, asset } = priceLots((await db.wallets.get(w.id)) ?? w, p);
+        await db.wallets.update(w.id, { initialBalance, asset });
+      }
     }
     return put.length;
   })().finally(() => (busy = null));
@@ -567,9 +536,9 @@ export async function quote(s: AssetSource, presetId?: string): Promise<Quote | 
 /** Sets (or clears, with 0) the price the user typed. */
 export async function setTypedPrice(w: Wallet, rials: number) {
   if (!w.asset) return;
-  const setCost = !!w.asset.costTBD && rials > 0;
+  const next = w.asset.costTBD && rials > 0 ? priceLots(w, rials) : w;
   await db.wallets.update(w.id, {
-    asset: { ...w.asset, price: rials > 0 ? Math.round(rials) : undefined, priceAt: rials > 0 ? Date.now() : undefined, ...(setCost ? { costTBD: undefined } : {}) },
-    ...(setCost ? { initialBalance: Math.round(rials * w.asset.qty0) } : {}),
+    initialBalance: next.initialBalance,
+    asset: { ...next.asset!, price: rials > 0 ? Math.round(rials) : undefined, priceAt: rials > 0 ? Date.now() : undefined },
   });
 }

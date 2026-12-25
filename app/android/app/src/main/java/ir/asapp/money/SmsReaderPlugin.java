@@ -20,7 +20,7 @@ import java.util.Set;
 import org.json.JSONException;
 
 /**
- * Bank SMS for the A&S app (Part 4, 0.7.0).
+ * Bank SMS for the TraWealth app (Part 4, 0.7.0).
  *
  * The web part (src/lib/sms-native.ts) reads the SMS inbox from the last time it looked ("readInbox"), every time the
  * app starts or comes back to the screen, and when SmsReceiver says a new SMS has arrived ("sms" event). It records

@@ -7,6 +7,7 @@ import { assetCost, coinKeyOf, isOwnAsset, unitPrice, type PriceMap } from './as
 import { walletPortfolio } from './crypto/portfolio';
 import { holdsCoins, isMoney, type AssetInfo, type Entry, type Wallet } from './db';
 import { assetMoves } from './ledger';
+import { ownedOn } from './lots';
 import { priceKey } from './assets';
 import { priceOn, type PriceHistory } from './price-history';
 import { lastMonths } from './reports';
@@ -50,7 +51,7 @@ export function worthOn(day: string, { entries, wallets, prices, history, today 
       parts.money += (w.initialBalance || 0) + (totals.get('w:' + w.id) ?? 0);
     } else if (isOwnAsset(w)) {
       const a = w.asset!;
-      const qty = a.qty0 + (moved.get(w.id) ?? 0);
+      const qty = ownedOn(w, day).qty + (moved.get(w.id) ?? 0);
       const latest = unitPrice(w, prices).rials;
       const k = priceKey(a.src);
       const price = now ? latest : (k && priceOn(history[k]?.d, day)) || latest;

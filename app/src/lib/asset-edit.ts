@@ -2,17 +2,22 @@
  * Changing everything about an asset (0.18.4, Shahab: "edit an asset completely from scratch without deleting it and making
  * it again"), and deleting one. The same for a coin and for a stock, gold or anything else:
  *  - what was owned before the app: how many, where, what it cost;
+ *  - one line of what was owned, when it was added more than once (0.24.0, lots.ts);
  *  - its only purchase, when there is just one: the same fields, written back into that purchase;
  *  - what it is: another symbol, kind or name; another coin.
  * A changed cost goes into the sales after it (recost.ts). Every change returns its undo.
  */
-import { coinKeyOf, roundQty } from './assets';
+import { assetQty, coinKeyOf, roundQty } from './assets';
 import { COIN_ID } from './crypto/portfolio';
-import { coinWallet, coinWalletId, ensureCoinWallet, type CoinRow } from './crypto/holdings';
-import { acctsOf, db, newId, type AssetInfo, type Entry, type Holding, type Wallet } from './db';
-import { assetMoves, linesFor } from './ledger';
+import { addOwned, coinWallet, coinRows, coinWalletId, ensureCoinWallet, placeMode, type CoinRow } from './crypto/holdings';
+import { acctsOf, db, newId, type AssetInfo, type Entry, type Holding, type OwnedLot, type Wallet } from './db';
+import type { Lang } from './i18n';
+import { accountTotals, assetMoves, linesFor } from './ledger';
+import { coinLots, firstLotId, lotsOf, nowParts, typedAt, withLots } from './lots';
 import { recost } from './recost';
 import { saveEntry } from './store';
+
+export { coinLots, typedAt };
 
 const EPS = 1e-9;
 const num = (h: Holding) => Number(h.amount) || 0;
@@ -55,16 +60,6 @@ export function movesOf(id: string, entries: Entry[]): Moves {
   return { all, one: e?.aq && e.aq.q > 0 && e.meta.form === 'simple' ? e : undefined };
 }
 
-/** Coins typed into wallets and exchanges as owned (not bought in the app, not moved): how many in each. */
-export function typedAt(key: string, wallets: Wallet[]): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const w of wallets) {
-    const mine = (w.holdings ?? []).filter((h) => h.asset === key && !h.move);
-    if (mine.length) out.set(w.id, roundQty(mine.reduce((s, h) => s + num(h), 0)));
-  }
-  return out;
-}
-
 /**
  * How many coins were owned before the app: those with a cost, those held whose cost is not known, and those already sold
  * without a known cost. With no trades it is simply what is held.
@@ -83,18 +78,20 @@ export function ownedBefore(row: CoinRow | undefined, entries: Entry[]): number 
 /** What was owned before the app, or one purchase: quantity, cost in rials (0 = not known) and the price as typed. */
 export interface Lot { qty: number; cost: number; price?: number }
 
+/** All of what was owned as one lot (the asset has no more than one: several are changed one by one, `saveOwned`). */
 const withLot = (w: Wallet, lot: Lot): Wallet => {
-  const { price0: _p, costTBD: _t, ...info } = w.asset!;
   const cost = Math.max(0, Math.round(lot.cost));
-  return { ...w, initialBalance: cost, asset: { ...info, qty0: roundQty(lot.qty), ...(cost && lot.price ? { price0: lot.price } : {}) } };
+  const { price: _p, tbd: _t, at: _a, ...first } = lotsOf(w)[0] ?? { id: firstLotId(w.id) };
+  const at = w.asset!.broker ?? (w.asset!.src.kind === 'coin' ? _a : undefined);
+  return withLots(w, lot.qty > 0 ? [{ ...first, q: roundQty(lot.qty), cost, ...(cost && lot.price ? { price: lot.price } : {}), ...(at ? { at } : {}) }] : []);
 };
 
 /** Gold, stocks and everything but coins: what it is, its name, and what was owned before (left out = unchanged). */
 export const saveAsset = (w: Wallet, o: { name: string; info: Omit<AssetInfo, 'qty0'>; lot?: Lot }): Promise<Undo> =>
   undoable([w.id], async () => {
     const fresh = (await db.wallets.get(w.id)) ?? w;
-    const { qty0, price0, costTBD } = fresh.asset!;
-    const next: Wallet = { ...fresh, name: o.name, asset: { ...o.info, qty0, ...(price0 ? { price0 } : {}), ...(costTBD ? { costTBD } : {}) } };
+    const { qty0, price0, costTBD, lots } = fresh.asset!;
+    const next: Wallet = { ...fresh, name: o.name, asset: { ...o.info, qty0, ...(lots ? { lots } : {}), ...(price0 ? { price0 } : {}), ...(costTBD ? { costTBD } : {}) } };
     await db.wallets.put(o.lot ? withLot(next, o.lot) : next);
     if (o.lot) await recost([w.id]);
   });
@@ -122,6 +119,58 @@ export const saveCoins = (key: string, o: { at?: Map<string, number>; lot?: Lot 
     // Without a cost nothing is known about them: no profit or loss is made up.
     await db.wallets.put(withLot(w, o.lot.cost > 0 ? o.lot : { qty: 0, cost: 0 }));
     await recost([w.id], { fill: true });
+  });
+
+/** Coins the user already has, one more time: a lot of today when there is something of it already. `typed`: counted by hand there. */
+export async function addCoins(key: string, o: Lot & { at: string; typed: boolean }): Promise<Wallet> {
+  return db.transaction('rw', db.wallets, db.entries, async () => {
+    const had = await db.wallets.get(coinWalletId(key));
+    const w = await ensureCoinWallet(key);
+    const lots = coinLots(w, await db.wallets.toArray());
+    const more = lots.length > 0 || (!!had && (await db.entries.toArray()).some((e) => assetMoves(e).some((m) => m.w === w.id)));
+    if (o.typed) await addOwned((await db.wallets.get(o.at))!, key, o.qty);
+    const cost = Math.max(0, Math.round(o.cost));
+    const now = more ? nowParts() : {};
+    const next = withLots(w, [...lots, { id: newId(), q: roundQty(o.qty), cost, ...(cost && o.price ? { price: o.price } : {}), at: o.at, ...now }]);
+    await db.wallets.put(next);
+    if (cost && now.date) await recost([w.id], { from: `${now.date} ${now.time}` });
+    return next;
+  });
+}
+
+/** How much of one line can be taken away: what was sold or sent on since must stay covered. */
+export function removable(w: Wallet, lot: OwnedLot, wallets: Wallet[], entries: Entry[], lang: Lang): number {
+  const key = coinKeyOf(w);
+  if (!key) return Math.min(lot.q, Math.max(0, assetQty(w, entries)));
+  // Coins read from an address, or whose wallet isn't known: only their cost is written here.
+  if (!lot.at || !typedAt(key, wallets).has(lot.at)) return lot.q;
+  const row = coinRows(wallets, entries, accountTotals(entries), new Map(), lang).find((r) => r.key === key);
+  return Math.min(lot.q, Math.max(0, row?.places.find((p) => p.w.id === lot.at)?.qty ?? 0));
+}
+
+/** Changes one line of what was owned, or takes it away (`next` left out). Coins typed into a wallet follow. */
+export const saveOwned = (w: Wallet, id: string, next?: Lot & { at?: string }): Promise<Undo> =>
+  undoable([w.id], async () => {
+    const fresh = (await db.wallets.get(w.id)) ?? w;
+    const key = coinKeyOf(fresh);
+    const wallets = await db.wallets.toArray();
+    const lots = key ? coinLots(fresh, wallets) : lotsOf(fresh);
+    const old = lots.find((l) => l.id === id);
+    if (!old) return;
+    const cost = Math.max(0, Math.round(next?.cost ?? 0));
+    const { price: _p, tbd: _t, at: _a, ...same } = old;
+    const now: OwnedLot | undefined = next && { ...same, q: roundQty(next.qty), cost, ...(cost && next.price ? { price: next.price } : {}), ...(next.at ? { at: next.at } : {}) };
+    if (key) {
+      const typed = typedAt(key, wallets);
+      const at = new Map(typed);
+      if (old.at && typed.has(old.at)) at.set(old.at, Math.max(0, roundQty(typed.get(old.at)! - old.q)));
+      const place = now?.at ? wallets.find((x) => x.id === now.at) : undefined;
+      if (now && place && (typed.has(place.id) || placeMode(place, key, await db.entries.toArray()) === 'hand')) at.set(place.id, roundQty((at.get(place.id) ?? 0) + now.q));
+      await putTyped(key, at);
+    }
+    const rest = lots.flatMap((l) => (l !== old ? [l] : now ? [now] : []));
+    await db.wallets.put(withLots(fresh, rest));
+    await recost([w.id], old.date ? { from: `${old.date} ${old.time ?? '00:00'}` } : key ? { fill: rest.every((l) => l.cost > 0) } : {});
   });
 
 /** Sets how many of a coin are typed in each wallet; a wallet that isn't named has none. Coins moved between wallets stay. */
@@ -153,9 +202,8 @@ export const changeCoin = (from: string, to: string): Promise<Undo> =>
     });
     if (old || moved.length) {
       const base = there ?? coinWallet(to, old?.order ?? 0);
-      const { price0: _p, ...info } = base.asset!;
-      const price0 = there ? undefined : old?.asset?.price0;
-      await db.wallets.put({ ...base, initialBalance: (base.initialBalance || 0) + (old?.initialBalance || 0), asset: { ...info, qty0: roundQty(info.qty0 + (old?.asset?.qty0 ?? 0)), ...(price0 ? { price0 } : {}) } });
+      const wallets = await db.wallets.toArray();
+      await db.wallets.put(withLots(base, [...(there ? coinLots(there, wallets) : []), ...(old ? coinLots(old, wallets) : [])]));
     }
     await db.entries.bulkPut(moved);
     await db.wallets.delete(a);

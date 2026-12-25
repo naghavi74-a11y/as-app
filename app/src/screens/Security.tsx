@@ -1,19 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Cloud, CloudCheck, CloudDownload, CloudUpload, Download, KeyRound, LifeBuoy, LogOut, RefreshCw, RotateCcw, ShieldCheck, UserRound } from 'lucide-react';
 import { LockCard } from '../components/Lock';
 import { FieldError, need, useForm } from '../components/Form';
 import { ActRow, Sheet, SubScreen, Switch, useToast } from '../components/ui';
-import { checkPassword, hasPassword, info, makeBackup, open as openBackup, restoreTables, setInfo, setPassword, type OpenError } from '../lib/backup';
+import { backupToDrive } from '../lib/auto-backup';
+import { canBackUp, info, makeBackup, open as openBackup, opensWith, restoreTables, setInfo } from '../lib/backup';
 import { GoogleG } from '../components/GoogleSignIn';
 import { accountName, PhoneIcon, useLogin } from '../components/Login';
 import { LoginCard, syncErrorKey, useAccount, whenText } from '../components/Account';
+import { BeforeMergeRow } from '../components/MergeData';
 import { useSyncKey } from '../components/SyncKey';
 import { logout, pendingCount, syncNow } from '../lib/sync';
 import { dataOwner, sameAccount } from '../lib/account';
-import { disconnectDrive, downloadBackup, driveAccount, driveAvailable, driveConnected, listBackups, uploadBackup, type DriveFile } from '../lib/google-drive';
+import { disconnectDrive, downloadBackup, driveAccount, driveAvailable, driveConnected, listBackups, prepareGoogle, type DriveFile } from '../lib/google-drive';
 import { shareText } from '../lib/save-file';
 import { useSettings } from '../lib/settings';
 import { localDigits } from '../lib/money';
+import { ApiError } from '../lib/server';
 import type { Key } from '../lib/i18n';
 
 /** Re-reads lock / backup state when it changes. */
@@ -34,12 +37,19 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
   const { t, lang } = useSettings();
   const toast = useToast();
   useTick();
-  const [pw, setPw] = useState<null | { a: string; b: string; old: string }>(null);
-  const [restore, setRestore] = useState<null | { text: string; password: string; error?: OpenError; ok?: boolean; other?: string }>(null);
+  const [restore, setRestore] = useState<null | { text: string; needs: ReturnType<typeof opensWith>; password: string; other?: string }>(null);
   const [driveList, setDriveList] = useState<DriveFile[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const login = useLogin();
-  const key = useSyncKey();
+  /** What was tapped, waiting for the login or the password that it needs. */
+  const next = useRef<(() => void) | null>(null);
+  const after = () => {
+    const run = next.current;
+    next.current = null;
+    if (canBackUp()) run?.();
+  };
+  const login = useLogin(after);
+  const key = useSyncKey(after);
+  useEffect(prepareGoogle, []);
   const { state, user, sync } = useAccount();
   const [syncing, setSyncing] = useState(false);
   const [out, setOut] = useState(false);
@@ -52,46 +62,45 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
   const b = info();
 
   // ---------------- backup ----------------
-  const pwForm = useForm([!!pw], () => [
-    need(hasPassword() && !pw?.old, 'old', t('form.needPassword')),
-    need(hasPassword() && pw?.old && !checkPassword(pw.old), 'old', t('bk.wrongOld')),
-    need((pw?.a.length ?? 0) < 6, 'a', t('bk.pwShort')),
-    need(pw && pw.a.length >= 6 && pw.a !== pw.b, 'b', t('bk.pwMismatch')),
-  ]);
-  const savePw = pwForm.save(() => {
-    if (!pw) return;
-    setPassword(pw.a);
-    setPw(null);
-    toast({ text: t('bk.pwSaved'), tone: 'ok' });
-  });
   const failed = (key: Key) => toast({ text: t(key), tone: 'warn' });
+  /** Runs it now, or after the login and the main password it needs (0.24.0, Shahab: no backup password any more). */
+  const ready = (run: () => void) => {
+    if (canBackUp()) return run();
+    next.current = run;
+    if (user) key.open();
+    else login.openPhone();
+  };
 
   const backupFile = async () => {
-    if (!hasPassword()) return setPw({ a: '', b: '', old: '' });
     setBusy(true);
     try {
       const { text, name } = await makeBackup(t('more.version'));
       await shareText(text, name, t('bk.title'));
     } catch (e) {
-      if ((e as Error)?.name !== 'AbortError') failed('form.badShare'); // AbortError: the user closed the share window
+      if ((e as Error)?.name !== 'AbortError') failed(e instanceof ApiError ? 'acc2.err.offline' : 'form.badShare'); // AbortError: the user closed the share window
     } finally {
       setBusy(false);
     }
   };
 
   const toDrive = async () => {
-    if (!hasPassword()) return setPw({ a: '', b: '', old: '' });
     setBusy(true);
     try {
-      const { text, name } = await makeBackup(t('more.version'));
-      await uploadBackup(text, name, true);
-      setInfo({ lastAuto: Date.now(), lastAutoError: undefined });
-      toast(t('bk.driveDone'));
+      await backupToDrive(t('more.version'), true);
+      toast({ text: t('bk.driveDone'), tone: 'ok' });
     } catch {
       failed('bk.driveFailed');
     } finally {
       setBusy(false);
     }
+  };
+  /** Turning it on makes the first backup at once, so the user sees that it works. */
+  const setAuto = (auto: boolean) => {
+    if (!auto) return setInfo({ auto, lastAutoError: undefined });
+    ready(() => {
+      setInfo({ auto });
+      toDrive();
+    });
   };
 
   const showDriveList = async () => {
@@ -107,24 +116,24 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
 
   const pickFile = (file: File | undefined) => {
     if (!file) return;
-    file.text().then((text) => setRestore({ text, password: '' }), () => failed('form.badFile'));
+    file.text().then((text) => setRestore({ text, needs: opensWith(text), password: '' }), () => failed('form.badFile'));
   };
   const fromDrive = async (f: DriveFile) => {
     setBusy(true);
     try {
       const text = await downloadBackup(f.id);
       setDriveList(null);
-      setRestore({ text, password: '' });
+      setRestore({ text, needs: opensWith(text), password: '' });
     } catch {
       failed('bk.driveFailed');
     } finally {
       setBusy(false);
     }
   };
-  const restoreForm = useForm([!!restore], () => [need(!restore?.password, 'pw', t('form.needPassword'))]);
+  const restoreForm = useForm([!!restore], () => [need(restore?.needs !== 'nothing' && !restore?.password, 'pw', t('form.needPassword'))]);
   const doRestore = restoreForm.save(async () => {
     if (!restore) return;
-    const r = openBackup(restore.text, restore.password);
+    const r = await openBackup(restore.text, restore.password);
     if ('error' in r) return restoreForm.show('pw', t(`bk.err.${r.error}` as Key));
     // A backup of another Google account: say so once, restore on the second tap.
     const owner = dataOwner();
@@ -135,7 +144,6 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
   });
 
   const saved = Math.max(b.last ?? 0, b.lastAuto ?? 0);
-  const autoReady = hasPassword() && driveConnected();
 
   return (
     <SubScreen title={t('sec.title')} onBack={onBack}>
@@ -165,6 +173,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
             )}
             {!user.phone && <ActRow icon={<PhoneIcon />} label={t('acc2.addPhone')} onClick={login.openPhone} />}
             {!user.email && <ActRow icon={<GoogleG />} label={t('acc2.addGoogle')} off={login.busy} onClick={login.google} />}
+            {state !== 'locked' && <BeforeMergeRow />}
             <ActRow icon={<LogOut size={20} />} label={t('acc2.logout')} danger onClick={() => setOut(true)} />
           </div>
         </section>
@@ -183,10 +192,9 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
         </div>
         {canBackup && (
           <>
-            <button type="button" className="btn-primary is-block" disabled={busy} onClick={backupFile}><Download size={20} aria-hidden="true" /> {t('bk.saveFile')}</button>
+            <button type="button" className="btn-primary is-block" disabled={busy} onClick={() => ready(backupFile)}><Download size={20} aria-hidden="true" /> {t('bk.saveFile')}</button>
             <div className="act-list">
               <ActRow icon={<RotateCcw size={20} />} label={t('bk.restoreFile')} accept=".asbackup,application/json,application/octet-stream,text/plain" onFile={pickFile} />
-              <ActRow icon={<KeyRound size={20} />} label={hasPassword() ? t('bk.changePw') : t('bk.setPw')} onClick={() => setPw({ a: '', b: '', old: '' })} />
             </div>
             <div className="act-group">
               <h3><GoogleG /> {t('bk.drive')}</h3>
@@ -200,10 +208,10 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
                   {b.lastAutoError && <p className="form-error">{t('bk.autoError')}</p>}
                   <div className="act-list">
                     <ActRow
-                      icon={<RefreshCw size={20} />} label={t('bk.auto')} sub={!hasPassword() ? t('bk.autoNeedsPw') : undefined}
-                      end={<Switch on={b.auto} label={t('bk.auto')} disabled={!autoReady && !b.auto} onChange={(auto) => setInfo({ auto })} />}
+                      icon={<RefreshCw size={20} />} label={t('bk.auto')}
+                      end={<Switch on={b.auto} label={t('bk.auto')} disabled={busy} onChange={setAuto} />}
                     />
-                    <ActRow icon={<CloudUpload size={20} />} label={t('bk.driveNow')} sub={b.lastAuto ? t('bk.lastDrive').replace('{d}', whenText(b.lastAuto, lang)) : undefined} plain off={busy} onClick={toDrive} />
+                    <ActRow icon={<CloudUpload size={20} />} label={t('bk.driveNow')} sub={b.lastAuto ? t('bk.lastDrive').replace('{d}', whenText(b.lastAuto, lang)) : undefined} plain off={busy} onClick={() => ready(toDrive)} />
                     <ActRow icon={<CloudDownload size={20} />} label={t('bk.driveRestore')} off={busy} onClick={showDriveList} />
                     <ActRow icon={<LogOut size={20} />} label={t('acc.signOut')} danger onClick={disconnectDrive} />
                   </div>
@@ -222,38 +230,12 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
         footer={
           <div className="foot-col">
             <button type="button" className="btn-primary is-block" onClick={() => doLogout(false)}>{t('acc2.logoutKeep')}</button>
-            {/* Before the sync password is entered this phone's data may be nowhere else: no erasing then. */}
+            {/* Before the main password is entered this phone's data may be nowhere else: no erasing then. */}
             {state !== 'locked' && <button type="button" className="btn-ghost is-block tone-expense" onClick={() => doLogout(true)}>{t('acc2.logoutErase')}</button>}
           </div>
         }>
         <p>{t('acc2.logoutText')}</p>
         {pendingCount() > 0 && state !== 'locked' && <p className="form-error">{t('acc2.unsent').replace('{n}', localDigits(String(pendingCount()), lang))}</p>}
-      </Sheet>
-
-      {/* backup password */}
-      <Sheet
-        open={!!pw}
-        onClose={() => setPw(null)}
-        title={hasPassword() ? t('bk.changePw') : t('bk.setPw')}
-        form={pwForm}
-        footer={<button type="button" className="btn-primary is-block" onClick={savePw}>{t('save')}</button>}
-      >
-        {pw && (
-          <>
-            <p className="muted small">{t('bk.pwText')}</p>
-            {hasPassword() && (
-              <label className="field"><span className="field-label">{t('bk.oldPw')}</span>
-                <input className="input" type="password" autoComplete="current-password" value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} />
-                <FieldError text={pwForm.err('old')} /></label>
-            )}
-            <label className="field"><span className="field-label">{t('bk.newPw')}</span>
-              <input className="input" type="password" autoComplete="new-password" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} />
-              <FieldError text={pwForm.err('a')} /></label>
-            <label className="field"><span className="field-label">{t('bk.againPw')}</span>
-              <input className="input" type="password" autoComplete="new-password" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} />
-              <FieldError text={pwForm.err('b')} /></label>
-          </>
-        )}
       </Sheet>
 
       {/* Drive backups list */}
@@ -282,9 +264,12 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
         {restore && (
           <>
             <p className="form-error">{t('bk.restoreWarn')}</p>
-            <label className="field"><span className="field-label">{t('bk.filePw')}</span>
-              <input className="input" type="password" value={restore.password} onChange={(e) => { setRestore({ ...restore, password: e.target.value, other: undefined }); restoreForm.clear(); }} />
-              <FieldError text={restoreForm.err('pw')} /></label>
+            {/* A backup of this account opens by itself. */}
+            {restore.needs === 'nothing' ? <FieldError text={restoreForm.err('pw')} /> : (
+              <label className="field"><span className="field-label">{t(restore.needs === 'account' ? 'bk.mainPw' : 'bk.filePw')}</span>
+                <input className="input" type="password" value={restore.password} onChange={(e) => { setRestore({ ...restore, password: e.target.value, other: undefined }); restoreForm.clear(); }} />
+                <FieldError text={restoreForm.err('pw')} /></label>
+            )}
             {restore.other && <p className="form-error" role="alert">{t('bk.restoreOther').replace('{a}', restore.other)}</p>}
           </>
         )}

@@ -20,6 +20,7 @@ import {
   advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, daysBetween, deletePlan, doneToday, dueItems, needsAttention, notifyDue, notifyOn, notifySupported, NOTIFY_ON_KEY,
   passCheque, payInstalment, planStatus, recordRecurring, returnedCheques, rowAmount, setChequeState, startPlans, type DueItem,
 } from '../lib/due';
+import { syncNow } from '../lib/sync';
 import { chequeName, chequeStatusKey, dueDay, instalmentLabel, itemTitle, lenderName, lookMaps, namedByLender, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
 import { share } from '../lib/export/share';
 import { formatMoney, unitLabel } from '../lib/format';
@@ -501,7 +502,8 @@ export function DueWatcher({ onCount }: { onCount: (n: number) => void }) {
   useEffect(() => {
     if (ran.current) return;
     ran.current = true;
-    startPlans().then((n) => {
+    // What other devices did meanwhile comes first (at once when offline or not logged in).
+    syncNow().then(() => startPlans()).then((n) => {
       if (n) toast({ text: t('due.started') });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -603,10 +605,10 @@ export function DueScreen({ onBack, onOpenEntry }: { onBack: () => void; onOpenE
     const all = dueItems({ recurring, plans, cheques, entries }, todayISO(), 366).filter((i) => i.days >= -31);
     if (!all.length) return toast({ text: t('due.calEmpty') });
     const blob = buildIcs(
-      all.map((i) => ({ key: i.key, date: i.date, title: `${itemTitle(i, look)} — ${fmt(i.amount)} ${u}`, detail: `A&S · ${t(i.type === 'cheque' ? 'due.tabCheques' : i.type === 'plan' ? 'due.tabPlans' : 'due.tabRecurring')}`, remind: i.remind })),
+      all.map((i) => ({ key: i.key, date: i.date, title: `${itemTitle(i, look)} — ${fmt(i.amount)} ${u}`, detail: `TraWealth · ${t(i.type === 'cheque' ? 'due.tabCheques' : i.type === 'plan' ? 'due.tabPlans' : 'due.tabRecurring')}`, remind: i.remind })),
       t('due.calName'),
     );
-    const r = await share(blob, 'A&S-due.ics', t('due.calName'));
+    const r = await share(blob, 'TraWealth-due.ics', t('due.calName'));
     if (r !== 'cancelled') toast({ text: t('due.calDone') });
   };
 

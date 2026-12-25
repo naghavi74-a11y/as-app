@@ -130,6 +130,26 @@ ok(A.lastPriceReport()?.market === 'approx' && A.lastPriceReport()?.exchange ===
 ok((await db.wallets.get(fund.id))!.initialBalance === 2500000 && (await db.wallets.get(gold2.id))!.initialBalance === pg!.rials, 'owned before without a cost: the first price sets it');
 await db.wallets.bulkDelete([gold2.id, fund.id]);
 
+// ---------------- prices from our server say from when they are (0.23.0) ----------------
+{
+  const hourAgo = Date.now() - 3_600_000;
+  const say = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'X-As-At': String(hourAgo) } });
+  A.setFetcher(async (u) => {
+    const s = String(u);
+    if (s.includes('market/stats')) return say({ stats: { 'usdt-rls': { latest: '2920600', dayChange: '1' } } });
+    if (s.includes('ajax.json')) return say({ current: { geram18: { p: '200,000,000', dp: 1, dt: 'high' } } });
+    return reply(404, '');
+  });
+  const { refreshPrices } = await import('../src/lib/prices.ts');
+  await db.prices.clear();
+  const g = await A.addAsset({ name: 'G', info: { group: 'metal', preset: 'gold18', unit: 'gram', src: { kind: 'tgju', key: 'geram18' } }, qty0: 1, cost0: 1 });
+  await Promise.all([refreshPrices(true), A.refreshAssetPrices(true)]);
+  const [u, w] = [await db.prices.get('usdt'), await db.prices.get('tgju:geram18')];
+  ok(u?.rials === 2920600 && u.at === hourAgo && w?.rials === 200_000_000 && w.at === hourAgo, 'the time of a price is when our server read it', [u, w]);
+  await db.wallets.delete(g.id);
+  await db.prices.clear();
+}
+
 // ---------------- the exchange can't be reached (0.14.0): names from the app, code and price later ----------------
 A.setFetcher(async () => reply(403, 'host not allowed: cdn.tsetmc.com'));
 const known = await A.searchTse('فولا');
@@ -167,7 +187,7 @@ for (const [symbol, name, want] of [
   ['فولاد', 'فولاد مباركه اصفهان', 'stock'], ['وصندوق', 'سرمایه گذاری صندوق بازنشستگی', 'stock'], ['زاگرس', 'پتروشیمی زاگرس', 'stock'],
   ['عیار', 'صندوق س. طلای عیار مفید', 'commodity'], ['نقرابی', 'صندوق س. نقره آبی', 'commodity'], ['سحرخیز', 'صندوق س. زعفران سحرخیز', 'commodity'],
   ['کمند', 'صندوق س. با درآمد ثابت کمند', 'fixed'], ['آوا', 'صندوق س.آوای فردای زاگرس-ثابت', 'fixed'], ['اعتماد', 'صندوق س.اعتماد آفرین پارسیان-د', 'fixed'],
-  ['اهرم', 'صندوق س. اهرمی مفید-س', 'equity'], ['اطلس', 'صندوق س.توسعه اطلس مفید-س', 'equity'],
+  ['اهرم', 'صندوق س. اهرمی مفید-س', 'leveraged'], ['اطلس', 'صندوق س.توسعه اطلس مفید-س', 'equity'],
   ['اخزا204', 'اسنادخزانه-م4بودجه02-051021', 'bond'], ['اراد130', 'مرابحه عام دولت130-ش.خ031110', 'bond'], ['تسه0310', 'امتیاز تسهیلات مسکن سال1403', 'bond'],
   ['عیار', '', 'commodity'], ['فولاد', '', 'stock'], ['ناشناس', '', undefined], ['xx', 'صندوق س. نامعلوم', undefined],
 ] as const) ok(kindOf(symbol, name) === want, `${symbol} (${name || 'typed'}) = ${want}`, kindOf(symbol, name));

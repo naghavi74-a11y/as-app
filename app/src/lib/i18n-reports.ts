@@ -154,7 +154,7 @@ export const REPORTS_FA = {
   'rp.balanceDr': 'ماندهٔ بدهکار',
   'rp.balanceCr': 'ماندهٔ بستانکار',
   'rp.journal.title': 'دفتر روزنامه',
-  'rp.journal.note': 'هر تراکنش در A&S دوطرفه ثبت می‌شود: حسابی که پول یا ارزش به آن رفت بدهکار و حسابی که از آن آمد بستانکار است.',
+  'rp.journal.note': 'هر تراکنش در TraWealth دوطرفه ثبت می‌شود: حسابی که پول یا ارزش به آن رفت بدهکار و حسابی که از آن آمد بستانکار است.',
 
   // ---------- transactions ----------
   'rp.txs.title': 'ریز تراکنش‌ها',
@@ -484,7 +484,7 @@ export const REPORTS_EN: Record<keyof typeof REPORTS_FA, string> = {
   'rp.balanceDr': 'Debit balance',
   'rp.balanceCr': 'Credit balance',
   'rp.journal.title': 'Journal',
-  'rp.journal.note': 'A&S records every transaction on both sides: the account that money or value went to is debited, the one it came from is credited.',
+  'rp.journal.note': 'TraWealth records every transaction on both sides: the account that money or value went to is debited, the one it came from is credited.',
 
   'rp.txs.title': 'Transactions',
   'rp.txs.note': 'Expenses are red, income green, transfers uncoloured.',

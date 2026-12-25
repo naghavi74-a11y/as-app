@@ -12,6 +12,13 @@ Format: `- [Name, date] task — short note`
   (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
 
 ## Waiting for test
+- [Shahab, 2026-12-25] 0.24.0 New TraWealth logo and start-up motion, one main password, automatic backup, one record per asset, funds by kind, page with the number of users (same pull request as 0.22.0; the server goes first,
+  with `STATS_KEY` set). To test: automatic Google backup on a real phone and in Safari; an account that had a backup password; the numbers on `/stats`; the logo
+  and the start-up on a real Android phone (no jump between Android's own start-up picture and the motion).
+- [Shahab, 2026-12-25] 0.23.0 Server for more users: shared prices, fairer login limits, daily backup (same pull request as 0.22.0; the server goes first).
+  To check after the server update: prices on Home, `/api/health` (ages of the prices, last backup).
+- [Shahab, 2026-12-25] 0.22.0 "Merge the data?" at login, joining a phone account and a Google account (pull request, not on main yet; the server goes first).
+  To test: two real devices with different data, one by phone and one by Google; a real Google login.
 - [Shahab, 2026-12-25] 0.21.0 Several bank SMS in one combined transaction, new month card in Transactions, loan periods 12 / 18 / 24 / 36, "Members" tag.
 - [Shahab, 2026-12-25] 0.20.1 About, privacy and terms pages for Google (docs/GOOGLE-SETUP.md, "Open it to everyone").
 - [Shahab, 2026-12-24] 0.20.0 Exact last instalment, Toman cut instead of rounded, budget alerts at 85% and at the limit, new overall limit, deleting people and

@@ -347,7 +347,7 @@ function Amt({ rials, sign }: { rials: number; sign?: '+' | '−' }) {
   return <span className="sms-amt"><bdi className="num" dir="ltr">{sign ?? (rials < 0 ? '−' : '')}{formatMoney(Math.abs(rials), unit, lang)}</bdi> <small>{unitLabel(unit, lang)}</small></span>;
 }
 
-/** "The bank says …, A&S says …": one tap makes them equal (by the opening balance). */
+/** "The bank says …, TraWealth says …": one tap makes them equal (by the opening balance). */
 export function BalanceLine({ rec, onFixed }: { rec: SmsRecord; onFixed?: () => void }) {
   const { t } = useSettings();
   const toast = useToast();

@@ -1,5 +1,5 @@
 /**
- * Google sign-in (0.8.1) and Part 5 (0.8.0) backups in the user's own Google Drive, in the app's hidden folder ("appDataFolder": only A&S
+ * Google sign-in (0.8.1) and Part 5 (0.8.0) backups in the user's own Google Drive, in the app's hidden folder ("appDataFolder": only TraWealth
  * can see it; it doesn't fill the user's Drive file list). Only encrypted backup files are put there (backup.ts).
  *
  * Sign-in (any user, any Google account; the user picks the account each time they sign in):
@@ -8,7 +8,7 @@
  * - In the Android app: Android's own account chooser, then Google's permission screen (native plugin
  *   "GoogleDrive"), matched by the app's package name and signing key in Google Cloud. (Google doesn't allow its
  *   sign-in page inside an app's web view, so the native screens are used.)
- * Only two permissions are asked: the user's email address and A&S's own hidden folder in their Drive.
+ * Only two permissions are asked: the user's email address and TraWealth's own hidden folder in their Drive.
  * Which account the phone's data belongs to: account.ts.
  * Setting up the Google Cloud side once: docs/GOOGLE-SETUP.md. Until a Web client ID is filled in, the browser
  * version hides Google Drive and offers only "save / share the file".
@@ -145,6 +145,9 @@ async function token(interactive: boolean, choose = false): Promise<string | nul
     client.requestAccessToken(choose || !email ? { prompt: 'select_account' } : { prompt: '', login_hint: email });
   });
 }
+
+/** Google's permission for the next backup; call it first in a tap, before anything slow, or a browser blocks its window. */
+export const askDrive = async () => !!(await token(true));
 
 async function api(path: string, init: RequestInit & { interactive?: boolean } = {}) {
   const t = await token(!!init.interactive);

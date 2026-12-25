@@ -6,17 +6,19 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { ASSET_GROUPS, ASSET_PRESETS, EXCHANGE_GROUPS, FUND_KINDS, GROUP_UNIT, OFFICIAL_NAME_GROUPS, presetById, type FundKind } from '../data/assets';
-import { changeCoin, movesOf, ownedBefore, saveAsset, saveBuy, saveCoins, typedAt, type Lot, type Undo } from '../lib/asset-edit';
-import { addAsset, assetQty, faLetters, priceKey, qtyText, quote, refreshAssetPrices, roundQty, searchTse, tseKind, unitOne, unitPrice, unitWord, type Quote, type TseHit, type TseKind, type TseSearch } from '../lib/assets';
+import { addCoins, changeCoin, coinLots, movesOf, ownedBefore, saveAsset, saveBuy, saveCoins, typedAt, type Lot, type Undo } from '../lib/asset-edit';
+import { addAsset, assetQty, faLetters, fundKind, priceKey, qtyText, quote, refreshAssetPrices, roundQty, searchTse, tseKind, unitOne, unitPrice, unitWord, type Quote, type TseHit, type TseKind, type TseSearch } from '../lib/assets';
 import { coinName, coinSym } from '../lib/crypto/coins';
-import { addOwned, coinRows, coinWalletId, ensureCoinWallet, isCoinId, keyOfId, placeMode, setCoinCost } from '../lib/crypto/holdings';
+import { coinRows, coinWalletId, isCoinId, keyOfId, placeMode } from '../lib/crypto/holdings';
 import { db, isVenue, type AssetInfo, type AssetSource, type Entry, type Wallet } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Key } from '../lib/i18n';
 import { todayISO } from '../lib/jalali';
 import { accountTotals, assetMoves } from '../lib/ledger';
-import { fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
+import { lotsOf } from '../lib/lots';
+import { fromRials, localDigits, parseDecimal, qtyStr, toRials } from '../lib/money';
 import { refreshPrices, setManualPrice, unitPrice as coinPrice } from '../lib/prices';
+import { sameAsset } from '../lib/same-asset';
 import { useSettings } from '../lib/settings';
 import { useEntries, usePrices, useWallets, walletName } from '../lib/store';
 import { atBroker, loadSum, newSum, pricePerUnit, tradePlan, type TradeAt, type TradeSum } from '../lib/trade';
@@ -27,7 +29,7 @@ import { FieldError, need, useForm } from './Form';
 import { MoveSheet } from './MoveSheet';
 import { HitList, PickedCard, SearchBox } from './Picked';
 import { NumBox, PriceFields, TradeFeeField } from './TradeMoney';
-import { TradeList, tradesOf } from './TradeList';
+import { TradeList, historyOf } from './TradeList';
 import { Sheet, useToast } from './ui';
 
 type Group = AssetInfo['group'];
@@ -56,13 +58,10 @@ export function QtyInput({ value, onChange, label, unit, max, error }: { value: 
   );
 }
 
-/** Quantity as it is typed: 0.0000001, never 1e-7. */
-const qtyStr = (q: number) => (q ? q.toFixed(8).replace(/\.?0+$/, '') : '');
-
 /**
  * What can be changed in place about an asset the user has:
  *  - `one`: its only purchase; - else what was owned before (`qty`, over the wallets in `typed`, the rest read from addresses);
- *  - `lot` false: nothing but purchases and sales, each changed in its own form.
+ *  - `lot` false: purchases and sales, or units written down more than once (0.24.0): each is changed on its own, from the history.
  */
 interface Editing {
   w: Wallet;
@@ -130,7 +129,7 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
       const w = wallets.find((x) => x.id === edit);
       if (!w?.asset) return undefined;
       const only1 = w.asset.qty0 > 0 ? undefined : one;
-      return { w, moves: all, one: only1, lot: !only1 && (w.asset.qty0 > 0 || !all.length), qty: w.asset.qty0, typed: new Map(), byAddress: false, least: new Map() };
+      return { w, moves: all, one: only1, lot: !only1 && lotsOf(w).length < 2 && (w.asset.qty0 > 0 || !all.length), qty: w.asset.qty0, typed: new Map(), byAddress: false, least: new Map() };
     }
     const key = keyOfId(edit);
     const row = coinRows(wallets, entries, accountTotals(entries), prices, lang).find((r) => r.key === key);
@@ -139,7 +138,7 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
     const before = ownedBefore(row, entries);
     const only1 = before > 0 || typedIn.size ? undefined : one;
     const least = new Map([...typedIn].map(([id, q]) => [id, Math.max(0, roundQty(q - (row.places.find((p) => p.w.id === id)?.qty ?? 0)))]));
-    return { w: row.w, coin: key, moves: all, one: only1, lot: !only1 && (before > 0 || typedIn.size > 0 || !all.length), qty: before, typed: typedIn, byAddress: row.places.some((p) => p.mode === 'read'), least };
+    return { w: row.w, coin: key, moves: all, one: only1, lot: !only1 && coinLots(row.w, wallets).length < 2 && (before > 0 || typedIn.size > 0 || !all.length), qty: before, typed: typedIn, byAddress: row.places.some((p) => p.mode === 'read'), least };
   }, [edit, wallets, entries, prices, lang]);
   /** One quantity box: every asset but a coin that has trades, an address or several wallets (one box per wallet then). */
   const single = !now?.coin || !!now.one || (!now.moves.length && !now.byAddress && now.typed.size <= 1);
@@ -163,7 +162,7 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
     setCoin(now.coin ?? '');
     setGroup(a.group === 'fund' ? 'stock' : a.group);
     setPreset(a.preset);
-    setSaid(a.group === 'fund' ? a.sub ?? 'equity' : a.group === 'stock' || a.group === 'bond' ? a.group : '');
+    setSaid(a.group === 'fund' ? fundKind(w) : a.group === 'stock' || a.group === 'bond' ? a.group : '');
     setName(official && (w.name === official.fa || w.name === official.en) ? '' : w.name);
     setHit(exch ? { insCode: a.src.kind === 'tse' ? a.src.insCode : '', symbol: a.src.kind === 'tse' ? a.src.symbol : w.name, name: a.fullName ?? '', ...(a.market ? { market: a.market } : {}) } as TseHit : null);
     setUnitKey(a.unit);
@@ -229,6 +228,9 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
     ...(broker ? { broker } : {}),
     ...(typed && !crypto ? { price: toRials(typed, unit), priceAt: Date.now() } : {}),
   };
+  /** The user has this one already: a new one goes into it, a changed one can't become it (0.24.0, Shahab). */
+  const have = crypto ? (now ? undefined : coinRows(wallets, entries, accountTotals(entries), prices, lang).find((r) => r.key === coin && (r.qty > 0 || r.book > 0))?.w)
+    : sameAsset(wallets, info, finalName, now?.w.id);
   // Its only purchase: the exchange or broker it was paid from takes its fee.
   const payer = one?.meta.form === 'simple' ? one.meta.walletId : '';
   const paidAt = wallets.find((w) => w.id === (at && one?.aq?.at && payer === one.aq.at ? at : payer));
@@ -315,6 +317,7 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
     need(taken, 'coin', t('as.haveThis').replace('{name}', coin ? coinName(coin, lang) : '')),
     need(exchange && !hit, 'symbol', t('as.needSymbol')),
     need(!crypto && !exchange && !finalName, 'name', t('form.needName')),
+    need(now && !crypto && have, exchange ? 'symbol' : presets.length ? 'which' : 'name', t('as.haveThis').replace('{name}', have ? walletName(have, lang) : '')),
     need(more && crypto && single && !at, 'at', t('coin.needKeep')),
     need(more && single && !(q > 0) && !now?.moves.some((e) => e !== one), 'qty', t('as.needQty')),
     need(more && soldTooMuch, 'qty', t('as.soldMore').replace('{q}', now ? qtyText(roundQty(now.qty - assetQty(now.w, entries)), unitOf, t, lang) : '')),
@@ -329,10 +332,8 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
       return onSaved(coinWalletId(coin));
     }
     const place = (await db.wallets.get(at))!;
-    const w = await ensureCoinWallet(coin);
-    if (placeMode(place, coin, entries) === 'hand') await addOwned(place, coin, q);
     // No cost typed: today's value is in the box, so profit counts from today (like any other asset).
-    if (deal.gross) await setCoinCost(coin, (w.asset!.qty0 ?? 0) + q, (w.initialBalance || 0) + deal.gross, w.asset!.qty0 ? undefined : priceTyped);
+    const w = await addCoins(coin, { qty: q, cost: deal.gross, price: priceTyped, at, typed: placeMode(place, coin, entries) === 'hand' });
     refreshPrices(true);
     toast(t('as.added'));
     onClose();
@@ -403,7 +404,7 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
   const u1 = unitOne(unitOf, t, lang);
   const quoteCard = quoteNow ?? (known ? { rials: known, change24: undefined } : null);
   const placeName = (id: string) => walletName(wallets.find((w) => w.id === id), lang);
-  const trades = now && !one && now.moves.length ? tradesOf(entries, now.w.id) : [];
+  const history = now && !one ? historyOf(now.w, entries, wallets) : [];
   const readPart = now && !single ? roundQty(now.qty - [...now.typed.values()].reduce((s, x) => s + x, 0)) : 0;
   const movable = now?.coin && coin === now.coin ? (single ? (!one && at ? [at] : []) : [...now.typed.keys()]) : [];
 
@@ -430,6 +431,7 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
               <button key={x.id} type="button" role="radio" aria-checked={preset === x.id} className={'chip is-select' + (preset === x.id ? ' is-on' : '')} onClick={() => setPreset(x.id)}>{lang === 'fa' ? x.fa : x.en}</button>
             ))}
           </div>
+          <FieldError text={form.err('which')} />
         </div>
       )}
 
@@ -490,6 +492,11 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
         </p>
       )}
 
+      {/* The same asset again: what is typed is added to what is there (Shahab, 0.24.0). */}
+      {have && !now && !pickOnly && (
+        <p className="hint">{t('as.addsTo').replace('{q}', qtyText(crypto ? coinRows(wallets, entries, accountTotals(entries), prices, lang).find((r) => r.key === coin)?.qty ?? 0 : assetQty(have, entries), unitOf, t, lang))}</p>
+      )}
+
       {!pickOnly && picked && askBroker && <BrokerField value={at} onChange={setAt} />}
       {more && (
         <>
@@ -509,10 +516,10 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
       {picked && !pickOnly && (crypto ? !!now : !live || (!!typed && !known && !quoteNow)) && (src.kind === 'none' ? crypto || group === 'other' || !!own : noQuote || crypto) && (
         <NumBox label={`${t('as.todayPrice').replace('{u}', u1)} (${t('optional')})`} unit={unitLabel(unit, lang)} value={typed} onChange={setTyped} />
       )}
-      {trades.length > 0 && onOpenEntry && (
+      {now && !one && (now.moves.length > 0 || history.length > 1) && onOpenEntry && (
         <div className="field">
-          <span className="field-label">{t('as.trades')}</span>
-          <TradeList trades={trades} unitKey={unitOf} onOpen={(e) => { onClose(); onOpenEntry(e); }} />
+          <span className="field-label">{t('as.history')}</span>
+          <TradeList w={now.w} lines={history} unitKey={unitOf} onOpen={(e) => { onClose(); onOpenEntry(e); }} />
         </div>
       )}
       {movable.map((id) => <button key={id} type="button" className="link-btn move-link" onClick={() => setMoving(wallets.find((w) => w.id === id) ?? null)}><ArrowLeftRight size={16} aria-hidden="true" /> {t('coin.move')}{movable.length > 1 && ` · ${placeName(id)}`}</button>)}

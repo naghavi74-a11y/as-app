@@ -3,7 +3,7 @@
  * Run: npx tsx tests/backup.test.mts
  */
 import 'fake-indexeddb/auto';
-(globalThis as { window?: unknown }).window = { isSecureContext: true };
+Object.assign(globalThis, { window: { isSecureContext: true }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
 
 let fail = 0;
 const ok = (cond: boolean, msg: string, got?: unknown) => {
@@ -23,15 +23,15 @@ ok(before.wallets.length === 2 && before.categories.length > 100, 'collect: ever
 
 const salt = crypto.getRandomValues(new Uint8Array(16));
 const key = deriveKey('رمز خوب ۱۲۳', salt, 2000);
-const env = seal(before, key, salt, 'test', 2000);
+const env = seal(before, key, { salt, iter: 2000 }, 'test');
 const text = JSON.stringify(env);
 ok(env.app === 'A&S' && env.schema === db.verno && !text.includes('6037990000002222') && !text.includes('ملی'), 'file is encrypted (no card number or names inside)');
 
-ok('error' in open(text, 'wrong') && (open(text, 'wrong') as { error: string }).error === 'wrongPassword', 'wrong password refused');
-ok('error' in open('hello', 'x') && (open('hello', 'x') as { error: string }).error === 'notBackup', 'not a backup file');
-ok((open(JSON.stringify({ ...env, schema: 99 }), 'رمز خوب ۱۲۳') as { error: string }).error === 'newer', 'backup from a newer app refused');
+ok('error' in await open(text, 'wrong') && (await open(text, 'wrong') as { error: string }).error === 'wrongPassword', 'wrong password refused');
+ok('error' in await open('hello', 'x') && (await open('hello', 'x') as { error: string }).error === 'notBackup', 'not a backup file');
+ok((await open(JSON.stringify({ ...env, schema: 99 }), 'رمز خوب ۱۲۳') as { error: string }).error === 'newer', 'backup from a newer app refused');
 
-const r = open(text, 'رمز خوب ۱۲۳');
+const r = await open(text, 'رمز خوب ۱۲۳');
 ok(!('error' in r), 'right password opens it');
 
 // Change the data, then restore: everything is as at backup time.
@@ -44,11 +44,11 @@ ok(JSON.stringify(after) === JSON.stringify(before), 'restore brings back exactl
 
 // 0.8.1: the Google account a backup belongs to travels inside the encryption.
 {
-  const e2 = seal({ wallets: [] }, key, salt, 'test', 2000, 'someone@example.com');
-  const r2 = open(JSON.stringify(e2), 'رمز خوب ۱۲۳');
+  const e2 = seal({ wallets: [] }, key, { salt, iter: 2000 }, 'test', 'someone@example.com');
+  const r2 = await open(JSON.stringify(e2), 'رمز خوب ۱۲۳');
   ok('account' in r2 && r2.account === 'someone@example.com', 'backup carries its Google account');
   ok(!JSON.stringify(e2).includes('someone@example.com'), 'the account is not readable without the password');
-  const r3 = open(JSON.stringify(env), 'رمز خوب ۱۲۳');
+  const r3 = await open(JSON.stringify(env), 'رمز خوب ۱۲۳');
   ok(!('error' in r3) && r3.account === undefined, 'older backups (no account) still open');
   const { sameAccount } = await import('../src/lib/account.ts');
   ok(sameAccount('Some.One+x@gmail.com', 'someone@googlemail.com') && !sameAccount('a@x.com', 'b@x.com'), 'same Gmail account is recognised');

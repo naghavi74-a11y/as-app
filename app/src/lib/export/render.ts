@@ -193,7 +193,7 @@ export async function renderDoc(doc: ReportDoc, opts: RenderOpts): Promise<Rende
   newPage();
   // ---------- header ----------
   {
-    const brand = `A&S · ${labels.brand}`;
+    const brand = `TraWealth · ${labels.brand}`;
     const titleLines = wrap(doc.title, avail, 18, true, 2);
     const subLines = wrap(doc.subtitle, avail, 11, false, 2);
     const meta = `${labels.generated} · ${labels.unit}`;
@@ -372,7 +372,7 @@ export async function renderDoc(doc: ReportDoc, opts: RenderOpts): Promise<Rende
     const fy = finalH - M + 4;
     ctx.fillStyle = C.line;
     ctx.fillRect(M, fy - 16, avail, 0.75);
-    drawText(ctx, 'A&S', X(0, 60), fy, 60, 8.5, true, C.accent, 'start', true);
+    drawText(ctx, 'TraWealth', X(0, 60), fy, 60, 8.5, true, C.accent, 'start', true);
     if (mode === 'pdf') drawText(ctx, labels.page(i + 1, pages.length), M, fy, avail, 8.5, false, C.muted, 'center');
     return cv;
   });

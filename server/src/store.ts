@@ -12,6 +12,8 @@
  * - locked    the synced data: one row per app record, under a scrambled id. `data` is locked on the device, so table names,
  *             ids, amounts, names and notes can't be read here. Readable: the device time of the change (`at`, newest
  *             wins) and a server counter (`seq`) that devices use to ask "what's new since…".
+ * - merged    accounts that became part of another one (0.22.0): old account id → the account now.
+ * - counts    how many devices opened the app each day, only sums (0.24.0, stats.ts).
  * - rows      data synced before 0.17.0, readable. A device moves its account's rows to `locked` and they are deleted here.
  */
 import { DatabaseSync } from 'node:sqlite';
@@ -41,6 +43,8 @@ export interface LockedRow {
 
 export class Store {
   db: DatabaseSync;
+  /** Called after an account's readable data was removed (the daily copies must lose it too: backup.ts). */
+  onScrub?: () => void;
 
   constructor(file: string) {
     if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
@@ -57,6 +61,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS vaults (user TEXT PRIMARY KEY, data TEXT NOT NULL, proof TEXT NOT NULL, updated INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS locked (user TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (user, id));
       CREATE INDEX IF NOT EXISTS locked_seq ON locked (user, seq);
+      CREATE TABLE IF NOT EXISTS merged (old TEXT PRIMARY KEY, user TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL);
       INSERT OR IGNORE INTO meta (k, v) VALUES ('seq', 0);
     `);
@@ -100,6 +105,25 @@ export class Store {
     return true;
   }
 
+  /** Accounts that became part of this one. */
+  mergedInto(user: string): string[] {
+    return (this.db.prepare('SELECT old FROM merged WHERE user = ? ORDER BY rowid').all(user) as { old: string }[]).map((r) => r.old);
+  }
+  /** The server counter of an account's last change. */
+  lastSeq(user: string): number {
+    return (this.db.prepare('SELECT max(seq) s FROM locked WHERE user = ?').get(user) as { s: number | null }).s ?? 0;
+  }
+  /** `other` becomes part of `user`: its phone / email move over (a kind the user already has stays as it is), the rest goes. */
+  join(user: string, other: string) {
+    this.tx(() => {
+      const o = this.user(other)!;
+      this.wipe(other);
+      this.db.prepare('UPDATE users SET phone = coalesce(phone, ?), email = coalesce(email, ?) WHERE id = ?').run(o.phone, o.email, user);
+      this.db.prepare('UPDATE merged SET user = ? WHERE user = ?').run(user, other);
+      this.db.prepare('INSERT OR REPLACE INTO merged (old, user) VALUES (?, ?)').run(other, user);
+    });
+  }
+
   // ---------------- login codes ----------------
   code(phone: string): { hash: string; exp: number; tries: number; sent: number } | undefined {
     return this.db.prepare('SELECT hash, exp, tries, sent FROM codes WHERE phone = ?').get(phone) as never;
@@ -122,7 +146,8 @@ export class Store {
   session(hash: string): string | undefined {
     const s = this.db.prepare('SELECT user, last FROM sessions WHERE hash = ?').get(hash) as { user: string; last: number } | undefined;
     if (!s) return undefined;
-    if (Date.now() - s.last > 3_600_000) this.db.prepare('UPDATE sessions SET last = ? WHERE hash = ?').run(Date.now(), hash);
+    // Often enough to say how many are online now (stats.ts).
+    if (Date.now() - s.last > 240_000) this.db.prepare('UPDATE sessions SET last = ? WHERE hash = ?').run(Date.now(), hash);
     return s.user;
   }
   dropSession(hash: string) {
@@ -185,6 +210,7 @@ export class Store {
     if (n('SELECT count(*) n FROM locked WHERE user = ?', user) < n('SELECT count(*) n FROM rows WHERE user = ? AND seq <= ?', user, seq)) return false;
     this.db.prepare('DELETE FROM rows WHERE user = ? AND seq <= ?').run(user, seq);
     this.scrub();
+    this.onScrub?.();
     return true;
   }
   private scrub() {
@@ -223,12 +249,13 @@ export class Store {
   /** Removes everything of an account (the user asked to delete it). */
   dropUser(user: string) {
     this.tx(() => {
-      this.db.prepare('DELETE FROM rows WHERE user = ?').run(user);
-      this.db.prepare('DELETE FROM locked WHERE user = ?').run(user);
-      this.db.prepare('DELETE FROM vaults WHERE user = ?').run(user);
-      this.db.prepare('DELETE FROM sessions WHERE user = ?').run(user);
-      this.db.prepare('DELETE FROM users WHERE id = ?').run(user);
+      this.wipe(user);
+      this.db.prepare('DELETE FROM merged WHERE user = ?').run(user);
     });
+  }
+  private wipe(user: string) {
+    for (const t of ['rows', 'locked', 'vaults', 'sessions']) this.db.prepare(`DELETE FROM ${t} WHERE user = ?`).run(user);
+    this.db.prepare('DELETE FROM users WHERE id = ?').run(user);
   }
 }
 

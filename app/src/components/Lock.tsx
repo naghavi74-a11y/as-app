@@ -90,7 +90,7 @@ function usePinCheck(onOk: () => void) {
   return { tryPin, tick, off: wait > 0, error: wait ? t('sec.wait').replace('{s}', localDigits(String(wait), lang)) : error };
 }
 
-/** Wipes every bit of A&S data on this device (forgotten PIN). */
+/** Wipes every bit of TraWealth data on this device (forgotten PIN). */
 async function eraseAll() {
   await db.delete();
   for (const k of Object.keys(localStorage)) if (k.startsWith('as.')) localStorage.removeItem(k);
@@ -145,7 +145,7 @@ function LockScreen({ onOpen }: { onOpen: () => void }) {
 
   return (
     <div className="lock-screen">
-      <div className="lock-top"><LogoHorizontal height={36} tone="dark" /></div>
+      <div className="lock-top"><LogoHorizontal height={40} tone="dark" /></div>
       <PinPad
         title={t('sec.enterPin')}
         error={check.error}

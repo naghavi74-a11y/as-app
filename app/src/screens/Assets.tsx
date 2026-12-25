@@ -1,17 +1,17 @@
 /**
  * Assets (0.9.7, Ali 18 Dec): everything the user owns in one place — cash and accounts, crypto (digital wallets),
- * gold and metals, gold coins, currencies, stocks, funds (commodity, fixed-income, equity), bonds and anything else.
+ * gold and metals, gold coins, currencies, stocks, funds (fixed-income, leveraged, equity, commodity), bonds and anything else.
  * Amounts are hidden with the one eye of the app, on Home (Shahab, 24 Dec); everything owned shows on Home.
  * Buying moves money from an account into the asset; selling moves it back with the profit or loss (lib/assets.ts).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Minus, Plus, RefreshCw } from 'lucide-react';
 import { AssetForm } from '../components/AssetForm';
 import { WalletMark } from '../components/Bank';
 import { formatJalali } from '../components/Inputs';
 import { BigAmount, SubScreen, SwipeRow, useToast } from '../components/ui';
 import { ASSET_GROUPS, FUND_KINDS } from '../data/assets';
-import { assetRow, isOwnAsset, lastPriceReport, priceChange, qtyText, refreshAssetPrices } from '../lib/assets';
+import { assetRow, fundKind, isOwnAsset, lastPriceReport, priceChange, qtyText, refreshAssetPrices } from '../lib/assets';
 import { coinRows, coinWalletId } from '../lib/crypto/holdings';
 import { refreshPrices } from '../lib/prices';
 import { holdsCoins, isMoney, type Entry, type Wallet } from '../lib/db';
@@ -82,10 +82,13 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
       </section>
     );
 
-  // Funds are shown by kind (fixed-income, commodity, equity) so each is easy to find.
-  const sections = ASSET_GROUPS.filter((g) => g !== 'crypto').flatMap((g) =>
-    g === 'fund' ? FUND_KINDS.map((k) => ({ key: `fund.${k}`, title: t(`as.fund.${k}Title` as Key), rows: d.assets.filter((a) => a.w.asset!.group === 'fund' && (a.w.asset!.sub ?? 'equity') === k) })) : [{ key: g, title: t(`as.g.${g}` as Key), rows: d.assets.filter((a) => a.w.asset!.group === g) }],
-  ).filter((x) => x.rows.length);
+  // Funds: one card with its total, and inside it the kinds the user has, each with its own sum (Shahab, 0.24.0).
+  const sections = ASSET_GROUPS.filter((g) => g !== 'crypto').map((g) => {
+    const rows = d.assets.filter((a) => a.w.asset!.group === g);
+    const parts = g === 'fund' ? FUND_KINDS.map((k) => ({ key: k as string, title: t(`as.fund.${k}Title`), rows: rows.filter((a) => fundKind(a.w) === k) })).filter((x) => x.rows.length) : [{ key: g as string, title: '', rows }];
+    return { key: g, title: t(g === 'fund' ? 'as.funds' : (`as.g.${g}` as Key)), rows, parts };
+  }).filter((x) => x.rows.length);
+  const sumOf = (rows: { value: number }[]) => money(rows.reduce((s, r) => s + r.value, 0));
   const report = lastPriceReport();
   const priceNote = [report?.market, report?.exchange].includes('server-old') ? t('as.fail.server-old') : report?.market === 'approx' ? t('as.note.approx') : report?.market === 'unreachable' || report?.exchange === 'unreachable' ? t('as.note.unreachable') : '';
 
@@ -156,22 +159,27 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
         </section>
       )}
       {priceNote && d.assets.length > 0 && <p className="hint is-warn">{priceNote}</p>}
-      {sections.map(({ key, title, rows }) => (
+      {sections.map(({ key, title, rows, parts }) => (
         <section key={key} className="card list asset-group">
-          <div className="asset-group-head"><h2 className="list-title">{title}</h2><b className="num">{money(rows.reduce((s, r) => s + r.value, 0))}</b></div>
-          {rows.map((a) => (
-            <button key={a.w.id} type="button" className="list-row" onClick={() => onOpenAsset(a.w.id)}>
-              <WalletMark w={a.w} size={36} />
-              {/* The name and how much, nothing more (Shahab, 24 Dec); the full name and the price are on its page. */}
-              <span className="list-main">
-                <b>{walletName(a.w, lang)}</b>
-                <small>{amount(a.qty, a.w.asset!.unit)}</small>
-              </span>
-              <span className="asset-val">
-                <b className="num">{money(a.value)}</b>
-                {a.gain !== 0 && !hideBalances && <small className={'num ' + (a.gain > 0 ? 'is-in' : 'is-out')}>{a.gain > 0 ? '+' : '−'}{formatMoney(Math.abs(a.gain), unit, lang)}</small>}
-              </span>
-            </button>
+          <div className="asset-group-head"><h2 className="list-title">{title}</h2><b className="num">{sumOf(rows)}</b></div>
+          {parts.map((p) => (
+            <Fragment key={p.key}>
+              {p.title && <h3 className="asset-part"><span>{p.title}</span><b className="num">{sumOf(p.rows)}</b></h3>}
+              {p.rows.map((a) => (
+                <button key={a.w.id} type="button" className="list-row" onClick={() => onOpenAsset(a.w.id)}>
+                  <WalletMark w={a.w} size={36} />
+                  {/* The name and how much, nothing more (Shahab, 24 Dec); the full name and the price are on its page. */}
+                  <span className="list-main">
+                    <b>{walletName(a.w, lang)}</b>
+                    <small>{amount(a.qty, a.w.asset!.unit)}</small>
+                  </span>
+                  <span className="asset-val">
+                    <b className="num">{money(a.value)}</b>
+                    {a.gain !== 0 && !hideBalances && <small className={'num ' + (a.gain > 0 ? 'is-in' : 'is-out')}>{a.gain > 0 ? '+' : '−'}{formatMoney(Math.abs(a.gain), unit, lang)}</small>}
+                  </span>
+                </button>
+              ))}
+            </Fragment>
           ))}
         </section>
       ))}

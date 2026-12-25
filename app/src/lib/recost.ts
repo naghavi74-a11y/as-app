@@ -7,8 +7,9 @@
  * quantities, accounts and fees never change, only cost and profit, and every entry stays balanced.
  */
 import { costOf, sellLegs } from './assets';
-import { acctsOf, db, type Entry, type Leg, type Wallet } from './db';
+import { acctsOf, db, type Entry, type Leg, type OwnedLot, type Wallet } from './db';
 import { assetMoves, isBalanced, linesFor, sortKey } from './ledger';
+import { lotsOf } from './lots';
 
 const EPS = 1e-9;
 const r8 = (q: number) => Math.round(q * 1e8) / 1e8;
@@ -22,15 +23,27 @@ export interface RecostOpts {
   fill?: boolean;
 }
 
+const lotKey = (l: OwnedLot) => `${l.date} ${l.time ?? '99:99'}`;
 interface Sold { cost: number; open: number; openQ: number }
 
 /** The entries of `w` that must change, with their new numbers. */
 export function recostPlan(w: Wallet, entries: Entry[], o: RecostOpts = {}): Entry[] {
   const coin = w.asset?.src.kind === 'coin';
-  let held = w.asset?.qty0 ?? 0;
-  let cost = w.initialBalance || 0;
+  // What was owned from the start; units written down later come in on their day (0.24.0).
+  const lots = lotsOf(w).filter((l) => !coin || l.cost > 0);
+  const later = lots.filter((l) => l.date).sort((a, b) => lotKey(a).localeCompare(lotKey(b)));
+  const start = lots.filter((l) => !l.date);
+  let held = r8(start.reduce((s, l) => s + l.q, 0));
+  let cost = start.reduce((s, l) => s + l.cost, 0);
+  const comeIn = (until: string) => {
+    while (later.length && lotKey(later[0]) <= until) {
+      const l = later.shift()!;
+      held = r8(held + l.q);
+      cost += l.cost;
+    }
+  };
   // A cost written for what was left after such sales (before 0.18.4) says nothing about the units sold.
-  const keepOpen = coin && held > 0 && !o.fill;
+  const keepOpen = coin && (w.asset?.qty0 ?? 0) > 0 && !o.fill;
   const out: Entry[] = [];
 
   /** One sale of `q` units for `amount`: its cost now. `was` = what it says today. */
@@ -58,6 +71,7 @@ export function recostPlan(w: Wallet, entries: Entry[], o: RecostOpts = {}): Ent
 
   const mine = entries.filter((e) => assetMoves(e).some((m) => m.w === w.id)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
   for (const e of mine) {
+    comeIn(sortKey(e));
     const fixed = e.id === o.keep || (!!o.from && sortKey(e) < o.from);
     const m = e.meta;
     let next: Entry | undefined;

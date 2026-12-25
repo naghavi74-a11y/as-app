@@ -13,11 +13,15 @@
  *   POST /api/sync            { proof, since, changes[] }  → { seq, changes[], more, old }  changes = { id, at, d } (locked)
  *   POST /api/old             { proof, since }             → { seq, changes[], more } readable data from before 0.17.0
  *   POST /api/old/done        { proof, seq }               → it was moved: deleted here
+ *   POST /api/account/join    { other, proof?, seq }      → { user } the account of the login `other` becomes part of this one
  *   DELETE /api/account                                    → the account and all its data are deleted
  *   POST /api/ai/sms          { text, from }               → { result } the AI's checked reading of one SMS (ai.ts)
+ *   POST /api/count           { away, fresh }              → one more device today; nothing about which one (stats.ts)
+ *   GET  /api/stats           (key)                        → only numbers, for the private page /stats
  *
  * A device sends `Authorization: Bearer <token>`. When it is already logged in, logging in with the other kind (phone
- * or Google) adds it to the same account, so both lead to the same data.
+ * or Google) adds it to the same account, so both lead to the same data. When that phone / email already has an account of its
+ * own: "linked-elsewhere", or with `merge: true` (0.22.0) a login for that account (`conflict`), so the app can join the two.
  * Since 0.17.0 (Shahab) the data is locked on the device before it is sent (app/src/lib/vault.ts): the server keeps
  * scrambled text and has no key for it. Apps from before 0.17.0 send readable data: an account with a key refuses it
  * with "update" (those apps then say "update the app"); an account without one too, unless `oldApps` is on.
@@ -26,6 +30,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { SmsSender } from './sms';
 import { openAiChat, readSms, type AiConfig, type ChatFn } from './ai';
+import { Counter } from './stats';
 import type { Store, User } from './store';
 
 /** App tables that are synced (prices are only a cache and are not). */
@@ -54,6 +59,10 @@ export interface ApiOptions {
   showCodes?: boolean;
   /** The AI that reads unclear SMS (ai.ts), or null. */
   ai?: AiConfig | null;
+  /** More for /api/health: the age of the prices, the last backup. */
+  health?: () => Record<string, unknown>;
+  /** The key of the private page with the number of users; without it there is no such page. */
+  statsKey?: string;
   /** For tests: replaces the AI service. */
   aiChat?: ChatFn;
   /** For tests: replaces Google's token check. */
@@ -117,8 +126,6 @@ function deviceForm(t: string, data: string, key: Buffer): Json {
   return r;
 }
 
-const publicUser = (u: User) => ({ id: u.id, phone: u.phone ? '0' + u.phone.slice(2) : null, email: u.email });
-
 async function body(req: IncomingMessage, max = 8 << 20): Promise<Json> {
   const parts: Buffer[] = [];
   let n = 0;
@@ -144,15 +151,22 @@ function send(res: ServerResponse, status: number, data: Json) {
   res.end(JSON.stringify(data));
 }
 
-/** Small in-memory limit per key (IP or phone): at most `n` in `ms`. */
+/**
+ * Small in-memory limit per key: at most `n` in `ms`. Many phones of one operator share an address, so for logins only what did NOT
+ * end in a login is counted (0.23.0): `take` at the start, `forgive` when it turned out to be a real person.
+ */
 class Limit {
   private hits = new Map<string, number[]>();
   constructor(private n: number, private ms: number) {}
+  private list = (key: string) => (this.hits.get(key) ?? []).filter((t) => Date.now() - t < this.ms);
+  full = (key: string) => this.list(key).length >= this.n;
+  forgive(key: string) {
+    this.hits.get(key)?.pop();
+  }
   take(key: string) {
-    const now = Date.now();
-    const list = (this.hits.get(key) ?? []).filter((t) => now - t < this.ms);
+    const list = this.list(key);
     if (list.length >= this.n) return false;
-    list.push(now);
+    list.push(Date.now());
     this.hits.set(key, list);
     if (this.hits.size > 50_000) this.hits.clear();
     return true;
@@ -167,11 +181,23 @@ async function googleTokenInfo(token: string) {
 
 // ---------------- the handler ----------------
 export function makeApi(o: ApiOptions) {
-  const codesPerIp = new Limit(10, 3_600_000);
-  const loginsPerIp = new Limit(30, 600_000);
+  /** Codes not used yet, per address and in all: the last one keeps the SMS credit safe when someone sends from many addresses. */
+  const codesPerIp = new Limit(30, 3_600_000);
+  const codesInAll = new Limit(600, 3_600_000);
+  let saidPaused = 0;
+  /** Who asked for the code of a phone, to forgive it when the code is used. */
+  const askedFrom = new Map<string, string[]>();
+  /** Failed tries per address. */
+  const triesPerIp = new Limit(60, 600_000);
   const aiPerUser = new Limit(o.ai?.daily ?? 300, 86_400_000);
+  const countsPerIp = new Limit(2000, 3_600_000);
+  const counter = new Counter(o.store);
   const googleCheck = o.googleCheck ?? googleTokenInfo;
 
+  const publicUser = (u: User) => {
+    const was = o.store.mergedInto(u.id);
+    return { id: u.id, phone: u.phone ? '0' + u.phone.slice(2) : null, email: u.email, ...(was.length ? { was } : {}) };
+  };
   const ipOf = (req: IncomingMessage) => String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress || '?';
   const tokenOf = (req: IncomingMessage) => /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? ''))?.[1];
   const who = (req: IncomingMessage): User | undefined => {
@@ -190,18 +216,24 @@ export function makeApi(o: ApiOptions) {
     return { token, user: publicUser(u) };
   };
   /** Logged in already → add this phone / email to that account; otherwise find or make its account. */
-  const loginAs = (req: IncomingMessage, kind: 'phone' | 'email', value: string, device: unknown) => {
+  const loginAs = (req: IncomingMessage, kind: 'phone' | 'email', value: string, b: Json) => {
     const cur = who(req);
     if (cur) {
-      if (!o.store.link(cur.id, kind, value)) throw new Fail(409, 'linked-elsewhere');
-      return { ...startSession(o.store.user(cur.id)!, device), linked: true };
+      if (!o.store.link(cur.id, kind, value)) {
+        if (b.merge !== true) throw new Fail(409, 'linked-elsewhere');
+        return { ...startSession(o.store.userBy(kind, value)!, b.device), conflict: true };
+      }
+      return { ...startSession(o.store.user(cur.id)!, b.device), linked: true };
     }
-    return startSession(o.store.findOrMake(kind, value, newId()), device);
+    return startSession(o.store.findOrMake(kind, value, newId()), b.device);
   };
   /** Only a device that has opened the account's key can read or write its data (a login by SMS alone can't). */
-  const mustProve = (u: User, proof: unknown) => {
+  const proves = (u: User, proof: unknown) => {
     const v = o.store.vault(u.id);
-    if (!v || typeof proof !== 'string' || !timingSafeEqual(Buffer.from(sha(proof)), Buffer.from(v.proof))) throw new Fail(409, 'vault-changed');
+    return !!v && typeof proof === 'string' && timingSafeEqual(Buffer.from(sha(proof)), Buffer.from(v.proof));
+  };
+  const mustProve = (u: User, proof: unknown) => {
+    if (!proves(u, proof)) throw new Fail(409, 'vault-changed');
   };
   const vaultOf = (b: Json) => {
     const text = b.vault && typeof b.vault === 'object' && !Array.isArray(b.vault) ? JSON.stringify(b.vault) : '';
@@ -222,7 +254,25 @@ export function makeApi(o: ApiOptions) {
   const codeHash = (phone: string, code: string) => createHmac('sha256', o.secret).update(`code:${phone}:${code}`).digest();
 
   const routes: Record<string, (req: IncomingMessage) => Promise<[number, Json]>> = {
-    'GET /api/health': async () => [200, { ok: true, sms: !!o.sms, google: o.googleClients.length > 0, ai: !!o.ai }],
+    'GET /api/health': async () => [200, { ok: true, sms: !!o.sms, google: o.googleClients.length > 0, ai: !!o.ai, ...o.health?.() }],
+
+    // No login is asked or looked at: who it was is not known here.
+    'POST /api/count': async (req) => {
+      const b = await body(req, 256);
+      if (!countsPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
+      counter.add(b);
+      return [200, { ok: true }];
+    },
+
+    'GET /api/stats': async (req) => {
+      if (!o.statsKey) throw new Fail(404, 'not-found');
+      if (triesPerIp.full(ipOf(req))) throw new Fail(429, 'too-many');
+      if (!timingSafeEqual(Buffer.from(sha(tokenOf(req) ?? '')), Buffer.from(sha(o.statsKey)))) {
+        triesPerIp.take(ipOf(req));
+        throw new Fail(401, 'wrong-key');
+      }
+      return [200, { ...counter.read() }];
+    },
 
     'POST /api/ai/sms': async (req) => {
       const u = mustUser(req);
@@ -248,7 +298,16 @@ export function makeApi(o: ApiOptions) {
       if (!o.sms) throw new Fail(503, 'sms-not-set-up');
       const last = o.store.code(phone);
       if (last && Date.now() - last.sent < RESEND_GAP) return [429, { error: 'wait', wait: Math.ceil((RESEND_GAP - (Date.now() - last.sent)) / 1000) }];
-      if (!codesPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
+      const ip = ipOf(req);
+      if (codesInAll.full('*')) {
+        if (Date.now() - saidPaused > 600_000) console.error('[sms] too many codes that nobody uses: paused');
+        saidPaused = Date.now();
+        throw new Fail(429, 'too-many');
+      }
+      if (!codesPerIp.take(ip)) throw new Fail(429, 'too-many');
+      codesInAll.take('*');
+      if (askedFrom.size > 50_000) askedFrom.clear();
+      askedFrom.set(phone, [...(askedFrom.get(phone) ?? []), ip].slice(-30));
       const code = String(randomInt(10000, 100000));
       o.store.setCode(phone, codeHash(phone, code).toString('base64'), Date.now() + CODE_LIFE);
       const r = await o.sms.send(phone, code);
@@ -265,7 +324,7 @@ export function makeApi(o: ApiOptions) {
       const phone = normPhone(b.phone);
       const code = typeof b.code === 'string' ? b.code.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).trim() : '';
       if (!phone || !/^\d{5}$/.test(code)) throw new Fail(400, 'bad-code');
-      if (!loginsPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
+      if (!triesPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
       const c = o.store.code(phone);
       if (!c || c.exp < Date.now()) throw new Fail(400, 'code-expired');
       if (c.tries >= MAX_TRIES) {
@@ -275,14 +334,20 @@ export function makeApi(o: ApiOptions) {
       o.store.tryCode(phone);
       if (!timingSafeEqual(Buffer.from(c.hash, 'base64'), codeHash(phone, code))) throw new Fail(400, 'wrong-code');
       o.store.dropCode(phone);
-      return [200, loginAs(req, 'phone', phone, b.device)];
+      triesPerIp.forgive(ipOf(req));
+      for (const from of askedFrom.get(phone) ?? []) {
+        codesPerIp.forgive(from);
+        codesInAll.forgive('*');
+      }
+      askedFrom.delete(phone);
+      return [200, loginAs(req, 'phone', phone, b)];
     },
 
     'POST /api/auth/google': async (req) => {
       const b = await body(req, 8192);
       if (!o.googleClients.length) throw new Fail(503, 'google-not-set-up');
       if (typeof b.accessToken !== 'string' || !b.accessToken) throw new Fail(400, 'bad-token');
-      if (!loginsPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
+      if (!triesPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
       let info: Awaited<ReturnType<typeof googleCheck>>;
       try {
         info = await googleCheck(b.accessToken);
@@ -292,7 +357,8 @@ export function makeApi(o: ApiOptions) {
       const okClient = info && [info.aud, info.azp].some((x) => !!x && o.googleClients.includes(x));
       const verified = info?.email_verified === true || info?.email_verified === 'true';
       if (!info || !okClient || !info.email || !verified) throw new Fail(401, 'bad-token');
-      return [200, loginAs(req, 'email', info.email.toLowerCase(), b.device)];
+      triesPerIp.forgive(ipOf(req));
+      return [200, loginAs(req, 'email', info.email.toLowerCase(), b)];
     },
 
     'GET /api/me': async (req) => [200, { user: publicUser(mustUser(req)) }],
@@ -301,6 +367,20 @@ export function makeApi(o: ApiOptions) {
       const t = tokenOf(req);
       if (t) o.store.dropSession(sha(t));
       return [200, { ok: true }];
+    },
+
+    // Both logins were just proven (two tokens). Data of the other account goes only when this device has opened it (proof)
+    // and has seen all of it (seq): the app has joined it to this account before it asks.
+    'POST /api/account/join': async (req) => {
+      const u = mustUser(req);
+      const b = await body(req, 4096);
+      const id = typeof b.other === 'string' ? o.store.session(sha(b.other)) : undefined;
+      const other = id ? o.store.user(id) : undefined;
+      if (!other || other.id === u.id) throw new Fail(400, 'bad-account');
+      if (o.store.vault(other.id)) mustProve(other, b.proof);
+      if (o.store.hasReadable(other.id) || o.store.lastSeq(other.id) > sinceOf({ since: b.seq })) throw new Fail(409, 'account-changed');
+      o.store.join(u.id, other.id);
+      return [200, { user: publicUser(o.store.user(u.id)!) }];
     },
 
     'DELETE /api/account': async (req) => {

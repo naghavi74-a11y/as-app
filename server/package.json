@@ -1,12 +1,12 @@
 {
-  "name": "a-and-s-server",
+  "name": "trawealth-server",
   "private": true,
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
     "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.mjs",
     "start": "node dist/server.mjs",
-    "test": "tsx tests/api.test.mts"
+    "test": "tsx tests/api.test.mts && tsx tests/prices.test.mts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

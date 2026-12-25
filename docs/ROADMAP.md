@@ -1,7 +1,7 @@
-# A&S — Roadmap and decisions
+# TraWealth — Roadmap and decisions
 
 Full roadmap (long version) is a doc in Ali's Claude project; this file is the shared summary.
-Working name: A&S. Mascot (placeholder): Coin (سکه), a smiling gold coin.
+Name: TraWealth (Shahab, 25 Dec 2026; before that A&S). Mascot (placeholder): Coin (سکه), a smiling gold coin.
 
 ## How we build it (agreed Dec 2026)
 Vibe coding, part by part. Each part loops: Claude asks what it needs → builds → automatic checks → short test list → Ali tests on laptop and phone → feedback → fixes → repeat until Ali approves.
@@ -112,8 +112,8 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   closed it shows a notification and records on opening. Test APKs come from GitHub Actions, signed with a test key.
 - Money to a card of the user's own account = a transfer; same SMS twice is skipped; the account is found by
   account number / card digits / the only account of that bank, else asked once and remembered.
-- Balance in the SMS is compared with A&S; "Match the bank" changes the account's opening balance.
-- 0.8.1 (Shahab): share-to-A&S removed; the paste box stays for now and later only in the iPhone version (iPhone
+- Balance in the SMS is compared with TraWealth; "Match the bank" changes the account's opening balance.
+- 0.8.1 (Shahab): share-to-TraWealth removed; the paste box stays for now and later only in the iPhone version (iPhone
   can't read SMS). SMS are read automatically (Android
   app only: iPhone and browsers can't read SMS; Google Play doesn't allow SMS reading for this kind of app, so the
   Android app goes to Cafe Bazaar / Myket). Every SMS passes `lib/sms-classify.ts`, ready for an AI classifier.
@@ -249,3 +249,20 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Toman amounts are cut, not rounded. Instalments: interest cut to whole rials each month, the last instalment pays the exact rest (from Shahab's example of a real loan).
 - A budget is "near" from 85% (red, told once) and "full" at 100% (badge, told once more), every financial month anew. Phone notifications name no amounts.
 - People in "Debts and credits" and their records can be deleted; what else carries the name (combined transactions, cheques, loans) stays.
+
+## Merging data and accounts (0.22.0, 2026-12-25, Shahab)
+- Logging in where both the device and the account have data asks first: merge both, or only the account's data.
+- A phone account and a Google account can become one; both logins then open it. The other account's sync password or recovery code is needed, because the server can't read the data.
+- Accounts that look the same are asked about, never guessed; the balance the user picks is the balance after the merge.
+- Both sides are kept on that device for 30 days, to go back.
+
+## One password, one record per asset, number of users (0.24.0, 2026-12-25, Shahab)
+- The backup password and the sync password are one, the main password. A backup password chosen earlier stays and becomes it, also when it is weaker than today's rule.
+- The same asset is one record wherever it is bought; its page keeps the whole history.
+- Funds: one card, inside it fixed-income, leveraged, equity and commodity (their risks differ), only the kinds the user has.
+- We may count users, never look at them: only daily sums and numbers of accounts, on a private page. Nobody needs to open the database for it.
+
+## Server for more users (0.23.0, 2026-12-25, Shahab)
+- Prices are read by our server only, as often as the sites allow, stored, and every user sees the last one.
+- SQLite stays for now. Move to PostgreSQL and more than one server at about 20,000 to 50,000 active users (an estimate; about 0.9 KB per synced transaction).
+- Still open: a backup outside the server's own disk; naming CoinGecko as a source where its prices show (its free use asks for it).
