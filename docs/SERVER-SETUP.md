@@ -82,7 +82,7 @@ Done on 24 Dec 2026 (docs/GOOGLE-SETUP.md): both client IDs are in `server/src/m
 ## How many people use the app (0.24.0)
 A private page with only numbers. It is off until a key is set:
 1. Make a long random key (24 characters or more, letters and digits) and set it on Liara as `STATS_KEY`.
-2. Open `https://as-app-server.liara.run/stats#KEY` and keep it as a bookmark. Whoever has the link sees the numbers, so don't post it anywhere, and never write the key in this repo.
+2. Open `https://trawealth.ir/stats#KEY` and keep it as a bookmark. Whoever has the link sees the numbers, so don't post it anywhere, and never write the key in this repo.
 3. To close the page or change who can see it: change `STATS_KEY` on Liara; the old link stops working.
 
 ## What the server keeps (0.17.0)

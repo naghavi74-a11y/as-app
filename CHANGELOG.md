@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-25 · Shahab · 0.24.1 — Our own address, trawealth.ir
+- Login, sync and the prices from our server use **https://trawealth.ir**. Liara closed the free address `as-app-server.liara.run` on 25 Dec 2026 (it lasts one week after the first deploy and can't be turned on
+  again), so versions up to 0.24.0 can't log in or sync: everyone with the Android app installs it once more. Data on the devices is not touched.
+- **For Ali:** `LIVE_SERVER` (`lib/server.ts`), the registered addresses in `google-config.ts`, docs. The domain is from ParsPack.
+
 ## 2026-12-25 · Shahab · 0.24.0 — One password, one record per asset, funds by kind, how many users
 - **Funds** are one card with their total and, inside it, the kinds the user has: fixed-income, leveraged (new), equity, commodity, each with its own sum.
 - **The same asset is one record.** Adding or buying more of a stock, fund, gold, currency or coin you have goes into it, at any broker or exchange, and records that are already double become one.

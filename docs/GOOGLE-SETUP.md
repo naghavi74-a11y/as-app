@@ -15,7 +15,7 @@ phone.
 Web client `745932995522-8f55c6qhnk36u2d5st62j6pbr487qlfu`, Android client `745932995522-buthuga8049pfdkqhu4k0t66ptl261ru` (both end in
 `.apps.googleusercontent.com`). They are in the code (`app/src/lib/google-config.ts`, `server/src/main.ts`), so the GitHub variable and the
 Liara setting in steps 4 and 6 are only needed to use other ones. Registered web addresses: `https://naghavi74-a11y.github.io` and
-`https://as-app-server.liara.run`. A new address (a .ir domain, localhost) must be added to the Web client **and** to `google-config.ts`.
+`https://trawealth.ir`. A new address (localhost, another domain) must be added to the Web client **and** to `google-config.ts`.
 
 ## Steps (about 15 minutes)
 1. Open https://console.cloud.google.com and sign in. Top bar → project list → **New project**, name it `TraWealth`.

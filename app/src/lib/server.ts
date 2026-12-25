@@ -14,8 +14,8 @@ import { Capacitor } from '@capacitor/core';
 import { hasOldPassword } from './old-backup-pw';
 import type { DataKey } from './vault';
 
-/** Our server on Liara (app "as-app-server"). */
-export const LIVE_SERVER = 'https://as-app-server.liara.run';
+/** Our server on Liara (app "as-app-server"), at our own domain: Liara closed the free as-app-server.liara.run on 25 Dec 2026. */
+export const LIVE_SERVER = 'https://trawealth.ir';
 const noOwnApi = Capacitor.getPlatform() !== 'web' || import.meta.env?.VITE_NO_PROXY === '1';
 const ENV_URL = ((import.meta.env?.VITE_SERVER_URL as string | undefined) || (noOwnApi ? LIVE_SERVER : '')).replace(/\/$/, '');
 const SESSION = 'as.session.v1';
