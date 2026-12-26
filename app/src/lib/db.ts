@@ -9,6 +9,7 @@ import type { TransferType } from './bank-fees';
 import { exactPlan, paidByPlan } from './plan-exact';
 import { senderKey } from './sms';
 import { venueByName } from '../data/venues';
+import type { FundKind } from '../data/assets';
 
 /** 'asset' (0.9.7): something owned that has a market price (gold, coins, currencies, stocks, funds, bonds…). */
 /** 'exchange' / 'broker' (0.18.0, Shahab): hold cash (their ledger balance) and coins / stocks at the same time (lib/trade.ts). */
@@ -48,8 +49,10 @@ export interface AssetInfo {
   group: 'metal' | 'coin' | 'currency' | 'crypto' | 'stock' | 'fund' | 'bond' | 'other';
   /** Preset id from data/assets.ts ('gold18', 'emami', 'usd'…), or 'custom'. */
   preset: string;
-  /** Funds (0.9.8): 'fixed' (درآمد ثابت), 'leveraged' (اهرمی, 0.24.0; see `fundKind()`), 'equity' (سهامی و مختلط), 'commodity' (کالایی). */
-  sub?: 'fixed' | 'leveraged' | 'equity' | 'commodity';
+  /** Funds: the official kind (data/assets.ts). Before 0.26.0 often wrong: read it with `kindOf()` (tse-kind.ts), never directly. */
+  sub?: FundKind;
+  /** The day of the list that put `group` and `sub` right (0.26.0, `rightKind()`). */
+  listed?: string;
   /** Exchange instruments: the official full name on tsetmc (the wallet name is the symbol). */
   fullName?: string;
   /** Unit word key: 'gram' | 'mesghal' | 'piece' | 'unit' | 'share' | 'kg' | 'ounce'; coins: 'sym:USDT'. */

@@ -134,7 +134,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   Tests `tests/sms-kind.test.mts`, `tests/coins.test.mts`.
 - 0.14.0 (Shahab): "this month" = the user's financial month: use `finMonth*()` (jalali.ts), never the calendar month. Accounts are picked with
   `WalletField` / `PickField` (dropdown), no fee box when `isCash(w)`. Charts: `components/Charts.tsx`, colours `--c1`…`--c6`, `--c-rest`. Net worth:
-  `lib/worth.ts` + `lib/price-history.ts` (every asset priced, past months too). Stocks: `data/tse-names.ts` (names only) when the exchange can't be reached.
+  `lib/worth.ts` + `lib/price-history.ts` (every asset priced, past months too). Stocks when the exchange can't be reached: `knownSymbols()` (see 0.26.0).
   Instalments: `updatePlan` / `reschedule` / `changeRow`, `adoptSms` / `waitingSms` (`SMS_WEEK`) in `lib/due.ts`, `linkToPlan` in `sms-record.ts`.
   Start-up motion: `index.html` + `lib/intro.ts`. Outside the app's screen: `lib/phone.ts` ↔ `PhonePlugin.java`, `Reminder.java` (22:00, no exact-alarm or
   boot permission: Play Protect), `Notes.java`; what a tap opens = `openTarget()` in App.tsx, also `?go=add:expense|add:invest|add:budget|sms`.
@@ -173,10 +173,13 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   and given when a site is down), app `lib/price-fetch.ts` (`fetchJson()`, server first). Never call a price site any other way; a new address needs a rule. `server/src/backup.ts` = daily copy.
   Login limits count only what didn't end in a login (`Limit.forgive()` in `api.ts`). Test `cd server && npm test`.
 - 0.24.0 (Shahab): **the same asset is one record** (`lib/same-asset.ts`: `assetKey()`, `unifyAssets()`; run after start, sync, merge, restore): always add through `addAsset()` / `addCoins()`, never a new asset wallet by hand.
-  What was owned before the app = `AssetInfo.lots` (`lib/lots.ts`; `qty0` / `cost0` are always their sums, `withLots()`), history = `historyOf()` in `TradeList.tsx`, one line = `OwnedSheet`. Fund kinds: `fundKind()`.
+  What was owned before the app = `AssetInfo.lots` (`lib/lots.ts`; `qty0` / `cost0` are always their sums, `withLots()`), history = `historyOf()` in `TradeList.tsx`, one line = `OwnedSheet`. Fund kinds: see 0.26.0.
   **One password** for sync and backups (`backupVault()`, `oneForAll()` in `sync.ts`; backup format 2 has the vault inside); an old backup password lives only in `lib/old-backup-pw.ts` until it is typed once
   (account state 'two'); never ask for a separate one. **Users are only counted**: `lib/count.ts` ↔ `server/src/stats.ts` (sums, no ids), page `/stats#KEY` (`STATS_KEY` on Liara): never add anything about a single
   user there. Tests `npx tsx tests/same-asset.test.mts`, `vault`, `backup`, `cd server && npm test`.
+- 0.26.0 (Shahab): **what a symbol is is never guessed**: `lib/tse-kind.ts` only (`tseKind()`, `kindOf(asset)` → `{kind, sure}`; never read `asset.sub` directly): official lists `data/funds.ts` (FIPIRAN's `fundType`) and `data/shares.ts`,
+  then the exchange's name, then the form asks. `rightKind()` (run by `unify()`) puts saved ones right; a newer list = a newer `LISTED`. The trading fee follows the kind: `feeKindOf()` in `trade-fees.ts`. The 13 kinds, sources, which fees are
+  estimates, how to update: `docs/FUNDS.md`. Test `npx tsx tests/fund-kinds.test.mts`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed

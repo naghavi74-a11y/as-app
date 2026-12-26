@@ -180,19 +180,5 @@ const tb = B.trialBalance(ctx as never, { kind: 'all', from: B.ALL_FROM, to: B.A
 const tot = tb.tables[0].total!.cells;
 ok(tot.bdr === tot.bcr, 'trial balance still balances', tot);
 
-// ---------------- 0.18.3: one "Stocks" button; what a symbol is comes from its name ----------------
-const { TSE_NAMES } = await import('../src/data/tse-names.ts');
-const kindOf = (symbol: string, name = '') => A.tseKind({ symbol, name });
-for (const [symbol, name, want] of [
-  ['فولاد', 'فولاد مباركه اصفهان', 'stock'], ['وصندوق', 'سرمایه گذاری صندوق بازنشستگی', 'stock'], ['زاگرس', 'پتروشیمی زاگرس', 'stock'],
-  ['عیار', 'صندوق س. طلای عیار مفید', 'commodity'], ['نقرابی', 'صندوق س. نقره آبی', 'commodity'], ['سحرخیز', 'صندوق س. زعفران سحرخیز', 'commodity'],
-  ['کمند', 'صندوق س. با درآمد ثابت کمند', 'fixed'], ['آوا', 'صندوق س.آوای فردای زاگرس-ثابت', 'fixed'], ['اعتماد', 'صندوق س.اعتماد آفرین پارسیان-د', 'fixed'],
-  ['اهرم', 'صندوق س. اهرمی مفید-س', 'leveraged'], ['اطلس', 'صندوق س.توسعه اطلس مفید-س', 'equity'],
-  ['اخزا204', 'اسنادخزانه-م4بودجه02-051021', 'bond'], ['اراد130', 'مرابحه عام دولت130-ش.خ031110', 'bond'], ['تسه0310', 'امتیاز تسهیلات مسکن سال1403', 'bond'],
-  ['عیار', '', 'commodity'], ['فولاد', '', 'stock'], ['ناشناس', '', undefined], ['xx', 'صندوق س. نامعلوم', undefined],
-] as const) ok(kindOf(symbol, name) === want, `${symbol} (${name || 'typed'}) = ${want}`, kindOf(symbol, name));
-const unknown = TSE_NAMES.filter(([symbol, name]) => !kindOf(symbol, name));
-ok(!unknown.length, 'every name the app knows has a kind', unknown);
-
 console.log(fail ? `\n${fail} FAILED` : '\nall asset tests passed');
 process.exit(fail ? 1 : 0);

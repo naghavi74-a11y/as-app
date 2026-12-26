@@ -23,7 +23,7 @@ import { lotsOf, nowParts, priceLots, withLots } from './lots';
 import { recost } from './recost';
 import { sameAsset } from './same-asset';
 import { presetById, type AssetPreset, type FundKind } from '../data/assets';
-import { TSE_NAMES } from '../data/tse-names';
+import { faLetters, kindOf, knownSymbols } from './tse-kind';
 
 export type PriceMap = Map<string, Price>;
 
@@ -285,8 +285,7 @@ export function worldPrices(nobitex: unknown, coingecko: unknown): WorldPrices |
   return { xauRials, xagRials, usdRials, rates };
 }
 
-/** Arabic yeh / kaf → Persian (tsetmc writes symbols with Arabic letters). */
-export const faLetters = (s: string) => (s ?? '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim();
+export { faLetters };
 const arLetters = (s: string) => faLetters(s).replace(/ی/g, 'ي').replace(/ک/g, 'ك');
 
 export interface TseHit {
@@ -318,40 +317,16 @@ export function tseHits(j: unknown): TseHit[] {
 
 export type TseSearch = { hits: TseHit[]; why?: FetchFail };
 
-/** What something on the exchange is: a share, a kind of fund, or a bond. */
-export type TseKind = 'stock' | FundKind | 'bond';
-/**
- * Told by its name (0.18.3, Shahab: one "Stocks" button finds funds too), so a fund still gets its own unit, place in the
- * list and fee. `undefined` = the name doesn't tell (a symbol typed by hand, a fund of an unusual kind): the form asks.
- */
-export function tseKind(hit: { symbol: string; name: string }): TseKind | undefined {
-  const s = faLetters(hit.symbol);
-  const n = faLetters(hit.name) || (TSE_NAMES.find(([x]) => x === s)?.[1] ?? '');
-  if (/^(اخزا|اراد|گام|تسه|تملی|صکوک)[\s\d۰-۹]/.test(s + ' ') || /^(اسناد ?خزانه|اوراق|صکوک|مرابحه|مشارکت|اجاره|سلف|گواهی اعتبار|امتیاز تسهیلات)/.test(n)) return 'bond';
-  if (!n) return undefined;
-  if (!/^(واحدهای )?(صندوق|ص\. ?س)/.test(n)) return 'stock';
-  if (/ثابت|[-ـ] ?د$/.test(n)) return 'fixed';
-  if (/طلا|نقره|زعفران|کالا|سکه|شمش/.test(n)) return 'commodity';
-  if (/اهرم/.test(n)) return 'leveraged';
-  if (/سهام|مختلط|شاخص|بخشی|پالایش|واسطه|[-ـ] ?[سمب]$/.test(n)) return 'equity';
-  return undefined;
-}
-
-/**
- * The kind of a fund (0.24.0). Until then leveraged funds were kept as equity ones: told by their name, nothing in the data changes.
- */
-export function fundKind(w: Wallet): FundKind {
-  const a = w.asset!;
-  const kind = a.sub ?? 'equity';
-  return kind === 'equity' && tseKind({ symbol: a.src.kind === 'tse' ? a.src.symbol : w.name, name: a.fullName ?? '' }) === 'leveraged' ? 'leveraged' : kind;
-}
+/** The official kind of a fund, never the one saved with it when the exchange says another (tse-kind.ts). */
+export const fundKind = (w: Wallet): FundKind => kindOf(w.asset!)!.kind as FundKind;
 
 /** Known names that fit what was typed (symbol or part of the name), without the exchange's site. */
 export function knownTse(q: string): TseHit[] {
   const t = faLetters(q);
   const bare = (s: string) => faLetters(s).replace(/ /g, '');
-  return TSE_NAMES.filter(([symbol, name]) => symbol.startsWith(t) || bare(name).includes(bare(t)))
-    .map(([symbol, name]) => ({ insCode: '', symbol, name }))
+  return knownSymbols()
+    .filter(({ symbol, name }) => symbol.startsWith(t) || bare(name).includes(bare(t)))
+    .map((x) => ({ insCode: '', ...x }))
     .sort((a, b) => Number(b.symbol === t) - Number(a.symbol === t) || Number(b.symbol.startsWith(t)) - Number(a.symbol.startsWith(t)))
     .slice(0, 30);
 }
