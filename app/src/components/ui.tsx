@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react';
 import { openWindows, useBackClose } from '../lib/back';
+import { introOver } from '../lib/intro';
 import { useSettings } from '../lib/settings';
 import { failure, FieldError, FormAlert, isDataError, need, useForm, type FormState } from './Form';
 
@@ -394,9 +395,10 @@ export function useCountUp(target: number, ms = 900): number {
       from.current = target;
       return;
     }
-    const start = performance.now();
+    let start = 0;
     const a = from.current;
     let raf = 0;
+    let left = false;
     const step = (now: number) => {
       const k = Math.min(1, (now - start) / ms);
       const eased = 1 - Math.pow(1 - k, 3);
@@ -405,8 +407,13 @@ export function useCountUp(target: number, ms = 900): number {
       setShown(v);
       if (k < 1) raf = requestAnimationFrame(step);
     };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    // Not behind the start-up motion, where nobody sees it (0.25.1).
+    introOver().then(() => {
+      if (left) return;
+      start = performance.now();
+      raf = requestAnimationFrame(step);
+    });
+    return () => { left = true; cancelAnimationFrame(raf); };
   }, [target, ms]);
   return shown;
 }

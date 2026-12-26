@@ -227,7 +227,11 @@ export const returnedCheques = (cheques: Cheque[], entries: Entry[], today = tod
 const entryWallet = (e: Entry) => (e.meta.form === 'simple' ? e.meta.walletId : undefined);
 const entryAmount = (e: Entry) => (e.meta.form === 'combined' ? e.meta.legs.filter((l) => l.side === 'from').reduce((s, l) => s + l.amount, 0) : e.meta.amount);
 
-/** Items to show on Home and count in the badge: overdue, today, or inside their reminder window. */
+/** Home's "What's due" looks this many days ahead (Shahab, 0.25.1); the reminders and the Due screen have their own. */
+export const HOME_DAYS = 7;
+export const comingUp = (items: DueItem[]) => items.filter((i) => i.days > 0 && i.days <= HOME_DAYS);
+
+/** Items counted in the badge and told in reminders: overdue, today, or inside their reminder window. */
 export const needsAttention = (i: DueItem) => i.days <= Math.max(0, i.remind);
 
 // =====================================================================================

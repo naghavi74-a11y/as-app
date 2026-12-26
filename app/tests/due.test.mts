@@ -16,7 +16,7 @@ const ok = (cond: boolean, msg: string) => {
 };
 
 const { addDaysISO } = await import('../src/lib/jalali.ts');
-const { addRepeat, buildSchedule, occurrences, dueItems, startPlans, payInstalment, openPlan, planStatus, cashCheque, passCheque, saveCheque, returnedCheques, chequeEntries, setChequeState, chequeStatus, recordRecurring, buildIcs, validSayad, rowAmount, needsAttention, doneToday } = await import('../src/lib/due.ts');
+const { addRepeat, buildSchedule, occurrences, dueItems, startPlans, payInstalment, openPlan, planStatus, cashCheque, passCheque, saveCheque, returnedCheques, chequeEntries, setChequeState, chequeStatus, recordRecurring, buildIcs, validSayad, rowAmount, needsAttention, doneToday, comingUp } = await import('../src/lib/due.ts');
 const { db, OPENING_ACCOUNT } = await import('../src/lib/db.ts');
 const { isoToJalali, jalaliToISO } = await import('../src/lib/jalali.ts');
 const { accountTotals } = await import('../src/lib/ledger.ts');
@@ -400,6 +400,14 @@ ok(await balanced(), 'every entry balances');
   ok(en('2026-12-25', 2) === 'Friday, 4 Dey' && dueDay('2026-12-25', 2, t as never, 'fa') === 'جمعه، ۴ دی', 'from two days on: weekday, day and month');
   ok(en('2026-12-22', -2) === 'Tuesday, 1 Dey' && en('2027-01-12', 9) === 'Tuesday, 22 Dey', 'the same for a late one'); // 0.19.0: "Saturday, 5 Dey"
   ok(/, 1 Farvardin \d{4}$/.test(en('2028-03-20', 450)), 'another year says its year', en('2028-03-20', 450));
+}
+
+// ---------------- Home shows the next seven days only (0.25.1) ----------------
+{
+  const cheque = (id: string, due: string, remind: number) => ({ id, dir: 'out' as const, amount: 1000, due, remind, status: 'waiting' as const, createdAt: 0 });
+  const list = [cheque('today', '2026-12-26', 3), cheque('day7', '2027-01-02', 0), cheque('day8', '2027-01-03', 30), cheque('late', '2026-12-20', 3)];
+  const items = dueItems({ recurring: [], plans: [], cheques: list as never, entries: [] }, '2026-12-26', 60);
+  ok(comingUp(items).map((i) => i.id).join() === 'day7', 'day 7 is there without a reminder, day 8 is not, however early its reminder', comingUp(items).map((i) => i.id));
 }
 
 console.log(fail ? `\n${fail} FAILED` : '\nall due tests passed');

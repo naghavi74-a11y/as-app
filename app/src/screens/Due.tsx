@@ -17,7 +17,7 @@ import { BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, use
 import { bankByCode, defaultBankName } from '../data/banks';
 import { db, isMoney, type Cheque, type ChequeStatus, type Entry, type Plan, type PlanRow, type Recurring } from '../lib/db';
 import {
-  advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, daysBetween, deletePlan, doneToday, dueItems, needsAttention, notifyDue, notifyOn, notifySupported, NOTIFY_ON_KEY,
+  advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, comingUp, daysBetween, deletePlan, doneToday, dueItems, HOME_DAYS, needsAttention, notifyDue, notifyOn, notifySupported, NOTIFY_ON_KEY,
   passCheque, payInstalment, planStatus, recordRecurring, returnedCheques, rowAmount, setChequeState, startPlans, type DueItem,
 } from '../lib/due';
 import { syncNow } from '../lib/sync';
@@ -535,19 +535,18 @@ export function DueWatcher({ onCount }: { onCount: (n: number) => void }) {
 /**
  * Home: one card for everything due (Shahab, 0.8.2: the old "What's due" and "Today's instalments and cheques"
  * cards showed the same things; now merged), right under the account cards. Sections: today (all of today's
- * items, including ones already recorded, marked done), overdue, and coming up. No item is shown twice.
+ * items, including ones already recorded, marked done), overdue, and the next seven days: nothing later than that, however
+ * early its reminder is (Shahab, 0.25.1). No item is shown twice.
  */
 export function HomeDueCard({ onSeeAll, onOpenEntry }: { onSeeAll: () => void; onOpenEntry: (e: Entry) => void }) {
   const { t, lang } = useSettings();
-  const due = useDue(31);
-  const { look, items, attention, done, returned, entries } = due;
+  const { look, items, done, returned, entries } = useDue(HOME_DAYS);
   const act = useDueActions(look, onOpenEntry);
   const today = [...items.filter((i) => i.days === 0), ...done];
   const overdue = items.filter((i) => i.days < 0);
-  const ahead = attention.filter((i) => i.days > 0);
-  const soon = ahead.length ? ahead.slice(0, 4) : items.filter((i) => i.days > 0 && i.days <= 7).slice(0, 3);
-  const next = items.find((i) => i.days > 0);
-  const hidden = ahead.length - Math.min(ahead.length, soon.length);
+  const ahead = comingUp(items);
+  const soon = ahead.slice(0, 4);
+  const hidden = ahead.length - soon.length;
   const open = (i: DueItem) => {
     if (i.done && i.entryId) {
       const e = entries.find((x) => x.id === i.entryId);
@@ -578,7 +577,7 @@ export function HomeDueCard({ onSeeAll, onOpenEntry }: { onSeeAll: () => void; o
           </>
         )}
         <h3 className="due-sub">{t('due.comingUp')}</h3>
-        {soon.length ? list(soon) : <p className="muted small">{next ? t('due.nothingSoon').replace('{d}', dueDay(next.date, next.days, t, lang)) : t('due.nothingAhead')}</p>}
+        {soon.length ? list(soon) : <p className="muted small">{t('due.nothingSoon')}</p>}
         {hidden > 0 && <button type="button" className="link-btn" onClick={onSeeAll}>{t('due.more').replace('{n}', formatNumber(hidden, lang))}</button>}
       </section>
       {act.sheets}

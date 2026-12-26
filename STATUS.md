@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
 
 ## Waiting for test
+- [Shahab, 2026-12-26] 0.25.1 Logo motion after the first screen is ready, Home's due dates for seven days, loan calendar opens on today, "You already had this" (pull request, not on
+  main yet). To test on a real phone: the start of the Android app, also with the app lock and fingerprint on.
 - [Shahab, 2026-12-25] 0.24.0 New TraWealth logo and start-up motion, one main password, automatic backup, one record per asset, funds by kind, page with the number of users (same pull request as 0.22.0; the server goes first,
   with `STATS_KEY` set). To test: automatic Google backup on a real phone and in Safari; an account that had a backup password; the numbers on `/stats`; the logo
   and the start-up on a real Android phone (no jump between Android's own start-up picture and the motion).
