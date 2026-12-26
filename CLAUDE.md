@@ -177,6 +177,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   **One password** for sync and backups (`backupVault()`, `oneForAll()` in `sync.ts`; backup format 2 has the vault inside); an old backup password lives only in `lib/old-backup-pw.ts` until it is typed once
   (account state 'two'); never ask for a separate one. **Users are only counted**: `lib/count.ts` ↔ `server/src/stats.ts` (sums, no ids), page `/stats#KEY` (`STATS_KEY` on Liara): never add anything about a single
   user there. Tests `npx tsx tests/same-asset.test.mts`, `vault`, `backup`, `cd server && npm test`.
+- 0.25.1 (Shahab): **start-up** = the first screen gets ready behind the waiting logo, then the motion plays: `playIntro()` (`lib/intro.ts`); anything to be seen or asked at the start waits for `introOver()`.
+  Home's due card shows today, late items and `HOME_DAYS` (7) days only (`comingUp()` in `due.ts`). A new plan's first due date starts empty (its calendar opens on today).
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed

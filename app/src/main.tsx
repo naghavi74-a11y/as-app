@@ -15,7 +15,9 @@ import { SettingsProvider } from './lib/settings';
 import { startCount } from './lib/count';
 import { startSync } from './lib/sync';
 import { startBack } from './lib/back';
-import { endIntro } from './lib/intro';
+import { db } from './lib/db';
+import { playIntro } from './lib/intro';
+import { barsAfterIntro } from './lib/phone';
 
 // The screen never zooms (Ali, 22 Dec): the "no zoom" setting in index.html and `touch-action: pan-x pan-y` in styles.css;
 // iPhone Safari's own pinch gesture is stopped here. Never listen to `touchmove` / `touchstart` with `passive: false` on the
@@ -48,4 +50,5 @@ createRoot(document.getElementById('root')!).render(
     </SettingsProvider>
   </StrictMode>,
 );
-endIntro();
+// The logo's motion starts when the first screen is ready with the user's data (0.25.1).
+playIntro(db.open().then(() => db.entries.count()), barsAfterIntro);
