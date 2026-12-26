@@ -102,7 +102,7 @@ await buy('w2', 5, 1100, '2026-11-02');
 const sum = (x: Awaited<ReturnType<typeof all>>) => ['w1', 'w2'].reduce((n, id) => (x.w(id) ? [n[0] + x.qty(id), n[1] + x.cost(id)] : n), [0, 0]);
 const was = await all();
 const copy = structuredClone({ wallets: was.wallets, entries: was.entries });
-ok((await S.unifyAssets()) === 1, 'two records of one share become one');
+ok((await S.unifyAssets()) === 2 && !(await db.wallets.get('w2')), 'two records of one fund become one');
 s = await all();
 ok(!s.w('w2') && !!s.w('w3') && JSON.stringify(sum(s)) === JSON.stringify(sum(was)) && s.balanced, 'quantity and cost stay to the rial', [sum(s), sum(was)]);
 const at = T.heldAt(s.w('w1'), s.entries);

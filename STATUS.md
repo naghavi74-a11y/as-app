@@ -12,6 +12,8 @@ Format: `- [Name, date] task — short note`
   (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
 
 ## Waiting for test
+- [Shahab, 2026-12-26] 0.26.0 Official kinds of funds and the trading fee that follows from them (branch `claude/project-thread-n1w84j`, not on main yet). To check: the fee of a real purchase against the broker's statement
+  (real estate, fund of funds, venture, private and project funds are estimates).
 - [Shahab, 2026-12-25] 0.24.0 New TraWealth logo and start-up motion, one main password, automatic backup, one record per asset, funds by kind, page with the number of users (same pull request as 0.22.0; the server goes first,
   with `STATS_KEY` set). To test: automatic Google backup on a real phone and in Safari; an account that had a backup password; the numbers on `/stats`; the logo
   and the start-up on a real Android phone (no jump between Android's own start-up picture and the motion).

@@ -5,7 +5,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Minus, Pencil, Plus } from 'lucide-react';
-import { AssetForm } from '../components/AssetForm';
+import { AssetForm, kindName } from '../components/AssetForm';
 import { CoinBadge, WalletMark } from '../components/Bank';
 import { TradeList, historyOf } from '../components/TradeList';
 import { BigAmount, ConfirmPopup, DeleteButton, SubScreen, useToast } from '../components/ui';
@@ -19,6 +19,7 @@ import { refreshPrices } from '../lib/prices';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { useWallets, walletName } from '../lib/store';
 import { heldAt } from '../lib/trade';
+import { kindOf } from '../lib/tse-kind';
 import { useAssetData } from './Assets';
 
 /** What the page shows, worked out the same way for a coin (its places and cost) and any other asset. */
@@ -86,6 +87,8 @@ export function AssetDetail({ id: opened, onBack, onInvest, onOpenEntry, onOpenW
   if (!view) return <SubScreen title={t('as.title')} onBack={onBack}><p className="muted">{t('as.gone')}</p></SubScreen>;
 
   const { w } = view;
+  const of = w.asset!.group === 'fund' ? kindOf(w.asset!) : undefined;
+  const fund = of && (of.sure || w.asset!.sub) ? of : undefined;
   const u = unitLabel(unit, lang);
   const money = (r: number) => (hideBalances ? HIDDEN : `${r < 0 ? '−' : ''}${formatMoney(Math.abs(r), unit, lang)}`);
   const qty = (q: number) => (hideBalances ? HIDDEN : qtyText(q, view.unit, t, lang));
@@ -112,7 +115,7 @@ export function AssetDetail({ id: opened, onBack, onInvest, onOpenEntry, onOpenW
       <section className="card balance-card hero asset-hero">
         <div className="picked-top">
           {view.mark}
-          <span className="picked-name"><b>{view.sub ?? view.name}</b></span>
+          <span className="picked-name"><b>{view.sub ?? view.name}</b>{fund && <small>{kindName(fund.kind, t)}</small>}</span>
         </div>
         <p className="muted small">{t('as.value')}</p>
         {view.value || view.price ? <BigAmount value={money(view.value)} unit={u} /> : <p className="balance-value"><span className="muted">{t('as.noPrice')}</span></p>}

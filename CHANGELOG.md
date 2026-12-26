@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-26 · Shahab · 0.26.0 — Every fund in its official place, and the fee that belongs to it
+- **Funds have their official kind**, from FIPIRAN's list (388 funds, 13 kinds): Gold, Saffron and Nahal are commodity funds, Jahesh is a leveraged equity fund. New parts in the Funds card: sector, index, mixed, capital guaranteed,
+  real estate, fund of funds, venture, private, project; only the ones the user has are shown.
+- **Wrong ones are put right by themselves** when the app opens; quantity, cost and history stay.
+- **Buying:** the app finds what the symbol is (share, Tehran exchange or Farabourse, bond, or which kind of fund), shows it, and takes the trading fee of that kind. The fee type can still be changed by hand.
+  A symbol nobody knows is asked about; nothing is chosen for the user.
+- Before, a wrong fee type of the last trade was used again and again; now it counts only for symbols the app doesn't know.
+- Fees of trades already recorded are not changed.
+- **For Ali:** `docs/FUNDS.md` (kinds, sources, fees, which are estimates, how to update). New `lib/tse-kind.ts`, `data/funds.ts`, `data/shares.ts` (instead of `tse-names.ts`), `AssetInfo.listed`; no new Dexie version.
+  Test `npx tsx tests/fund-kinds.test.mts`.
+
 ## 2026-12-25 · Shahab · 0.24.0 — One password, one record per asset, funds by kind, how many users
 - **Funds** are one card with their total and, inside it, the kinds the user has: fixed-income, leveraged (new), equity, commodity, each with its own sum.
 - **The same asset is one record.** Adding or buying more of a stock, fund, gold, currency or coin you have goes into it, at any broker or exchange, and records that are already double become one.

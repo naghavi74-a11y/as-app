@@ -7,9 +7,11 @@
  * statement. Newest first, by date: a trade of last year is worked out with last year's rate. A new tariff = a new row.
  * Only a suggestion: the form always lets the user type what the statement says.
  */
+import type { FundKind } from '../data/assets';
 import type { AssetInfo } from './db';
+import { faLetters, kindOf, marketOf } from './tse-kind';
 
-export type TradeKind = 'tse' | 'otc' | 'equity' | 'mixed' | 'fixed' | 'gold' | 'estate' | 'fund' | 'bond' | 'housing' | 'coinCert' | 'bullion' | 'option' | 'coin';
+export type TradeKind = 'tse' | 'otc' | 'equity' | 'mixed' | 'fixed' | 'gold' | 'estate' | 'fof' | 'private' | 'fund' | 'bond' | 'housing' | 'coinCert' | 'bullion' | 'option' | 'coin';
 export type TradeSide = 'buy' | 'sell';
 
 /** Percent of price × quantity, and the most it can be (rials). */
@@ -41,6 +43,9 @@ export const TRADE_TARIFFS: Record<Exclude<TradeKind, 'coin'>, Tariff[]> = {
   gold: [one(START, 0.12)],
   // Real estate funds: the new rate is the guide's own estimate (twice the old one).
   estate: [one(ABAN_1404, 0.03625), one(START, 0.018125)],
+  // Funds of funds, and private, venture and project funds: only the old rates were found; the new ones are twice as much, like every other kind's.
+  fof: [one(ABAN_1404, 0.1135), one(START, 0.05675)],
+  private: [one(ABAN_1404, 0.217), one(START, 0.1085)],
   fund: [{ from: START, buy: [], sell: [], flat: 2000 }],
   bond: [{ from: START, buy: BOND, sell: BOND }],
   housing: [{ from: START, buy: [[0.4, 10 * M], [0.04, 5 * M], [0.04, 5 * M], [0.01, 5 * M]], sell: [[0.24]] }],
@@ -79,12 +84,27 @@ export function grossOf(net: number, side: TradeSide, fee: (gross: number) => nu
   return Math.max(0, g);
 }
 
-/** The tariff an asset most likely has; the user can pick another in the form. */
-export function kindOfAsset(a: AssetInfo): TradeKind {
-  if (a.src.kind === 'coin' || a.group === 'crypto') return 'coin';
-  const symbol = a.src.kind === 'tse' ? a.src.symbol : '';
-  if (symbol.startsWith('تسه') || symbol.startsWith('تملی')) return 'housing';
-  if (a.group === 'bond') return 'bond';
-  if (a.group === 'fund') return a.sub === 'fixed' ? 'fixed' : a.sub === 'commodity' ? 'gold' : 'equity';
-  return a.market === 'otc' ? 'otc' : 'tse';
+/** The tariff of each official kind of fund (docs/FUNDS.md: the sources, and which ones are estimates). */
+const FUND_FEE: Record<FundKind, Exclude<TradeKind, 'coin'>> = {
+  fixed: 'fixed', equity: 'equity', sector: 'equity', index: 'equity', leveraged: 'equity', mixed: 'mixed', guaranteed: 'mixed', commodity: 'gold',
+  estate: 'estate', fof: 'fof', venture: 'private', private: 'private', project: 'private',
+};
+
+/**
+ * The tariff of an asset, from what it is (tse-kind.ts), never from what was saved with it (0.26.0, Shahab). `sure` = the exchange says it;
+ * else it is only the likely one, and the user's last pick for the asset comes first.
+ */
+export function feeKindOf(a: AssetInfo): { kind: TradeKind; sure: boolean } {
+  if (a.src.kind === 'coin' || a.group === 'crypto') return { kind: 'coin', sure: true };
+  const symbol = a.src.kind === 'tse' ? faLetters(a.src.symbol) : '';
+  const name = faLetters(a.fullName ?? '');
+  if (/^(تسه|تملی)/.test(symbol)) return { kind: 'housing', sure: true };
+  if (/^اختیار/.test(name)) return { kind: 'option', sure: true };
+  if (/^گواهی سپرده/.test(name) && /سکه|شمش/.test(name)) return { kind: /سکه/.test(name) ? 'coinCert' : 'bullion', sure: true };
+  const k = kindOf(a);
+  if (!k) return { kind: 'tse', sure: false };
+  if (k.kind === 'bond') return { kind: 'bond', sure: k.sure };
+  if (k.kind !== 'stock') return { kind: FUND_FEE[k.kind], sure: k.sure };
+  const market = marketOf(a);
+  return { kind: market ?? 'tse', sure: k.sure && !!market };
 }
