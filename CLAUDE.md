@@ -177,6 +177,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   **One password** for sync and backups (`backupVault()`, `oneForAll()` in `sync.ts`; backup format 2 has the vault inside); an old backup password lives only in `lib/old-backup-pw.ts` until it is typed once
   (account state 'two'); never ask for a separate one. **Users are only counted**: `lib/count.ts` ↔ `server/src/stats.ts` (sums, no ids), page `/stats#KEY` (`STATS_KEY` on Liara): never add anything about a single
   user there. Tests `npx tsx tests/same-asset.test.mts`, `vault`, `backup`, `cd server && npm test`.
+- 0.24.2 (Shahab): **logos stay on the device** (web version): `app/logo-worker.js` → `sw.js` (built by `app/logo-keeper.ts` with the list of files in `public/brand|banks|venues|coins`), started by `lib/logos.ts`.
+  It answers only for logo files: never add pages, code, data or prices to it, or people stay on an old version. A logo that fails leaves its place empty, never the bank's short name (`LogoImg` in `Bank.tsx`).
+  Test `npx tsx tests/logos.test.mts`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed

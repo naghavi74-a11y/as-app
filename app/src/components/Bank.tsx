@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Banknote, ChartLine, Coins, FileText, Gem, Layers, Shapes, Wallet as WalletIcon } from 'lucide-react';
 import { presetById } from '../data/assets';
 import { bankByCode } from '../data/banks';
@@ -8,6 +9,25 @@ import { isVenue, type Wallet } from '../lib/db';
 import { localDigits } from '../lib/money';
 import { useSettings } from '../lib/settings';
 
+/**
+ * A logo file (0.24.2, Shahab). One that didn't load leaves its place empty, never a name or a broken picture, and is tried again
+ * by itself: after 2, 8 and 30 seconds, and when the internet is back.
+ */
+function LogoImg({ file, size }: { file: string; size: number }) {
+  const [tries, setTries] = useState(0);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!failed) return;
+    const again = () => (setFailed(false), setTries((n) => n + 1));
+    const wait = [2_000, 8_000, 30_000][tries];
+    const timer = wait ? setTimeout(again, wait) : undefined;
+    window.addEventListener('online', again);
+    return () => (clearTimeout(timer), window.removeEventListener('online', again));
+  }, [failed, tries]);
+  if (failed) return null;
+  return <img key={tries} src={`${import.meta.env.BASE_URL}${file}`} alt="" width={size} height={size} loading="lazy" onError={() => setFailed(true)} />;
+}
+
 /** The bank's logo (files supplied by Ali in public/banks); a coloured badge with its short name when there is no logo. */
 export function BankBadge({ code, size = 36 }: { code?: string; size?: number }) {
   const { lang } = useSettings();
@@ -16,7 +36,7 @@ export function BankBadge({ code, size = 36 }: { code?: string; size?: number })
   if (b.logo)
     return (
       <span className="bank-logo" style={{ width: size, height: size }} aria-hidden="true">
-        <img src={`${import.meta.env.BASE_URL}banks/${b.logoFile}`} alt="" width={size} height={size} loading="lazy" />
+        <LogoImg key={b.logoFile} file={`banks/${b.logoFile}`} size={size} />
       </span>
     );
   const label = lang === 'fa' ? b.short : b.abbr;
@@ -35,7 +55,7 @@ export function VenueBadge({ code, name, size = 36 }: { code?: string; name?: st
   if (v?.logo)
     return (
       <span className="bank-logo venue-logo" style={{ width: size, height: size }} aria-hidden="true">
-        <img src={`${import.meta.env.BASE_URL}venues/${v.code}.webp`} alt="" width={size} height={size} loading="lazy" />
+        <LogoImg key={v.code} file={`venues/${v.code}.webp`} size={size} />
       </span>
     );
   const letter = [...((v && (lang === 'fa' ? v.fa : v.en)) || name || '؟')][0].toUpperCase();
@@ -48,7 +68,7 @@ export function CoinBadge({ coin, sym, size = 36 }: { coin?: string; sym: string
   if (logo)
     return (
       <span className="coin-logo" style={{ width: size, height: size }} aria-hidden="true">
-        <img src={`${import.meta.env.BASE_URL}coins/${logo}`} alt="" width={size} height={size} loading="lazy" />
+        <LogoImg key={logo} file={`coins/${logo}`} size={size} />
       </span>
     );
   const s = sym.replace(/[^A-Za-z0-9₮]/g, '').slice(0, 4) || '?';
