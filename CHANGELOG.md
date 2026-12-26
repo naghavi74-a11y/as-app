@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-26 · Shahab · 0.24.2 — Logos stay on the device (web version)
+- **The web version keeps every logo on the device after the first visit** (banks, exchanges and brokers, coins, our own; 3.4 MB in all, in the background after the app has opened). After that they show at once,
+  also without internet, and are not downloaded again; only a logo that changes is brought again. With the phone's data saver on, only the logos that were seen are kept. The Android app always had them inside.
+- **A logo that doesn't load** leaves its place empty, never a name (Shahab), and is tried again by itself: after 2, 8 and 30 seconds and when the internet is back.
+- Tapping a notification of the web version opens the app; on Android's Chrome these notifications can be shown at all from now on (they need the same browser worker).
+- **For Ali:** `logo-worker.js` becomes `sw.js` in the build (`logo-keeper.ts` fills in the list of files in `public/brand|banks|venues|coins`; a new logo file needs nothing more), started by `lib/logos.ts`.
+  It answers only for those files: never let it keep pages, code or data, or people stay on an old version. Not active in `npm run dev`. No new database version. Test `npx tsx tests/logos.test.mts`.
+
 ## 2026-12-25 · Shahab · 0.24.0 — One password, one record per asset, funds by kind, how many users
 - **Funds** are one card with their total and, inside it, the kinds the user has: fixed-income, leveraged (new), equity, commodity, each with its own sum.
 - **The same asset is one record.** Adding or buying more of a stock, fund, gold, currency or coin you have goes into it, at any broker or exchange, and records that are already double become one.
