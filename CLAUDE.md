@@ -170,7 +170,10 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   the balance picked = the balance after), `lib/sync.ts` (`waitingMerge()`, `finishMerge()`, `joinAccount()`), `components/MergeData.tsx` (`useMerge()`), `lib/before-merge.ts` (both sides kept 30
   days). A new synced table or a new field that points to another record must also be handled in `join.ts`. Test `npx tsx tests/merge.test.mts` (real server); run it with `vault.test.mts`.
 - 0.23.0 (Shahab): **the price sites hear only from our server, once for everybody**: `server/src/prices.ts` (`ruleFor()` = address, how often, what a good answer is; the last answer is kept
-  and given when a site is down), app `lib/price-fetch.ts` (`fetchJson()`, server first). Never call a price site any other way; a new address needs a rule. `server/src/backup.ts` = daily copy.
+  and given when a site is down), app `lib/price-fetch.ts` (`fetchJson()`). Never call a price site any other way; a new address needs a rule.
+  0.25.0 (Shahab): **the app never asks a price site itself**, also when our server doesn't answer: the last price stays with its time (`oldPriceAt()` in prices.ts, text `as.note.from`). The server asks on a
+  timetable (`tick()`, table `asked` = addresses wanted lately, never who), also with no user around. The refresh button = `'now'` (`Force`) → `?fresh=1` = a new price through our server.
+  `server/src/backup.ts` = daily copy.
   Login limits count only what didn't end in a login (`Limit.forgive()` in `api.ts`). Test `cd server && npm test`.
 - 0.24.0 (Shahab): **the same asset is one record** (`lib/same-asset.ts`: `assetKey()`, `unifyAssets()`; run after start, sync, merge, restore): always add through `addAsset()` / `addCoins()`, never a new asset wallet by hand.
   What was owned before the app = `AssetInfo.lots` (`lib/lots.ts`; `qty0` / `cost0` are always their sums, `withLots()`), history = `historyOf()` in `TradeList.tsx`, one line = `OwnedSheet`. Fund kinds: `fundKind()`.

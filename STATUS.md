@@ -14,6 +14,8 @@ Format: `- [Name, date] task — short note`
   (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
 
 ## Waiting for test
+- [Shahab, 2026-12-26] 0.25.0 Prices only from our server, asked on a timetable; old prices shown with their time (branch `claude/project-thread-u9fqfj`, with 0.24.1; not on main until trawealth.ir works).
+  To check after the server update: `/api/health` (ages of the prices with nobody in the app), the refresh button.
 - [Shahab, 2026-12-25] 0.24.0 New TraWealth logo and start-up motion, one main password, automatic backup, one record per asset, funds by kind, page with the number of users (on main; `STATS_KEY` is set on Liara). To test: automatic Google backup on a real phone and in Safari; an account that had a backup password; the numbers on `/stats`; the logo
   and the start-up on a real Android phone (no jump between Android's own start-up picture and the motion).
 - [Shahab, 2026-12-25] 0.23.0 Server for more users: shared prices, fairer login limits, daily backup (on main).

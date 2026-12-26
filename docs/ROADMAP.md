@@ -264,5 +264,6 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 
 ## Server for more users (0.23.0, 2026-12-25, Shahab)
 - Prices are read by our server only, as often as the sites allow, stored, and every user sees the last one.
+- 0.25.0 (Shahab, 26 Dec): the server asks by itself on a timetable, the app never asks a price site (not even as a fallback), and the refresh button gets a new price through our server too.
 - SQLite stays for now. Move to PostgreSQL and more than one server at about 20,000 to 50,000 active users (an estimate; about 0.9 KB per synced transaction).
 - Still open: a backup outside the server's own disk; naming CoinGecko as a source where its prices show (its free use asks for it).

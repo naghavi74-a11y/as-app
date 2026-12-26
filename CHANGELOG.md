@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-26 · Shahab · 0.25.0 — Prices only from our server
+- **The app never asks a price site itself any more**, on the public link and in the Android app too. Everyone sees the last price our server stored.
+- **Our server asks the sites by itself, all the time**, also when nobody has the app open: Nobitex and Bitpin every 30 seconds, tgju every minute, CoinGecko every 5 minutes, stocks while the exchange is open. With no
+  user for 10 minutes it slows down to every 2 minutes. Prices are there at once when the app opens.
+- **The refresh button** gets a new price from the site through our server, unless the stored one is only seconds old.
+- When our server can't be reached, or a price site is down, the last prices stay and the page says from when they are ("Prices are from …").
+- **For Ali:** `server/src/prices.ts` (`tick()`, table `asked`: which addresses were wanted lately, never by whom; `?fresh=1`), app `lib/price-fetch.ts`, `Force` and `oldPriceAt()` in `lib/prices.ts`. The privacy page says it too.
+  Without our server there are no new prices, so this goes on main only together with a server that can be reached (0.24.1). Tests `cd server && npm test`, `npx tsx tests/assets.test.mts`.
+
 ## 2026-12-25 · Shahab · 0.24.1 — Our own address, trawealth.ir
 - Login, sync and the prices from our server use **https://trawealth.ir**. Liara closed the free address `as-app-server.liara.run` on 25 Dec 2026 (it lasts one week after the first deploy and can't be turned on
   again), so versions up to 0.24.0 can't log in or sync: everyone with the Android app installs it once more. Data on the devices is not touched.

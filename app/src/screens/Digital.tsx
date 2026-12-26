@@ -14,7 +14,8 @@ import { accountTotals } from '../lib/ledger';
 import { changeText, formatMoney, unitLabel } from '../lib/format';
 import { isKey, type Key } from '../lib/i18n';
 import { digitsOnly, formatAmount, fromRials, localDigits, parseDecimal, toRials, whole } from '../lib/money';
-import { refreshPrices, setManualPrice, unitPrice } from '../lib/prices';
+import { whenText } from '../components/Account';
+import { oldPriceAt, refreshPrices, setManualPrice, unitPrice } from '../lib/prices';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { useEntries, usePrices, useWallets } from '../lib/store';
 import { coinSym, isCoinKey } from '../lib/crypto/coins';
@@ -77,7 +78,7 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
     setReading(true);
     try {
       await readWallet(w.id, { full });
-      const p = await refreshPrices(false);
+      const p = await refreshPrices(full ? 'now' : false);
       setPriceErr(!p.ok);
     } finally {
       setReading(false);
@@ -121,6 +122,7 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
   const shown = (rials: number): [value: string, unit?: string] =>
     showIn === 'usdt' ? (usdt ? [formatAmount(Math.abs(rials) / usdt, lang), 'USDT'] : ['—']) : [formatMoney(rials, unit, lang), unitLabel(unit, lang)];
   const show = (rials: number) => shown(rials).join(' ');
+  const oldAt = reading ? 0 : oldPriceAt(lines.map((l) => l.coin), prices);
   const newestPrice = Math.max(0, ...[...prices.values()].map((x) => x.at ?? 0));
   const time = (ms: number) => new Intl.DateTimeFormat(lang === 'fa' ? 'fa-IR' : 'en-US', { hour: '2-digit', minute: '2-digit' }).format(ms);
   const base = p.total - p.change24Rials;
@@ -168,8 +170,7 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
               <span className="muted small">{t('dw.reading')}</span>
             ) : (
               <span className="small">
-                <span className="live-dot" aria-hidden="true" /> {t('dw.live')}
-                {newestPrice || lastRead ? ` · ${t('dw.updated')} ${time(Math.max(newestPrice, lastRead))}` : ''}
+                {!oldAt && <><span className="live-dot" aria-hidden="true" /> {t('dw.live')}{newestPrice || lastRead ? ` · ${t('dw.updated')} ${time(newestPrice || lastRead)}` : ''}</>}
               </span>
             )}
             <button type="button" className="icon-btn" onClick={() => read(true)} disabled={reading} aria-label={t('refresh')} title={t('refresh')}>
@@ -190,7 +191,7 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
           onChange={(v) => db.wallets.update(w.id, { showIn: v })}
           options={[{ value: 'local', label: unitLabel(unit, lang) }, { value: 'usdt', label: 'USDT' }]}
         />
-        {priceErr && <p className="hint is-warn">{t('dw.priceError')}</p>}
+        {oldAt > 0 ? <p className="hint is-warn">{t('as.note.from').replace('{when}', whenText(oldAt, lang))}</p> : priceErr && !newestPrice && <p className="hint is-warn">{t('dw.priceError')}</p>}
         {fails.length > 0 && !reading && <p className="hint is-warn">{t('dw.failSummary')}</p>}
       </section>
 

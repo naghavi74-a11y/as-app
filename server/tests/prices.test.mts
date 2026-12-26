@@ -51,25 +51,35 @@ await get(NB);
 ok(calls.length === 1, 'asked again within 30 seconds: from what is kept');
 clock += 15_000;
 rial = 950;
-ok((await get(NB)).j.stats['usdt-rls'].latest === '950' && calls.length === 2, 'older than 30 seconds: a new price');
+const soon = () => new Promise((x) => setTimeout(x, 60));
+ok((await get(NB)).j.stats['usdt-rls'].latest === '900' && calls.length === 2, 'older than 30 seconds: the kept price at once, a new one is asked for');
+await soon();
+ok((await get(NB)).j.stats['usdt-rls'].latest === '950' && calls.length === 2, 'and the next one gets it');
+const FRESH = NB + '?fresh=1';
+rial = 951;
+clock += 5000;
+ok((await get(FRESH)).j.stats['usdt-rls'].latest === '950' && calls.length === 2, 'refresh button: a price of a few seconds ago is new enough');
+clock += 6000;
+const pressed = await Promise.all(Array.from({ length: 30 }, () => get(FRESH)));
+ok(pressed.every((x) => x.j.stats['usdt-rls'].latest === '951') && calls.length === 3 && !calls[2].includes('fresh'), 'refresh button: waits for a new price, one call for all who press it', calls);
 
 const at950 = clock;
 clock += 60_000;
 site = () => json({}, 429, { 'retry-after': '120' });
 let r = await get(NB);
-ok(r.status === 200 && r.at === at950 && r.j.stats['usdt-rls'].latest === '950', 'the exchange refuses: the last price, with its own time', r);
+ok(r.status === 200 && r.at === at950 && r.j.stats['usdt-rls'].latest === '951', 'the exchange refuses: the last price, with its own time', r);
 clock += 60_000;
 await get(NB);
-ok(calls.length === 3, 'after "too many" the exchange is left alone for as long as it says', calls.length);
+ok(calls.length === 4, 'after "too many" the exchange is left alone for as long as it says', calls.length);
 clock += 61_000;
 rial = 970;
 site = () => json({ stats: { 'usdt-rls': { latest: String(rial) } } });
-ok((await get(NB)).j.stats['usdt-rls'].latest === '970', 'and asked again after that');
+ok((await get(FRESH)).j.stats['usdt-rls'].latest === '970', 'and asked again after that');
 
 clock += 60_000;
 site = () => new Promise((res) => setTimeout(() => res(json({ stats: { 'usdt-rls': { latest: '980' } } })), 200));
 const t = Date.now();
-r = await get(NB);
+r = await get(FRESH);
 ok(r.j.stats['usdt-rls'].latest === '970' && Date.now() - t < 180, 'a slow exchange: the last price at once');
 await new Promise((x) => setTimeout(x, 250));
 ok((await get(NB)).j.stats['usdt-rls'].latest === '980', 'and the new one as soon as it is here');
@@ -101,9 +111,9 @@ site = (u) => json(Object.fromEntries(new URL(u).searchParams.get('ids')!.split(
 const cg = (ids: string) => get(`api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
 r = await cg('monero,dash');
 ok(r.j.monero.usd === 6 && r.j.dash.usd === 4, 'CoinGecko: prices of the coins asked', r.j);
-r = await cg('kaspa');
-ok(calls.length === 2 && /ids=dash,kaspa,monero&/.test(calls[1]) && r.j.kaspa && !r.j.dash, 'a new coin joins the shared call; the caller gets only its own', [calls, r.j]);
-await cg('dash,kaspa');
+r = await cg('rare-coin');
+ok(calls.length === 2 && ['dash', 'rare-coin', 'monero'].every((x) => calls[1].includes(x)) && r.j['rare-coin'] && !r.j.dash, 'a new coin joins the shared call; the caller gets only its own', [calls, r.j]);
+await cg('dash,rare-coin');
 await cg('nocoin');
 await cg('nocoin');
 ok(calls.length === 3, 'an unknown coin is asked once', calls.length);
@@ -115,14 +125,63 @@ const tse = (c: string) => get(`cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceI
 await tse('46348559193224090');
 clock += 61_000;
 await tse('46348559193224090');
+await soon();
 ok(calls.length === 2, 'a stock while the market is open: a new price every minute');
 ok((await tse('999999')).status === 404 && (await tse('999999')).status === 404 && calls.length === 3, 'a code the exchange does not know is asked once');
 ok(marketOpen(Date.UTC(2026, 11, 26, 8)) && !marketOpen(Date.UTC(2026, 11, 25, 8)) && !marketOpen(Date.UTC(2026, 11, 26, 20)), 'the market is open on Saturday morning, not on Friday or at night');
 clock = Date.UTC(2026, 11, 26, 20);
 await tse('46348559193224090');
+await soon();
 clock += 10 * 60_000;
 await tse('46348559193224090');
 ok(calls.length === 4, 'market closed: every 15 minutes is enough', calls.length);
+
+// ---------------- the timetable: prices are asked for also when nobody uses the app
+calls = [];
+site = (u) =>
+  u.includes('coingecko') && u.includes('ids=') ? json(Object.fromEntries(new URL(u).searchParams.get('ids')!.split(',').map((x) => [x, { usd: 7 }]))) :
+  u.includes('exchange_rates') ? json({ rates: { usd: { value: 1 } } }) :
+  u.includes('nobitex') ? json({ stats: { 'usdt-rls': { latest: '990' } } }) :
+  u.includes('bitpin') ? json([{ symbol: 'USDT_IRT', price: '99' }]) :
+  u.includes('tgju') ? json({ current: { geram18: { p: '2' } } }) :
+  u.endsWith('/46348559193224090') ? json({ closingPriceInfo: { pClosing: 6200 } }) : json({}, 404);
+clock = Date.UTC(2026, 11, 27, 8, 0); // Sunday, market open, nobody since the night
+await prices.tick();
+const asked = (x: string) => calls.filter((u) => u.includes(x)).length;
+ok(asked('market/stats') === 1 && asked('bitpin') === 1 && asked('ajax.json') === 1 && asked('exchange_rates') === 1 && asked('ids=') === 1, 'timetable: the markets, gold and currencies, and world prices', calls);
+ok(asked('46348559193224090') === 1 && asked('999999') === 0, 'timetable: a stock somebody has; not a code that does not exist');
+ok(/rare-coin/.test(calls.find((u) => u.includes('ids='))!), 'timetable: the coins somebody asked for');
+clock += 60_000;
+await prices.tick();
+ok(asked('market/stats') === 1, 'nobody uses the app: not every 30 seconds');
+clock += 61_000;
+await prices.tick();
+ok(asked('market/stats') === 2 && asked('46348559193224090') === 2 && asked('ids=') === 1, 'but every 2 minutes');
+const before = calls.length;
+r = await get(NB);
+ok(r.at === clock && calls.length === before, 'the first one to open the app gets a price that is already there', r);
+clock += 31_000;
+await prices.tick();
+ok(asked('market/stats') === 3, 'while people use the app: every 30 seconds');
+clock = Date.UTC(2026, 11, 27, 20);
+await prices.tick();
+clock += 30 * 60_000;
+const stock = asked('46348559193224090');
+await prices.tick();
+ok(asked('46348559193224090') === stock, 'the exchange is closed: its prices once an hour');
+prices.close();
+prices = makePrices(options);
+calls = [];
+clock += 2 * 3_600_000;
+await prices.tick();
+ok(asked('46348559193224090') === 1 && /rare-coin/.test(calls.find((u) => u.includes('ids='))!), 'after a restart the timetable is still known');
+const file = new DatabaseSync(options.file, { readOnly: true });
+ok((file.prepare('SELECT * FROM asked').all() as object[]).every((x) => Object.keys(x).join() === 'address,at'), 'only what is wanted is kept, never who wants it');
+file.close();
+clock += 31 * 86_400_000;
+calls = [];
+await prices.tick();
+ok(asked('46348559193224090') === 0 && asked('market/stats') === 1, 'what nobody asked for in a month is left out');
 
 // not a price: left to the forwarder
 ok((await get('mempool.space/api/address/abc')).status === 418 && (await get('apiv2.nobitex.ir/market/orders/list')).status === 418, 'blockchain calls and other addresses are not kept');

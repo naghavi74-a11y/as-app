@@ -1,12 +1,14 @@
 /** A broker account (0.18.0, Shahab): its cash, and the stocks, funds and bonds kept there with today's value. */
 import { useEffect, useMemo, useState } from 'react';
 import { Minus, Plus, RefreshCw } from 'lucide-react';
+import { whenText } from '../components/Account';
 import { AssetForm } from '../components/AssetForm';
 import { WalletMark } from '../components/Bank';
-import { qtyText, refreshAssetPrices, unitPrice, assetCost, assetQty, type PriceMap } from '../lib/assets';
+import { priceKey, qtyText, refreshAssetPrices, unitPrice, assetCost, assetQty, type PriceMap } from '../lib/assets';
 import { db, type Entry, type Wallet } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { accountTotals } from '../lib/ledger';
+import { oldPriceAt, type Force } from '../lib/prices';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { digitalValue, useEntries, usePrices, useWallets, walletName } from '../lib/store';
 import { heldBy } from '../lib/trade';
@@ -42,11 +44,12 @@ export function BrokerHoldings({ w, cash, onInvest, onOpenAsset }: { w: Wallet; 
   const held = rows.reduce((s, r) => s + r.value, 0);
   const u = unitLabel(unit, lang);
   const show = (rials: number) => `${rials < 0 ? '−' : ''}${formatMoney(rials, unit, lang)} ${u}`;
-  const refresh = async (force: boolean) => {
+  const refresh = async (force: Force) => {
     setLoading(true);
     await refreshAssetPrices(force).catch(() => 0);
     setLoading(false);
   };
+  const oldAt = loading ? 0 : oldPriceAt(rows.map((r) => priceKey(r.w.asset!.src)), prices);
   useEffect(() => { refresh(false); }, [w.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -54,10 +57,11 @@ export function BrokerHoldings({ w, cash, onInvest, onOpenAsset }: { w: Wallet; 
       <section className="card hero">
         <div className="card-head">
           <p className="muted small">{t('ven.total')}</p>
-          <button type="button" className="icon-btn" onClick={() => refresh(true)} disabled={loading} aria-label={t('refresh')} title={t('refresh')}><RefreshCw size={18} className={loading ? 'spin' : ''} /></button>
+          <button type="button" className="icon-btn" onClick={() => refresh('now')} disabled={loading} aria-label={t('refresh')} title={t('refresh')}><RefreshCw size={18} className={loading ? 'spin' : ''} /></button>
         </div>
         {hideBalances ? <BigAmount value={HIDDEN} /> : <BigAmount value={`${cash + held < 0 ? '−' : ''}${formatMoney(cash + held, unit, lang)}`} unit={u} />}
         <VenueSplit w={w} cash={cash} held={held} heldName={t('ven.stocks')} show={show} />
+        {oldAt > 0 && <p className="hint is-warn">{t('as.note.from').replace('{when}', whenText(oldAt, lang))}</p>}
       </section>
       <section className="card list">
         <div className="card-head"><h2>{t('ven.stocks')}</h2></div>

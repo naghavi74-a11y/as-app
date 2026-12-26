@@ -13,6 +13,8 @@ export async function forward(req: Req, res: Res, next: () => void) {
   const m = /^\/x\/([a-z0-9.-]+(?::\d+)?)(\/.*)?$/i.exec(req.url ?? '');
   if (!m) return next();
   const host = m[1].toLowerCase();
+  // The refresh button's mark is only for prices.ts, not for the site.
+  const path = (m[2] ?? '/').replace(/([?&])fresh=1(&|$)/, (_, a: string, b: string) => (b ? a : ''));
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Access-Control-Allow-Origin', '*');
   if (req.method === 'OPTIONS') {
@@ -47,7 +49,7 @@ export async function forward(req: Req, res: Res, next: () => void) {
   const ct = h('content-type');
   if (ct) headers['Content-Type'] = ct;
   try {
-    const r = await fetch(`https://${host}${m[2] ?? '/'}`, { method, headers, body, redirect: 'follow', signal: AbortSignal.timeout(25000) });
+    const r = await fetch(`https://${host}${path}`, { method, headers, body, redirect: 'follow', signal: AbortSignal.timeout(25000) });
     const buf = new Uint8Array(await r.arrayBuffer());
     res.statusCode = r.status;
     res.setHeader('Content-Type', r.headers.get('content-type') || 'application/octet-stream');

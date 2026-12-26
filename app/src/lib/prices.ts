@@ -10,7 +10,10 @@ import { fetchJson } from './price-fetch';
  * 4. The price the service that read the token gave (e.g. TON jettons), × USDT.
  * A price typed by the user always wins.
  * All of it comes from our server, which asks the exchanges once for everybody (price-fetch.ts); `at` = when it got the price.
+ * `'now'` instead of `true`: the user pressed refresh, so the server asks the exchanges again (0.25.0).
  */
+export type Force = boolean | 'now';
+
 const STALE_MS = 60 * 1000;
 
 interface NobitexAll {
@@ -60,7 +63,7 @@ async function heldCoins(): Promise<{ keys: Set<string>; usdHints: Map<string, n
 const MULTS: [string, number][] = [['', 1], ['1k_', 1e3], ['100k_', 1e5], ['1m_', 1e6], ['1b_', 1e9]];
 
 /** `extra`: a coin not held yet, whose price is wanted (the buy form). */
-export async function refreshPrices(force = false, extra?: string): Promise<{ ok: boolean; error?: string }> {
+export async function refreshPrices(force: Force = false, extra?: string): Promise<{ ok: boolean; error?: string }> {
   if (running) {
     const r = await running.catch(() => ({ ok: false }));
     if (!extra || (await db.prices.get(extra))?.at) return r;
@@ -76,8 +79,8 @@ export async function refreshPrices(force = false, extra?: string): Promise<{ ok
     const untried = [...keys].some((k) => !k.startsWith('tok:') && !tried.has(k) && !existing.some((p) => p.asset === k && p.manualRials));
     if (!force && Date.now() - newest < STALE_MS && !untried) return { ok: true };
     const [nbr, bpr] = await Promise.all([
-      fetchJson<NobitexAll>('https://apiv2.nobitex.ir/market/stats'),
-      fetchJson<BitpinTicker[]>('https://api.bitpin.ir/api/v1/mkt/tickers/'),
+      fetchJson<NobitexAll>('https://apiv2.nobitex.ir/market/stats', force === 'now'),
+      fetchJson<BitpinTicker[]>('https://api.bitpin.ir/api/v1/mkt/tickers/', force === 'now'),
     ]);
     const nb = nbr.ok ? nbr.data : null;
     const bp = bpr.ok && Array.isArray(bpr.data) ? bpr.data : null;
@@ -143,6 +146,7 @@ export async function refreshPrices(force = false, extra?: string): Promise<{ ok
       const ids = [...new Set(needGlobal.map((k) => COINS[k].cg!))];
       const gr = await fetchJson<Record<string, { usd?: number; usd_24h_change?: number }>>(
         `https://api.coingecko.com/api/v3/simple/price?ids=${ids.join(',')}&vs_currencies=usd&include_24hr_change=true`,
+        force === 'now',
       );
       const g = gr.ok ? gr.data : null;
       for (const k of needGlobal) {
@@ -189,4 +193,18 @@ export function unitPrice(asset: string, prices: PriceMap): { rials?: number; ap
     if (r) return { rials: r, approx: true, manual: false };
   }
   return { approx: false, manual: false };
+}
+
+/** Older than this, a price is shown with its time. The exchange's are read once an hour while it is closed. */
+const OLD_MS = 10 * 60_000;
+const OLD_TSE_MS = 2 * 3_600_000;
+/** From when the oldest of these prices is, if it is an old one; 0 = all are recent (or typed by the user). */
+export function oldPriceAt(keys: Iterable<string | null | undefined>, prices: PriceMap, now = Date.now()): number {
+  let oldest = 0;
+  for (const k of keys) {
+    const p = k ? prices.get(k) : undefined;
+    if (!p?.rials || !p.at || p.manualRials || now - p.at < (k!.startsWith('tse:') ? OLD_TSE_MS : OLD_MS)) continue;
+    oldest = oldest ? Math.min(oldest, p.at) : p.at;
+  }
+  return oldest;
 }
