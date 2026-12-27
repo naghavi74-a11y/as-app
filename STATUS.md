@@ -4,8 +4,7 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Shahab, 2026-12-25] **Login and sync are down until our own domain is connected.** Liara closed `as-app-server.liara.run` (free addresses last one week after the first deploy and can't be
-  turned on again). The server runs 0.24.0. Then: domain + SSL on Liara, new address in `lib/server.ts` and `google-config.ts`, Google Cloud (origins, name TraWealth), a new release, the live checks.
+- [Shahab, 2026-12-27] **trawealth.ir**: the domain and https work, the server runs 0.25.0 there. Left: Google Cloud (web address `https://trawealth.ir`, name TraWealth), so Google login works at the new address.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
@@ -14,8 +13,8 @@ Format: `- [Name, date] task — short note`
   (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
 
 ## Waiting for test
-- [Shahab, 2026-12-26] 0.25.0 Prices only from our server, asked on a timetable; old prices shown with their time (branch `claude/project-thread-u9fqfj`, with 0.24.1; not on main until trawealth.ir works).
-  To check after the server update: `/api/health` (ages of the prices with nobody in the app), the refresh button.
+- [Shahab, 2026-12-26] 0.25.0 Prices only from our server, asked on a timetable; old prices shown with their time; own address trawealth.ir (0.24.1). Checked live: prices renew by themselves, the refresh button.
+  To test: a real login by phone at trawealth.ir and in the new Android app; everyone installs the Android app once more.
 - [Shahab, 2026-12-25] 0.24.0 New TraWealth logo and start-up motion, one main password, automatic backup, one record per asset, funds by kind, page with the number of users (on main; `STATS_KEY` is set on Liara). To test: automatic Google backup on a real phone and in Safari; an account that had a backup password; the numbers on `/stats`; the logo
   and the start-up on a real Android phone (no jump between Android's own start-up picture and the motion).
 - [Shahab, 2026-12-25] 0.23.0 Server for more users: shared prices, fairer login limits, daily backup (on main).
