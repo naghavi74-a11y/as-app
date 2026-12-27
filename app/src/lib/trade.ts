@@ -13,7 +13,7 @@ import { assetMoves, pricePer, sortKey } from './ledger';
 import { lotsOf } from './lots';
 import { fromRials, toRials } from './money';
 import type { Unit } from './settings';
-import { grossOf, kindOfAsset, tradeFee, tradeRate, type TradeKind, type TradeSide } from './trade-fees';
+import { feeKindOf, grossOf, tradeFee, tradeRate, type TradeKind, type TradeSide } from './trade-fees';
 import { venueByCode } from '../data/venues';
 
 type Group = AssetInfo['group'];
@@ -104,7 +104,7 @@ export interface TradeAt {
   asset?: AssetInfo;
   /** The exchange or broker the money is at; no trading fee without one. */
   venue?: Wallet;
-  /** The tariff of this asset's last trade, when the user has picked one before. */
+  /** The tariff of this asset's last trade; used only when the asset's own isn't sure. */
   last?: string;
 }
 export interface TradePlan {
@@ -130,8 +130,9 @@ export function tradePlan(s: TradeSum, q: number, live: number, unit: Unit, at: 
   return { price, gross, hasFee, kind, rate: hasFee ? tradeRate(kind, at.side, at.date, percent) : undefined, fee, net: at.side === 'buy' ? gross + fee : Math.max(0, gross - fee) };
 }
 function feeOf(s: TradeSum, at: TradeAt) {
-  const usual = at.asset ? kindOfAsset(at.asset) : 'tse';
-  const kind = usual === 'coin' ? 'coin' : s.kind ?? (at.last as TradeKind | undefined) ?? usual;
+  const usual = at.asset ? feeKindOf(at.asset) : { kind: 'tse' as const, sure: false };
+  // The last trade's tariff only helps where the exchange doesn't say what the asset is (0.26.0): it may be of the wrong kind.
+  const kind = usual.kind === 'coin' ? 'coin' : s.kind ?? (usual.sure ? undefined : (at.last as TradeKind | undefined)) ?? usual.kind;
   return { hasFee: !!at.venue && isVenue(at.venue) && !!at.asset && fits(at.venue, at.asset.group), kind, percent: coinPercent(at.venue) };
 }
 /** The total (display unit) that makes a trade's net exactly `netRials`: "fill the rest" in a combined transaction. */

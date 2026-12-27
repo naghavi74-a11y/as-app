@@ -256,6 +256,9 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Accounts that look the same are asked about, never guessed; the balance the user picks is the balance after the merge.
 - Both sides are kept on that device for 30 days, to go back.
 
+## Official kinds of funds (0.26.0, 2026-12-26, Shahab)
+- A fund's kind is FIPIRAN's official type, never a guess; the trading fee follows from it. Kinds, differences, fees and sources: `docs/FUNDS.md`.
+
 ## One password, one record per asset, number of users (0.24.0, 2026-12-25, Shahab)
 - The backup password and the sync password are one, the main password. A backup password chosen earlier stays and becomes it, also when it is weaker than today's rule.
 - The same asset is one record wherever it is bought; its page keeps the whole history.

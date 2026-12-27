@@ -7,7 +7,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { ASSET_GROUPS, ASSET_PRESETS, EXCHANGE_GROUPS, FUND_KINDS, GROUP_UNIT, OFFICIAL_NAME_GROUPS, presetById, type FundKind } from '../data/assets';
 import { addCoins, changeCoin, coinLots, movesOf, ownedBefore, saveAsset, saveBuy, saveCoins, typedAt, type Lot, type Undo } from '../lib/asset-edit';
-import { addAsset, assetQty, faLetters, fundKind, priceKey, qtyText, quote, refreshAssetPrices, roundQty, searchTse, tseKind, unitOne, unitPrice, unitWord, type Quote, type TseHit, type TseKind, type TseSearch } from '../lib/assets';
+import { addAsset, assetQty, faLetters, fundKind, priceKey, qtyText, quote, refreshAssetPrices, roundQty, searchTse, unitOne, unitPrice, unitWord, type Quote, type TseHit, type TseSearch } from '../lib/assets';
 import { coinName, coinSym } from '../lib/crypto/coins';
 import { coinRows, coinWalletId, isCoinId, keyOfId, placeMode } from '../lib/crypto/holdings';
 import { db, isVenue, type AssetInfo, type AssetSource, type Entry, type Wallet } from '../lib/db';
@@ -19,6 +19,7 @@ import { lotsOf } from '../lib/lots';
 import { fromRials, localDigits, parseDecimal, qtyStr, toRials } from '../lib/money';
 import { refreshPrices, setManualPrice, unitPrice as coinPrice } from '../lib/prices';
 import { sameAsset } from '../lib/same-asset';
+import { tseKind, type TseKind } from '../lib/tse-kind';
 import { useSettings } from '../lib/settings';
 import { useEntries, usePrices, useWallets, walletName } from '../lib/store';
 import { atBroker, loadSum, newSum, pricePerUnit, tradePlan, type TradeAt, type TradeSum } from '../lib/trade';
@@ -33,6 +34,9 @@ import { TradeList, historyOf } from './TradeList';
 import { Sheet, useToast } from './ui';
 
 type Group = AssetInfo['group'];
+
+/** "Leveraged equity fund", "Stocks"…: what a symbol is, in words. */
+export const kindName = (k: TseKind, t: (key: Key) => string) => t(k === 'stock' || k === 'bond' ? `as.g.${k}` : `as.fund.${k}Of`);
 
 /** A quantity box. With `max` (selling): what the user has, an "All" button, and a red line at once when more is typed. */
 export function QtyInput({ value, onChange, label, unit, max, error }: { value: string; onChange: (v: string) => void; label: string; unit: string; max?: number; error?: string }) {
@@ -196,8 +200,9 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
   const p = presets.length ? presetById(preset) : undefined;
   // One "Stocks" button finds shares, funds and bonds (Shahab, 0.18.3); each is still kept as what it is.
   const told = hit ? tseKind(hit) : undefined;
-  const kind: TseKind = said || told || (group === 'bond' ? 'bond' : hit?.name ? 'equity' : 'stock');
-  const is: Group = !exchange ? group : kind === 'stock' || kind === 'bond' ? kind : 'fund';
+  // The exchange's word first; what the user says only when it has none. Until then it isn't known and nothing is assumed (0.26.0).
+  const kind: TseKind | '' = told ?? (said || (group === 'bond' ? 'bond' : ''));
+  const is: Group = !exchange ? group : !kind || kind === 'stock' || kind === 'bond' ? kind || 'stock' : 'fund';
   /** An older asset that isn't one of the presets keeps its unit and price source. */
   const own = now && !p && !exchange && now.w.asset!.group === group ? now.w.asset! : undefined;
   const unitOf = crypto ? `sym:${coin ? coinSym(coin) : ''}` : p?.unit ?? (group === 'other' ? unitKey : own?.unit ?? GROUP_UNIT[is]);
@@ -316,6 +321,7 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
     need(crypto && !coin, 'coin', t('coin.needCoin')),
     need(taken, 'coin', t('as.haveThis').replace('{name}', coin ? coinName(coin, lang) : '')),
     need(exchange && !hit, 'symbol', t('as.needSymbol')),
+    need(exchange && hit && !kind, 'kind', t('as.needKind')),
     need(!crypto && !exchange && !finalName, 'name', t('form.needName')),
     need(now && !crypto && have, exchange ? 'symbol' : presets.length ? 'which' : 'name', t('as.haveThis').replace('{name}', have ? walletName(have, lang) : '')),
     need(more && crypto && single && !at, 'at', t('coin.needKeep')),
@@ -397,7 +403,7 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
   const kinds = ASSET_GROUPS.filter((g) => g !== 'fund' && (now ? !now.coin && g !== 'crypto' && !(inBroker && !atBroker(g)) && !(g === 'bond' && inBroker) : !only || (only.includes(g) && !(g === 'bond' && only.includes('stock')))));
   const typedHit = found && !found.hits.some((h) => h.symbol === query.trim()) ? { insCode: '', symbol: faLetters(query), name: '' } : null;
   const markOf = (h: { symbol: string; name: string }, size: number) => {
-    const k = h === hit ? kind : tseKind(h) ?? 'stock';
+    const k = (h === hit ? kind : tseKind(h)) || 'stock';
     return <AssetMark size={size} w={{ asset: { group: k === 'stock' || k === 'bond' ? k : 'fund', src: { kind: 'none' } } } as Wallet} />;
   };
   const searchNote = found?.why ? t(`as.fail.${found.why}` as Key) : found && !found.hits.length ? t('as.noHits') : '';
@@ -440,7 +446,7 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
           <span className="field-label">{t('as.symbol')}</span>
           {hit ? (
             <PickedCard
-              mark={markOf(hit, 44)} name={hit.symbol} sub={hit.name} price={quoteCard?.rials} change={quoteCard?.change24} per={u1}
+              mark={markOf(hit, 44)} name={hit.symbol} sub={[told && kindName(told, t), hit.name].filter(Boolean).join(' · ')} price={quoteCard?.rials} change={quoteCard?.change24} per={u1}
               again={t('as.otherSymbol')} onAgain={() => { setHit(null); setSaid(''); setFound(null); setQuery(''); startOver(); }}
             />
           ) : (
@@ -460,9 +466,10 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
           <span className="field-label">{t('as.symbolIs')}</span>
           <div className="chips" role="radiogroup" aria-label={t('as.symbolIs')}>
             {(['stock', ...FUND_KINDS, 'bond'] as const).map((k) => (
-              <button key={k} type="button" role="radio" aria-checked={kind === k} className={'chip is-select' + (kind === k ? ' is-on' : '')} onClick={() => setSaid(k)}>{t(k === 'stock' || k === 'bond' ? `as.g.${k}` : `as.fund.${k}Of`)}</button>
+              <button key={k} type="button" role="radio" aria-checked={kind === k} className={'chip is-select' + (kind === k ? ' is-on' : '')} onClick={() => setSaid(k)}>{kindName(k, t)}</button>
             ))}
           </div>
+          <FieldError text={form.err('kind')} />
         </div>
       )}
 

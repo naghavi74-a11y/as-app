@@ -6,12 +6,14 @@
  *   the user's own the same name. Coins (crypto) always had one record each (`coin.<key>`).
  * - `unify()` puts records that are the same into the oldest one: what was owned stays apart in its history (lots.ts), purchases and
  *   sales point to that one with their own broker, and nothing is worked out again: quantity, cost and past profits stay.
+ * - Each stock, fund and bond also gets its right kind here (0.26.0, `rightKind()`): older versions kept wrong ones.
  * - It runs on every start and after every sync, restore and merge. Two devices that do it at the same time get the same result:
  *   the lots have fixed ids, and the kept record remembers (`was`) which ones are already in it.
  */
 import { presetById } from '../data/assets';
 import { acctsOf, db, type AssetInfo, type Entry, type OwnedLot, type Wallet } from './db';
 import { firstLotId, lotsOf, withLots } from './lots';
+import { rightKind } from './tse-kind';
 
 type Rec = Wallet & { was?: string[] };
 const norm = (s: string) => s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -44,9 +46,14 @@ export function moveTrades(e: Entry, from: string, to: string, home?: string): E
 }
 
 export interface Unified { put: Wallet[]; del: string[]; entries: Entry[] }
-/** What must change so that every asset has one record; empty lists when all is well. */
-export function unify(wallets: Wallet[], entries: Entry[]): Unified {
+/** What must change so that every asset has one record of the right kind; empty lists when all is well. */
+export function unify(saved: Wallet[], entries: Entry[]): Unified {
   const out: Unified = { put: [], del: [], entries: [] };
+  const wallets = saved.map((w) => {
+    const asset = w.type === 'asset' && w.asset ? rightKind(w.asset) : w.asset;
+    return asset === w.asset ? w : { ...w, asset };
+  });
+  const fixed = new Set(wallets.filter((w, i) => w !== saved[i]));
   const groups = new Map<string, Rec[]>();
   for (const w of wallets as Rec[]) {
     const k = keyOf(w);
@@ -90,6 +97,9 @@ export function unify(wallets: Wallet[], entries: Entry[]): Unified {
     const next: Rec = { ...keep, name, asset: info, was: [...new Set([...(keep.was ?? []), ...rest.flatMap((w) => [w.id, ...(w.was ?? [])])])] };
     out.put.push(withLots(next, [...lots.values()]));
   }
+  // Those that only changed their kind; the others are in `put` or gone.
+  const done = new Set([...out.del, ...out.put.map((w) => w.id)]);
+  out.put.push(...[...fixed].filter((w) => !done.has(w.id)));
   if (moved.size)
     for (const e of entries) {
       let n = e;
@@ -102,7 +112,7 @@ export function unify(wallets: Wallet[], entries: Entry[]): Unified {
   return out;
 }
 
-/** Does it in the database, as changes of the user's (they are synced). Returns how many records went into others. */
+/** Does it in the database, as changes of the user's (they are synced). Returns how many asset records changed. */
 export async function unifyAssets(): Promise<number> {
   return db.transaction('rw', db.wallets, db.entries, async () => {
     const wallets = await db.wallets.toArray();
@@ -112,6 +122,6 @@ export async function unifyAssets(): Promise<number> {
     if (u.put.length) await db.wallets.bulkPut(u.put);
     if (u.entries.length) await db.entries.bulkPut(u.entries.map((e) => ({ ...e, updatedAt: now })));
     if (u.del.length) await db.wallets.bulkDelete(u.del);
-    return u.del.length;
+    return u.put.length + u.del.length;
   });
 }

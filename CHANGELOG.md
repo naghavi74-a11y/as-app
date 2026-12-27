@@ -2,6 +2,26 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-26 · Shahab · 0.26.0 — Every fund in its official place, and the fee that belongs to it
+- **Funds have their official kind**, from FIPIRAN's list (388 funds, 13 kinds): Gold, Saffron and Nahal are commodity funds, Jahesh is a leveraged equity fund. New parts in the Funds card: sector, index, mixed, capital guaranteed,
+  real estate, fund of funds, venture, private, project; only the ones the user has are shown.
+- **Wrong ones are put right by themselves** when the app opens; quantity, cost and history stay.
+- **Buying:** the app finds what the symbol is (share, Tehran exchange or Farabourse, bond, or which kind of fund), shows it, and takes the trading fee of that kind. The fee type can still be changed by hand.
+  A symbol nobody knows is asked about; nothing is chosen for the user.
+- Before, a wrong fee type of the last trade was used again and again; now it counts only for symbols the app doesn't know.
+- Fees of trades already recorded are not changed.
+- **For Ali:** `docs/FUNDS.md` (kinds, sources, fees, which are estimates, how to update). New `lib/tse-kind.ts`, `data/funds.ts`, `data/shares.ts` (instead of `tse-names.ts`), `AssetInfo.listed`; no new Dexie version.
+  Test `npx tsx tests/fund-kinds.test.mts`.
+
+## 2026-12-26 · Shahab · 0.25.1 — Dates, labels and the start-up
+- **Start-up:** the app's first screen loads completely behind the dim logo, with the user's data; only then the logo's motion plays, from its beginning, and the app shows. Before, the motion
+  started with the page and was over before a slow phone had the app. On a slow start the waiting logo breathes softly. The rolling total and the fingerprint question wait for the end of the motion. A tap skips it.
+- **Home, "Due dates & instalments":** today, late items and the next seven days only; nothing later, however early its reminder is. The Due screen still shows everything.
+- **New loan / instalment purchase:** the date of the (next) instalment starts empty and its calendar opens on today. It used to be filled in with a day one month ahead.
+- **Assets:** what was owned before the app says "You already had this" («از قبل داشتی»); the form is called "Add an asset you already had".
+- The name under the icon is given to browsers directly too (`application-name`, `apple-mobile-web-app-title`): TraWealth.
+- For the other side: `lib/intro.ts` `playIntro()` / `introOver()`; Home's days = `HOME_DAYS` / `comingUp()` in `lib/due.ts`. No data changes.
+
 ## 2026-12-26 · Shahab · 0.25.0 — Prices only from our server
 - **The app never asks a price site itself any more**, on the public link and in the Android app too. Everyone sees the last price our server stored.
 - **Our server asks the sites by itself, all the time**, also when nobody has the app open: Nobitex and Bitpin every 30 seconds, tgju every minute, CoinGecko every 5 minutes, stocks while the exchange is open. With no
@@ -11,10 +31,6 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - **For Ali:** `server/src/prices.ts` (`tick()`, table `asked`: which addresses were wanted lately, never by whom; `?fresh=1`), app `lib/price-fetch.ts`, `Force` and `oldPriceAt()` in `lib/prices.ts`. The privacy page says it too.
   Without our server there are no new prices, so this goes on main only together with a server that can be reached (0.24.1). Tests `cd server && npm test`, `npx tsx tests/assets.test.mts`.
 
-## 2026-12-25 · Shahab · 0.24.1 — Our own address, trawealth.ir
-- Login, sync and the prices from our server use **https://trawealth.ir**. Liara closed the free address `as-app-server.liara.run` on 25 Dec 2026 (it lasts one week after the first deploy and can't be turned on
-  again), so versions up to 0.24.0 can't log in or sync: everyone with the Android app installs it once more. Data on the devices is not touched.
-- **For Ali:** `LIVE_SERVER` (`lib/server.ts`), the registered addresses in `google-config.ts`, docs. The domain is from ParsPack.
 ## 2026-12-26 · Shahab · 0.24.2 — Logos stay on the device (web version)
 - **The web version keeps every logo on the device after the first visit** (banks, exchanges and brokers, coins, our own; 3.4 MB in all, in the background after the app has opened). After that they show at once,
   also without internet, and are not downloaded again; only a logo that changes is brought again. With the phone's data saver on, only the logos that were seen are kept. The Android app always had them inside.
@@ -22,15 +38,11 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - Tapping a notification of the web version opens the app; on Android's Chrome these notifications can be shown at all from now on (they need the same browser worker).
 - **For Ali:** `logo-worker.js` becomes `sw.js` in the build (`logo-keeper.ts` fills in the list of files in `public/brand|banks|venues|coins`; a new logo file needs nothing more), started by `lib/logos.ts`.
   It answers only for those files: never let it keep pages, code or data, or people stay on an old version. Not active in `npm run dev`. No new database version. Test `npx tsx tests/logos.test.mts`.
-## 2026-12-26 · Shahab · 0.25.1 — Dates, labels and the start-up
-- **Start-up:** the app's first screen loads completely behind the dim logo, with the user's data; only then the logo's motion plays, from its beginning, and the app shows. Before, the motion
-  started with the page and was over before a slow phone had the app. On a slow start the waiting logo breathes softly. The rolling total and the fingerprint question wait for the end of the motion. A tap skips it.
-- **Home, "Due dates & instalments":** today, late items and the next seven days only; nothing later, however early its reminder is. The Due screen still shows everything.
-- **New loan / instalment purchase:** the date of the (next) instalment starts empty and its calendar opens on today. It used to be filled in with a day one month ahead.
-- **Assets:** what was owned before the app says "You already had this" («از قبل داشتی»); the form is called "Add an asset you already had".
-- The name under the icon is given to browsers directly too (`application-name`, `apple-mobile-web-app-title`): TraWealth.
-- For the other side: `lib/intro.ts` `playIntro()` / `introOver()`; Home's days = `HOME_DAYS` / `comingUp()` in `lib/due.ts`. No data changes. 0.24.2 and 0.25.0 are other pull requests
-  made at the same time: whichever comes later keeps all entries here and the highest version number.
+
+## 2026-12-25 · Shahab · 0.24.1 — Our own address, trawealth.ir
+- Login, sync and the prices from our server use **https://trawealth.ir**. Liara closed the free address `as-app-server.liara.run` on 25 Dec 2026 (it lasts one week after the first deploy and can't be turned on
+  again), so versions up to 0.24.0 can't log in or sync: everyone with the Android app installs it once more. Data on the devices is not touched.
+- **For Ali:** `LIVE_SERVER` (`lib/server.ts`), the registered addresses in `google-config.ts`, docs. The domain is from ParsPack.
 
 ## 2026-12-25 · Shahab · 0.24.0 — One password, one record per asset, funds by kind, how many users
 - **Funds** are one card with their total and, inside it, the kinds the user has: fixed-income, leveraged (new), equity, commodity, each with its own sum.
