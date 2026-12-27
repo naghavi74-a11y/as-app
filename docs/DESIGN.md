@@ -108,6 +108,7 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 - Charts keep left-to-right time in English and right-to-left in Persian; the numbers of the axis have their own space.
 
 ## Start-up (0.24.0)
+- 0.25.1 (Shahab): the motion starts only when the app's first screen is complete behind it (data, fonts, pictures; at most 6 seconds); until then the dim symbol waits, breathing softly.
 - The symbol waits dim in the middle (Android's own start-up picture is the same, so nothing jumps); the two arrows run in opposite directions, the T grows down, the W is drawn
   up to its tip, the name writes itself, then it fades into the app (about 2 seconds, once per visit, a tap skips it). With "reduce motion" the logo only stands there for a moment.
 - The bars of the phone and the browser have the logo's dark until then, the app's graphite after (`lib/intro.ts`, `PhonePlugin.introDone()`).

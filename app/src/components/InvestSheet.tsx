@@ -163,6 +163,7 @@ export function InvestSheet({ state, onClose, onKind, onSmsKind }: { state: Inve
     if (!state.at) setAt('');
     // Another asset has another price; and coins can't be paid from a broker, nor stocks from an exchange.
     if (!edit) setSum(newSum());
+    else setSum((s) => ({ ...s, kind: undefined, fee: undefined })); // and another fee (0.26.0)
     const group = isCoinId(id) ? 'crypto' : wallets.find((w) => w.id === id)?.asset?.group;
     if (account && !fits(account, group)) setWalletId('');
   };

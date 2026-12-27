@@ -30,7 +30,7 @@ export function DueDateField({ value, onChange, label, clearable, error }: { val
       <div className="due-date">
         <button type="button" className={'when-btn' + (value ? '' : ' is-empty')} onClick={() => setOpen(true)}>
           <CalendarDays size={18} className="muted" />
-          <span>{value ? formatJalali(value, lang, true) : t('pickDate')}</span>
+          <span>{value ? formatJalali(value, lang, true) : t('due.pickDate')}</span>
         </button>
         {clearable && value && (
           <button type="button" className="icon-btn" onClick={() => onChange('')} aria-label={t('due.clearDate')} title={t('due.clearDate')}><X size={18} /></button>
@@ -38,7 +38,7 @@ export function DueDateField({ value, onChange, label, clearable, error }: { val
       </div>
       <FieldError text={error} />
       <Sheet open={open} onClose={() => setOpen(false)} title={label}>
-        <JalaliCalendar value={value || todayISO()} onPick={(iso) => { onChange(iso); setOpen(false); }} />
+        <JalaliCalendar value={value} onPick={(iso) => { onChange(iso); setOpen(false); }} />
       </Sheet>
     </div>
   );
@@ -322,7 +322,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       setNote(edit.note ?? '');
       return;
     }
-    const today = todayISO();
     setKind('loan');
     setName('');
     setBank('');
@@ -335,7 +334,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
     setReceiveWalletId(''); // Ali (0.10.4): no account chosen by default
     setDownWalletId('');
     setCount(12);
-    setFirst(addRepeat(today, { unit: 'month', n: 1 }));
+    setFirst(''); // Shahab (0.25.1): picked by the user; its calendar opens on today, not a month ahead
     setHow('rate');
     setRate('23'); // Shahab: loans are worked out at 23% a year by default
     setInst(0);

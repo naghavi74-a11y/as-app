@@ -58,8 +58,11 @@ export const ASSET_PRESETS: AssetPreset[] = [
   { id: 'iqd', group: 'currency', fa: 'دینار عراق', en: 'Iraqi dinar', unit: 'unit', src: { kind: 'tgju', key: 'price_iqd' }, badge: 'IQD' },
 ];
 
-/** Kinds of funds, in Shahab's order (25 Dec); Ali, 18 Dec: fixed-income funds must be easy to find. */
-export const FUND_KINDS = ['fixed', 'leveraged', 'equity', 'commodity'] as const;
+/**
+ * The official kinds of funds (0.26.0, Shahab), as the exchange organization's fund site lists them; shown in this order. Sector, index and
+ * leveraged funds are share funds of a particular kind. Fixed income first: easy to find (Ali, 18 Dec). docs/FUNDS.md.
+ */
+export const FUND_KINDS = ['fixed', 'equity', 'leveraged', 'sector', 'index', 'commodity', 'mixed', 'guaranteed', 'estate', 'fof', 'venture', 'private', 'project'] as const;
 export type FundKind = (typeof FUND_KINDS)[number];
 
 /** The groups in the order of the Assets screen. Cash, accounts and crypto are the existing wallets. */
