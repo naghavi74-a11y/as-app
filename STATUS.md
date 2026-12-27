@@ -4,13 +4,13 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Shahab, 2026-12-27] **trawealth.ir**: the domain and https work, the server runs 0.25.0 there. Left: Google Cloud (web address `https://trawealth.ir`, name TraWealth), so Google login works at the new address.
+- [Shahab, 2026-12-27] **trawealth.ir** works: https, login, prices; the server runs 0.26.0; Google accepts the address and the app's name there is TraWealth. Left: a real login by phone and by Google, tried by a person.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
 
 - [2026-12-16] Part 6 "Account and sync" — 0.9.0 built: server on Liara (free plan, Shahab's pick), login with phone
   code or Google, sync of the same account on every device, backup only when logged in. Liara and SMS are live. **Last step, Google Cloud setup**
-  (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
+  (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; open to every Google account since 25 Dec; `https://trawealth.ir` allowed since 27 Dec.
 
 ## Waiting for test
 - [Shahab, 2026-12-26] 0.26.0 Official fund kinds (13, from FIPIRAN) found by themselves, and the trading fee of that kind. To test: a real purchase of a fund against a broker's statement.

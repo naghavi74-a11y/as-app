@@ -43,11 +43,11 @@ Liara setting in steps 4 and 6 are only needed to use other ones. Registered web
    log in with the phone number instead.
 
 ## Open it to everyone
-While the project (`scrooge-518710`; the name Google shows is still Scrooge until 0.24.0 is published, then change it to TraWealth under **Branding**) is in "Testing", only the test users listed under **Audience** can log in (up to 100) and Google asks each of
-them again after 7 days. To open it:
+**Done:** open to every Google account since 25 Dec 2026; app name TraWealth and the address `https://trawealth.ir` since 27 Dec (project `scrooge-518710`; the project's own name is only seen in the console).
+How it was done:
 1. **Branding**: home page `https://naghavi74-a11y.github.io/as-app/about.html`, privacy policy `…/as-app/privacy.html`, terms `…/as-app/terms.html`
    (files in `app/public/`). "Publish app" stays grey until these links are saved.
 2. **Audience → Publish app**.
 
 `email` and `drive.appdata` are both non-sensitive permissions, so Google's long security review is not needed. Until Google's short brand check is done
-(it needs a domain we own), Google's page shows the site's address instead of the app's name and logo; login works the same.
+(**Branding → Verify branding**; needs the three pages above on trawealth.ir and the domain confirmed in Google Search Console), Google's page shows the site's address instead of the app's name and logo; login works the same.
