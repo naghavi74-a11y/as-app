@@ -150,6 +150,34 @@ await db.wallets.bulkDelete([gold2.id, fund.id]);
   await db.prices.clear();
 }
 
+// ---------------- only our server is asked; the refresh button; old prices are shown with their time (0.25.0) ----------------
+{
+  const { oldPriceAt, refreshPrices } = await import('../src/lib/prices.ts');
+  const g = await A.addAsset({ name: 'G', info: { group: 'metal', preset: 'gold18', unit: 'gram', src: { kind: 'tgju', key: 'geram18' } }, qty0: 1, cost0: 1 });
+  let urls: string[] = [];
+  A.setFetcher(async (u) => {
+    urls.push(String(u));
+    return String(u).includes('market/stats') ? reply(200, { stats: { 'usdt-rls': { latest: '2920600' } } }) : String(u).includes('ajax.json') ? reply(200, { current: { geram18: { p: '200,000,000', dp: 1, dt: 'high' } } }) : reply(200, []);
+  });
+  await Promise.all([refreshPrices(true), A.refreshAssetPrices(true)]);
+  ok(urls.length >= 3 && urls.every((u) => u.startsWith('/x/') && !u.includes('fresh')), 'prices are asked only from our server', urls);
+  urls = [];
+  await Promise.all([refreshPrices('now'), A.refreshAssetPrices('now')]);
+  ok(urls.length >= 3 && urls.every((u) => /^\/x\/.*[?&]fresh=1$/.test(u)), 'the refresh button asks our server for new ones', urls);
+  urls = [];
+  const before = await db.prices.get('usdt');
+  A.setFetcher(async (u) => { urls.push(String(u)); throw new TypeError('Failed to fetch'); });
+  const r = await refreshPrices('now');
+  ok(!r.ok && urls.every((u) => u.startsWith('/x/')) && (await db.prices.get('usdt'))?.at === before?.at, 'our server does not answer: no price site is asked, the last price and its time stay', urls);
+  const now = Date.now();
+  const at = (k: string, min: number, more = {}) => [k, { asset: k, rials: 5, at: now - min * 60_000, ...more }] as const;
+  const map = new Map([at('btc', 3), at('eth', 45), at('usdt', 400), at('xrp', 900, { manualRials: 7 }), at('tse:1', 90), at('tse:2', 130)]);
+  ok(oldPriceAt(['btc', 'xrp', 'tse:1', 'none', undefined], map as never, now) === 0, 'recent and typed prices, and a stock read an hour ago: no note');
+  ok(oldPriceAt(['btc', 'eth', 'usdt'], map as never, now) === now - 400 * 60_000 && oldPriceAt(['tse:2'], map as never, now) > 0, 'old prices: the time of the oldest one');
+  await db.wallets.delete(g.id);
+  await db.prices.clear();
+}
+
 // ---------------- the exchange can't be reached (0.14.0): names from the app, code and price later ----------------
 A.setFetcher(async () => reply(403, 'host not allowed: cdn.tsetmc.com'));
 const known = await A.searchTse('فولا');

@@ -6,7 +6,7 @@
  * The Android app doesn't need it: Google matches the app by package name and signing key.
  */
 const WEB_CLIENT_ID = '745932995522-8f55c6qhnk36u2d5st62j6pbr487qlfu.apps.googleusercontent.com';
-const REGISTERED = ['https://naghavi74-a11y.github.io', 'https://as-app-server.liara.run'];
+const REGISTERED = ['https://naghavi74-a11y.github.io', 'https://trawealth.ir'];
 
 export const GOOGLE_WEB_CLIENT_ID: string =
   (import.meta.env?.VITE_GOOGLE_CLIENT_ID as string | undefined) ||

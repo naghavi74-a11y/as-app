@@ -10,12 +10,13 @@ import { CoinBadge, WalletMark } from '../components/Bank';
 import { TradeList, historyOf } from '../components/TradeList';
 import { BigAmount, ConfirmPopup, DeleteButton, SubScreen, useToast } from '../components/ui';
 import { deleteAsset } from '../lib/asset-edit';
-import { avgCost, priceChange, qtyText, refreshAssetPrices, unitOne } from '../lib/assets';
+import { whenText } from '../components/Account';
+import { avgCost, priceChange, priceKey, qtyText, refreshAssetPrices, unitOne } from '../lib/assets';
 import { isCoinId, keyOfId } from '../lib/crypto/holdings';
 import type { Entry, Wallet } from '../lib/db';
 import { changeText, formatMoney, formatUnitPrice, unitLabel } from '../lib/format';
 import { formatNumber } from '../lib/money';
-import { refreshPrices } from '../lib/prices';
+import { oldPriceAt, refreshPrices } from '../lib/prices';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { useWallets, walletName } from '../lib/store';
 import { heldAt } from '../lib/trade';
@@ -55,9 +56,10 @@ export function AssetDetail({ id: opened, onBack, onInvest, onOpenEntry, onOpenW
   useEffect(() => setId(opened), [opened]);
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
+  /** Our server was asked for today's price: if the one shown is still an old one, it is shown with its time. */
+  const [asked, setAsked] = useState(false);
   useEffect(() => {
-    if (isCoinId(id)) refreshPrices(false, keyOfId(id));
-    else refreshAssetPrices(false);
+    (isCoinId(id) ? refreshPrices(false, keyOfId(id)) : refreshAssetPrices(false)).catch(() => undefined).finally(() => setAsked(true));
   }, [id]);
 
   const view = ((): View | undefined => {
@@ -86,6 +88,9 @@ export function AssetDetail({ id: opened, onBack, onInvest, onOpenEntry, onOpenW
   if (!view) return <SubScreen title={t('as.title')} onBack={onBack}><p className="muted">{t('as.gone')}</p></SubScreen>;
 
   const { w } = view;
+  const src = w.asset!.src;
+  const typed = d.assets.find((a) => a.w.id === id)?.price.from === 'typed';
+  const oldAt = asked && !typed ? oldPriceAt([src.kind === 'coin' ? src.key : priceKey(src)], d.prices) : 0;
   const u = unitLabel(unit, lang);
   const money = (r: number) => (hideBalances ? HIDDEN : `${r < 0 ? '−' : ''}${formatMoney(Math.abs(r), unit, lang)}`);
   const qty = (q: number) => (hideBalances ? HIDDEN : qtyText(q, view.unit, t, lang));
@@ -127,6 +132,7 @@ export function AssetDetail({ id: opened, onBack, onInvest, onOpenEntry, onOpenW
           {row(t('as.totalPaid'), view.cost ? money(view.cost) : '—', u)}
           {row(t('as.todayPrice').replace('{u}', u1), view.price ? formatUnitPrice(view.price, unit, lang) : '—', u, view.change ? <small className={'num ' + (view.change > 0 ? 'is-in' : 'is-out')}>{changeText(view.change, lang)}</small> : undefined)}
         </dl>
+        {oldAt > 0 && <p className="hint is-warn">{t('as.note.from').replace('{when}', whenText(oldAt, lang))}</p>}
         {view.notes.map((n) => <p key={n} className="hint is-warn">{n}</p>)}
       </section>
 

@@ -123,6 +123,7 @@ export function startServer() {
   server.listen(port, () => {
     console.log(`[as] listening on ${port}; data in ${dataDir}`);
     backups.start();
+    prices.start();
   });
   const stop = () => server.close(() => (backups.stop(), prices.close(), store.close(), process.exit(0)));
   process.on('SIGTERM', stop);

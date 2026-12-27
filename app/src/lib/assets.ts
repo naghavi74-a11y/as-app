@@ -15,8 +15,8 @@
 import { ASSET_GAIN_CATEGORY, ASSET_LOSS_CATEGORY, db, newId, type AssetInfo, type AssetSource, type CoinSide, type Entry, type Leg, type OwnedLot, type Price, type Wallet } from './db';
 import type { Key } from './i18n';
 import { formatNumber } from './money';
-import { unitPrice as coinPrice } from './prices';
-import { fetchJson, routes, setFetcher, type Fetched, type FetchFail } from './price-fetch';
+import { unitPrice as coinPrice, type Force } from './prices';
+import { fetchJson, setFetcher, type Fetched, type FetchFail } from './price-fetch';
 import { saveEntry } from './store';
 import { assetMoves, pricePer } from './ledger';
 import { lotsOf, nowParts, priceLots, withLots } from './lots';
@@ -215,7 +215,7 @@ export async function addAsset(o: { name: string; info: Omit<AssetInfo, 'qty0'>;
 // =====================================================================================
 // Prices (0.9.8: several routes and a back-up, so a price always comes from somewhere)
 // =====================================================================================
-export { fetchJson, routes, setFetcher, type Fetched, type FetchFail };
+export { fetchJson, setFetcher, type Fetched, type FetchFail };
 
 /** "2,865,000" / "1,302.60" / "۲٬۸۶۵٬۰۰۰" → number. */
 export const tgjuNumber = (s: unknown): number => {
@@ -405,23 +405,18 @@ export function lastPriceReport(): PriceReport | null {
   }
 }
 
-/** tgju's price file: the same file is on three of its servers, the ones that answer everybody first. */
-export async function tgjuFile(): Promise<Fetched<TgjuFile>> {
-  let last: Fetched<TgjuFile> = { ok: false, why: 'unreachable' };
-  for (const host of ['call3', 'call5', 'call1']) {
-    const f = await fetchJson<TgjuFile>(`https://${host}.tgju.org/ajax.json`);
-    if (f.ok && f.data?.current) return f;
-    last = f.ok ? { ok: false, why: 'bad' } : f;
-  }
-  return last;
+/** tgju's price file. Our server asks the three tgju servers that have it, one after the other. */
+export async function tgjuFile(fresh = false): Promise<Fetched<TgjuFile>> {
+  const f = await fetchJson<TgjuFile>('https://call3.tgju.org/ajax.json', fresh);
+  return f.ok && !f.data?.current ? { ok: false, why: 'bad' } : f;
 }
 
 /** Our server keeps the prices, so asking it again is cheap (0.23.0; it was 5 minutes). */
 const STALE_MS = 60 * 1000;
 let busy: Promise<number> | null = null;
 
-/** Fetches the live prices of every asset the user holds (at most once a minute). Returns how many were found. */
-export function refreshAssetPrices(force = false): Promise<number> {
+/** Fetches the prices of every asset the user holds from our server (at most once a minute; 'now' = the refresh button). Returns how many were found. */
+export function refreshAssetPrices(force: Force = false): Promise<number> {
   if (busy) return busy;
   busy = (async () => {
     const assets = (await db.wallets.where('type').equals('asset').toArray()).filter((w) => !w.archived && w.asset);
@@ -447,7 +442,7 @@ export function refreshAssetPrices(force = false): Promise<number> {
     const put: Price[] = [];
     const market = want.filter((w) => w.asset!.src.kind === 'tgju' || w.asset!.src.kind === 'tgjuUsd');
     if (market.length) {
-      const f = await tgjuFile();
+      const f = await tgjuFile(force === 'now');
       const missing: Wallet[] = [];
       for (const w of market) {
         const s = w.asset!.src as Extract<AssetSource, { kind: 'tgju' | 'tgjuUsd' }>;
@@ -459,8 +454,8 @@ export function refreshAssetPrices(force = false): Promise<number> {
       // Back-up for whatever tgju didn't give: world prices through Nobitex and CoinGecko.
       if (missing.length) {
         const [nb, cg] = await Promise.all([
-          fetchJson<unknown>('https://apiv2.nobitex.ir/market/stats?srcCurrency=usdt,paxg&dstCurrency=rls'),
-          fetchJson<unknown>('https://api.coingecko.com/api/v3/exchange_rates'),
+          fetchJson<unknown>('https://apiv2.nobitex.ir/market/stats?srcCurrency=usdt,paxg&dstCurrency=rls', force === 'now'),
+          fetchJson<unknown>('https://api.coingecko.com/api/v3/exchange_rates', force === 'now'),
         ]);
         const wp = worldPrices(nb.ok ? nb.data : null, cg.ok ? cg.data : null);
         let used = false;
@@ -471,7 +466,7 @@ export function refreshAssetPrices(force = false): Promise<number> {
           const k = priceKey(w.asset!.src)!;
           const prev = old.get(k);
           if (prev?.rials && prev.src !== 'approx' && (prev.at ?? 0) > now - 864e5) continue;
-          put.push({ asset: k, rials: r, change24: 0, at: now, src: 'approx' });
+          put.push({ asset: k, rials: r, change24: 0, at: Math.min(nb.ok ? nb.at : now, cg.ok ? cg.at : now), src: 'approx' });
           used = true;
         }
         if (used && !f.ok) report.market = 'approx';
@@ -479,7 +474,7 @@ export function refreshAssetPrices(force = false): Promise<number> {
     }
     const tse = [...new Set(want.map((w) => w.asset!.src).filter((s): s is Extract<AssetSource, { kind: 'tse' }> => s.kind === 'tse').map((s) => s.insCode))];
     for (const code of tse) {
-      const r = await fetchJson<unknown>(`https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceInfo/${code}`);
+      const r = await fetchJson<unknown>(`https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceInfo/${code}`, force === 'now');
       const p = r.ok ? tsePrice(r.data) : null;
       if (p) put.push({ asset: `tse:${code}`, rials: p.rials, change24: p.change24, at: r.ok ? r.at : now, src: 'tse' });
       report.exchange = p ? (report.exchange ?? 'ok') : r.ok ? 'bad' : r.why;

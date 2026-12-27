@@ -11,9 +11,10 @@ import { WalletMark } from '../components/Bank';
 import { formatJalali } from '../components/Inputs';
 import { BigAmount, SubScreen, SwipeRow, useToast } from '../components/ui';
 import { ASSET_GROUPS, FUND_KINDS } from '../data/assets';
-import { assetRow, fundKind, isOwnAsset, lastPriceReport, priceChange, qtyText, refreshAssetPrices } from '../lib/assets';
+import { assetRow, fundKind, isOwnAsset, lastPriceReport, priceChange, priceKey, qtyText, refreshAssetPrices } from '../lib/assets';
 import { coinRows, coinWalletId } from '../lib/crypto/holdings';
-import { refreshPrices } from '../lib/prices';
+import { whenText } from '../components/Account';
+import { oldPriceAt, refreshPrices, type Force } from '../lib/prices';
 import { holdsCoins, isMoney, type Entry, type Wallet } from '../lib/db';
 import type { Key } from '../lib/i18n';
 import { accountTotals, isUnlinkedInvestment, walletBalances } from '../lib/ledger';
@@ -54,7 +55,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
   // Expenses recorded under "Investment" before 0.10.2: listed here so each can be linked to its asset.
   const unlinked = d.entries.filter(isUnlinkedInvestment);
 
-  const refresh = async (force: boolean) => {
+  const refresh = async (force: Force) => {
     setLoading(true);
     try {
       const [n, c] = await Promise.all([refreshAssetPrices(force), refreshPrices(force)]);
@@ -90,7 +91,8 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
   }).filter((x) => x.rows.length);
   const sumOf = (rows: { value: number }[]) => money(rows.reduce((s, r) => s + r.value, 0));
   const report = lastPriceReport();
-  const priceNote = [report?.market, report?.exchange].includes('server-old') ? t('as.fail.server-old') : report?.market === 'approx' ? t('as.note.approx') : report?.market === 'unreachable' || report?.exchange === 'unreachable' ? t('as.note.unreachable') : '';
+  const oldAt = loading ? 0 : oldPriceAt([...d.assets.filter((a) => a.price.from === 'live').map((a) => priceKey(a.w.asset!.src)), ...d.coins.filter((c) => c.qty > 0).map((c) => c.key)], d.prices);
+  const priceNote = [report?.market, report?.exchange].includes('server-old') ? t('as.fail.server-old') : report?.market === 'approx' ? t('as.note.approx') : oldAt ? t('as.note.from').replace('{when}', whenText(oldAt, lang)) : report?.market === 'unreachable' || report?.exchange === 'unreachable' ? t('as.note.unreachable') : '';
 
   return (
     <SubScreen
@@ -105,7 +107,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
       <section className="card balance-card hero">
         <div className="balance-top">
           <p className="muted small">{t('as.total')}</p>
-          <button type="button" className="icon-btn is-quiet" onClick={() => refresh(true)} disabled={loading} aria-label={t('as.refresh')} title={t('as.refresh')}>
+          <button type="button" className="icon-btn is-quiet" onClick={() => refresh('now')} disabled={loading} aria-label={t('as.refresh')} title={t('as.refresh')}>
             <RefreshCw size={18} className={loading ? 'spin' : undefined} />
           </button>
         </div>
@@ -158,7 +160,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
           ))}
         </section>
       )}
-      {priceNote && d.assets.length > 0 && <p className="hint is-warn">{priceNote}</p>}
+      {priceNote && (d.assets.length > 0 || oldAt > 0) && <p className="hint is-warn">{priceNote}</p>}
       {sections.map(({ key, title, rows, parts }) => (
         <section key={key} className="card list asset-group">
           <div className="asset-group-head"><h2 className="list-title">{title}</h2><b className="num">{sumOf(rows)}</b></div>
