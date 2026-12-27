@@ -584,7 +584,7 @@ export async function webNote(i: { key: string; title: string; body: string }): 
   const opts = { body: i.body, tag: i.key, icon: ICON, badge: ICON, lang: document.documentElement.lang, dir: document.documentElement.dir as NotificationDirection };
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration().catch(() => undefined) : undefined;
-    if (reg) await reg.showNotification(i.title, opts);
+    if (reg?.active) await reg.showNotification(i.title, opts);
     else new Notification(i.title, opts);
     return true;
   } catch {

@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
+import { logoKeeper } from './logo-keeper';
 import { forward } from './src/lib/crypto/forward';
 
 const extProxy = (): Plugin => ({
@@ -57,6 +58,6 @@ const testApi = (env: Record<string, string>): Plugin => ({
 });
 
 export default defineConfig(({ mode }) => ({
-  plugins: [testApi(loadEnv(mode, process.cwd(), '')), extProxy(), react()],
+  plugins: [testApi(loadEnv(mode, process.cwd(), '')), extProxy(), logoKeeper(), react()],
   server: { port: 5173 },
 }));

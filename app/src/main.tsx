@@ -14,6 +14,7 @@ import { ToastProvider } from './components/ui';
 import { SettingsProvider } from './lib/settings';
 import { startCount } from './lib/count';
 import { startSync } from './lib/sync';
+import { keepLogos } from './lib/logos';
 import { startBack } from './lib/back';
 import { endIntro } from './lib/intro';
 
@@ -32,6 +33,8 @@ startSync();
 startCount();
 // Back closes the newest open window first, then goes to the screen before (0.14.1).
 startBack();
+// The logos stay on the device after the first visit (0.24.2, web version).
+keepLogos();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
