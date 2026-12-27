@@ -22,6 +22,15 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - Tapping a notification of the web version opens the app; on Android's Chrome these notifications can be shown at all from now on (they need the same browser worker).
 - **For Ali:** `logo-worker.js` becomes `sw.js` in the build (`logo-keeper.ts` fills in the list of files in `public/brand|banks|venues|coins`; a new logo file needs nothing more), started by `lib/logos.ts`.
   It answers only for those files: never let it keep pages, code or data, or people stay on an old version. Not active in `npm run dev`. No new database version. Test `npx tsx tests/logos.test.mts`.
+## 2026-12-26 · Shahab · 0.25.1 — Dates, labels and the start-up
+- **Start-up:** the app's first screen loads completely behind the dim logo, with the user's data; only then the logo's motion plays, from its beginning, and the app shows. Before, the motion
+  started with the page and was over before a slow phone had the app. On a slow start the waiting logo breathes softly. The rolling total and the fingerprint question wait for the end of the motion. A tap skips it.
+- **Home, "Due dates & instalments":** today, late items and the next seven days only; nothing later, however early its reminder is. The Due screen still shows everything.
+- **New loan / instalment purchase:** the date of the (next) instalment starts empty and its calendar opens on today. It used to be filled in with a day one month ahead.
+- **Assets:** what was owned before the app says "You already had this" («از قبل داشتی»); the form is called "Add an asset you already had".
+- The name under the icon is given to browsers directly too (`application-name`, `apple-mobile-web-app-title`): TraWealth.
+- For the other side: `lib/intro.ts` `playIntro()` / `introOver()`; Home's days = `HOME_DAYS` / `comingUp()` in `lib/due.ts`. No data changes. 0.24.2 and 0.25.0 are other pull requests
+  made at the same time: whichever comes later keeps all entries here and the highest version number.
 
 ## 2026-12-25 · Shahab · 0.24.0 — One password, one record per asset, funds by kind, how many users
 - **Funds** are one card with their total and, inside it, the kinds the user has: fixed-income, leveraged (new), equity, commodity, each with its own sum.

@@ -5,6 +5,7 @@ import { LogoHorizontal } from './Logo';
 import { db } from '../lib/db';
 import { formatNumber, localDigits } from '../lib/money';
 import { useBackClose } from '../lib/back';
+import { introOver } from '../lib/intro';
 import { useSettings } from '../lib/settings';
 import { awayTooLong, bioAvailable, bioOn, checkPin, clearAway, disableBio, enableBio, lockOn, markAway, PIN_LENGTH, removeLock, setPin as savePin, verifyBio, waitSeconds } from '../lib/lock';
 import { FieldError, FormAlert, need, useForm } from './Form';
@@ -137,9 +138,11 @@ function LockScreen({ onOpen }: { onOpen: () => void }) {
     asking.current = false;
     if (ok) onOpen();
   };
-  // Ask for the fingerprint as soon as the lock shows.
+  // Ask for the fingerprint as soon as the lock shows: at the start, after the logo's motion (0.25.1).
   useEffect(() => {
-    bio();
+    let left = false;
+    introOver().then(() => { if (!left) bio(); });
+    return () => { left = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
