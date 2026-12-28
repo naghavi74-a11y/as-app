@@ -1,20 +1,89 @@
 /**
- * Part 7: the short guide for new users (Shahab, 15 Dec: "whoever builds Part 7 must include it").
- * Three cards, shown once after the welcome screen; "Skip" ends it at any time. It can be opened again from
- * More → Getting started. Kept in `as.guide.v1`.
+ * Getting started (0.30.0, Shahab: at least 7 slides, a step-by-step guide to the main features; before, three short cards).
+ * Shown once after the login page, and again from More → Getting started. One slide = one part of the app: a picture made of
+ * the app's own pieces, and three steps. Texts: lib/i18n-guide.ts. Next / Previous, a swipe, Back = the slide before,
+ * "Skip" ends it at any time. Kept in `as.guide.v1`: who has seen the older guide isn't shown this one by itself.
  */
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, ChartPie, CheckCheck, MessageSquareText, Minus, Plus } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
+import { BellRing, Check, CloudCheck, EyeOff, FileText, Fingerprint, Landmark, X } from 'lucide-react';
 import { useBackClose } from '../lib/back';
-import { formatNumber } from '../lib/money';
+import { relDays } from '../lib/due-text';
+import type { Key, Lang } from '../lib/i18n';
+import { localDigits } from '../lib/money';
 import { useSettings } from '../lib/settings';
+import { isAndroidApp } from '../lib/sms-native';
+import { BankBadge, CoinBadge, VenueBadge } from './Bank';
+import { Ring, Spark } from './Charts';
+import { ADD_KINDS } from './KindPicker';
 import { Mascot } from './Mascot';
 
 const DONE = 'as.guide.v1';
 export const guideDone = () => !!localStorage.getItem(DONE);
 
+/** A step with the real names of the buttons and pages in it. */
+export const guideText = (text: string, t: (k: Key) => string) => text.replace(/\{([\w.]+)\}/g, (_, k) => t(k as Key));
+
+/** `points`: things to know, not steps to follow. */
+interface Slide { id: string; steps: Key[]; points?: boolean; art: ReactNode }
+
+const chips = (...list: ReactNode[]) => <div className="guide-chips">{list.map((x, i) => <span key={i} className="guide-chip">{x}</span>)}</div>;
+
+function slides(t: (k: Key) => string, lang: Lang): Slide[] {
+  const abc = (id: string) => ['a', 'b', 'c'].map((x) => `guide.${id}.${x}` as Key);
+  return [
+    { id: 'welcome', steps: abc('welcome'), points: true, art: <Mascot size={96} /> },
+    {
+      id: 'accounts', steps: abc('accounts'),
+      art: chips(<BankBadge code="mellat" size={34} />, <BankBadge code="melli" size={34} />, <VenueBadge code="nobitex" size={34} />, <CoinBadge coin="btc" sym="BTC" size={34} />),
+    },
+    {
+      id: 'add', steps: abc('add'),
+      art: <div className="guide-kinds">{ADD_KINDS.map(({ k, label, icon }) => <span key={k} className={`kind-opt is-${k}`}><span className="kind-ico">{icon}</span><span>{t(k === 'person' ? 'people.short' : label)}</span></span>)}</div>,
+    },
+    {
+      id: 'sms', steps: isAndroidApp() ? abc('sms') : ['guide.sms.webA', 'guide.sms.webB', 'guide.sms.webC'],
+      art: (
+        <div className="guide-rows">
+          <span className="guide-row"><BankBadge code="mellat" size={28} /> {t('kind.expense')}<Check size={20} color="var(--red)" /></span>
+          <span className="guide-row"><BankBadge code="melli" size={28} /> {t('kind.income')}<Check size={20} color="var(--mint)" /></span>
+        </div>
+      ),
+    },
+    {
+      id: 'due', steps: abc('due'),
+      art: (
+        <div className="guide-rows">
+          <span className="guide-row"><Landmark size={22} color="var(--brand)" /> {t('due.kindLoan')}<span>{relDays(0, t, lang)}</span></span>
+          <span className="guide-row"><FileText size={22} color="var(--brand)" /> {t('due.addCheque')}<span>{relDays(3, t, lang)}</span></span>
+        </div>
+      ),
+    },
+    {
+      id: 'people', steps: abc('people'),
+      art: (
+        <div className="guide-rows">
+          <span className="guide-row is-in">{t('people.receivable')}<b>+</b></span>
+          <span className="guide-row is-out">{t('people.payable')}<b>−</b></span>
+        </div>
+      ),
+    },
+    {
+      id: 'assets', steps: abc('assets'),
+      art: chips(<CoinBadge coin="paxg" sym="PAXG" size={34} />, <CoinBadge coin="btc" sym="BTC" size={34} />, <CoinBadge coin="usdt" sym="USDT" size={34} />, <VenueBadge code="b_mofid" size={34} />),
+    },
+    {
+      id: 'reports', steps: abc('reports'),
+      art: <div className="guide-chips guide-row"><Ring value={0.85} color="var(--red)" size={84} /><Spark values={[4, 6, 5, 8, 7, 9]} color="var(--c1)" /><BellRing size={26} color="var(--red)" /></div>,
+    },
+    { id: 'safe', steps: abc('safe'), art: chips(<Fingerprint size={28} />, <CloudCheck size={28} />, <EyeOff size={26} />) },
+  ];
+}
+
+/** Shorter than this (px), or more down than sideways, is not a swipe. */
+const SWIPE = 48;
+
 export function Guide({ onClose }: { onClose: () => void }) {
-  const { t, lang } = useSettings();
+  const { t, lang, dir } = useSettings();
   const [step, setStep] = useState(0);
   const main = useRef<HTMLButtonElement>(null);
   const finish = () => {
@@ -23,8 +92,13 @@ export function Guide({ onClose }: { onClose: () => void }) {
   };
   const finishRef = useRef(finish);
   finishRef.current = finish;
-  // Back = the card before; on the first one it ends the guide.
-  useBackClose(true, () => (step ? setStep(step - 1) : finish()));
+  const list = slides(t, lang);
+  const s = list[step];
+  const last = step === list.length - 1;
+  const next = () => (last ? finish() : setStep(step + 1));
+  const prev = () => step && setStep(step - 1);
+  // Back = the slide before; on the first one it ends the guide.
+  useBackClose(true, () => (step ? prev() : finish()));
 
   useEffect(() => {
     main.current?.focus();
@@ -33,58 +107,39 @@ export function Guide({ onClose }: { onClose: () => void }) {
     return () => document.removeEventListener('keydown', esc);
   }, []);
 
-  const steps = [
-    {
-      title: t('ui.guide1Title'),
-      text: t('ui.guide1Text'),
-      art: (
-        <div className="guide-chips">
-          <span className="guide-chip quick-btn is-expense"><span className="quick-ico"><Minus size={22} strokeWidth={2.4} /></span></span>
-          <span className="guide-chip quick-btn is-income"><span className="quick-ico"><Plus size={22} strokeWidth={2.4} /></span></span>
-          <span className="guide-chip quick-btn is-transfer"><span className="quick-ico"><ArrowLeftRight size={21} /></span></span>
-        </div>
-      ),
-    },
-    {
-      title: t('ui.guide2Title'),
-      text: t('ui.guide2Text'),
-      art: (
-        <div className="guide-chips">
-          <span className="guide-chip"><MessageSquareText size={26} color="var(--brand)" /></span>
-          <span className="guide-chip"><CheckCheck size={26} color="var(--mint)" /></span>
-        </div>
-      ),
-    },
-    {
-      title: t('ui.guide3Title'),
-      text: t('ui.guide3Text'),
-      art: (
-        <div className="guide-chips">
-          <Mascot size={92} mood="wink" />
-          <span className="guide-chip"><ChartPie size={26} color="var(--brand)" /></span>
-        </div>
-      ),
-    },
-  ];
-  const s = steps[step];
-  const last = step === steps.length - 1;
+  const from = useRef({ x: 0, y: 0 });
+  const touch = (e: TouchEvent) => ({ x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY });
+  const onTouchEnd = (e: TouchEvent) => {
+    const at = touch(e);
+    const x = at.x - from.current.x;
+    if (Math.abs(x) < SWIPE || Math.abs(x) < Math.abs(at.y - from.current.y) * 1.5) return;
+    // The next slide comes from the side the text runs to. A swipe never ends the guide.
+    if (x < 0 !== (dir === 'rtl')) !last && next();
+    else prev();
+  };
 
+  const num = (n: number) => localDigits(String(n), lang);
   return (
     <div className="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title">
-      <div className="guide-card">
-        {/* key: the picture plays its small entrance again on every step */}
-        <div key={step} className={'guide-art is-' + (step + 1)} aria-hidden="true">{s.art}</div>
-        <p className="muted small">{t('ui.guideStep').replace('{n}', formatNumber(step + 1, lang)).replace('{all}', formatNumber(steps.length, lang))}</p>
-        <h2 id="guide-title">{s.title}</h2>
-        <p>{s.text}</p>
-        <div className="guide-dots" aria-hidden="true">
-          {steps.map((_, i) => <span key={i} className={i === step ? 'is-on' : ''} />)}
+      <div className="guide-card" onTouchStart={(e) => { from.current = touch(e); }} onTouchEnd={onTouchEnd}>
+        <div className="guide-top">
+          <span>{t('guide.step').replace('{n}', num(step + 1)).replace('{all}', num(list.length))}</span>
+          {!last && <button type="button" className="link-btn" onClick={finish}>{t('guide.skip')}<X size={16} aria-hidden="true" /></button>}
         </div>
+        {/* key: the picture plays its small entrance again on every slide */}
+        <div key={s.id} className="guide-art" aria-hidden="true">{s.art}</div>
+        <div key={s.id + '-text'} className="guide-body" aria-live="polite">
+          <h2 id="guide-title">{t(`guide.${s.id}.title` as Key)}</h2>
+          <ol className="guide-steps">
+            {s.steps.map((k, i) => (
+              <li key={k}><span aria-hidden="true">{s.points ? <Check size={15} /> : num(i + 1)}</span><span>{guideText(t(k), t)}</span></li>
+            ))}
+          </ol>
+        </div>
+        <div className="guide-dots" aria-hidden="true">{list.map((x, i) => <span key={x.id} className={i === step ? 'is-on' : ''} />)}</div>
         <div className="guide-foot">
-          <button type="button" className="btn-ghost" onClick={finish}>{t('ui.guideSkip')}</button>
-          <button ref={main} type="button" className="btn-primary" onClick={() => (last ? finish() : setStep(step + 1))}>
-            {last ? t('ui.guideStart') : t('ui.guideNext')}
-          </button>
+          {step > 0 && <button type="button" className="btn-ghost" onClick={prev}>{t('guide.prev')}</button>}
+          <button ref={main} type="button" className="btn-primary" onClick={next}>{last ? t('guide.start') : t('guide.next')}</button>
         </div>
       </div>
     </div>

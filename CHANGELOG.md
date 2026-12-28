@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-28 · Shahab · 0.30.0 — Update option, and a longer Getting started guide
+- **Security and backup → App update:** shows the version; "Update" opens the places to get the newest app: Myket and Direct download. Direct download says "Coming soon" until it is connected.
+  **Myket also says "Coming soon" until the app's page on Myket is filled in** (`MYKET_PAGE` in `lib/update.ts`, one line). Then the Android app opens the page inside Myket, or Myket's website when Myket isn't installed.
+- **Getting started has 9 slides** instead of 3: welcome, accounts, recording, bank SMS, due dates, debts and credits, assets, budgets and reports, safety. Each has three short steps with the real names of the buttons.
+  Previous, swiping and Skip. The SMS slide is different in the Android app (reads by itself) and on the web (paste). Who has already seen the old guide finds it at the bottom of More.
+- **For Ali:** texts `lib/i18n-guide.ts` (`{key}` in a step = the app's own text for that button; a renamed button is right in the guide by itself), `components/Guide.tsx` (a new slide = one item + its texts), `openOutside()` in
+  `lib/phone.ts` ↔ `openLink()` in `PhonePlugin.java`. No data changes. 0.29.0 is Shahab's other work of the same day. Test `npx tsx tests/guide.test.mts`.
+
 ## 2026-12-28 · Shahab · 0.28.0 — One font, the same app on computers, a shorter Home
 - **One font** (Vazirmatn) for every text and number; only size and weight change. Titles and big amounts were in another font before.
 - **Computers and tablets** show exactly the phone's web app, in a column in the middle. The side menu and the wide pages are gone. The accounts and assets rows are pulled with the mouse.

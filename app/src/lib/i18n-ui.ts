@@ -1,21 +1,10 @@
-/** Texts of Part 7 "Fun layer and UI/UX" (0.10.0): quick actions, grouped More, the short guide. Merged into i18n.ts. */
+/** Texts of Part 7 "Fun layer and UI/UX" (0.10.0): quick actions, grouped More. The guide: i18n-guide.ts. Merged into i18n.ts. */
 export const UI_FA = {
   'ui.spentOfIncome': '{p} درآمد این ماه خرج شده',
   'ui.noIncomeYet': 'این ماه هنوز درآمدی ثبت نشده',
   'ui.groupMoney': 'پول من',
   'ui.groupPlan': 'برنامه‌ریزی',
   'ui.groupPhone': 'تنظیم و امنیت',
-  'ui.guide': 'راهنمای شروع',
-  'ui.guideSkip': 'رد شدن',
-  'ui.guideNext': 'بعدی',
-  'ui.guideStart': 'شروع کن',
-  'ui.guideStep': 'قدم {n} از {all}',
-  'ui.guide1Title': 'هر خرج و درآمد را با یک لمس ثبت کن',
-  'ui.guide1Text': 'دکمهٔ + پایین صفحه را بزن و هزینه، درآمد یا انتقال را انتخاب کن. هزینه‌ها همیشه قرمزند و درآمدها سبز.',
-  'ui.guide2Title': 'پیامک بانک خودش ثبت می‌شود',
-  'ui.guide2Text': 'در گوشی اندروید، شمارهٔ پیامک بانکت را به حسابت وصل کن تا تراکنش‌ها خودشان ثبت شوند؛ دسته‌بندی را بعداً اضافه کن. در آیفون متن پیامک را در صفحهٔ پیامک بچسبان.',
-  'ui.guide3Title': 'ببین پولت کجا می‌رود',
-  'ui.guide3Text': 'گزارش‌ها، بودجه و سررسیدها نشان می‌دهند این ماه چقدر خرج کردی و چه پرداختی در راه است.',
 } as const;
 
 export const UI_EN: Record<keyof typeof UI_FA, string> = {
@@ -24,15 +13,4 @@ export const UI_EN: Record<keyof typeof UI_FA, string> = {
   'ui.groupMoney': 'My money',
   'ui.groupPlan': 'Planning',
   'ui.groupPhone': 'Setup and security',
-  'ui.guide': 'Getting started',
-  'ui.guideSkip': 'Skip',
-  'ui.guideNext': 'Next',
-  'ui.guideStart': 'Start',
-  'ui.guideStep': 'Step {n} of {all}',
-  'ui.guide1Title': 'Record any spending or income in one tap',
-  'ui.guide1Text': 'Tap the + button at the bottom and choose Expense, Income or Transfer. Expenses are always red, income green.',
-  'ui.guide2Title': 'Bank SMS record themselves',
-  'ui.guide2Text': 'On Android, link your bank’s SMS number to your account and its transactions are recorded at once; add the category later. On iPhone, paste the SMS text on the SMS screen.',
-  'ui.guide3Title': 'See where your money goes',
-  'ui.guide3Text': 'Reports, budgets and What’s due show how much you spent this month and which payments are coming up.',
 };

@@ -191,6 +191,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.27.0 (Shahab): **Debts and credits** (`screens/People.tsx`): balance = paid − received: above 0 "You are the creditor" (green), below 0 "You are the debtor" (red); a line says only Received / Paid, the balance stands
   once on top. **Settle** = `lib/settle.ts` (`settleAll()`, `settleRow()`), only fills in `PersonOpSheet` (`settle`, rials); a tap on a line = window with Edit / Settle; long press = `lib/long-press.ts`. Every line has a
   title (`cmb.title` when `personShare()` has none). `isOpening(e)` entries stay out of Home's recent list. `SumCard` = two totals and the rest (also Transactions). Test `npx tsx tests/settle.test.mts`.
+- 0.30.0 (Shahab): **Getting started** = `components/Guide.tsx` (9 slides), texts `lib/i18n-guide.ts`: name a button or page as `{its.key}`, never typed out; a new main feature gets a slide or a step. **Update**
+  = `UpdateCard` (Security) + `lib/update.ts`: `MYKET_PAGE` empty = "Coming soon", never a link to a page that isn't there; direct download comes later. Test `npx tsx tests/guide.test.mts`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed

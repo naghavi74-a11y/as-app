@@ -1073,11 +1073,11 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 
 /* Every tappable thing gives a small spring when pressed: the finger sees it worked. */
 .btn-primary, .btn-ghost, .btn-google, .chip, .icon-btn, .wallet-tile, .tx-row, .list-row, .picker-btn,
-.quick-btn, .more-tile, .op-tile, .choice, .cat-tile, .export-format, .bank-chip, .cal-day {
+.more-tile, .op-tile, .choice, .cat-tile, .export-format, .bank-chip, .cal-day {
   transition: transform 220ms var(--spring), background-color 160ms var(--ease), border-color 160ms var(--ease), box-shadow 160ms var(--ease);
 }
 .btn-primary:active, .btn-ghost:active, .btn-google:active, .chip:active, .icon-btn:active,
-.wallet-tile:active, .quick-btn:active, .more-tile:active, .op-tile:active, .choice:active, .cat-tile:active,
+.wallet-tile:active, .more-tile:active, .op-tile:active, .choice:active, .cat-tile:active,
 .export-format:active, .bank-chip:active, .cal-day:active { transform: scale(0.95); }
 .tx-row:active, .list-row:active { transform: scale(0.985); }
 
@@ -1162,17 +1162,6 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 .vault-track span { display: block; height: 100%; border-radius: var(--r-xs); background: linear-gradient(90deg, #ff9b9b, #ff6b6b); transform-origin: var(--from, left); animation: grow 900ms 0.2s var(--ease) both; }
 [dir='rtl'] .vault-track span { --from: right; }
 @keyframes grow { from { transform: scaleX(0); } }
-
-/* The kinds of entry, drawn in the guide. */
-.quick-btn {
-  display: grid; justify-items: center; gap: var(--s-1h); padding: var(--s-3) var(--s-1) var(--s-2h); border: 1px solid var(--line); border-radius: var(--r-lg);
-  background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 700;
-}
-.quick-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-md); }
-.quick-btn.is-expense .quick-ico { background: var(--red-soft); color: var(--red); }
-.quick-btn.is-income .quick-ico { background: var(--mint-soft); color: var(--mint); }
-.quick-btn.is-transfer .quick-ico { background: var(--transfer-soft); color: var(--transfer); }
-.quick-btn.is-combined .quick-ico { background: var(--brand-soft); color: var(--brand); }
 
 .wallet-tile { border-radius: var(--r-lg); padding: var(--s-3h); gap: var(--s-1); }
 .wallet-tile.is-add { color: var(--brand); border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); }
@@ -1293,28 +1282,37 @@ html[dir='ltr'] .sheet.is-full { animation-name: screen-in-ltr; }
 :root[dir='rtl'] { --dx: -1; }
 ::view-transition-group(root) { animation: none; }
 
-/* ---------- first-run guide ---------- */
+/* ---------- Getting started (0.30.0): one height for every slide, so the buttons stay under the thumb; only the text scrolls on a very short phone ---------- */
 .guide { position: fixed; inset: 0 var(--side); z-index: 90; display: grid; place-items: end center; background: var(--scrim);
   backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: fade 220ms ease; padding: calc(12px + var(--sa-t)) 12px calc(12px + var(--sa-b)); }
-.guide-card { position: relative; width: min(440px, 100%); display: grid; gap: var(--s-3h); border-radius: var(--r-2xl); background: var(--surface); padding: var(--s-5h) var(--s-5) var(--s-4h); overflow: hidden;
-  animation: sheet-up 480ms var(--spring); box-shadow: var(--lift); }
-.guide-art { height: 148px; border-radius: var(--r-lg); display: grid; place-items: center; overflow: hidden; position: relative; }
-.guide-art.is-1 { background: var(--accent-soft); }
-.guide-art.is-2 { background: var(--brand-soft); }
-.guide-art.is-3 { background: var(--mint-soft); }
+.guide-card { position: relative; width: min(440px, 100%); height: min(100%, calc(590 * var(--u))); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: var(--s-3); border-radius: var(--r-2xl); background: var(--surface); padding: var(--s-3) var(--s-5) var(--s-4h); overflow: hidden;
+  animation: sheet-up 480ms var(--spring); box-shadow: var(--lift); touch-action: pan-y; }
+.guide-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; color: var(--muted); font-size: var(--fs-sm); }
+.guide-top .link-btn { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; padding-inline-end: 0; }
+.guide-art { height: min(calc(148 * var(--u)), 19dvh); padding: 0 var(--s-4); border-radius: var(--r-lg); display: grid; place-items: center; overflow: hidden; position: relative; background: var(--accent-soft); }
 .guide-art > * { animation: guide-in 520ms var(--spring) both; }
 @keyframes guide-in { from { opacity: 0; transform: translateY(14px) scale(0.85); } }
-.guide-card h2 { font-weight: var(--fw-title); font-size: var(--fs-h2); line-height: 1.5; color: var(--title); }
-.guide-card p { color: var(--muted); line-height: 1.85; }
+.guide-body { min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: var(--s-2h); }
+.guide-body h2 { font-weight: var(--fw-title); font-size: var(--fs-h2); line-height: 1.5; color: var(--title); }
+.guide-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+.guide-steps li { display: flex; gap: var(--s-2h); color: var(--ink); font-size: var(--fs-md); line-height: 1.65; }
+.guide-steps li > span:first-child { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); font-size: var(--fs-sm); font-weight: 700; }
 .guide-dots { display: flex; gap: var(--s-1h); justify-content: center; }
 .guide-dots span { width: 8px; height: 8px; border-radius: var(--r-xs); background: var(--line); transition: width 320ms var(--spring), background-color 200ms; }
 .guide-dots span.is-on { width: 24px; background: var(--accent); }
-.guide-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2h); }
-.guide-chips { display: flex; gap: var(--s-2); }
-.guide-chip { display: grid; place-items: center; width: 54px; height: 54px; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--lift); }
-.guide-chip:nth-child(2) { animation-delay: 80ms; }
-.guide-chip:nth-child(3) { animation-delay: 160ms; }
-.guide-bubble { background: var(--surface); border-radius: var(--r-lg); padding: var(--s-2h) var(--s-3h); font-size: var(--fs-sm); font-weight: 700; box-shadow: var(--lift); display: flex; gap: var(--s-2); align-items: center; }
+.guide-foot { display: flex; gap: var(--s-2h); }
+.guide-foot .btn-primary { flex: 1; }
+/* The pictures: small pieces of the app itself. */
+.guide-chips { display: flex; gap: var(--s-2h); }
+.guide-chip { display: grid; place-items: center; width: calc(56 * var(--u)); height: calc(56 * var(--u)); border-radius: var(--r-lg); background: var(--surface); color: var(--brand); box-shadow: var(--lift); }
+.guide-chip.is-red { color: var(--red); }
+.guide-chip.is-mint { color: var(--mint); }
+.guide-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); width: 100%; }
+.guide-kinds .kind-opt { flex-direction: column; gap: 0; padding: var(--s-1); font-size: var(--fs-2xs); cursor: default; }
+.guide-kinds .kind-opt > span:last-child { max-width: 100%; }
+.guide-rows { display: grid; gap: var(--s-2); width: 100%; }
+.guide-row { display: flex; align-items: center; gap: var(--s-2h); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--lift); font-size: var(--fs-sm); font-weight: 700; }
+.guide-row > :last-child { margin-inline-start: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   .vault::after { display: none; }
@@ -1362,7 +1360,7 @@ button:disabled { transform: none !important; }
   .btn-ghost:not(:disabled):hover, .chip:not(:disabled):hover, .picker-btn:hover, .bank-chip:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
   .icon-btn:not(:disabled):hover { background: var(--brand-soft); color: var(--brand); }
   .tx-row:hover, .list-row:hover, .stmt-row:hover, .asset-row:hover { background: color-mix(in srgb, var(--brand-soft) 55%, transparent); }
-  .quick-btn:hover, .more-tile:hover, .wallet-tile:hover, .cat-tile:hover, .op-tile:hover, .choice:hover, .export-format:hover {
+  .more-tile:hover, .wallet-tile:hover, .cat-tile:hover, .op-tile:hover, .choice:hover, .export-format:hover {
     border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); transform: translateY(-2px); box-shadow: var(--e-2);
   }
   .nav-item:hover { color: #fff; }
@@ -1491,8 +1489,7 @@ details[open] > summary::after { transform: rotate(-135deg); }
 .kind-opt.is-invest .kind-ico { color: var(--invest); }
 .kind-opt.is-person .kind-ico { color: var(--people); }
 .kind-opt.is-combined .kind-ico { color: var(--brand); }
-.quick-btn.is-invest .quick-ico, .tx-icon.kind-invest { background: var(--invest-soft); color: var(--invest); }
-.quick-btn.is-person .quick-ico { background: var(--people-soft); color: var(--people); }
+.tx-icon.kind-invest { background: var(--invest-soft); color: var(--invest); }
 .kind-opt.is-on { font-weight: 800; }
 .kind-opt.is-expense.is-on { border-color: var(--red); background: var(--red-soft); }
 .kind-opt.is-income.is-on { border-color: var(--mint); background: var(--mint-soft); }
