@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cloud, CloudCheck, CloudDownload, CloudUpload, Download, KeyRound, LifeBuoy, LogOut, RefreshCw, RotateCcw, ShieldCheck, UserRound } from 'lucide-react';
+import { Cloud, CloudCheck, CloudDownload, CloudUpload, Download, KeyRound, LifeBuoy, LogOut, RefreshCw, RotateCcw, ShieldCheck, Smartphone, Store, UserRound } from 'lucide-react';
 import { LockCard } from '../components/Lock';
 import { FieldError, need, useForm } from '../components/Form';
 import { ActRow, Sheet, SubScreen, Switch, useToast } from '../components/ui';
@@ -17,6 +17,7 @@ import { shareText } from '../lib/save-file';
 import { useSettings } from '../lib/settings';
 import { localDigits } from '../lib/money';
 import { ApiError } from '../lib/server';
+import { MYKET_PAGE, openMyket } from '../lib/update';
 import type { Key } from '../lib/i18n';
 
 /** Re-reads lock / backup state when it changes. */
@@ -222,6 +223,8 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
         )}
       </section>
 
+      <UpdateCard />
+
       {login.ui}
       {key.ui}
 
@@ -275,5 +278,36 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
         )}
       </Sheet>
     </SubScreen>
+  );
+}
+
+/** Where the newest app comes from (0.30.0, Shahab): Myket now, direct download later. What isn't connected yet is shown, and says so. */
+function UpdateCard() {
+  const { t } = useSettings();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const myket = async () => {
+    if (await openMyket()) setOpen(false);
+    else toast({ text: t('upd.failed'), tone: 'warn' });
+  };
+  return (
+    <section className="card lock-card">
+      <div className="lock-state">
+        <span className="lock-badge" aria-hidden="true"><Smartphone size={26} /></span>
+        <div>
+          <h2>{t('upd.title')}</h2>
+          <p className="muted small">{t('more.version')}</p>
+        </div>
+      </div>
+      <div className="act-list">
+        <ActRow icon={<RefreshCw size={20} />} label={t('upd.open')} onClick={() => setOpen(true)} />
+      </div>
+      <Sheet open={open} onClose={() => setOpen(false)} title={t('upd.title')}>
+        <div className="act-list">
+          <ActRow icon={<Store size={20} />} label={t('upd.myket')} sub={MYKET_PAGE ? undefined : t('upd.soon')} off={!MYKET_PAGE} onClick={myket} />
+          <ActRow icon={<Download size={20} />} label={t('upd.direct')} sub={t('upd.soon')} off onClick={() => undefined} />
+        </div>
+      </Sheet>
+    </section>
   );
 }

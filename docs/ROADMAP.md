@@ -17,7 +17,7 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 | 4 Bank SMS | Paste-an-SMS parser, then Android app (Capacitor) that reads SMS | Debugging (Shahab, 15 Dec): built in 0.7.0; 0.9.1 (16 Dec) reads in steps: codes set aside, review list, AI via server (AvalAI proposed); not yet proven on real phones. 0.16.0 (Ali, 23 Dec): only numbers linked to an account |
 | 5 Safe and tidy | PIN/fingerprint lock, hide balances, encrypted backup (file + Google Drive, automatic), Excel/PDF (done in Part 2) | Built in 0.8.0; waiting for test |
 | 6 Account and sync | Mobile OTP login (Shahab: also Google sign-in), server in Iran, sync (encrypt card numbers), test website; server also proxies Nobitex/blockchain APIs. **Last step (Shahab, 16 Dec): Google Cloud setup** (docs/GOOGLE-SETUP.md) so Google sign-in and Drive backup work; Claude reminds the team | Built in 0.9.0 (16 Dec), live on Liara; Google login on since 0.19.1 (24 Dec); waiting for test |
-| 7 Fun layer and UI/UX | Mascot reactions, streaks, badges, goals; UI/UX polish incl. the **short guide for new users** (moved here from Part 5 by Shahab — whoever builds this part, Ali or Shahab, must include it) | UI/UX first pass built in 0.10.0 (Shahab, 19 Dec): new look "Lapis & Saffron" (60-30-10 colours), quick add, More as tiles, motion, the short guide for new users; then the full pass: design system (docs/DESIGN.md), new "&" coin logo and Android icons, every screen; approved by Shahab and on main (20 Dec). Streaks, badges, goals not started |
+| 7 Fun layer and UI/UX | Mascot reactions, streaks, badges, goals; UI/UX polish incl. the **short guide for new users** (moved here from Part 5 by Shahab — whoever builds this part, Ali or Shahab, must include it) | UI/UX first pass built in 0.10.0 (Shahab, 19 Dec): new look "Lapis & Saffron" (60-30-10 colours), quick add, More as tiles, motion, the short guide for new users (9 slides since 0.30.0); then the full pass: design system (docs/DESIGN.md), new "&" coin logo and Android icons, every screen; approved by Shahab and on main (20 Dec). Streaks, badges, goals not started |
 | 8 Ready for users | Security check, beta, store pages, release | |
 
 ## Ali's design rules (standing)
@@ -275,3 +275,7 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Paid them more than received = I am the creditor (green); received more = I am the debtor (red). Lines say only "Received" or "Paid"; the balance stands once, on top.
 - Settle (long press on a name, the button, or one line) only fills in the form; the account is always asked. One line settles its own amount, at most what is still open.
 - A balance from before the app is not a recent transaction on Home. "Friend or family" = "Acquaintance".
+
+## Shahab's changes of 28 December (0.29.0)
+- Home's box under the total shows everything the user owns, exactly the amount on top of the Assets page (before: without cash and bank accounts, so the two differed).
+- The dock dips around the add button, a new Coin, transactions in two lines, a heat map in five colours without a list under it.

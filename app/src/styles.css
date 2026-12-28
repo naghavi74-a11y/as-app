@@ -157,6 +157,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 .mascot { flex: none; overflow: visible; }
 .mascot-bob { animation: bob 3.4s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-3px) rotate(-3deg); } }
+/* Coin blinks and now and then looks to a side (0.29.0). */
+.mascot-bob .mascot-eyes { transform-box: fill-box; transform-origin: center; animation: coin-blink 5.2s infinite; }
+.mascot-bob .mascot-face { animation: coin-look 10.4s var(--ease) infinite; }
+@keyframes coin-blink { 0%, 93%, 100% { transform: none; } 96.5% { transform: scaleY(0.1); } }
+@keyframes coin-look { 0%, 34%, 58%, 100% { transform: none; } 39%, 53% { transform: translateX(6px); } }
 .bubble { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-2h) var(--s-3h); font-size: var(--fs-sm); }
 .coin-tip { position: relative; flex: none; }
 .coin-btn { display: block; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
@@ -718,8 +723,6 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-size: var(--fs-fi
 .tag-head > div { flex: 1; min-width: 0; }
 .budget-card { display: grid; gap: var(--s-2); }
 .budget-line { display: flex; justify-content: space-between; gap: var(--s-2); align-items: baseline; }
-.tx-tags { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-top: var(--s-0h); }
-.tx-tags span { font-size: var(--fs-2xs); color: var(--brand); background: var(--brand-soft); border-radius: var(--r-pill); padding: 0 var(--s-2); }
 .card-head .chip { flex: none; }
 
 .date-pair { display: grid; gap: var(--s-1); }
@@ -1073,11 +1076,11 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 
 /* Every tappable thing gives a small spring when pressed: the finger sees it worked. */
 .btn-primary, .btn-ghost, .btn-google, .chip, .icon-btn, .wallet-tile, .tx-row, .list-row, .picker-btn,
-.quick-btn, .more-tile, .op-tile, .choice, .cat-tile, .export-format, .bank-chip, .cal-day {
+.more-tile, .op-tile, .choice, .cat-tile, .export-format, .bank-chip, .cal-day {
   transition: transform 220ms var(--spring), background-color 160ms var(--ease), border-color 160ms var(--ease), box-shadow 160ms var(--ease);
 }
 .btn-primary:active, .btn-ghost:active, .btn-google:active, .chip:active, .icon-btn:active,
-.wallet-tile:active, .quick-btn:active, .more-tile:active, .op-tile:active, .choice:active, .cat-tile:active,
+.wallet-tile:active, .more-tile:active, .op-tile:active, .choice:active, .cat-tile:active,
 .export-format:active, .bank-chip:active, .cal-day:active { transform: scale(0.95); }
 .tx-row:active, .list-row:active { transform: scale(0.985); }
 
@@ -1163,17 +1166,6 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 [dir='rtl'] .vault-track span { --from: right; }
 @keyframes grow { from { transform: scaleX(0); } }
 
-/* The kinds of entry, drawn in the guide. */
-.quick-btn {
-  display: grid; justify-items: center; gap: var(--s-1h); padding: var(--s-3) var(--s-1) var(--s-2h); border: 1px solid var(--line); border-radius: var(--r-lg);
-  background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 700;
-}
-.quick-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-md); }
-.quick-btn.is-expense .quick-ico { background: var(--red-soft); color: var(--red); }
-.quick-btn.is-income .quick-ico { background: var(--mint-soft); color: var(--mint); }
-.quick-btn.is-transfer .quick-ico { background: var(--transfer-soft); color: var(--transfer); }
-.quick-btn.is-combined .quick-ico { background: var(--brand-soft); color: var(--brand); }
-
 .wallet-tile { border-radius: var(--r-lg); padding: var(--s-3h); gap: var(--s-1); }
 .wallet-tile.is-add { color: var(--brand); border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); }
 .wallet-tile.is-add .wallet-tile-name { color: var(--brand); }
@@ -1186,6 +1178,22 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 .tx-brief > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tx-brief > :last-child { flex: none; }
 .tx-brief > :last-child::before { content: '·'; margin-inline: var(--s-1); }
+/* A transaction (TxRow, 0.29.0): two lines, each as wide as the row. In the second one the account's name gives way first; tags sit on a
+   line that may wrap but is one line high, so a tag without room is simply not there. */
+.tx-two { flex: 1; min-width: 0; display: grid; gap: var(--s-0h); }
+.tx-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2h); min-width: 0; }
+.tx-title { flex: 0 1 auto; min-width: 0; font-size: var(--fs-md); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-sum { flex: none; font-weight: 700; white-space: nowrap; color: var(--ink); }
+.tx-sum.is-in { color: var(--mint); }
+.tx-sum.is-out { color: var(--red); }
+.tx-line.is-sub { font-size: var(--fs-xs); color: var(--muted); line-height: 1.7; }
+.tx-meta { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; column-gap: var(--s-1h); height: 1.7em; overflow: hidden; }
+.tx-where { display: flex; max-width: 100%; min-width: 0; white-space: nowrap; }
+.tx-where > * { flex: none; }
+.tx-where > [dir], .tx-where > :first-child:not(:last-child) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tx-where > * + *::before { content: '·'; margin-inline: var(--s-1); }
+.tx-tag { max-width: 100%; padding: 0 var(--s-2); border-radius: var(--r-pill); background: var(--brand-soft); color: var(--brand); font-size: var(--fs-2xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-fee { flex: none; color: var(--red); white-space: nowrap; }
 .list-icon { background: var(--brand-soft); color: var(--brand); border-radius: var(--r-md); }
 .day-head { border-bottom: 0; padding: var(--s-1h) var(--s-0h); }
 .empty { border-radius: var(--radius); }
@@ -1208,10 +1216,19 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 .nav {
   left: calc(var(--side) + var(--s-5) + var(--sa-l)); right: calc(var(--side) + var(--s-5) + var(--sa-r)); bottom: calc(var(--s-3) + var(--sa-b)); height: var(--nav-h); padding: 0 var(--s-2);
   align-items: center; border: 0; border-radius: var(--r-pill); color: rgb(255 255 255 / 0.7);
-  background: var(--brand-deep); box-shadow: var(--lift); /* solid: a blurred dock is worked out again on every frame of a scroll */
-  max-width: 480px; margin-inline: auto; isolation: isolate;
+  background: none; max-width: 480px; margin-inline: auto; isolation: isolate;
 }
-:root[data-theme='dark'] .nav { box-shadow: 0 0 0 1px var(--line), var(--lift); }
+/* The bar is its own layer, so a soft curve can be cut out of its top edge around the add button (0.29.0, Shahab's reference). The cut
+   is a drawing taken away from the full bar: an arc a little wider than the button, joined to the straight edge by two round shoulders.
+   The shadow is on the outer box, so it follows the curve. Solid: a blurred dock is worked out again on every frame of a scroll. */
+.nav-shape { position: absolute; inset: 0; z-index: -2; pointer-events: none; filter: drop-shadow(0 10px 12px rgb(var(--shadow) / 0.3)); }
+.nav-shape::before {
+  content: ''; position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--brand-deep);
+  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 94.74 34'%3E%3Cpath d='M0 0A16 16 0 0 1 15.16 10.88A34 34 0 0 0 79.58 10.88A16 16 0 0 1 94.74 0Z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--cut) top center / var(--nav-cut) auto no-repeat, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: var(--cut) top center / var(--nav-cut) auto no-repeat, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+:root[data-theme='dark'] .nav-shape { filter: drop-shadow(0 0 0.6px var(--muted)) drop-shadow(0 10px 12px rgb(var(--shadow) / 0.5)); }
 .nav-item, .nav-add { color: rgb(255 255 255 / 0.66); padding: 0; height: 100%; min-height: 48px; align-content: center; gap: 0; }
 .nav-item.is-active { color: #fff; }
 .nav-item.is-active .nav-icon { background: transparent; }
@@ -1227,7 +1244,7 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 .nav-add .nav-label { display: none; }
 .nav-add-circle {
   width: var(--nav-add); height: var(--nav-add); margin: 0; position: relative; top: calc(var(--nav-h) / -2); border-radius: 50%; background: var(--accent); color: var(--accent-ink);
-  box-shadow: 0 0 0 5px var(--bg), 0 10px 20px 2px rgb(var(--glow) / 0.45); transition: transform 260ms var(--spring), border-radius 260ms var(--spring);
+  box-shadow: 0 6px 16px -2px rgb(var(--glow) / 0.45); transition: transform 260ms var(--spring), border-radius 260ms var(--spring);
 }
 .nav-add:active .nav-add-circle { transform: scale(0.9) rotate(90deg); }
 .nav-badge { border-color: var(--brand-deep); top: calc(-1 * var(--s-1h)); inset-inline-end: 0; }
@@ -1293,28 +1310,37 @@ html[dir='ltr'] .sheet.is-full { animation-name: screen-in-ltr; }
 :root[dir='rtl'] { --dx: -1; }
 ::view-transition-group(root) { animation: none; }
 
-/* ---------- first-run guide ---------- */
+/* ---------- Getting started (0.30.0): one height for every slide, so the buttons stay under the thumb; only the text scrolls on a very short phone ---------- */
 .guide { position: fixed; inset: 0 var(--side); z-index: 90; display: grid; place-items: end center; background: var(--scrim);
   backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: fade 220ms ease; padding: calc(12px + var(--sa-t)) 12px calc(12px + var(--sa-b)); }
-.guide-card { position: relative; width: min(440px, 100%); display: grid; gap: var(--s-3h); border-radius: var(--r-2xl); background: var(--surface); padding: var(--s-5h) var(--s-5) var(--s-4h); overflow: hidden;
-  animation: sheet-up 480ms var(--spring); box-shadow: var(--lift); }
-.guide-art { height: 148px; border-radius: var(--r-lg); display: grid; place-items: center; overflow: hidden; position: relative; }
-.guide-art.is-1 { background: var(--accent-soft); }
-.guide-art.is-2 { background: var(--brand-soft); }
-.guide-art.is-3 { background: var(--mint-soft); }
+.guide-card { position: relative; width: min(440px, 100%); height: min(100%, calc(590 * var(--u))); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: var(--s-3); border-radius: var(--r-2xl); background: var(--surface); padding: var(--s-3) var(--s-5) var(--s-4h); overflow: hidden;
+  animation: sheet-up 480ms var(--spring); box-shadow: var(--lift); touch-action: pan-y; }
+.guide-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; color: var(--muted); font-size: var(--fs-sm); }
+.guide-top .link-btn { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; padding-inline-end: 0; }
+.guide-art { height: min(calc(148 * var(--u)), 19dvh); padding: 0 var(--s-4); border-radius: var(--r-lg); display: grid; place-items: center; overflow: hidden; position: relative; background: var(--accent-soft); }
 .guide-art > * { animation: guide-in 520ms var(--spring) both; }
 @keyframes guide-in { from { opacity: 0; transform: translateY(14px) scale(0.85); } }
-.guide-card h2 { font-weight: var(--fw-title); font-size: var(--fs-h2); line-height: 1.5; color: var(--title); }
-.guide-card p { color: var(--muted); line-height: 1.85; }
+.guide-body { min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: var(--s-2h); }
+.guide-body h2 { font-weight: var(--fw-title); font-size: var(--fs-h2); line-height: 1.5; color: var(--title); }
+.guide-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+.guide-steps li { display: flex; gap: var(--s-2h); color: var(--ink); font-size: var(--fs-md); line-height: 1.65; }
+.guide-steps li > span:first-child { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); font-size: var(--fs-sm); font-weight: 700; }
 .guide-dots { display: flex; gap: var(--s-1h); justify-content: center; }
 .guide-dots span { width: 8px; height: 8px; border-radius: var(--r-xs); background: var(--line); transition: width 320ms var(--spring), background-color 200ms; }
 .guide-dots span.is-on { width: 24px; background: var(--accent); }
-.guide-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2h); }
-.guide-chips { display: flex; gap: var(--s-2); }
-.guide-chip { display: grid; place-items: center; width: 54px; height: 54px; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--lift); }
-.guide-chip:nth-child(2) { animation-delay: 80ms; }
-.guide-chip:nth-child(3) { animation-delay: 160ms; }
-.guide-bubble { background: var(--surface); border-radius: var(--r-lg); padding: var(--s-2h) var(--s-3h); font-size: var(--fs-sm); font-weight: 700; box-shadow: var(--lift); display: flex; gap: var(--s-2); align-items: center; }
+.guide-foot { display: flex; gap: var(--s-2h); }
+.guide-foot .btn-primary { flex: 1; }
+/* The pictures: small pieces of the app itself. */
+.guide-chips { display: flex; gap: var(--s-2h); }
+.guide-chip { display: grid; place-items: center; width: calc(56 * var(--u)); height: calc(56 * var(--u)); border-radius: var(--r-lg); background: var(--surface); color: var(--brand); box-shadow: var(--lift); }
+.guide-chip.is-red { color: var(--red); }
+.guide-chip.is-mint { color: var(--mint); }
+.guide-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); width: 100%; }
+.guide-kinds .kind-opt { flex-direction: column; gap: 0; padding: var(--s-1); font-size: var(--fs-2xs); cursor: default; }
+.guide-kinds .kind-opt > span:last-child { max-width: 100%; }
+.guide-rows { display: grid; gap: var(--s-2); width: 100%; }
+.guide-row { display: flex; align-items: center; gap: var(--s-2h); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--lift); font-size: var(--fs-sm); font-weight: 700; }
+.guide-row > :last-child { margin-inline-start: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   .vault::after { display: none; }
@@ -1362,7 +1388,7 @@ button:disabled { transform: none !important; }
   .btn-ghost:not(:disabled):hover, .chip:not(:disabled):hover, .picker-btn:hover, .bank-chip:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
   .icon-btn:not(:disabled):hover { background: var(--brand-soft); color: var(--brand); }
   .tx-row:hover, .list-row:hover, .stmt-row:hover, .asset-row:hover { background: color-mix(in srgb, var(--brand-soft) 55%, transparent); }
-  .quick-btn:hover, .more-tile:hover, .wallet-tile:hover, .cat-tile:hover, .op-tile:hover, .choice:hover, .export-format:hover {
+  .more-tile:hover, .wallet-tile:hover, .cat-tile:hover, .op-tile:hover, .choice:hover, .export-format:hover {
     border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); transform: translateY(-2px); box-shadow: var(--e-2);
   }
   .nav-item:hover { color: #fff; }
@@ -1491,8 +1517,7 @@ details[open] > summary::after { transform: rotate(-135deg); }
 .kind-opt.is-invest .kind-ico { color: var(--invest); }
 .kind-opt.is-person .kind-ico { color: var(--people); }
 .kind-opt.is-combined .kind-ico { color: var(--brand); }
-.quick-btn.is-invest .quick-ico, .tx-icon.kind-invest { background: var(--invest-soft); color: var(--invest); }
-.quick-btn.is-person .quick-ico { background: var(--people-soft); color: var(--people); }
+.tx-icon.kind-invest { background: var(--invest-soft); color: var(--invest); }
 .kind-opt.is-on { font-weight: 800; }
 .kind-opt.is-expense.is-on { border-color: var(--red); background: var(--red-soft); }
 .kind-opt.is-income.is-on { border-color: var(--mint); background: var(--mint-soft); }
@@ -1579,7 +1604,6 @@ input, textarea, select { font-size: max(var(--fs-field), 1em); }
 
 /* ---------- nothing is wider than its place ---------- */
 .list-main b, .list-main small, .stmt-row b, .tree-name { overflow-wrap: anywhere; }
-.tx-tags span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip { max-width: 100%; }
 .chip > .card-tail { flex: none; }
 .segmented button { font-size: var(--fs-sm); padding-inline: var(--s-1); }
@@ -1593,6 +1617,7 @@ input, textarea, select { font-size: max(var(--fs-field), 1em); }
   .nav-item, .nav-add { min-height: 0; padding: 0; order: 0; margin: 0; }
   .nav-add-circle { top: 0; width: 44px; height: 44px; box-shadow: none; }
   .nav-mark { display: none; }
+  .nav-shape::before { -webkit-mask: none; mask: none; border-radius: var(--r-2xl); }
   .nav-item.is-active { color: var(--accent); }
   .nav-item.is-active .nav-icon { background: transparent; }
   .nav-item.is-active .nav-icon::after { display: none; }
@@ -1764,31 +1789,38 @@ button.rx-row:active, button.rx-voucher:active { background: color-mix(in srgb, 
 .viz { outline-offset: 4px; border-radius: var(--r-sm); user-select: none; -webkit-user-select: none; touch-action: pan-y; }
 ul.viz { list-style: none; margin: 0; padding: 0; user-select: auto; -webkit-user-select: auto; }
 
-/* heat maps: five steps of one colour; mixing with the card keeps them right in the dark theme too */
-.heat-out { --heat: var(--chart-out); }
+/* heat maps: five steps, --h1 … --h5. Spending has its own colours (--hot-*, 0.29.0); the others are one colour mixed with the card,
+   which keeps them right in the dark theme too. */
 .heat-in { --heat: var(--chart-in); }
 .heat-count, .heat-use { --heat: var(--brand); }
-.heat-cal i, .heat-year i, .heat-week i, .heat-matrix i, .heat-key i { background: var(--surface-2); font-style: normal; cursor: pointer; }
-.viz .h1, .heat-key .h1 { background: color-mix(in oklab, var(--heat) var(--heat-1), var(--surface)); }
-.viz .h2, .heat-key .h2 { background: color-mix(in oklab, var(--heat) var(--heat-2), var(--surface)); }
-.viz .h3, .heat-key .h3 { background: color-mix(in oklab, var(--heat) var(--heat-3), var(--surface)); }
-.viz .h4, .heat-key .h4 { background: color-mix(in oklab, var(--heat) var(--heat-4), var(--surface)); }
-.viz .h5, .heat-key .h5 { background: color-mix(in oklab, var(--heat) var(--heat-5), var(--surface)); }
-.viz .h-over, .heat-key .h-over { background: var(--chart-out); }
+.heat-out { --h1: var(--hot-1); --h2: var(--hot-2); --h3: var(--hot-3); --h4: var(--hot-4); --h5: var(--hot-5); }
+.heat-in, .heat-count, .heat-use {
+  --h1: color-mix(in oklab, var(--heat) var(--heat-1), var(--surface)); --h2: color-mix(in oklab, var(--heat) var(--heat-2), var(--surface));
+  --h3: color-mix(in oklab, var(--heat) var(--heat-3), var(--surface)); --h4: color-mix(in oklab, var(--heat) var(--heat-4), var(--surface));
+  --h5: color-mix(in oklab, var(--heat) var(--heat-5), var(--surface));
+}
+.heat-cal i, .heat-year i, .heat-week i, .heat-matrix i, .heat-key i { background: var(--cell, var(--surface-2)); font-style: normal; cursor: pointer; }
+.h1 { --cell: var(--h1); --grow: 0.7; } .h2 { --cell: var(--h2); --grow: 0.78; } .h3 { --cell: var(--h3); --grow: 0.86; } .h4 { --cell: var(--h4); --grow: 0.94; }
+.h5 { --cell: var(--h5); --grow: 1; } .h-over { --cell: var(--chart-out); }
 .viz .is-at { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); position: relative; z-index: 1; }
 .viz small { color: var(--muted); font-size: var(--fs-2xs); }
 .viz small.is-off { color: var(--red); }
-.heat-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s-1); }
+/* A month: a round spot behind each day's number, bigger and hotter the more was spent; a day without spending is only its number. */
+.heat-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s-1h) var(--s-1); justify-items: center; }
 .heat-cal small { text-align: center; }
-.heat-cal i { display: grid; place-items: center; aspect-ratio: 1.15; border-radius: var(--r-sm); font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.heat-cal i { position: relative; isolation: isolate; display: grid; place-items: center; width: 100%; max-width: calc(44 * var(--u)); aspect-ratio: 1; border-radius: 50%; background: none; font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
+.heat-cal i::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 50%; background: var(--cell, transparent); transform: scale(var(--grow, 0.7)); }
 .heat-cal .h0 { color: var(--muted); font-weight: 500; }
-.heat-cal.heat-out .h5 { color: var(--heat-ink); }
+.heat-cal .is-next { opacity: 0.45; }
+.heat-cal .is-today { box-shadow: inset 0 0 0 1.5px var(--line); }
+.heat-cal.heat-out .h1 { color: var(--hot-ink-1); } .heat-cal.heat-out .h2 { color: var(--hot-ink-2); } .heat-cal.heat-out .h3 { color: var(--hot-ink-3); }
+.heat-cal.heat-out .h4 { color: var(--hot-ink-4); } .heat-cal.heat-out .h5 { color: var(--hot-ink-5); }
 .heat-cal.heat-count .h5 { color: var(--on-brand); }
 .heat-year { display: grid; gap: 3px; }
 .heat-line { display: grid; grid-template-columns: calc(52 * var(--u)) minmax(0, 1fr); align-items: center; gap: var(--s-1); }
 .heat-line small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .heat-line span { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 1.5px; }
-.heat-year i { height: calc(16 * var(--u)); border-radius: 2px; }
+.heat-year i { height: calc(16 * var(--u)); border-radius: 3px; }
 .heat-year .is-at { box-shadow: 0 0 0 1px var(--surface), 0 0 0 2.5px var(--ink); }
 .heat-week, .heat-matrix { display: grid; align-items: center; gap: 3px; }
 .heat-week { grid-template-columns: auto repeat(7, minmax(0, 1fr)); }
@@ -1800,7 +1832,10 @@ ul.viz { list-style: none; margin: 0; padding: 0; user-select: auto; -webkit-use
 .heat-key { display: flex; align-items: center; justify-content: center; gap: var(--s-1); }
 .heat-key small { color: var(--muted); font-size: var(--fs-2xs); margin-inline: var(--s-1); }
 .heat-key i { width: 14px; height: 14px; border-radius: 4px; cursor: default; }
-.viz-day { border-top: 1px solid var(--line); padding-top: var(--s-1); }
+/* The colours as one bar, with a mark where the day on top stands. */
+.heat-bar { position: relative; flex: 0 1 calc(180 * var(--u)); height: 8px; border-radius: var(--r-pill); background: linear-gradient(to var(--bar-to, right), var(--h1), var(--h2), var(--h3), var(--h4), var(--h5)); }
+[dir='rtl'] .heat-bar { --bar-to: left; }
+.heat-bar b { position: absolute; top: 50%; inset-inline-start: calc((var(--at) - 0.5) * 20%); width: 16px; height: 16px; margin-block-start: -8px; margin-inline-start: -8px; border: 3px solid var(--surface); border-radius: 50%; background: var(--cell); box-shadow: 0 0 0 1.5px var(--ink); transition: inset-inline-start var(--d-base) var(--ease); }
 
 /* rows with a floating bar: waterfall, around zero, timeline */
 .viz-steps { display: grid; gap: var(--s-2h); }

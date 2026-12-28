@@ -21,6 +21,7 @@ interface PhonePlugin {
   notifyStatus(): Promise<{ on: boolean }>;
   budgetNote(o: { channel: string; title: string; text: string }): Promise<{ on: boolean }>;
   askNotify(): Promise<{ on: boolean }>;
+  openLink(o: { links: string[] }): Promise<{ opened: boolean }>;
   addListener(event: 'open', fn: (e: { target: string }) => void): Promise<PluginListenerHandle>;
 }
 const Phone = registerPlugin<PhonePlugin>('Phone');
@@ -60,6 +61,9 @@ export async function askOnce() {
   localStorage.setItem(ASKED_KEY, '1');
   await Phone.askNotify().catch(() => undefined);
 }
+
+/** Android app only: opens the first of these addresses that an app on the phone can open. False = none could. */
+export const openOutside = async (links: string[]): Promise<boolean> => (await Phone.openLink({ links }).catch(() => ({ opened: false }))).opened;
 
 const isTarget = (x?: string | null): x is OpenTarget => TARGETS.includes(x as OpenTarget);
 

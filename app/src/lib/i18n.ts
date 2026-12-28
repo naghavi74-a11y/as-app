@@ -6,6 +6,7 @@ import { ASSETS_EN, ASSETS_FA } from './i18n-assets';
 import { SMS_EN, SMS_FA } from './i18n-sms';
 import { SEC_EN, SEC_FA } from './i18n-sec';
 import { MERGE_EN, MERGE_FA } from './i18n-merge';
+import { GUIDE_EN, GUIDE_FA } from './i18n-guide';
 import { UI_EN, UI_FA } from './i18n-ui';
 import { FORM_EN, FORM_FA } from './i18n-form';
 import { VENUE_EN, VENUE_FA } from './i18n-venue';
@@ -48,7 +49,6 @@ const fa = {
   'home.mascotLine': 'من سکه‌ام! هر چی خرج کردی یا گرفتی را بزن تا بفهمیم هر ریال از کجا میاد و کجا می‌ره.',
   'home.totalBalance': 'موجودی کل',
   'home.digitalIncluded': 'با ارزش ولت‌های دیجیتال',
-  'home.holdings': "ارزش تقریبی دارایی‌ها",
   'home.income': 'درآمد این ماه',
   'home.expense': 'هزینه این ماه',
   'home.recent': 'آخرین تراکنش‌ها',
@@ -220,7 +220,7 @@ const fa = {
   'more.themeLight': 'روشن',
   'more.themeDark': 'تیره',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۲۸.۰',
+  'more.version': 'نسخه ۰.۳۰.۰',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -408,6 +408,7 @@ const fa = {
   ...SEC_FA,
   ...MERGE_FA,
   ...UI_FA,
+  ...GUIDE_FA,
   ...FORM_FA,
   ...VENUE_FA,
 } as const;
@@ -450,7 +451,6 @@ const en: Record<Key, string> = {
   'home.mascotLine': "I'm Coin! Add what you spend and receive, and we'll see where every rial comes from and goes.",
   'home.totalBalance': 'Total balance',
   'home.digitalIncluded': 'including digital wallets',
-  'home.holdings': "Assets, approximate value",
   'home.income': 'Income this month',
   'home.expense': 'Spent this month',
   'home.recent': 'Recent transactions',
@@ -622,7 +622,7 @@ const en: Record<Key, string> = {
   'more.themeLight': 'Light',
   'more.themeDark': 'Dark',
   'more.about': 'About',
-  'more.version': 'Version 0.28.0',
+  'more.version': 'Version 0.30.0',
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
@@ -810,6 +810,7 @@ const en: Record<Key, string> = {
   ...SEC_EN,
   ...MERGE_EN,
   ...UI_EN,
+  ...GUIDE_EN,
   ...FORM_EN,
   ...VENUE_EN,
 };

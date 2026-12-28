@@ -13,6 +13,8 @@ Format: `- [Name, date] task — short note`
   (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
 
 ## Waiting for test
+- [Shahab, 2026-12-28] 0.30.0 "App update" in Security and backup (Myket, Direct download later) and a Getting started guide with 9 slides. Left: the app's page on Myket (`MYKET_PAGE`). To test on a real Android phone: Update → Myket.
+- [Shahab, 2026-12-28] 0.29.0 Same values on Home and Assets, curved menu, new Coin, transactions in two lines, new heat map. To test on a real phone: the curve of the menu, and scrolling behind it.
 - [Shahab, 2026-12-28] 0.28.0 One font, the phone's app on computers, last 4 SMS on Home, cash only for exchanges and brokers, every category in the forms, «ولت». To test: the web version on a
   laptop, and on an iPhone or Android phone that long amounts stay on one line.
 - [Shahab, 2026-12-28] 0.27.0 Debts and credits: Settle (long press, button, from one line), Received / Paid, titles for combined transactions, new look. To test on a real phone: the long press on a name.

@@ -1,53 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 type Mood = 'happy' | 'wink' | 'hopeful';
 
-/** "Coin" (سکه), the placeholder mascot. A final character can replace it in Part 7. */
+const INK = '#0c2b2a';
+
+/**
+ * "Coin" (سکه), the app's character. 0.29.0 (Shahab: "cute, minimal, modern, AI-style, simple eyes and a mouth"): a soft turquoise
+ * drop with two eyes and a small smile, nothing else. It breathes, blinks and looks around (styles.css).
+ */
 export function Mascot({ size = 96, mood = 'happy', bob = true }: { size?: number; mood?: Mood; bob?: boolean }) {
-  const ink = '#0d2422';
+  const id = useId();
+  const eye = (x: number) => <rect x={x} y={mood === 'hopeful' ? 41 : 44} width="12" height="24" rx="6" fill={INK} />;
   return (
-    <svg
-      className={bob ? 'mascot mascot-bob' : 'mascot'}
-      width={size}
-      height={size}
-      viewBox="0 0 120 120"
-      role="img"
-      aria-label="Coin"
-    >
+    <svg className={bob ? 'mascot mascot-bob' : 'mascot'} width={size} height={size} viewBox="0 0 120 120" role="img" aria-label="Coin">
       <defs>
-        <radialGradient id="coin-face" cx="38%" cy="32%" r="75%">
-          <stop offset="0%" stopColor="#c9fff6" />
-          <stop offset="60%" stopColor="#4fe3d4" />
-          <stop offset="100%" stopColor="#16b3a6" />
+        <radialGradient id={id} cx="34%" cy="20%" r="92%">
+          <stop offset="0%" stopColor="#e6fffb" />
+          <stop offset="45%" stopColor="#5eeadb" />
+          <stop offset="100%" stopColor="#12aa9d" />
         </radialGradient>
       </defs>
-      <ellipse cx="60" cy="110" rx="30" ry="5" fill="#000" opacity="0.12" />
-      <circle cx="60" cy="56" r="46" fill="url(#coin-face)" stroke="#0d8f85" strokeWidth="3" />
-      <circle cx="60" cy="56" r="38" fill="none" stroke="#0fa297" strokeWidth="2" strokeDasharray="3 4" opacity="0.8" />
-      <path d="M30 40 A34 34 0 0 1 52 22" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity="0.55" />
-      {/* eyes */}
-      <ellipse cx="47" cy="52" rx="4.2" ry="5.6" fill={ink} />
-      <circle cx="48.4" cy="50" r="1.5" fill="#fff" />
-      {mood === 'wink' ? (
-        <path d="M68 53 Q73 48 78 53" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-      ) : (
-        <>
-          <ellipse cx="73" cy="52" rx="4.2" ry="5.6" fill={ink} />
-          <circle cx="74.4" cy="50" r="1.5" fill="#fff" />
-        </>
-      )}
-      {/* cheeks */}
-      <ellipse cx="39" cy="64" rx="6" ry="3.5" fill="#ff8fa3" opacity="0.6" />
-      <ellipse cx="81" cy="64" rx="6" ry="3.5" fill="#ff8fa3" opacity="0.6" />
-      {/* mouth */}
-      {mood === 'hopeful' ? (
-        <path d="M53 69 Q60 73 67 69" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-      ) : (
-        <path d="M49 65 Q60 79 71 65 Z" fill={ink} stroke={ink} strokeWidth="2" strokeLinejoin="round" />
-      )}
-      {mood !== 'hopeful' && <path d="M54 71 Q60 75 66 71" fill="#ff6b81" />}
-      {/* sparkle */}
-      <path d="M98 18 l2.4 6 6 2.4 -6 2.4 -2.4 6 -2.4 -6 -6 -2.4 6 -2.4 z" fill="var(--brand)" />
+      <path className="mascot-body" d="M60 10C91 10 110 30 110 60C110 91 91 110 60 110C29 110 10 91 10 60C10 30 29 10 60 10Z" fill={`url(#${id})`} />
+      <g className="mascot-face">
+        <g className="mascot-eyes">
+          {eye(36)}
+          {mood === 'wink' ? <path d="M71 59Q78 51 85 59" fill="none" stroke={INK} strokeWidth="5.5" strokeLinecap="round" /> : eye(72)}
+        </g>
+        <path d={mood === 'hopeful' ? 'M54 77Q60 81 66 77' : 'M49 76Q60 87 71 76'} fill="none" stroke={INK} strokeWidth="5.5" strokeLinecap="round" />
+      </g>
     </svg>
   );
 }
@@ -77,7 +57,8 @@ export function CoinTip({ mood, text }: { mood: Mood; text: string }) {
   return (
     <div className="coin-tip" ref={box}>
       <button type="button" className="coin-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Coin">
-        <Mascot size={56} mood={mood} />
+        {/* It winks while it talks. */}
+        <Mascot size={56} mood={open ? 'wink' : mood} />
       </button>
       {open && (
         <p className="coin-pop" role="status">

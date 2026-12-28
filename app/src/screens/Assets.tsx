@@ -11,7 +11,7 @@ import { WalletMark } from '../components/Bank';
 import { formatJalali } from '../components/Inputs';
 import { BigAmount, SubScreen, SwipeRow, useToast } from '../components/ui';
 import { ASSET_GROUPS, FUND_KINDS } from '../data/assets';
-import { assetRow, fundKind, isOwnAsset, lastPriceReport, priceChange, priceKey, qtyText, refreshAssetPrices } from '../lib/assets';
+import { assetRow, type AssetRow, fundKind, isOwnAsset, lastPriceReport, priceChange, priceKey, qtyText, refreshAssetPrices } from '../lib/assets';
 import { coinRows, coinWalletId } from '../lib/crypto/holdings';
 import { whenText } from '../components/Account';
 import { oldPriceAt, refreshPrices, type Force } from '../lib/prices';
@@ -40,6 +40,24 @@ export function useAssetData() {
     const total = assets.reduce((s, a) => s + a.value, 0) + money.reduce((s, m) => s + m.value, 0) + crypto.reduce((s, c) => s + c.value, 0);
     return { assets, money, crypto, coins, total, entries, prices };
   }, [wallets, entries, prices, lang]);
+}
+
+/**
+ * Home asks our server for the same prices as the Assets page does when it opens (0.29.0): when Home opens and whenever the app comes back
+ * on the screen. Otherwise Home would show an hour-old value and the Assets page, a tap later, today's.
+ */
+export function useFreshPrices(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const ask = () => {
+      if (document.visibilityState !== 'visible') return;
+      refreshAssetPrices(false).catch(() => 0);
+      refreshPrices(false).catch(() => undefined);
+    };
+    ask();
+    document.addEventListener('visibilitychange', ask);
+    return () => document.removeEventListener('visibilitychange', ask);
+  }, [on]);
 }
 
 export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOpenEntry }: { onBack: () => void; onOpenWallet: (id: string) => void; onOpenAsset: (id: string) => void; onInvest: (mode?: 'buy' | 'sell', assetId?: string) => void; onOpenEntry: (e: Entry) => void }) {
@@ -197,14 +215,9 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
 }
 
 /** Home: the assets, under the accounts: the most valuable first, each with today's value and, in the corner, today's price change (Shahab, 24 Dec). */
-export function HomeAssets({ onOpen, onAll }: { onOpen: (id: string) => void; onAll: () => void }) {
+export function HomeAssets({ rows, onOpen, onAll }: { rows: AssetRow[]; onOpen: (id: string) => void; onAll: () => void }) {
   const { t, lang, unit, hideBalances } = useSettings();
-  const d = useAssetData();
-  const shown = [...d.assets].sort((a, b) => b.value - a.value);
-  useEffect(() => {
-    if (shown.length) refreshAssetPrices(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown.length]);
+  const shown = [...rows].sort((a, b) => b.value - a.value);
   if (!shown.length) return null;
   return (
     <section className="home-wallets">
