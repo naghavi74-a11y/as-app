@@ -25,6 +25,8 @@
       #intro { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #00020b; transition: opacity .32s ease-out; }
       /* The symbol is 34% of the short side wide and in the middle, exactly where Android's start-up picture shows it. */
       #intro svg { width: 60vmin; height: 60vmin; overflow: visible; transition: transform .32s ease-in; }
+      /* A computer: as big as on a phone (the app is a phone-wide column there, styles/tokens.css). */
+      @media (min-width: 600px) and (pointer: fine) { #intro svg { width: min(60vmin, 258px); height: min(60vmin, 258px); } }
       #intro.is-out { opacity: 0; pointer-events: none; }
       #intro.is-out svg { transform: scale(1.12); }
       #intro .dim { opacity: .16; }

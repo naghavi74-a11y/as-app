@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react';
 import { openWindows, useBackClose } from '../lib/back';
@@ -331,7 +331,36 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
  * there is more.
  */
 export function SwipeRow({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="swipe-row" role="group" aria-label={label}>{children}</div>;
+  const row = useRef<HTMLDivElement>(null);
+  /** With a mouse the row is pulled like with a finger (0.28.0: a computer shows the phone's app); touch scrolls it by itself. */
+  const pull = (e: ReactPointerEvent) => {
+    const el = row.current;
+    if (!el || e.pointerType !== 'mouse' || e.button !== 0) return;
+    const { clientX } = e;
+    const { scrollLeft } = el;
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.abs(ev.clientX - clientX) < 6) return;
+      moved = true;
+      el.classList.add('is-dragged');
+      el.scrollLeft = scrollLeft - (ev.clientX - clientX);
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      el.classList.remove('is-dragged');
+      if (!moved) return;
+      // Letting go over a card is not a click on it.
+      const stop = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
+      window.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', stop, true));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
+  return <div ref={row} className="swipe-row" role="group" aria-label={label} onPointerDown={pull} onDragStart={(e) => e.preventDefault()}>{children}</div>;
 }
 
 /** A screen that slides over the tabs, with a back button. */
@@ -357,13 +386,13 @@ export function useSavedToast() {
   const { t, lang } = useSettings();
   return async (res: { newlyOver: string[] }, okText: string) => {
     if (!res.newlyOver.length) return toast({ text: okText, tone: 'ok' });
-    const { db } = await import('../lib/db');
+    const [{ db }, { catName }] = await Promise.all([import('../lib/db'), import('../lib/store')]);
     const names: string[] = [];
     for (const id of res.newlyOver) {
       if (id === 'total') names.push(t('bud.totalName'));
       else {
         const c = await db.categories.get(id.slice(2));
-        names.push('«' + (c?.name || (lang === 'fa' ? c?.fa : c?.en) || '') + '»');
+        names.push('«' + catName(c, lang) + '»');
       }
     }
     toast({ text: t('bud.overToast').replace('{name}', names.join('، ')), tone: 'warn' });

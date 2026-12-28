@@ -1,10 +1,15 @@
 /* TraWealth design tokens (0.12.0) — the one place for colour, type, spacing, radius, elevation and motion.
    styles.css uses only these names; documented in docs/DESIGN.md. */
 :root {
+  /* Computers and tablets show the phone's app in a column of --app-w in the middle (0.28.0, Shahab; like Snapp's web app).
+     --side = the free space on each side of the column (0 on a phone): every `position: fixed` thing starts from it.
+     --vw = 1% of the app's width: never write vw in styles.css, a computer's window is much wider than the app. */
+  --app-w: 430px;
+  --side: 0px;
+  --vw: 1vw;
   /* The phone's own size (Shahab, 22 Dec). --u is "one pixel of the 390px design": it grows and shrinks with the width of
-     the screen, so every size below keeps the same proportions on a small, normal or large phone. Tablets and computers
-     use the plain size. --nav-h follows the height, so the dock takes the same share of a short and of a tall phone. */
-  --u: clamp(0.9px, 0.25641vw, 1.1px);
+     the screen, so every size below keeps the same proportions on a small, normal or large phone. --nav-h follows the height, so the dock takes the same share of a short and of a tall phone. */
+  --u: clamp(0.9px, calc(0.25641 * var(--vw)), 1.1px);
   --nav-h: clamp(54px, 7.2dvh, 66px);
   /* The add button of the dock: its middle sits on the dock's top edge, so half of it stands out (--nav-out). */
   --nav-add: calc(56 * var(--u));
@@ -18,13 +23,15 @@
   /* Space between the content and the sides of the screen. */
   --gutter: calc(16 * var(--u));
 
-  /* type: Vazirmatn for reading, Lalezar (--display) for titles and big amounts only */
+  /* type: one font for every text and number (0.28.0, Shahab): Vazirmatn; only size and weight change */
   --font: 'Vazirmatn', system-ui, sans-serif;
   --fs-2xs: max(11px, calc(11.5 * var(--u))); --fs-xs: max(11.5px, calc(12.5 * var(--u))); --fs-sm: calc(13.5 * var(--u));
   --fs-md: calc(15 * var(--u)); --fs-lg: calc(16.5 * var(--u)); --fs-xl: calc(19 * var(--u));
   --fs-2xl: calc(24 * var(--u)); --fs-3xl: calc(30 * var(--u)); --fs-4xl: calc(40 * var(--u));
   /* Smallest text in a box the user types into: iPhone zooms the page on any field below 16px (0.11.3). */
   --fs-field: 16px;
+  /* The title of a screen and the big amounts (h1), the title of a sheet and smaller sums (h2), and their weight. */
+  --fs-h1: calc(25 * var(--u)); --fs-h2: calc(20.5 * var(--u)); --fw-title: 800;
   /* One row of a time roller. */
   --wheel-row: 44px;
   /* spacing: a 4px grid (h = the half step between two steps) */
@@ -41,7 +48,10 @@
   /* motion */
   --d-fast: 160ms; --d-base: 260ms; --d-slow: 420ms;
 }
-@media (min-width: 700px) { :root { --u: 1px; } }
+/* The same two conditions as in styles.css ("computers and tablets"); a phone on its side keeps its own layout. */
+@media (min-width: 600px) and (min-height: 501px), (min-width: 600px) and (pointer: fine) {
+  :root { --vw: 4.3px; --side: max(0px, calc((100% - var(--app-w)) / 2)); }
+}
 
 /* TraWealth — "Graphite & Turquoise" (0.12.0, Shahab: no blue, no yellow). Persian turquoise (firoozeh) on graphite.
    60-30-10: 60% quiet neutral surfaces (--bg, --surface), 30% graphite (the vault, the dock, titles, main buttons),
@@ -100,7 +110,6 @@
   --radius: 22px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --spring: cubic-bezier(0.34, 1.4, 0.5, 1);
-  --display: 'Lalezar', 'Vazirmatn', system-ui, sans-serif;
   --lift: 0 12px 30px -14px rgb(var(--shadow) / 0.45);
 }
 :root[data-theme='dark'] {

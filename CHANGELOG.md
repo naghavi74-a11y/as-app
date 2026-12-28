@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-28 · Shahab · 0.28.0 — One font, the same app on computers, a shorter Home
+- **One font** (Vazirmatn) for every text and number; only size and weight change. Titles and big amounts were in another font before.
+- **Computers and tablets** show exactly the phone's web app, in a column in the middle. The side menu and the wide pages are gone. The accounts and assets rows are pulled with the mouse.
+- **Home, SMS:** the last 4 bank SMS, each opens its transaction; "No details yet" on those that wait. The line "… numbers look like your bank" is gone from Home; the SMS screen still suggests them.
+- **Home, accounts:** an exchange or broker shows only its cash; its coins and stocks are in the assets.
+- **Every category of the settings can be picked in the forms**, also "Profit from gold, FX or crypto" and "Loss on selling assets".
+- "Purchase refunds" is now "Purchase cancellation" («لغو خرید»), also for transactions saved before. A name the user typed stays.
+- "Wallet" is «ولت» everywhere in Persian.
+- **For Ali:** `--display` and Lalezar are removed, `--fs-h1` / `--fs-h2` / `--fw-title`; `--side`, `--app-w`, `--vw` in tokens.css (docs/DESIGN.md); `notPickable()` is now `isAppCategory()` and only stops
+  deleting; `seedName()`; `lastSms()`. `public/fonts/` = the font of the about / privacy / terms and `/stats` pages. No new Dexie version. Test `npx tsx tests/one-look.test.mts`.
+
 ## 2026-12-26 · Shahab · 0.26.0 — Every fund in its official place, and the fee that belongs to it
 - **Funds have their official kind**, from FIPIRAN's list (388 funds, 13 kinds): Gold, Saffron and Nahal are commodity funds, Jahesh is a leveraged equity fund. New parts in the Funds card: sector, index, mixed, capital guaranteed,
   real estate, fund of funds, venture, private, project; only the ones the user has are shown.

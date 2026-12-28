@@ -223,7 +223,7 @@ export const INCOME_TREE: CatSeed[] = [
     { id: 'gift_in.allowance', fa: 'پول‌توجیبی', en: 'Pocket money' },
   ]},
   { id: 'refund', fa: 'بازگشت پول', en: 'Refunds & cashback', icon: 'RotateCcw', children: [
-    { id: 'refund.refund', fa: 'بازگشت وجه خرید', en: 'Purchase refunds' },
+    { id: 'refund.refund', fa: 'لغو خرید', en: 'Purchase cancellation' },
     { id: 'refund.cashback', fa: 'کش‌بک و تخفیف', en: 'Cashback' },
   ]},
   { id: 'prize', fa: 'جایزه', en: 'Prizes', icon: 'Trophy' },
@@ -234,9 +234,15 @@ export const INCOME_TREE: CatSeed[] = [
 /** Category used automatically for the fee of a transfer. */
 export const TRANSFER_FEE_CATEGORY = 'bankfees.transfer';
 
+/** A category the app itself records under (profit and loss on selling assets, old Investment expenses): it can't be deleted. */
+export const isAppCategory = (id: string) => id === 'investing' || id.startsWith('investing.') || id === 'investment.sale';
+
+const SEEDS = new Map<string, CatSeed>();
+const collect = (list: CatSeed[]) => list.forEach((c) => { SEEDS.set(c.id, c); collect(c.children ?? []); });
+collect([...EXPENSE_TREE, ...INCOME_TREE]);
+
 /**
- * Categories the app fills in by itself and the picker never offers (0.10.2, Ali: Investment is its own section):
- * the Investment expense branch (its kinds name asset buys; "loss on selling assets") and "profit on selling".
- * They stay in the data, the reports and the income statement; old entries keep them.
+ * The app's own name of a ready-made category: from the lists above, not from the copy saved with the user's data, so a new name
+ * shows for everybody at once (0.28.0). A name the user typed is `Category.name` and always wins.
  */
-export const notPickable = (id: string) => id === 'investing' || id.startsWith('investing.') || id === 'investment.sale';
+export const seedName = (id: string, lang: 'fa' | 'en'): string | undefined => SEEDS.get(id)?.[lang];

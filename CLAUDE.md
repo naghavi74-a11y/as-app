@@ -219,13 +219,15 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **Every new feature must also work in combined transactions** (Ali, 20 Dec): a new kind of row, field or check that
   exists in a simple form must exist for the rows of `CombinedSheet` too.
 - **Investment is its own section, never an expense** (Ali, 0.10.2): buys / sales go through `InvestSheet` or asset rows
-  of a combined transaction; read quantities with `assetMoves(e)`; the Investment categories are `notPickable()`.
+  of a combined transaction; read quantities with `assetMoves(e)`; the categories the app records under are `isAppCategory()`: they can't be deleted.
+- **Every category in the settings can be picked in every form** (Shahab, 0.28.0; replaces `notPickable()`): the picker leaves out only hidden ones. A ready-made category's name
+  comes from `seedName()` (data/categories.ts), so renaming it there changes it for everybody; no Dexie upgrade.
 - **Every expense / withdrawal / debt increase is RED everywhere.** Income and money owed to you green,
   transfers neutral/purple.
 - **Minimalist design** (flat surfaces, hairline borders, one accent). Other styles only where asked.
   Look (0.12.0, Shahab: no blue, no yellow): "Graphite & Turquoise", 60-30-10 = quiet neutral surfaces / graphite (`--stone`,
   `--brand-deep`, `--btn`) / turquoise (`--accent`: add button and markers; `--brand`: links, picked items). Transfers use `--transfer` (violet).
-  Titles and big amounts use `var(--display)` (Lalezar); body Vazirmatn. Motion respects reduced-motion.
+  **One font, Vazirmatn, for every text and number** (Shahab, 0.28.0): no `font-family` in styles.css; titles and big amounts `--fw-title` with `--fs-h1` / `--fs-h2`. Motion respects reduced-motion.
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
   Logo (0.24.0, Shahab's final picture `docs/brand/trawealth-logo.jpeg`) = T and W with two arrows + the name in script, `#00f2ec` on `#00020b` (`components/Logo.tsx`, `public/brand/`, start-up motion in `index.html`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
 - **Calculated to the rial, shown in whole tomans, cut and never rounded** (Shahab, 0.20.0: 132,428,759 rials = 13,242,875 Toman; `whole()`): never round a stored amount, never show a decimal in Toman
@@ -242,6 +244,10 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **Nothing scrolls sideways** (Shahab, 0.12.0): wide tables use `components/FitTable.tsx`. Only exception (Shahab, 0.14.0): Home's
   accounts row and assets row are swiped (`SwipeRow`). Sizes come from
   `--u` (the phone's width) and safe areas from `--sa-*` (tokens.css); check a new screen at 320px and 360px wide.
+- **A computer shows exactly the phone's app** (Shahab, 0.28.0; like Snapp): a 430px column in the middle. Never a `(min-width)` layout; `position: fixed` starts from `var(--side)`; `--vw` instead of `vw`.
+- **An exchange or broker on Home shows only its cash** (Shahab, 0.28.0): what it holds is in the assets already.
+- **"Wallet" is «ولت» in Persian** (Shahab, 0.28.0), never the old word; only the exchange KifPoolMe keeps its own name.
+- **Home shows the last 4 bank SMS** (`lastSms()`), and never says that numbers look like a bank's (Shahab, 0.28.0); that stays on the SMS screen.
 - **No explaining text under cards** (Shahab, 0.12.0): only data, errors, states, and warnings about money or safety.
 - **Money is stored as integer rials.** Convert only for display/input (`money.ts`).
 - **Dates are stored as Gregorian `YYYY-MM-DD` and shown as Jalali** (`jalali.ts`, tested 2015–2045).
@@ -259,6 +265,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `npm run build` — type-check + production build.
 - External price/blockchain APIs go through `/x/<host>/<path>` (plugin in `vite.config.ts`, dev and
   preview). Only hosts in `src/lib/crypto/hosts.ts` are forwarded; a new service = add its host there.
+- `npx tsx tests/one-look.test.mts` — the 0.28.0 rules: one font, one layout, «ولت», every category in the forms, the last SMS. Run after touching styles.css or categories.
 - `npx tsx tests/recognize.test.mts` (inside `app/`) — address recognition tests; run after touching
   `lib/crypto/recognize.ts` or `codec.ts`.
 - `npx tsx tests/reports.test.mts` — report numbers must agree (trial balance, statements, net worth…);

@@ -1,7 +1,7 @@
 import { venueByCode } from '../data/venues';
 import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { TRANSFER_FEE_CATEGORY } from '../data/categories';
+import { seedName, TRANSFER_FEE_CATEGORY } from '../data/categories';
 import { presetById } from '../data/assets';
 import { db, newId, type Budget, type Category, type Cheque, type Entry, type EntryKind, type EntryMeta, type EntrySource, type Person, type Plan, type Tag, type Wallet } from './db';
 import { budgetStatus, monthOf } from './reports';
@@ -16,7 +16,7 @@ import { recostAfter } from './recost';
 // ---------------- names ----------------
 export function catName(c: Category | undefined, lang: Lang): string {
   if (!c) return '';
-  return c.name || (lang === 'fa' ? c.fa : c.en) || c.fa || c.en || '';
+  return c.name || (c.builtin && seedName(c.id, lang)) || (lang === 'fa' ? c.fa : c.en) || c.fa || c.en || '';
 }
 
 /** An exchange's or broker's name in the app's language; '' when the code is unknown. */
