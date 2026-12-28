@@ -62,7 +62,7 @@ export async function askOnce() {
   await Phone.askNotify().catch(() => undefined);
 }
 
-/** Android app only: opens the first of these addresses that an app on the phone can open. False = none could. */
+/** Android app only: opens the first of these Myket addresses that an app on the phone can open (`storeLink()` in PhonePlugin.java refuses others). False = none could. */
 export const openOutside = async (links: string[]): Promise<boolean> => (await Phone.openLink({ links }).catch(() => ({ opened: false }))).opened;
 
 const isTarget = (x?: string | null): x is OpenTarget => TARGETS.includes(x as OpenTarget);
