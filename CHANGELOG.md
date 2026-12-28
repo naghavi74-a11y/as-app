@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-28 · Shahab · 0.29.0 — Same values on Home, curved menu, new Coin, two-line transactions, new heat map
+- **Home and Assets show the same value.** The box under the total on Home left out cash and bank accounts, the Assets page counted them. Now both have the same name and the same amount, and Home asks for new prices
+  when it opens and when the app comes back on the screen, as the Assets page does.
+- **Menu:** the bar dips in a soft curve around the "+" button. It floats as before, with the same round ends.
+- **Coin** is a new, simpler character with two eyes and a smile. It blinks, looks around, and winks when tapped.
+- **Transactions** take two lines instead of three (or four with tags), also on Home and in Reports: account, time, instalment, tags and fee share the second line.
+- **Heat map of spending:** five colours from mint to wine instead of only red, round spots that grow with the amount, one colour bar with a mark for the day on top. No list of transactions under it any more.
+- **For Ali:** Home takes its values from `useAssetData()` only (`useFreshPrices()` in `Assets.tsx`); `--hot-*` and `--nav-cut` in tokens.css; `.nav-shape`; `TxRow` has its own markup (`.tx-two`), other lists keep `.tx-main`.
+  No data changes. Test `npx tsx tests/look-29.test.mts`.
+
 ## 2026-12-28 · Shahab · 0.28.0 — One font, the same app on computers, a shorter Home
 - **One font** (Vazirmatn) for every text and number; only size and weight change. Titles and big amounts were in another font before.
 - **Computers and tablets** show exactly the phone's web app, in a column in the middle. The side menu and the wide pages are gone. The accounts and assets rows are pulled with the mouse.

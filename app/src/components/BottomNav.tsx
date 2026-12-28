@@ -26,6 +26,8 @@ export function BottomNav({ tab, onTab, onAdd, badge }: { tab: Tab; onTab: (t: T
 
   return (
     <nav className="nav" aria-label={t('appName')} style={{ '--i': COLUMN[tab] } as CSSProperties}>
+      {/* The bar itself, with the curve around the add button (0.29.0). */}
+      <span className="nav-shape" aria-hidden="true" />
       {/* Part 7: the marker that slides under the active tab. */}
       <span className="nav-mark" aria-hidden="true" />
       {item('home', t('nav.home'), <House size={22} strokeWidth={1.8} />)}

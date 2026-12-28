@@ -5,13 +5,13 @@
  *
  * All are drawn with plain boxes, so right-to-left comes by itself and nothing is wider than its card. Each has one line
  * on top that says what is touched (tap, slide a finger over it, or the arrow keys); before that it says the main thing.
- * Colours: one hue from light to dark for "how much" (--heat-*), red / grey / green for loss and profit, and the pie's
+ * Colours: spending goes from mint over violet to wine (--hot-*, 0.29.0), other amounts are one hue from light to dark (--heat-*); red / grey / green for loss and profit, and the pie's
  * colours for parts. Amounts are in rials.
  */
 import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Key } from '../lib/i18n';
-import { finMonthOf, isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../lib/jalali';
+import { finMonthOf, isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO } from '../lib/jalali';
 import { localDigits } from '../lib/money';
 import { pctText } from '../lib/report/doc';
 import type { Day, HeatTone, Visual } from '../lib/report/screen';
@@ -78,14 +78,24 @@ export function heatLevels(values: number[]): (v: number) => number {
   };
 }
 
-function HeatKey({ tone }: { tone: HeatTone }) {
+/** `at`: the step of what the line on top says. A budget has its own key: "over" is not a step but a warning. */
+function HeatKey({ tone, at = 0 }: { tone: HeatTone; at?: number }) {
   const { t } = useSettings();
+  if (tone !== 'use') {
+    return (
+      <div className={'heat-key heat-' + tone} aria-hidden="true">
+        <small>{t('viz.less')}</small>
+        <span className="heat-bar">{at > 0 && <b className={'h' + at} style={{ '--at': at } as CSSProperties} />}</span>
+        <small>{t('viz.more')}</small>
+      </div>
+    );
+  }
   return (
     <div className={'heat-key heat-' + tone} aria-hidden="true">
       <small>{t('viz.less')}</small>
       {[1, 2, 3, 4, 5].map((l) => <i key={l} className={'h' + l} />)}
       <small>{t('viz.more')}</small>
-      {tone === 'use' && <><i className="h-over" /><small>{t('viz.over')}</small></>}
+      <i className="h-over" /><small>{t('viz.over')}</small>
     </div>
   );
 }
@@ -95,28 +105,28 @@ const WEEK_EN = ['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr'];
 const weekCol = (iso: string) => (new Date(iso + 'T12:00:00Z').getUTCDay() + 1) % 7;
 
 /** Money (or entries) by day. One month: a calendar. Longer: a row per month, a column per day. */
-export function CalendarHeat({ days, tone, label, onPick }: { days: Day[]; tone: HeatTone; label: string; onPick?: (date: string | null) => void }) {
+export function CalendarHeat({ days, tone, label }: { days: Day[]; tone: HeatTone; label: string }) {
   const { t, lang, full, n, months } = useText();
   const [at, setAt] = useState(-1);
   const level = heatLevels(days.map((d) => d.amount));
   const say = (v: number) => (tone === 'count' ? (v ? t('viz.entries').replace('{n}', n(v)) : t('viz.nothing')) : v ? full(v) : t(tone === 'in' ? 'viz.noneIn' : 'viz.none'));
   const top = days.reduce((a, d) => (d.amount > a.amount ? d : a), days[0]);
   const cur = at >= 0 && at < days.length ? days[at] : undefined;
-  const pick = (i: number) => { setAt(i); onPick?.(days[i].amount ? days[i].date : null); };
+  const today = todayISO();
   const byMonth = days.length > 32;
   const show = cur ?? top;
-  const head = <Say name={formatJalali(show.date, lang, true)} value={say(show.amount)} tone={tone === 'in' ? 'in' : tone === 'out' && show.amount ? 'out' : undefined} />;
+  const head = <Say name={<>{!cur && top.amount > 0 && `${t('viz.peak')}: `}{formatJalali(show.date, lang, true)}</>} value={say(show.amount)} tone={tone === 'in' ? 'in' : tone === 'out' && show.amount ? 'out' : undefined} />;
   if (!byMonth) {
     const blank = weekCol(days[0].date);
     return (
       <>
         {head}
-        <Board n={days.length} at={at} onAt={pick} row={7} label={label} className={'heat-cal heat-' + tone}>
+        <Board n={days.length} at={at} onAt={setAt} row={7} label={label} className={'heat-cal heat-' + tone}>
           {(lang === 'fa' ? WEEK_FA : WEEK_EN).map((w, i) => <small key={w} className={i === 6 ? 'is-off' : ''}>{w}</small>)}
           {Array.from({ length: blank }, (_, i) => <span key={'b' + i} />)}
-          {days.map((d, i) => <i key={d.date} data-i={i} className={'h' + level(d.amount) + (i === at ? ' is-at' : '')}>{n(isoToJalali(d.date)[2])}</i>)}
+          {days.map((d, i) => <i key={d.date} data-i={i} className={'h' + level(d.amount) + (i === at ? ' is-at' : '') + (d.date === today ? ' is-today' : d.date > today ? ' is-next' : '')}>{n(isoToJalali(d.date)[2])}</i>)}
         </Board>
-        <HeatKey tone={tone} />
+        <HeatKey tone={tone} at={level(show.amount)} />
       </>
     );
   }
@@ -130,7 +140,7 @@ export function CalendarHeat({ days, tone, label, onPick }: { days: Day[]; tone:
   return (
     <>
       {head}
-      <Board n={days.length} at={at} onAt={pick} row={30} label={label} className={'heat-year heat-' + tone}>
+      <Board n={days.length} at={at} onAt={setAt} row={30} label={label} className={'heat-year heat-' + tone}>
         {rows.map((r, k) => (
           <div key={k} className="heat-line">
             <small>{r.m}</small>
@@ -138,7 +148,7 @@ export function CalendarHeat({ days, tone, label, onPick }: { days: Day[]; tone:
           </div>
         ))}
       </Board>
-      <HeatKey tone={tone} />
+      <HeatKey tone={tone} at={level(show.amount)} />
     </>
   );
 }
@@ -162,7 +172,7 @@ function WeekHeat({ cells, label }: { cells: number[][]; label: string }) {
           ...row.map((v, c) => <i key={r + '-' + c} data-i={r * 7 + c} className={'h' + level(v) + (at === r * 7 + c ? ' is-at' : '')} />),
         ])}
       </Board>
-      <HeatKey tone="out" />
+      <HeatKey tone="out" at={level(flat[cur])} />
     </>
   );
 }
@@ -187,7 +197,7 @@ function MatrixHeat({ v, label }: { v: Extract<Visual, { kind: 'matrix' }>; labe
           ...r.values.map((x, c) => <i key={k + '-' + c} data-i={k * C + c} className={cls(x) + (at === k * C + c ? ' is-at' : '')} />),
         ])}
       </Board>
-      <HeatKey tone={v.tone} />
+      <HeatKey tone={v.tone} at={rank(flat[cur])} />
     </>
   );
 }

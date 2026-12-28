@@ -157,6 +157,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 .mascot { flex: none; overflow: visible; }
 .mascot-bob { animation: bob 3.4s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-3px) rotate(-3deg); } }
+/* Coin blinks and now and then looks to a side (0.29.0). */
+.mascot-bob .mascot-eyes { transform-box: fill-box; transform-origin: center; animation: coin-blink 5.2s infinite; }
+.mascot-bob .mascot-face { animation: coin-look 10.4s var(--ease) infinite; }
+@keyframes coin-blink { 0%, 93%, 100% { transform: none; } 96.5% { transform: scaleY(0.1); } }
+@keyframes coin-look { 0%, 34%, 58%, 100% { transform: none; } 39%, 53% { transform: translateX(6px); } }
 .bubble { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-2h) var(--s-3h); font-size: var(--fs-sm); }
 .coin-tip { position: relative; flex: none; }
 .coin-btn { display: block; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
@@ -718,8 +723,6 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-size: var(--fs-fi
 .tag-head > div { flex: 1; min-width: 0; }
 .budget-card { display: grid; gap: var(--s-2); }
 .budget-line { display: flex; justify-content: space-between; gap: var(--s-2); align-items: baseline; }
-.tx-tags { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-top: var(--s-0h); }
-.tx-tags span { font-size: var(--fs-2xs); color: var(--brand); background: var(--brand-soft); border-radius: var(--r-pill); padding: 0 var(--s-2); }
 .card-head .chip { flex: none; }
 
 .date-pair { display: grid; gap: var(--s-1); }
@@ -1186,6 +1189,22 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 .tx-brief > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tx-brief > :last-child { flex: none; }
 .tx-brief > :last-child::before { content: '·'; margin-inline: var(--s-1); }
+/* A transaction (TxRow, 0.29.0): two lines, each as wide as the row. In the second one the account's name gives way first; tags sit on a
+   line that may wrap but is one line high, so a tag without room is simply not there. */
+.tx-two { flex: 1; min-width: 0; display: grid; gap: var(--s-0h); }
+.tx-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2h); min-width: 0; }
+.tx-title { flex: 0 1 auto; min-width: 0; font-size: var(--fs-md); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-sum { flex: none; font-weight: 700; white-space: nowrap; color: var(--ink); }
+.tx-sum.is-in { color: var(--mint); }
+.tx-sum.is-out { color: var(--red); }
+.tx-line.is-sub { font-size: var(--fs-xs); color: var(--muted); line-height: 1.7; }
+.tx-meta { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; column-gap: var(--s-1h); height: 1.7em; overflow: hidden; }
+.tx-where { display: flex; max-width: 100%; min-width: 0; white-space: nowrap; }
+.tx-where > * { flex: none; }
+.tx-where > [dir], .tx-where > :first-child:not(:last-child) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tx-where > * + *::before { content: '·'; margin-inline: var(--s-1); }
+.tx-tag { max-width: 100%; padding: 0 var(--s-2); border-radius: var(--r-pill); background: var(--brand-soft); color: var(--brand); font-size: var(--fs-2xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-fee { flex: none; color: var(--red); white-space: nowrap; }
 .list-icon { background: var(--brand-soft); color: var(--brand); border-radius: var(--r-md); }
 .day-head { border-bottom: 0; padding: var(--s-1h) var(--s-0h); }
 .empty { border-radius: var(--radius); }
@@ -1208,10 +1227,19 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 .nav {
   left: calc(var(--side) + var(--s-5) + var(--sa-l)); right: calc(var(--side) + var(--s-5) + var(--sa-r)); bottom: calc(var(--s-3) + var(--sa-b)); height: var(--nav-h); padding: 0 var(--s-2);
   align-items: center; border: 0; border-radius: var(--r-pill); color: rgb(255 255 255 / 0.7);
-  background: var(--brand-deep); box-shadow: var(--lift); /* solid: a blurred dock is worked out again on every frame of a scroll */
-  max-width: 480px; margin-inline: auto; isolation: isolate;
+  background: none; max-width: 480px; margin-inline: auto; isolation: isolate;
 }
-:root[data-theme='dark'] .nav { box-shadow: 0 0 0 1px var(--line), var(--lift); }
+/* The bar is its own layer, so a soft curve can be cut out of its top edge around the add button (0.29.0, Shahab's reference). The cut
+   is a drawing taken away from the full bar: an arc a little wider than the button, joined to the straight edge by two round shoulders.
+   The shadow is on the outer box, so it follows the curve. Solid: a blurred dock is worked out again on every frame of a scroll. */
+.nav-shape { position: absolute; inset: 0; z-index: -2; pointer-events: none; filter: drop-shadow(0 10px 12px rgb(var(--shadow) / 0.3)); }
+.nav-shape::before {
+  content: ''; position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--brand-deep);
+  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 94.74 34'%3E%3Cpath d='M0 0A16 16 0 0 1 15.16 10.88A34 34 0 0 0 79.58 10.88A16 16 0 0 1 94.74 0Z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--cut) top center / var(--nav-cut) auto no-repeat, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: var(--cut) top center / var(--nav-cut) auto no-repeat, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+:root[data-theme='dark'] .nav-shape { filter: drop-shadow(0 0 0.6px var(--muted)) drop-shadow(0 10px 12px rgb(var(--shadow) / 0.5)); }
 .nav-item, .nav-add { color: rgb(255 255 255 / 0.66); padding: 0; height: 100%; min-height: 48px; align-content: center; gap: 0; }
 .nav-item.is-active { color: #fff; }
 .nav-item.is-active .nav-icon { background: transparent; }
@@ -1227,7 +1255,7 @@ h2 { font-size: var(--fs-lg); font-weight: 800; }
 .nav-add .nav-label { display: none; }
 .nav-add-circle {
   width: var(--nav-add); height: var(--nav-add); margin: 0; position: relative; top: calc(var(--nav-h) / -2); border-radius: 50%; background: var(--accent); color: var(--accent-ink);
-  box-shadow: 0 0 0 5px var(--bg), 0 10px 20px 2px rgb(var(--glow) / 0.45); transition: transform 260ms var(--spring), border-radius 260ms var(--spring);
+  box-shadow: 0 6px 16px -2px rgb(var(--glow) / 0.45); transition: transform 260ms var(--spring), border-radius 260ms var(--spring);
 }
 .nav-add:active .nav-add-circle { transform: scale(0.9) rotate(90deg); }
 .nav-badge { border-color: var(--brand-deep); top: calc(-1 * var(--s-1h)); inset-inline-end: 0; }
@@ -1579,7 +1607,6 @@ input, textarea, select { font-size: max(var(--fs-field), 1em); }
 
 /* ---------- nothing is wider than its place ---------- */
 .list-main b, .list-main small, .stmt-row b, .tree-name { overflow-wrap: anywhere; }
-.tx-tags span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip { max-width: 100%; }
 .chip > .card-tail { flex: none; }
 .segmented button { font-size: var(--fs-sm); padding-inline: var(--s-1); }
@@ -1593,6 +1620,7 @@ input, textarea, select { font-size: max(var(--fs-field), 1em); }
   .nav-item, .nav-add { min-height: 0; padding: 0; order: 0; margin: 0; }
   .nav-add-circle { top: 0; width: 44px; height: 44px; box-shadow: none; }
   .nav-mark { display: none; }
+  .nav-shape::before { -webkit-mask: none; mask: none; border-radius: var(--r-2xl); }
   .nav-item.is-active { color: var(--accent); }
   .nav-item.is-active .nav-icon { background: transparent; }
   .nav-item.is-active .nav-icon::after { display: none; }
@@ -1764,31 +1792,38 @@ button.rx-row:active, button.rx-voucher:active { background: color-mix(in srgb, 
 .viz { outline-offset: 4px; border-radius: var(--r-sm); user-select: none; -webkit-user-select: none; touch-action: pan-y; }
 ul.viz { list-style: none; margin: 0; padding: 0; user-select: auto; -webkit-user-select: auto; }
 
-/* heat maps: five steps of one colour; mixing with the card keeps them right in the dark theme too */
-.heat-out { --heat: var(--chart-out); }
+/* heat maps: five steps, --h1 … --h5. Spending has its own colours (--hot-*, 0.29.0); the others are one colour mixed with the card,
+   which keeps them right in the dark theme too. */
 .heat-in { --heat: var(--chart-in); }
 .heat-count, .heat-use { --heat: var(--brand); }
-.heat-cal i, .heat-year i, .heat-week i, .heat-matrix i, .heat-key i { background: var(--surface-2); font-style: normal; cursor: pointer; }
-.viz .h1, .heat-key .h1 { background: color-mix(in oklab, var(--heat) var(--heat-1), var(--surface)); }
-.viz .h2, .heat-key .h2 { background: color-mix(in oklab, var(--heat) var(--heat-2), var(--surface)); }
-.viz .h3, .heat-key .h3 { background: color-mix(in oklab, var(--heat) var(--heat-3), var(--surface)); }
-.viz .h4, .heat-key .h4 { background: color-mix(in oklab, var(--heat) var(--heat-4), var(--surface)); }
-.viz .h5, .heat-key .h5 { background: color-mix(in oklab, var(--heat) var(--heat-5), var(--surface)); }
-.viz .h-over, .heat-key .h-over { background: var(--chart-out); }
+.heat-out { --h1: var(--hot-1); --h2: var(--hot-2); --h3: var(--hot-3); --h4: var(--hot-4); --h5: var(--hot-5); }
+.heat-in, .heat-count, .heat-use {
+  --h1: color-mix(in oklab, var(--heat) var(--heat-1), var(--surface)); --h2: color-mix(in oklab, var(--heat) var(--heat-2), var(--surface));
+  --h3: color-mix(in oklab, var(--heat) var(--heat-3), var(--surface)); --h4: color-mix(in oklab, var(--heat) var(--heat-4), var(--surface));
+  --h5: color-mix(in oklab, var(--heat) var(--heat-5), var(--surface));
+}
+.heat-cal i, .heat-year i, .heat-week i, .heat-matrix i, .heat-key i { background: var(--cell, var(--surface-2)); font-style: normal; cursor: pointer; }
+.h1 { --cell: var(--h1); --grow: 0.7; } .h2 { --cell: var(--h2); --grow: 0.78; } .h3 { --cell: var(--h3); --grow: 0.86; } .h4 { --cell: var(--h4); --grow: 0.94; }
+.h5 { --cell: var(--h5); --grow: 1; } .h-over { --cell: var(--chart-out); }
 .viz .is-at { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); position: relative; z-index: 1; }
 .viz small { color: var(--muted); font-size: var(--fs-2xs); }
 .viz small.is-off { color: var(--red); }
-.heat-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s-1); }
+/* A month: a round spot behind each day's number, bigger and hotter the more was spent; a day without spending is only its number. */
+.heat-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s-1h) var(--s-1); justify-items: center; }
 .heat-cal small { text-align: center; }
-.heat-cal i { display: grid; place-items: center; aspect-ratio: 1.15; border-radius: var(--r-sm); font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.heat-cal i { position: relative; isolation: isolate; display: grid; place-items: center; width: 100%; max-width: calc(44 * var(--u)); aspect-ratio: 1; border-radius: 50%; background: none; font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
+.heat-cal i::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 50%; background: var(--cell, transparent); transform: scale(var(--grow, 0.7)); }
 .heat-cal .h0 { color: var(--muted); font-weight: 500; }
-.heat-cal.heat-out .h5 { color: var(--heat-ink); }
+.heat-cal .is-next { opacity: 0.45; }
+.heat-cal .is-today { box-shadow: inset 0 0 0 1.5px var(--line); }
+.heat-cal.heat-out .h1 { color: var(--hot-ink-1); } .heat-cal.heat-out .h2 { color: var(--hot-ink-2); } .heat-cal.heat-out .h3 { color: var(--hot-ink-3); }
+.heat-cal.heat-out .h4 { color: var(--hot-ink-4); } .heat-cal.heat-out .h5 { color: var(--hot-ink-5); }
 .heat-cal.heat-count .h5 { color: var(--on-brand); }
 .heat-year { display: grid; gap: 3px; }
 .heat-line { display: grid; grid-template-columns: calc(52 * var(--u)) minmax(0, 1fr); align-items: center; gap: var(--s-1); }
 .heat-line small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .heat-line span { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 1.5px; }
-.heat-year i { height: calc(16 * var(--u)); border-radius: 2px; }
+.heat-year i { height: calc(16 * var(--u)); border-radius: 3px; }
 .heat-year .is-at { box-shadow: 0 0 0 1px var(--surface), 0 0 0 2.5px var(--ink); }
 .heat-week, .heat-matrix { display: grid; align-items: center; gap: 3px; }
 .heat-week { grid-template-columns: auto repeat(7, minmax(0, 1fr)); }
@@ -1800,7 +1835,10 @@ ul.viz { list-style: none; margin: 0; padding: 0; user-select: auto; -webkit-use
 .heat-key { display: flex; align-items: center; justify-content: center; gap: var(--s-1); }
 .heat-key small { color: var(--muted); font-size: var(--fs-2xs); margin-inline: var(--s-1); }
 .heat-key i { width: 14px; height: 14px; border-radius: 4px; cursor: default; }
-.viz-day { border-top: 1px solid var(--line); padding-top: var(--s-1); }
+/* The colours as one bar, with a mark where the day on top stands. */
+.heat-bar { position: relative; flex: 0 1 calc(180 * var(--u)); height: 8px; border-radius: var(--r-pill); background: linear-gradient(to var(--bar-to, right), var(--h1), var(--h2), var(--h3), var(--h4), var(--h5)); }
+[dir='rtl'] .heat-bar { --bar-to: left; }
+.heat-bar b { position: absolute; top: 50%; inset-inline-start: calc((var(--at) - 0.5) * 20%); width: 16px; height: 16px; margin-block-start: -8px; margin-inline-start: -8px; border: 3px solid var(--surface); border-radius: 50%; background: var(--cell); box-shadow: 0 0 0 1.5px var(--ink); transition: inset-inline-start var(--d-base) var(--ease); }
 
 /* rows with a floating bar: waterfall, around zero, timeline */
 .viz-steps { display: grid; gap: var(--s-2h); }

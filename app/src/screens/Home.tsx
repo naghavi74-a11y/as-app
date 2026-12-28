@@ -5,18 +5,17 @@ import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
 import { TxRow, type Lookups } from '../components/TxRow';
-import { holdsCoins, inHomeTotal, accountRank, type Entry } from '../lib/db';
+import { inHomeTotal, accountRank, type Entry } from '../lib/db';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
 import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
 import { accountTotals, isOpening, periodTotals, sortKey, walletBalances } from '../lib/ledger';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { budgetStatus } from '../lib/reports';
-import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName, useTags } from '../lib/store';
+import { catName, useBudgets, useCategories, useEntries, usePeople, useWallets, walletName, useTags } from '../lib/store';
 import { BudgetBar } from './Budgets';
 import { HomeDueCard } from './Due';
 import { SmsHomeCard } from './Sms';
-import { HomeAssets } from './Assets';
-import { assetValue, isOwnAsset } from '../lib/assets';
+import { HomeAssets, useAssetData, useFreshPrices } from './Assets';
 
 /** The total rolls up once on load. On its own, so that only this line is drawn again on each step, not all of Home (0.18.5). */
 function HomeTotal({ total }: { total: number }) {
@@ -59,7 +58,8 @@ export function Home({
   const cats = useCategories();
   const people = usePeople(true); // names of old records, also of a deleted person
   const tags = useTags();
-  const prices = usePrices();
+  // Everything the Assets page shows, from the same place, so Home can never say another number (Shahab, 0.29.0).
+  const owned = useAssetData();
   const budgets = useBudgets();
   const money = (r: number) => formatMoney(r, unit, lang);
   const u = unitLabel(unit, lang);
@@ -74,13 +74,10 @@ export function Home({
   // The total is money only: cash and bank accounts (Ali, 0.10.3), without the cash at exchanges and brokers (Shahab, 0.18.5).
   const total = useMemo(() => wallets.filter(inHomeTotal).reduce((s, w) => s + (balances.get(w.id) ?? 0), 0), [wallets, balances]);
   // Digital wallets and the coins on exchanges.
-  const digital = useMemo(() => new Map(wallets.filter(holdsCoins).map((w) => [w.id, digitalValue(w, prices, entries).rials])), [wallets, prices, entries]);
-  // Assets (0.9.7) and coins are worth only an estimate at today's price, so they get their own box under the total.
-  const holdings = useMemo(
-    () => wallets.filter(isOwnAsset).reduce((s, w) => s + assetValue(w, entries, totals, prices), 0) + [...digital.values()].reduce((a, v) => a + v, 0),
-    [wallets, entries, totals, prices, digital],
-  );
-  const hasHoldings = digital.size > 0 || wallets.some(isOwnAsset);
+  const digital = useMemo(() => new Map(owned.crypto.map((c) => [c.w.id, c.value])), [owned.crypto]);
+  // The box under the total: everything the user owns, the same amount as on top of the Assets page it opens.
+  const hasHoldings = owned.crypto.length > 0 || owned.assets.length > 0;
+  useFreshPrices(hasHoldings);
   // The accounts row: every money account and digital wallet.
   // Cash, banks, exchanges and brokers, then the rest (digital wallets); in each the highest balance first (Shahab, 24 Dec).
   // An exchange or broker shows only its cash: its coins and stocks are already in the assets (Shahab, 0.28.0).
@@ -111,7 +108,7 @@ export function Home({
         <div>
           <h1 className="hello home-date">{todayJalali(lang)}</h1>
         </div>
-        <CoinTip mood={entries.length ? 'wink' : 'hopeful'} text={t('home.mascotLine')} />
+        <CoinTip mood={entries.length ? 'happy' : 'hopeful'} text={t('home.mascotLine')} />
       </header>
 
       {/* Part 7: on a phone held sideways the money and what needs attention sit side by side. */}
@@ -144,8 +141,8 @@ export function Home({
       {hasHoldings && (
         <button type="button" className="card holdings-box" onClick={onAssets}>
           <span className="holdings-main">
-            <small className="muted">{t('home.holdings')}</small>
-            <b>{hideBalances ? HIDDEN : <>≈ <span className="num">{money(holdings)}</span> <span className="unit">{u}</span></>}</b>
+            <small className="muted">{t('as.total')}</small>
+            <b className={owned.total < 0 && !hideBalances ? 'is-out' : undefined}>{hideBalances ? HIDDEN : <><span className="num">{owned.total < 0 ? '−' : ''}{money(Math.abs(owned.total))}</span> <span className="unit">{u}</span></>}</b>
           </span>
           {dir === 'rtl' ? <ChevronLeft size={18} className="muted" /> : <ChevronRight size={18} className="muted" />}
         </button>
@@ -171,7 +168,7 @@ export function Home({
         </SwipeRow>
       </section>
 
-      <HomeAssets onOpen={onAsset} onAll={onAssets} />
+      <HomeAssets rows={owned.assets} onOpen={onAsset} onAll={onAssets} />
 
       </div>
       <div className="home-side">

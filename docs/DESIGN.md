@@ -119,7 +119,9 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
   Never a table with columns to scroll. What a report shows is decided in `lib/report/screen.ts` (`lookOf()`).
 - The picture follows the question (`components/Visuals.tsx`): when = heat map; how a total came to be = waterfall; parts of many = map of boxes;
   better or worse = two-way bars; a balance over time = step line; what is coming = timeline.
-- Heat maps use one hue in five steps (`--heat-1` … `--heat-5`), empty cells are neutral grey, and always "less … more" under them. Touch, slide or
+- Heat maps have five steps. Spending goes through five colours (`--hot-1` … `--hot-5`: mint, turquoise, violet, magenta, wine; 0.29.0, Shahab), each also clearly darker than the last
+  (lighter on dark), so it reads without seeing colours. Income, entries and budgets keep one hue (`--heat-1` … `--heat-5`). A month is a calendar of round spots that grow with the amount; no list of transactions under it.
+  Empty cells are neutral grey, and always "less … more" under them. Touch, slide or
   the arrow keys pick a part; its number stands above the picture.
 - A report's page is `--bg` with white cards. Filters live in one sheet and show as chips that can be removed.
 
@@ -128,6 +130,7 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 - A small choice (time) opens a small window in the middle, not a page.
 
 ## The dock (0.15.2)
+- 0.29.0 (Shahab's reference): the top edge dips in a soft curve around the add button (`.nav-shape`, `--nav-cut`). The bar still floats with the same round ends; the cut is a mask, the shadow follows it.
 - Smaller and pill-shaped (`--nav-h`, `--r-pill`). The add button is a circle whose middle sits on the dock's top edge, so half of it stands out
   (`--nav-out`), with a ring in the page's colour. Content and toasts keep clear of it. On a phone on its side it sits inside.
 - A row that can be moved has its handle at the start, before the icon; the actions stay at the end.
@@ -173,3 +176,8 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 - The list: one `SumCard` (they owe you, you owe, which side you are on), tabs, then a card per group with the same rows as Transactions (`.tx-row`); the letter's disc has the group's colour.
 - A person: hero with the side in words + colour, the balance once, then paid and received; Pay / Receive tiles with Settle under them; statement rows = arrow, "Paid · what", amount, running balance.
 - A tap on a line = a small window in the middle with `ActRow`s. A long press always has a visible button that does the same.
+
+## Coin and the transaction rows (0.29.0, Shahab)
+- **Coin** (`Mascot.tsx`): one soft turquoise shape, two eyes, a small smile; no rim, cheeks or outline. It breathes, blinks and looks aside, and winks while its message is open.
+- **A transaction is two lines, never three** (`TxRow.tsx`): what it was and the amount; then account, time, instalment, tags and the fee. Both use the whole row. A long account name is cut first; a tag
+  without room is left out.

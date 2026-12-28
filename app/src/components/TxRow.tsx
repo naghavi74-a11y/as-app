@@ -5,7 +5,7 @@ import { formatMoney } from '../lib/format';
 import { assetMoves, entryAmount, entryFee, walletNet, type AssetMove } from '../lib/ledger';
 import { qtyText } from '../lib/assets';
 import { instalmentLabel } from '../lib/due-text';
-import { formatNumber } from '../lib/money';
+import { formatNumber, localDigits } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { catName, walletName } from '../lib/store';
 import { CatIcon } from './CatIcon';
@@ -126,37 +126,46 @@ function instalmentOf(entry: Entry, look: Lookups, t: (k: Key) => string, lang: 
   return of ? instalmentLabel(src.n, of, t, lang) : t('due.instOnly').replace('{n}', formatNumber(src.n, lang));
 }
 
-/** `brief`: Home. `accountFirst`: the Transactions screen: account, time, then an instalment's number; never the note (Shahab, 23 Dec). */
+/**
+ * `brief`: Home. `accountFirst`: the Transactions screen: account, time, then an instalment's number; never the note (Shahab, 23 Dec).
+ *
+ * Always two lines, never three (Shahab, 0.29.0): what it was and the amount; then where, when and the fee. Both lines use the whole width of
+ * the row. On a small phone the account's name is cut first; a tag that has no room is left out (the form shows them all).
+ */
 export function TxRow({ entry, look, onOpen, showDate = false, brief = false, accountFirst = false }: { entry: Entry; look: Lookups; onOpen: (e: Entry) => void; showDate?: boolean; brief?: boolean; accountFirst?: boolean }) {
   const { t, lang, unit } = useSettings();
   const text = entryText(entry, look, t, lang);
   const { tone, icon, iconCls, fee, amount } = text;
   // A transfer's accounts are on the line under it, so its title is the word "Transfer".
   const title = brief ? briefTitle(entry, look, text.title, t, lang) : accountFirst && entry.kind === 'transfer' && !entry.aq ? t('kind.transfer') : text.title;
-  const sub = brief || accountFirst ? [] : text.sub;
-  const account = brief || accountFirst ? briefAccount(entry, look, lang) : '';
+  const where = brief || accountFirst ? briefAccount(entry, look, lang) : text.sub.filter(Boolean).join(' · ');
+  const when = [
+    showDate || brief ? formatJalali(entry.date, lang, false, false) : '',
+    entry.time && !brief ? localDigits(entry.time, lang) : '',
+    accountFirst ? instalmentOf(entry, look, t, lang) : '',
+  ].filter(Boolean);
   const tagNames = brief ? [] : ((entry.tags ?? []).map((id) => look.tags?.get(id)?.name).filter(Boolean) as string[]);
-  if (showDate || brief) sub.push(formatJalali(entry.date, lang, false, false));
-  if (entry.time && !brief) sub.push(lang === 'fa' ? entry.time.replace(/\d/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[+c]) : entry.time);
-  // On its own line: it would push the account out of a small phone.
-  const instalment = accountFirst ? instalmentOf(entry, look, t, lang) : '';
-
   const sign = tone === 'in' ? '+' : tone === 'out' ? '−' : '';
 
   return (
     <li>
       <button type="button" className="tx-row" onClick={() => onOpen(entry)}>
         <span className={'tx-icon ' + iconCls}>{icon}</span>
-        <span className="tx-main">
-          <b>{title}</b>
-          {/* A long account name is cut, never the date or time after it. */}
-          {account ? <small className="tx-brief"><span dir={entry.kind === 'transfer' ? undefined : 'auto'}>{account}</span><span>{sub.filter(Boolean).join(' · ')}</span></small> : <small>{sub.filter(Boolean).join(' · ')}</small>}
-          {instalment && <small>{instalment}</small>}
-          {tagNames.length > 0 && <small className="tx-tags">{tagNames.map((n) => <span key={n}>{n}</span>)}</small>}
-        </span>
-        <span className={'tx-amount is-' + tone}>
-          <span className="num">{sign}{formatMoney(amount, unit, lang)}</span>
-          {fee > 0 && <small className="is-out">{t('tx.fee')} <span className="num">−{formatMoney(fee, unit, lang)}</span></small>}
+        <span className="tx-two">
+          <span className="tx-line">
+            <b className="tx-title">{title}</b>
+            <b className={'tx-sum num is-' + tone}>{sign}{formatMoney(amount, unit, lang)}</b>
+          </span>
+          <span className="tx-line is-sub">
+            <span className="tx-meta">
+              <span className="tx-where">
+                {where && <span dir={entry.kind === 'transfer' ? undefined : 'auto'}>{where}</span>}
+                {when.map((x) => <span key={x}>{x}</span>)}
+              </span>
+              {tagNames.map((n) => <span key={n} className="tx-tag">{n}</span>)}
+            </span>
+            {fee > 0 && <span className="tx-fee">{t('tx.fee')} <span className="num">−{formatMoney(fee, unit, lang)}</span></span>}
+          </span>
         </span>
       </button>
     </li>

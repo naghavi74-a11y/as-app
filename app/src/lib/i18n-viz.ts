@@ -38,7 +38,7 @@ export const VIZ_FA = {
   'viz.part4': 'شب',
   'viz.of': 'از {x}',
   'viz.show': 'نمایش {n} تراکنش',
-  'viz.dayTx': 'تراکنش‌های این روز',
+  'viz.peak': 'بیشترین',
 };
 export const VIZ_EN: Record<keyof typeof VIZ_FA, string> = {
   'viz.calendar': 'Spending by day',
@@ -79,5 +79,5 @@ export const VIZ_EN: Record<keyof typeof VIZ_FA, string> = {
   'viz.part4': 'Night',
   'viz.of': 'of {x}',
   'viz.show': 'Show {n} transactions',
-  'viz.dayTx': 'This day',
+  'viz.peak': 'Most',
 };

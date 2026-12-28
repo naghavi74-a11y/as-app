@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, TrendingDown, TrendingUp } from 'lucide-react';
 import { DocView, ExportSheet, ReportList, ReportScreen, buildReport, spanOf, useReportCtx, type ReportId, type ReportParams } from './ReportCenter';
 import { CardTail, WalletMark } from '../components/Bank';
@@ -90,9 +90,6 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
   const debts = useMemo(() => debtSummary(entries, people, to), [entries, people, to]);
   // A month as a calendar, a longer period (up to a year) as months × days.
   const daily = useMemo(() => (daysBetween(from, to) <= 372 ? dailyExpense(entries, catMap, from, to) : []), [entries, catMap, from, to]);
-  const [day, setDay] = useState<string | null>(null);
-  useEffect(() => setDay(null), [from, to]);
-  const dayList = day ? entries.filter((e) => e.date === day && e.accts.some((a) => a.startsWith('c:') && catMap.get(a.slice(2))?.kind === 'expense')) : [];
   const top = useMemo(() => topExpenses(entries, catMap, from, to, 8), [entries, catMap, from, to]);
 
   const slices = (kind: 'expense' | 'income') =>
@@ -209,8 +206,7 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
       {daily.some((d) => d.amount > 0) && (
         <section className="card viz-card">
           <h2>{t('viz.calendar')}</h2>
-          <CalendarHeat key={from} days={daily} tone="out" label={t('viz.calendar')} onPick={setDay} />
-          {dayList.length > 0 && <ul className="tx-list viz-day">{dayList.map((e) => <TxRow key={e.id} entry={e} look={look} onOpen={onOpen} />)}</ul>}
+          <CalendarHeat key={from} days={daily} tone="out" label={t('viz.calendar')} />
         </section>
       )}
 
