@@ -1,10 +1,13 @@
 package ir.asapp.money;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
 import androidx.core.graphics.drawable.IconCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -15,6 +18,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.util.ArrayList;
 import java.util.List;
+import org.json.JSONException;
 
 /**
  * The app outside its own screen (0.14.0, Shahab; web part: src/lib/phone.ts): the menu on a long press of its icon, the
@@ -109,6 +113,29 @@ public class PhonePlugin extends Plugin {
     public void budgetNote(PluginCall call) {
         Notes.show(getContext(), 8500, "budget", call.getString("channel", "Budget"), call.getString("title", ""), call.getString("text", ""), "budgets");
         notifyStatus(call);
+    }
+
+    /** 0.30.0 "Update": opens the first address that some app on the phone can open (Myket itself, else its web page). */
+    @PluginMethod
+    public void openLink(PluginCall call) {
+        boolean opened = false;
+        try {
+            List<String> links = call.getArray("links", new JSArray()).toList();
+            for (String link : links) {
+                try {
+                    getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)));
+                    opened = true;
+                    break;
+                } catch (ActivityNotFoundException e) {
+                    // No app for this one: the next address.
+                }
+            }
+        } catch (JSONException e) {
+            // Not a list of addresses: nothing is opened.
+        }
+        JSObject r = new JSObject();
+        r.put("opened", opened);
+        call.resolve(r);
     }
 
     @PluginMethod

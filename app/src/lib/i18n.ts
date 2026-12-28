@@ -6,6 +6,7 @@ import { ASSETS_EN, ASSETS_FA } from './i18n-assets';
 import { SMS_EN, SMS_FA } from './i18n-sms';
 import { SEC_EN, SEC_FA } from './i18n-sec';
 import { MERGE_EN, MERGE_FA } from './i18n-merge';
+import { GUIDE_EN, GUIDE_FA } from './i18n-guide';
 import { UI_EN, UI_FA } from './i18n-ui';
 import { FORM_EN, FORM_FA } from './i18n-form';
 import { VENUE_EN, VENUE_FA } from './i18n-venue';
@@ -219,7 +220,7 @@ const fa = {
   'more.themeLight': 'روشن',
   'more.themeDark': 'تیره',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۲۹.۰',
+  'more.version': 'نسخه ۰.۳۰.۰',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -407,6 +408,7 @@ const fa = {
   ...SEC_FA,
   ...MERGE_FA,
   ...UI_FA,
+  ...GUIDE_FA,
   ...FORM_FA,
   ...VENUE_FA,
 } as const;
@@ -620,7 +622,7 @@ const en: Record<Key, string> = {
   'more.themeLight': 'Light',
   'more.themeDark': 'Dark',
   'more.about': 'About',
-  'more.version': 'Version 0.29.0',
+  'more.version': 'Version 0.30.0',
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
@@ -808,6 +810,7 @@ const en: Record<Key, string> = {
   ...SEC_EN,
   ...MERGE_EN,
   ...UI_EN,
+  ...GUIDE_EN,
   ...FORM_EN,
   ...VENUE_EN,
 };

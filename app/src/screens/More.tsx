@@ -117,7 +117,7 @@ export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onD
       <section className="card">
         <h2>{t('more.about')}</h2>
         <p className="muted">{t('more.version')}</p>
-        <button type="button" className="link-btn more-guide" onClick={onGuide}><Sparkles size={16} /> {t('ui.guide')}</button>
+        <button type="button" className="link-btn more-guide" onClick={onGuide}><Sparkles size={16} /> {t('guide.open')}</button>
       </section>
     </div>
   );

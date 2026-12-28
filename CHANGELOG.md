@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-28 · Shahab · 0.30.0 — Update option, and a longer Getting started guide
+- **Security and backup → App update:** shows the version; "Update" opens the places to get the newest app: Myket and Direct download. Direct download says "Coming soon" until it is connected.
+  **Myket also says "Coming soon" until the app's page on Myket is filled in** (`MYKET_PAGE` in `lib/update.ts`, one line). Then the Android app opens the page inside Myket, or Myket's website when Myket isn't installed.
+- **Getting started has 9 slides** instead of 3: welcome, accounts, recording, bank SMS, due dates, debts and credits, assets, budgets and reports, safety. Each has three short steps with the real names of the buttons.
+  Previous, swiping and Skip. The SMS slide is different in the Android app (reads by itself) and on the web (paste). Who has already seen the old guide finds it at the bottom of More.
+- **For Ali:** texts `lib/i18n-guide.ts` (`{key}` in a step = the app's own text for that button; a renamed button is right in the guide by itself), `components/Guide.tsx` (a new slide = one item + its texts), `openOutside()` in
+  `lib/phone.ts` ↔ `openLink()` in `PhonePlugin.java`. No data changes. Test `npx tsx tests/guide.test.mts`.
+
 ## 2026-12-28 · Shahab · 0.29.0 — Same values on Home, curved menu, new Coin, two-line transactions, new heat map
 - **Home and Assets show the same value.** The box under the total on Home left out cash and bank accounts, the Assets page counted them. Now both have the same name and the same amount, and Home asks for new prices
   when it opens and when the app comes back on the screen, as the Assets page does.
