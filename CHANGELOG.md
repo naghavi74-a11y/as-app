@@ -2,6 +2,28 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-28 · Shahab · 0.28.0 — One font, the same app on computers, a shorter Home
+- **One font** (Vazirmatn) for every text and number; only size and weight change. Titles and big amounts were in another font before.
+- **Computers and tablets** show exactly the phone's web app, in a column in the middle. The side menu and the wide pages are gone. The accounts and assets rows are pulled with the mouse.
+- **Home, SMS:** the last 4 bank SMS, each opens its transaction; "No details yet" on those that wait. The line "… numbers look like your bank" is gone from Home; the SMS screen still suggests them.
+- **Home, accounts:** an exchange or broker shows only its cash; its coins and stocks are in the assets.
+- **Every category of the settings can be picked in the forms**, also "Profit from gold, FX or crypto" and "Loss on selling assets".
+- "Purchase refunds" is now "Purchase cancellation" («لغو خرید»), also for transactions saved before. A name the user typed stays.
+- "Wallet" is «ولت» everywhere in Persian.
+- **For Ali:** `--display` and Lalezar are removed, `--fs-h1` / `--fs-h2` / `--fw-title`; `--side`, `--app-w`, `--vw` in tokens.css (docs/DESIGN.md); `notPickable()` is now `isAppCategory()` and only stops
+  deleting; `seedName()`; `lastSms()`. `public/fonts/` = the font of the about / privacy / terms and `/stats` pages. No new Dexie version. Test `npx tsx tests/one-look.test.mts`.
+
+## 2026-12-28 · Shahab · 0.27.0 — Debts and credits: settling, and a new look
+- **Settle:** a long press on a person's name (right click on a computer), or the new "Settle" button under Pay and Receive. The form opens with the person, pay or receive, and the whole open amount
+  filled in to the last rial; the account and the date are still asked. Nothing is recorded before Save.
+- **Tapping a line of a person's statement** opens a small window with "Edit" and "Settle". Settle fills in the amount of that line, never more than what is still open.
+- **"Received" and "Paid"** on every line instead of debtor / creditor. The person's page says "You are the creditor" (green) or "You are the debtor" (red) with the total paid and received, and the balance only once.
+- **Combined transactions** have a title in the person's statement: their own category or note, otherwise "Combined transaction". Nothing else of the transaction is shown (Ali's rule stays).
+- **Balances from before the app** are no longer in "Recent transactions" on Home. They stay in the statement and in Transactions.
+- "Friend or family" is now "Acquaintance"; people saved with it follow by themselves.
+- **New look** of the list and the person's page, like the rest of the app: one card with both totals, They owe you / You owe tabs and groups, the same rows as in Transactions; the wide table for computers is gone.
+- **For Ali:** `lib/settle.ts`, `lib/long-press.ts` (`useLongPress()`), `components/SumCard.tsx` (was `MonthSum`), `isOpening()` in `ledger.ts`, `PersonSheetState.settle`. No data changes (the role is still `other`). Test `npx tsx tests/settle.test.mts`.
+
 ## 2026-12-26 · Shahab · 0.26.0 — Every fund in its official place, and the fee that belongs to it
 - **Funds have their official kind**, from FIPIRAN's list (388 funds, 13 kinds): Gold, Saffron and Nahal are commodity funds, Jahesh is a leveraged equity fund. New parts in the Funds card: sector, index, mixed, capital guaranteed,
   real estate, fund of funds, venture, private, project; only the ones the user has are shown.

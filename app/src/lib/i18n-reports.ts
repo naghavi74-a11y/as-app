@@ -53,7 +53,7 @@ export const REPORTS_FA = {
   'rp.equity': 'سرمایهٔ اول (موجودی اولیهٔ حساب‌ها)',
   'rp.typeCash': 'نقد',
   'rp.typeBank': 'بانک',
-  'rp.typeDigital': 'کیف‌پول دیجیتال',
+  'rp.typeDigital': 'ولت دیجیتال',
   'rp.typePerson': 'اشخاص',
   'rp.typeEquity': 'سرمایه',
 
@@ -131,13 +131,13 @@ export const REPORTS_FA = {
 
   // ---------- balance sheet ----------
   'rp.bs.title': 'ترازنامه (دارایی‌ها و بدهی‌ها)',
-  'rp.bs.digitalNote': 'ارزش کیف‌پول‌های دیجیتال با قیمت‌های امروز است.',
+  'rp.bs.digitalNote': 'ارزش ولت‌های دیجیتال با قیمت‌های امروز است.',
   'ins.spentSoFar': 'خرج‌شده تا امروز',
   'ins.byMonthEnd': 'پیش‌بینی تا آخر ماه',
   'ins.prevMonth': 'ماه قبل',
   'ins.cashNow': 'پول نقد و حساب‌ها',
   'ins.perMonth': 'میانگین هزینهٔ یک ماه',
-  'rp.bs.pastNote': 'ارزش دارایی‌ها و کیف‌پول‌های دیجیتال با قیمت همان روز است.',
+  'rp.bs.pastNote': 'ارزش دارایی‌ها و ولت‌های دیجیتال با قیمت همان روز است.',
   'rp.assets': 'دارایی‌ها',
   'rp.liabilities': 'بدهی‌ها',
   'rp.totalAssets': 'جمع دارایی‌ها',
@@ -173,7 +173,7 @@ export const REPORTS_FA = {
 
   // ---------- cash flow ----------
   'rp.cash.title': 'جریان نقدی',
-  'rp.cash.note': 'انتقال بین حساب‌های خودت ورود یا خروج حساب نمی‌شود. کیف‌پول‌های دیجیتال در این گزارش نیستند.',
+  'rp.cash.note': 'انتقال بین حساب‌های خودت ورود یا خروج حساب نمی‌شود. ولت‌های دیجیتال در این گزارش نیستند.',
   'rp.cashIn': 'ورود پول',
   'rp.cashOut': 'خروج پول',
   'rp.byMonth': 'ماه به ماه',

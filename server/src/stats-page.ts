@@ -11,6 +11,7 @@ export const STATS_PAGE = `<!doctype html>
 <meta name="robots" content="noindex">
 <title>TraWealth</title>
 <style>
+@font-face{font-family:Vazirmatn;src:url(/fonts/Vazirmatn.woff2) format('woff2');font-weight:100 900;font-display:swap}
 :root { color-scheme: light; --bg: #f3f5f4; --surface: #fff; --ink: #14191b; --muted: #59656a; --line: #dde3e2; --brand: #0a7672; --bar: #0b8f86; --red: #cb2323; }
 @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg: #0d1011; --surface: #161b1d; --ink: #edf2f1; --muted: #9ba8aa; --line: #293133; --brand: #4fe0d2; --bar: #14a89c; --red: #ff7b7b; } }
 * { box-sizing: border-box; }

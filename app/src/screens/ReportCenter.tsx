@@ -176,9 +176,9 @@ const INSIGHT_ICON: Record<Insight['tone'], ReactNode> = {
   info: <Info size={18} />,
 };
 
-/** Phone-sized screen (0.10.1: statements become a short list there). */
-function useNarrow(px = 640) {
-  const q = `(max-width: ${px}px)`;
+/** Everything but a phone held sideways (0.10.1: statements become a short list there; 0.28.0: on computers too, they show the phone's app). */
+function useNarrow() {
+  const q = 'not all and (min-width: 641px) and (max-height: 500px) and (pointer: coarse)';
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches);
   useEffect(() => {
     const m = window.matchMedia?.(q);

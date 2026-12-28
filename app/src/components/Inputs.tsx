@@ -7,7 +7,6 @@ import {
 import { amountInWords, digitsOnly, formatNumber, localDigits, whole } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { addCategory, catName, childrenOf, savePerson } from '../lib/store';
-import { notPickable } from '../data/categories';
 import { CatIcon, PICKABLE_ICONS } from './CatIcon';
 import { FieldError } from './Form';
 import { PickField } from './PickField';
@@ -246,13 +245,12 @@ export function CategoryPicker({
 
   const parentId = stack.length ? stack[stack.length - 1] : null;
   const parent = cats.find((c) => c.id === parentId);
-  // Investment is its own section (0.10.2, Ali): its categories are never picked by hand.
-  const pickable = cats.filter((c) => !notPickable(c.id));
-  const list = childrenOf(pickable, parentId, kind);
+  // Everything that stands in the category settings can be picked here, hidden ones aside (Shahab, 0.28.0).
+  const list = childrenOf(cats, parentId, kind);
   const title = parent ? catName(parent, lang) : t('tx.pickCategory');
 
   const tap = (c: Category) => {
-    if (childrenOf(pickable, c.id, kind).length) setStack([...stack, c.id]);
+    if (childrenOf(cats, c.id, kind).length) setStack([...stack, c.id]);
     else onPick(c.id);
   };
 
@@ -274,7 +272,7 @@ export function CategoryPicker({
                 <CatIcon name={c.icon} />
               </span>
               <span className="cat-name">{catName(c, lang)}</span>
-              {childrenOf(pickable, c.id, kind).length > 0 && <span className="cat-more" aria-hidden="true">›</span>}
+              {childrenOf(cats, c.id, kind).length > 0 && <span className="cat-more" aria-hidden="true">›</span>}
             </button>
           ))}
           <button type="button" className="cat-tile is-add" onClick={() => { setIcon(parent?.icon ?? 'Tag'); setAdding(true); }}>

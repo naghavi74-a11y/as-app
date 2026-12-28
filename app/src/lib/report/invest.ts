@@ -9,7 +9,7 @@
  */
 import type { Entry, Wallet } from '../db';
 import type { Key } from '../i18n';
-import { assetMoves, isUnlinkedInvestment, sortKey, type AssetMove } from '../ledger';
+import { assetMoves, isInvestment, isUnlinkedInvestment, sortKey, type AssetMove } from '../ledger';
 import { coinKeyOf, qtyText as qtyWords } from '../assets';
 import { ownedOn } from '../lots';
 import { localDigits } from '../money';
@@ -35,12 +35,14 @@ function movesUpTo(ctx: RCtx, from: string, to: string): { e: Entry; mv: AssetMo
   return out;
 }
 
-/** Income from investments (dividends, interest, rent) in a span: the income branch "investment" without sale profit. */
+/**
+ * Income from investments (dividends, interest, rent) in a span: the income branch "investment" without the profit of the sales, which
+ * is counted with them. A profit the user recorded by hand (0.28.0) belongs to no sale here, so it is income.
+ */
 function investIncome(ctx: RCtx, from: string, to: string): number {
   const ids = descendants(ctx.cats, INVEST_INCOME);
-  ids.delete(ASSET_GAIN);
   let s = 0;
-  for (const e of ctx.entries) if (e.date >= from && e.date <= to) for (const l of e.lines) if (l.a.startsWith('c:') && ids.has(l.a.slice(2))) s += l.cr - l.dr;
+  for (const e of ctx.entries) if (e.date >= from && e.date <= to) for (const l of e.lines) if (l.a.startsWith('c:') && ids.has(l.a.slice(2)) && !(l.a === 'c:' + ASSET_GAIN && isInvestment(e))) s += l.cr - l.dr;
   return s;
 }
 

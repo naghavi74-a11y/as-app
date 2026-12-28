@@ -8,7 +8,7 @@
 import { translate, type Key } from '../src/lib/i18n.ts';
 import { acctsOf, type Category, type Entry, type EntryMeta, type Wallet } from '../src/lib/db.ts';
 import { accountTotals, assetMoves, isBalanced, isUnlinkedInvestment, linesFor, periodTotals } from '../src/lib/ledger.ts';
-import { notPickable } from '../src/data/categories.ts';
+import { isAppCategory } from '../src/data/categories.ts';
 import { cats as fixtureCats } from './fixture.mts';
 import * as B from '../src/lib/report/build.ts';
 import { investSummary, portfolioReport, tradesReport } from '../src/lib/report/invest.ts';
@@ -75,7 +75,7 @@ ok(q('usd') === 500, 'dollars: 600 − 100 = 500', q('usd'));
 const gains = entries.flatMap(assetMoves).filter((m) => m.q < 0).map((m) => m.gain);
 ok(gains[0] === 600_000_000 - goldCost && gains[1] === -10_000_000, 'each sale carries its own profit or loss (new and old form)', gains);
 ok(isUnlinkedInvestment(old) && !isUnlinkedInvestment(entries[0]), 'old Investment expense found for linking');
-ok(notPickable('investing') && notPickable('investing.gold') && notPickable('investment.sale') && !notPickable('investment.stocks') && !notPickable('groceries'), 'investment categories are not offered in the picker; dividends still are');
+ok(isAppCategory('investing') && isAppCategory('investing.gold') && isAppCategory('investment.sale') && !isAppCategory('investment.stocks') && !isAppCategory('groceries'), 'categories the app records under can not be deleted');
 
 // ---------------- ledger ----------------
 const totals = accountTotals(entries);
@@ -110,6 +110,9 @@ ok(tr.tables[1]?.rows.length === 1 && tr.tables[1].rows[0].entryId === old.id, '
 const sm = investSummary(ctx, span);
 ok(sm.summary[0].value === tr.summary[0].value && sm.summary[1].value === tr.summary[1].value && sm.summary[3].value === tr.summary[2].value, 'summary agrees with trades');
 ok(sm.summary[4].value === 7_000_000, 'summary: investment income (dividends), not sale profit', sm.summary[4].value);
+// A profit typed by hand (0.28.0: "Profit from gold, FX or crypto" can be picked in the income form) belongs to no sale in the app.
+const byHand = { ...entries[entries.length - 1], id: 'hand', meta: { form: 'simple', amount: 3_000_000, walletId: 'bank', categoryId: 'investment.sale' }, lines: linesFor('income', { form: 'simple', amount: 3_000_000, walletId: 'bank', categoryId: 'investment.sale' }) } as Entry;
+ok(investSummary({ ...ctx, entries: [...entries, byHand] }, span).summary[4].value === 10_000_000, 'summary: a sale profit typed by hand counts as investment income');
 const byMonth = sm.tables[0].total!.cells;
 ok(byMonth.bought === sm.summary[0].value && byMonth.realized === sm.summary[3].value, 'summary: month table totals');
 const tb = B.trialBalance(ctx, span);

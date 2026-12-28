@@ -5,17 +5,16 @@ import { formatNumber } from '../lib/money';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CoinTip } from '../components/Mascot';
 import { TxRow, type Lookups } from '../components/TxRow';
-import { holdsCoins, inHomeTotal, accountRank, isVenue, type Entry } from '../lib/db';
-import { venueValue } from './Broker';
+import { holdsCoins, inHomeTotal, accountRank, type Entry } from '../lib/db';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
 import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
-import { accountTotals, periodTotals, sortKey, walletBalances } from '../lib/ledger';
+import { accountTotals, isOpening, periodTotals, sortKey, walletBalances } from '../lib/ledger';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { budgetStatus } from '../lib/reports';
 import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName, useTags } from '../lib/store';
 import { BudgetBar } from './Budgets';
 import { HomeDueCard } from './Due';
-import { SmsHomeCard, SmsLinkPrompt } from './Sms';
+import { SmsHomeCard } from './Sms';
 import { HomeAssets } from './Assets';
 import { assetValue, isOwnAsset } from '../lib/assets';
 
@@ -84,13 +83,14 @@ export function Home({
   const hasHoldings = digital.size > 0 || wallets.some(isOwnAsset);
   // The accounts row: every money account and digital wallet.
   // Cash, banks, exchanges and brokers, then the rest (digital wallets); in each the highest balance first (Shahab, 24 Dec).
+  // An exchange or broker shows only its cash: its coins and stocks are already in the assets (Shahab, 0.28.0).
   const shownWallets = useMemo(
     () =>
       wallets
         .filter((w) => w.type !== 'asset')
-        .map((w) => ({ w, v: w.type === 'digital' ? digital.get(w.id)! : (balances.get(w.id) ?? 0) + (isVenue(w) ? venueValue(w, wallets, entries, prices) : 0) }))
+        .map((w) => ({ w, v: w.type === 'digital' ? digital.get(w.id)! : balances.get(w.id) ?? 0 }))
         .sort((a, b) => accountRank(a.w) - accountRank(b.w) || b.v - a.v),
-    [wallets, balances, digital, entries, prices],
+    [wallets, balances, digital],
   );
 
   const [jy, jm] = finMonthOf(todayISO());
@@ -102,7 +102,8 @@ export function Home({
   // The vault: the bar shows how much of this month's income is spent.
   const spentPct = income > 0 ? Math.round((expense / income) * 100) : 0;
 
-  const recent = useMemo(() => entries.map((e) => ({ e, k: sortKey(e) })).sort((a, b) => (a.k < b.k ? 1 : a.k > b.k ? -1 : 0)).slice(0, 5).map((x) => x.e), [entries]);
+  // Balances from before the app are not transactions of these days (Shahab, 0.27.0).
+  const recent = useMemo(() => entries.filter((e) => !isOpening(e)).map((e) => ({ e, k: sortKey(e) })).sort((a, b) => (a.k < b.k ? 1 : a.k > b.k ? -1 : 0)).slice(0, 5).map((x) => x.e), [entries]);
 
   return (
     <div className="screen">
@@ -113,7 +114,7 @@ export function Home({
         <CoinTip mood={entries.length ? 'wink' : 'hopeful'} text={t('home.mascotLine')} />
       </header>
 
-      {/* Part 7: on wide screens the money (left) and what needs attention (right) sit side by side. */}
+      {/* Part 7: on a phone held sideways the money and what needs attention sit side by side. */}
       <div className="home-cols">
       <div className="home-main">
       <section className="card balance-card vault" aria-label={t('home.totalBalance')}>
@@ -140,7 +141,6 @@ export function Home({
         </div>
       </section>
 
-      <SmsLinkPrompt onOpen={onSms} />
       {hasHoldings && (
         <button type="button" className="card holdings-box" onClick={onAssets}>
           <span className="holdings-main">
@@ -177,7 +177,7 @@ export function Home({
       <div className="home-side">
       <HomeDueCard onSeeAll={onDue} onOpenEntry={onOpen} />
 
-      <SmsHomeCard onOpen={onSms} />
+      <SmsHomeCard entries={entries} look={look} onSeeAll={onSms} onOpen={onOpen} />
 
       {over.length > 0 && (
         <button type="button" className="card budget-alert" onClick={onBudgets}>

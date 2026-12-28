@@ -7,7 +7,7 @@
  *   (sms-record.ts), and each one can be taken out and stands on its own again, waiting for its details.
  * - A row made from an SMS carries its id (`Leg.sms`).
  */
-import { db, newId, type Entry, type Leg, type SmsPart } from './db';
+import { db, newId, type Entry, type Leg, type SmsPart, type SmsRecord } from './db';
 import { smsKey } from './sms';
 import { fromSms, kindOf, smsCore } from './sms-kind';
 import { ensureUnsorted, UNSORTED } from './sms-record';
@@ -27,6 +27,26 @@ export function partsOf(e?: Entry): SmsPart[] {
 
 /** Sorts SMS by their moment. */
 export const whenOf = (p: SmsPart) => `${p.date} ${p.time ?? '99:99'}`;
+
+/** A bank SMS as Home shows it: read and recorded (`entry`), or waiting in the review list (`review`). */
+export type LastSms = { key: string; when: string; dir?: 'in' | 'out'; walletId?: string; amount?: number } & ({ entry: Entry; review?: undefined } | { review: SmsRecord; entry?: undefined });
+
+/** The newest bank SMS, recorded or under review (0.28.0, Shahab: Home shows only the last few). */
+export function lastSms(entries: Entry[], reviews: SmsRecord[], n: number): LastSms[] {
+  const out: LastSms[] = [];
+  for (const e of entries) {
+    for (const p of partsOf(e)) out.push({ key: `${e.id} ${p.id}`, when: whenOf(p), dir: p.dir, walletId: p.walletId, amount: p.amount, entry: e });
+    // An instalment or cheque whose bank SMS came: that SMS has no entry of its own.
+    if (e.src?.sms && e.meta.form === 'simple') out.push({ key: e.id, when: `${e.date} ${e.time ?? '99:99'}`, dir: e.kind === 'income' ? 'in' : 'out', walletId: e.meta.walletId, amount: e.meta.amount, entry: e });
+  }
+  for (const r of reviews) {
+    const got = new Date(r.at);
+    const two = (x: number) => String(x).padStart(2, '0');
+    const when = `${r.parsed?.date ?? `${got.getFullYear()}-${two(got.getMonth() + 1)}-${two(got.getDate())}`} ${r.parsed?.time ?? `${two(got.getHours())}:${two(got.getMinutes())}`}`;
+    out.push({ key: r.id, when, dir: r.parsed?.dir, amount: r.parsed?.amount || undefined, review: r });
+  }
+  return out.sort((a, b) => b.when.localeCompare(a.when)).slice(0, n);
+}
 
 const canGroup = (e: Entry) => fromSms(e) && !e.aq && e.meta.form !== 'combined';
 

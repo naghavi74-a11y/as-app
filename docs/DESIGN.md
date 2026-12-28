@@ -38,9 +38,9 @@ Say it once. A card has its title and its data, with no line explaining what the
 or something about money or safety that the user can't see from the screen.
 
 ## Type
-- **Vazirmatn** (`--font`) for all reading text and numbers in lists.
-- **Lalezar** (`--display`), the Tehran cinema-poster face, only for screen titles, sheet titles, the date on Home,
-  big amounts (the vault, hero cards, the amount being typed) and empty-state headings. It is bundled from npm, so it works offline.
+- **One font for everything: Vazirmatn** (`--font`; Shahab, 0.28.0; before, titles were in Lalezar). Only size and weight change. No `font-family` in styles.css.
+- Titles and big amounts: weight `--fw-title` (800), size `--fs-h1` 25 (screen title, sums) or `--fs-h2` 20.5 (sheet title, smaller sums). Big amounts use close digits
+  (`proportional-nums`), numbers in lists stand in columns (`tabular-nums`).
 - Scale: `--fs-2xs` 11.5 · `xs` 12.5 · `sm` 13.5 · `md` 15 · `lg` 16.5 · `xl` 19 · `2xl` 24 · `3xl` 30 · `4xl` 40 (px).
 - `--fs-field` 16: the smallest text in any box the user types into (iPhone zooms the page below 16px).
 
@@ -52,7 +52,7 @@ or something about money or safety that the user can't see from the screen.
 
 ## Card language (not every card is the same box)
 - **Vault** (`.vault`): the Home total only. Graphite with a turquoise glow and coin rings, white text.
-- **Hero** (`.hero`): the summary at the top of a detail screen (an account, a person, assets). It has a tinted turquoise background and a Lalezar amount.
+- **Hero** (`.hero`): the summary at the top of a detail screen (an account, a person, assets). It has a tinted turquoise background and a big amount.
 - **Card** (`.card`): white surface, hairline border, for content lists.
 - **Tile** (`.quick-btn`, `.more-tile`, `.wallet-tile`, `.cat-tile`): a small, tappable square with an icon on a tinted disc.
 - **Alert** (`.budget-alert`): a red edge fading into the card.
@@ -61,8 +61,9 @@ or something about money or safety that the user can't see from the screen.
 
 ## Navigation
 - Phones and tablets: a floating graphite dock at the bottom. It has the turquoise add button in the middle, and a turquoise marker slides to the active tab.
-- 900px and wider: the dock becomes a side rail with the logo, and the content gets wider.
-- 1180px and wider: Home has two columns. The money is on one side, and what needs attention (due, alerts, recent) is on the other.
+- **Computers and tablets show the phone's app, unchanged, in a 430px column in the middle** (Shahab, 0.28.0; like Snapp's web app), with quiet sides (`--surface-2`).
+  No screen has a wide layout: never add a `(min-width)` rule. Tokens: `--app-w`, `--side` (free space beside the column, 0 on a phone; every `position: fixed` thing starts
+  from it) and `--vw` (1% of the app's width; never write `vw`). A mouse pulls the accounts and assets rows like a finger.
 
 ## App lock (0.12.0)
 - Setting it up is one full screen (`LockFlow` in `components/Lock.tsx`), one question at a time: choose a PIN, type it again, turn on the fingerprint
@@ -128,7 +129,7 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 
 ## The dock (0.15.2)
 - Smaller and pill-shaped (`--nav-h`, `--r-pill`). The add button is a circle whose middle sits on the dock's top edge, so half of it stands out
-  (`--nav-out`), with a ring in the page's colour. Content and toasts keep clear of it. On a phone on its side and on computers it sits inside.
+  (`--nav-out`), with a ring in the page's colour. Content and toasts keep clear of it. On a phone on its side it sits inside.
 - A row that can be moved has its handle at the start, before the icon; the actions stay at the end.
 
 ## Loans, instalments and trades (0.18.5, Shahab)
@@ -165,5 +166,10 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 - **A row the app filled in** (`.cmb-sms`): short, one line and a small line; the pencil opens its fields.
 
 ## Merging accounts (0.22.0, Shahab)
-- **One question at a time** (`.merge-q`): bars for the steps, the account's logo and name in the middle, then its balances as big cards (`.merge-opt`: icon, amount in Lalezar,
+- **One question at a time** (`.merge-q`): bars for the steps, the account's logo and name in the middle, then its balances as big cards (`.merge-opt`: icon, big amount,
   where it is from, a tick). Never a list of several accounts with their choices on one page. Back goes to the account before; what was picked stays.
+
+## Debts and credits (0.27.0, Shahab)
+- The list: one `SumCard` (they owe you, you owe, which side you are on), tabs, then a card per group with the same rows as Transactions (`.tx-row`); the letter's disc has the group's colour.
+- A person: hero with the side in words + colour, the balance once, then paid and received; Pay / Receive tiles with Settle under them; statement rows = arrow, "Paid · what", amount, running balance.
+- A tap on a line = a small window in the middle with `ActRow`s. A long press always has a visible button that does the same.

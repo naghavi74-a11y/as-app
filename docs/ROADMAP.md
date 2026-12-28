@@ -270,3 +270,8 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - 0.25.0 (Shahab, 26 Dec): the server asks by itself on a timetable, the app never asks a price site (not even as a fallback), and the refresh button gets a new price through our server too.
 - SQLite stays for now. Move to PostgreSQL and more than one server at about 20,000 to 50,000 active users (an estimate; about 0.9 KB per synced transaction).
 - Still open: a backup outside the server's own disk; naming CoinGecko as a source where its prices show (its free use asks for it).
+
+## Debts and credits (0.27.0, 2026-12-28, Shahab)
+- Paid them more than received = I am the creditor (green); received more = I am the debtor (red). Lines say only "Received" or "Paid"; the balance stands once, on top.
+- Settle (long press on a name, the button, or one line) only fills in the form; the account is always asked. One line settles its own amount, at most what is still open.
+- A balance from before the app is not a recent transaction on Home. "Friend or family" = "Acquaintance".
