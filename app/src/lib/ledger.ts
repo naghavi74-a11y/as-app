@@ -120,6 +120,9 @@ export function feeFrom(e: Entry, walletId: string): number {
   return m.walletId === walletId ? m.fee ?? 0 : 0;
 }
 
+/** A person's balance from before TraWealth (0.27.0, Shahab): no money moved, so it is not a "recent transaction" on Home. */
+export const isOpening = (e: Entry) => e.meta.form === 'person' && e.meta.counter === OPENING_ACCOUNT;
+
 /**
  * What a person's balance moved for (0.10.1, a tester: goods/services on credit vs money):
  * 'goods' = goods or services bought or sold on credit (the other side is a category), 'money' = money given or got
@@ -155,7 +158,7 @@ export function personParts(e: Entry, personId: string): { kind: PersonPartKind;
  * What a person's statement may say about a combined transaction (0.15.1, Ali: the statement is sent to that person, the
  * rest of the transaction is private): only the note and the category of their own rows. The category is the one on their
  * row, or the only thing their money was spent on. Never the note of the whole transaction, other rows, accounts, other
- * people, or the income the money came from. Nothing found = nothing. A cheque is only "a cheque": where it came from or
+ * people, or the income the money came from. Nothing found = nothing (its title is then only "Combined transaction", Shahab, 0.27.0). A cheque is only "a cheque": where it came from or
  * went to is private too. `undefined` = not a combined transaction.
  */
 export function personShare(e: Entry, personId: string): { cats: string[]; notes: string[]; cheque: boolean } | undefined {

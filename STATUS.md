@@ -13,6 +13,7 @@ Format: `- [Name, date] task — short note`
   (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
 
 ## Waiting for test
+- [Shahab, 2026-12-28] 0.27.0 Debts and credits: Settle (long press, button, from one line), Received / Paid, titles for combined transactions, new look. To test on a real phone: the long press on a name.
 - [Shahab, 2026-12-26] 0.26.0 Official fund kinds (13, from FIPIRAN) found by themselves, and the trading fee of that kind. To test: a real purchase of a fund against a broker's statement.
 - [Shahab, 2026-12-26] 0.25.1 The first screen loads, then the logo motion; Home's due card = today, late items and the next 7 days; loan calendar opens on today; "You already had this". To test on a real phone.
 - [Shahab, 2026-12-26] 0.24.2 Logos stay on the device in the web version. To test on a real phone, also Safari: open the app, wait half a minute, close it, open it again: every logo is there at once.

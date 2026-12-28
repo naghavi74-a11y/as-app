@@ -167,3 +167,8 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 ## Merging accounts (0.22.0, Shahab)
 - **One question at a time** (`.merge-q`): bars for the steps, the account's logo and name in the middle, then its balances as big cards (`.merge-opt`: icon, amount in Lalezar,
   where it is from, a tick). Never a list of several accounts with their choices on one page. Back goes to the account before; what was picked stays.
+
+## Debts and credits (0.27.0, Shahab)
+- The list: one `SumCard` (they owe you, you owe, which side you are on), tabs, then a card per group with the same rows as Transactions (`.tx-row`); the letter's disc has the group's colour.
+- A person: hero with the side in words + colour, the balance once, then paid and received; Pay / Receive tiles with Settle under them; statement rows = arrow, "Paid · what", amount, running balance.
+- A tap on a line = a small window in the middle with `ActRow`s. A long press always has a visible button that does the same.

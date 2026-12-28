@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-28 · Shahab · 0.27.0 — Debts and credits: settling, and a new look
+- **Settle:** a long press on a person's name (right click on a computer), or the new "Settle" button under Pay and Receive. The form opens with the person, pay or receive, and the whole open amount
+  filled in to the last rial; the account and the date are still asked. Nothing is recorded before Save.
+- **Tapping a line of a person's statement** opens a small window with "Edit" and "Settle". Settle fills in the amount of that line, never more than what is still open.
+- **"Received" and "Paid"** on every line instead of debtor / creditor. The person's page says "You are the creditor" (green) or "You are the debtor" (red) with the total paid and received, and the balance only once.
+- **Combined transactions** have a title in the person's statement: their own category or note, otherwise "Combined transaction". Nothing else of the transaction is shown (Ali's rule stays).
+- **Balances from before the app** are no longer in "Recent transactions" on Home. They stay in the statement and in Transactions.
+- "Friend or family" is now "Acquaintance"; people saved with it follow by themselves.
+- **New look** of the list and the person's page, like the rest of the app: one card with both totals, They owe you / You owe tabs and groups, the same rows as in Transactions; the wide table for computers is gone.
+- **For Ali:** `lib/settle.ts`, `lib/long-press.ts` (`useLongPress()`), `components/SumCard.tsx` (was `MonthSum`), `isOpening()` in `ledger.ts`, `PersonSheetState.settle`. No data changes (the role is still `other`). Test `npx tsx tests/settle.test.mts`.
+
 ## 2026-12-26 · Shahab · 0.26.0 — Every fund in its official place, and the fee that belongs to it
 - **Funds have their official kind**, from FIPIRAN's list (388 funds, 13 kinds): Gold, Saffron and Nahal are commodity funds, Jahesh is a leveraged equity fund. New parts in the Funds card: sector, index, mixed, capital guaranteed,
   real estate, fund of funds, venture, private, project; only the ones the user has are shown.

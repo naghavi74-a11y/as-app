@@ -473,10 +473,11 @@ export function personStatement(ctx: RCtx, span: Span, personId: string): Report
     tcr += cr;
     const parts = personParts(e, personId);
     for (const x of parts) part[x.kind] += x.dr - x.cr;
-    // The statement is sent to this person: of a combined transaction only their own part (0.15.1, Ali).
+    // The statement is sent to this person: of a combined transaction only their own part (0.15.1, Ali); with nothing of their own to say,
+    // only that it was a combined transaction, never an empty title (Shahab, 0.27.0).
     const own = personShare(e, personId);
     const words = own && [own.cats.map((c) => catPath(ctx, c)).filter(Boolean).join(SEP[ctx.lang]), ...own.notes, own.cheque ? t('due.addCheque') : ''].filter(Boolean);
-    const d = words ? { title: words[0] ?? '', detail: words.slice(1).join(' · ') } : describeEntry(ctx, e);
+    const d = words ? { title: words[0] ?? t('cmb.title'), detail: words.slice(1).join(' · ') } : describeEntry(ctx, e);
     const kinds = [...new Set(parts.map((x) => t(`rp.part.${x.kind}` as Key)))].join(SEP[ctx.lang]);
     rows.push({
       entryId: e.id,
