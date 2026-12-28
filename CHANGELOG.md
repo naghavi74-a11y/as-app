@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-28 · Shahab · 0.30.1 — WePod and Wallex logos fill their box
+- **WePod** is green and **Wallex** is navy from edge to edge: no white corners, frame or border around them any more. The signs themselves are the same, now sharp at every size, and both stand exactly in the middle.
+- Who already has the app gets the new logos with the first opening of the new version (new file names, so the logos kept on the device don't bring the old ones back).
+- **For Ali:** a logo that is a tile in its own colour = `tile` in `data/banks.ts` (`TILE_LOGO`) or `data/venues.ts` (file `<code>.svg`, `venueLogo()`), drawn without the white box (`.logo-tile`). The old pictures are in `docs/brand/`.
+  No data changes. Test `npx tsx tests/logos.test.mts`.
+
 ## 2026-12-28 · Shahab · 0.30.0 — Update option, and a longer Getting started guide
 - **Security and backup → App update:** shows the version; "Update" opens the places to get the newest app: Myket and Direct download. Direct download says "Coming soon" until it is connected.
   **Myket also says "Coming soon" until the app's page on Myket is filled in** (`MYKET_PAGE` in `lib/update.ts`, one line). Then the Android app opens the page inside Myket, or Myket's website when Myket isn't installed.
