@@ -211,6 +211,7 @@ export function App() {
   };
   /** Investment (0.10.2): its own form, from "+", Home and Assets. */
   const openInvest = (mode?: InvestMode, assetId?: string, at?: string) => setInvest({ open: true, mode, assetId, at });
+  const recordPerson = (s: Omit<PersonSheetState, 'open'>) => setPersonSheet({ open: true, ...s });
   /** Opens the right form for any entry; a bank SMS still waiting is asked what it was first (0.13.0, Ali). */
   const openEntry = (e: Entry) => (smsWaiting(e) ? setAsking(e) : openForm(e));
   /** An SMS entry as the kind the user picked: that kind's form, filled in from the SMS. */
@@ -279,10 +280,10 @@ export function App() {
         {route === 'budgets' && <BudgetsScreen onBack={back} add={newBudget} onAddOpened={() => setNewBudget(false)} />}
         {route === 'wallets' && <WalletsScreen onBack={back} onOpen={(id) => go(`wallet:${id}`)} />}
         {route === 'categories' && <CategoriesScreen onBack={back} />}
-        {route === 'people' && <PeopleScreen onBack={back} onOpen={(id) => go(`person:${id}`)} />}
+        {route === 'people' && <PeopleScreen onBack={back} onOpen={(id) => go(`person:${id}`)} onRecord={recordPerson} />}
         {route.startsWith('wallet:') && <WalletDetail id={route.slice(7)} onBack={back} onOpenEntry={openEntry} onInvest={openInvest} onOpenAsset={(id) => go(`asset:${id}`)} onSmsNumbers={openChats} />}
         {route.startsWith('person:') && (
-          <PersonDetail id={route.slice(7)} onBack={back} onRecord={(s) => setPersonSheet({ open: true, ...s })} onOpenEntry={openEntry} />
+          <PersonDetail id={route.slice(7)} onBack={back} onRecord={recordPerson} onOpenEntry={openEntry} />
         )}
       </main>
       <BottomNav tab={tab} onTab={go} onAdd={openNew} badge={{ home: dueCount }} />

@@ -19,6 +19,8 @@ export interface PersonSheetState {
   open: boolean;
   personId?: string;
   op?: PersonOp;
+  /** Settling (0.27.0): the amount in rials, filled in to the last rial; the account and the date are still asked. */
+  settle?: number;
   edit?: Entry;
 }
 
@@ -65,7 +67,7 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
       // Ali (0.10.4): nothing chosen by default (pay or receive, account); from a person's screen the tile they tapped counts.
       setOp(state.op ?? '');
       setPersonId(state.personId ?? '');
-      setAmount(0);
+      setAmount(state.settle ? fromRials(state.settle, unit) : 0);
       setVia('wallet');
       setWalletId('');
       setCategoryId(undefined);
@@ -75,7 +77,7 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
       setTags([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.open, state.edit, state.personId, state.op]);
+  }, [state.open, state.edit, state.personId, state.op, state.settle]);
 
   const useVia = via;
   // The money and its fee (0.11.4): an amount paid out may already hold the fee.
@@ -85,7 +87,7 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
   const plan = feePlan(withFee ? fee : newFee(), amount, unit, when.date, op !== 'receive');
 
   const counter = useVia === 'opening' ? OPENING_ACCOUNT : useVia === 'wallet' ? (walletId ? 'w:' + walletId : '') : categoryId ? 'c:' + categoryId : '';
-  const form = useForm([state.open, state.edit, state.personId, state.op], () => [
+  const form = useForm([state.open, state.edit, state.personId, state.op, state.settle], () => [
     need(!personId, 'person', t('op.needPerson')),
     need(!op, 'op', t('op.needOp')),
     need(!amount, 'amount', t('tx.needAmount')),
@@ -128,7 +130,7 @@ export function PersonOpSheet({ state, onClose, onKind, onSmsKind }: { state: Pe
     <Sheet
       open={state.open}
       onClose={onClose}
-      title={t('people.newOp')}
+      title={state.settle && !state.edit ? t('people.settleWith').replace('{name}', everyone.find((p) => p.id === state.personId)?.name ?? '') : t('people.newOp')}
       full
       form={form}
       footer={

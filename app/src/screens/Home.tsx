@@ -8,7 +8,7 @@ import { TxRow, type Lookups } from '../components/TxRow';
 import { holdsCoins, inHomeTotal, accountRank, type Entry } from '../lib/db';
 import { formatMoney, todayJalali, unitLabel } from '../lib/format';
 import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
-import { accountTotals, periodTotals, sortKey, walletBalances } from '../lib/ledger';
+import { accountTotals, isOpening, periodTotals, sortKey, walletBalances } from '../lib/ledger';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { budgetStatus } from '../lib/reports';
 import { catName, digitalValue, useBudgets, useCategories, useEntries, usePeople, usePrices, useWallets, walletName, useTags } from '../lib/store';
@@ -102,7 +102,8 @@ export function Home({
   // The vault: the bar shows how much of this month's income is spent.
   const spentPct = income > 0 ? Math.round((expense / income) * 100) : 0;
 
-  const recent = useMemo(() => entries.map((e) => ({ e, k: sortKey(e) })).sort((a, b) => (a.k < b.k ? 1 : a.k > b.k ? -1 : 0)).slice(0, 5).map((x) => x.e), [entries]);
+  // Balances from before the app are not transactions of these days (Shahab, 0.27.0).
+  const recent = useMemo(() => entries.filter((e) => !isOpening(e)).map((e) => ({ e, k: sortKey(e) })).sort((a, b) => (a.k < b.k ? 1 : a.k > b.k ? -1 : 0)).slice(0, 5).map((x) => x.e), [entries]);
 
   return (
     <div className="screen">

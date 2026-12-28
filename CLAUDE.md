@@ -165,7 +165,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   a pile of buttons. Test `npx tsx tests/budget-people.test.mts`.
 - 0.21.0 (Shahab): **several bank SMS in one combined entry**: `lib/sms-group.ts` (`smsPicks()`, `legsOf()`, `saveGroup()`, `splitGroup()`; every SMS kept in `src.parts`, its row has `Leg.sms`),
   `components/SmsPicker.tsx`, short rows in `CombinedSheet`. A chosen SMS loses its own entry in the same save and gets it back when taken out: never delete or save a group any other way.
-  Transactions' month card = `MonthSum`. Test `npx tsx tests/sms-group.test.mts`.
+  Transactions' month card = `SumCard`. Test `npx tsx tests/sms-group.test.mts`.
 - 0.22.0 (Shahab): **two sets of data are never mixed without asking**: `lib/join.ts` (`join()`, pure: same id = newer wins, same content = one, look-alike accounts = a question,
   the balance picked = the balance after), `lib/sync.ts` (`waitingMerge()`, `finishMerge()`, `joinAccount()`), `components/MergeData.tsx` (`useMerge()`), `lib/before-merge.ts` (both sides kept 30
   days). A new synced table or a new field that points to another record must also be handled in `join.ts`. Test `npx tsx tests/merge.test.mts` (real server); run it with `vault.test.mts`.
@@ -188,6 +188,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.26.0 (Shahab): **what a symbol is is never guessed**: `lib/tse-kind.ts` only (`tseKind()`, `kindOf(asset)` → `{kind, sure}`; never read `asset.sub` directly): official lists `data/funds.ts` (FIPIRAN's `fundType`) and `data/shares.ts`,
   then the exchange's name, then the form asks. `rightKind()` (run by `unify()`) puts saved ones right; a newer list = a newer `LISTED`. The trading fee follows the kind: `feeKindOf()` in `trade-fees.ts`. The 13 kinds, sources, which fees are
   estimates, how to update: `docs/FUNDS.md`. Test `npx tsx tests/fund-kinds.test.mts`.
+- 0.27.0 (Shahab): **Debts and credits** (`screens/People.tsx`): balance = paid − received: above 0 "You are the creditor" (green), below 0 "You are the debtor" (red); a line says only Received / Paid, the balance stands
+  once on top. **Settle** = `lib/settle.ts` (`settleAll()`, `settleRow()`), only fills in `PersonOpSheet` (`settle`, rials); a tap on a line = window with Edit / Settle; long press = `lib/long-press.ts`. Every line has a
+  title (`cmb.title` when `personShare()` has none). `isOpening(e)` entries stay out of Home's recent list. `SumCard` = two totals and the rest (also Transactions). Test `npx tsx tests/settle.test.mts`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed

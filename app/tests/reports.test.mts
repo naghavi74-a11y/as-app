@@ -84,9 +84,9 @@ for (const p of people) {
     ['own note', [{ side: 'from', type: 'wallet', ref: 'b1', amount: 900, note: 'SECRET-a' }, { side: 'to', type: 'person', ref: me, amount: 400, note: 'Loan for the car' }, { side: 'to', type: 'category', ref: cA.id, amount: 300, note: 'SECRET-b' }, { side: 'to', type: 'person', ref: else1, amount: 200, note: 'SECRET-c' }], 'Loan for the car', ''],
     ['own category and note', [{ side: 'from', type: 'wallet', ref: 'b1', amount: 700 }, { side: 'to', type: 'person', ref: me, amount: 400, forCategory: cB.id, note: 'Invoice 12' }, { side: 'to', type: 'category', ref: cA.id, amount: 300 }], '#' + cB.id, 'Invoice 12'],
     ['the only thing their money was spent on', [{ side: 'from', type: 'wallet', ref: 'b1', amount: 300 }, { side: 'from', type: 'person', ref: me, amount: 200 }, { side: 'to', type: 'category', ref: cA.id, amount: 500 }], '#' + cA.id, ''],
-    ['nothing of theirs: nothing', [{ side: 'from', type: 'wallet', ref: 'b1', amount: 700, note: 'SECRET-d' }, { side: 'to', type: 'person', ref: me, amount: 400 }, { side: 'to', type: 'category', ref: cA.id, amount: 300 }], '', ''],
-    ['several things bought: nothing', [{ side: 'from', type: 'person', ref: me, amount: 700 }, { side: 'to', type: 'category', ref: cA.id, amount: 400 }, { side: 'to', type: 'category', ref: cB.id, amount: 300 }], '', ''],
-    ['the income it was paid from stays private', [{ side: 'from', type: 'category', ref: cA.id, amount: 700 }, { side: 'to', type: 'person', ref: me, amount: 700 }], '', ''],
+    ['nothing of theirs: only "combined transaction"', [{ side: 'from', type: 'wallet', ref: 'b1', amount: 700, note: 'SECRET-d' }, { side: 'to', type: 'person', ref: me, amount: 400 }, { side: 'to', type: 'category', ref: cA.id, amount: 300 }], '#combined', ''],
+    ['several things bought: only "combined transaction"', [{ side: 'from', type: 'person', ref: me, amount: 700 }, { side: 'to', type: 'category', ref: cA.id, amount: 400 }, { side: 'to', type: 'category', ref: cB.id, amount: 300 }], '#combined', ''],
+    ['the income it was paid from stays private', [{ side: 'from', type: 'category', ref: cA.id, amount: 700 }, { side: 'to', type: 'person', ref: me, amount: 700 }], '#combined', ''],
     ['a passed cheque: only "cheque"', [{ side: 'from', type: 'person', ref: else1, amount: 700 }, { side: 'to', type: 'person', ref: me, amount: 700 }], '#cheque', '', { kind: 'cheque', id: 'q', act: 'pass' }],
     ['their cheque spent on something: only "cheque"', [{ side: 'from', type: 'person', ref: me, amount: 700 }, { side: 'to', type: 'category', ref: cA.id, amount: 700 }], '#cheque', '', { kind: 'cheque', id: 'q', act: 'pass' }],
   ];
@@ -95,7 +95,7 @@ for (const p of people) {
     const c2: B.RCtx = { ...ctx, entries: [e] };
     const doc = B.personStatement(c2, { kind: 'all', from: B.ALL_FROM, to: B.ALL_TO }, me);
     const row = doc.tables[0].rows.find((r) => r.entryId === 'priv')!;
-    const want = title === '#cheque' ? translate('fa', 'due.addCheque') : title.startsWith('#') ? B.catPath(c2, title.slice(1)) : title;
+    const want = title === '#cheque' ? translate('fa', 'due.addCheque') : title === '#combined' ? translate('fa', 'cmb.title') : title.startsWith('#') ? B.catPath(c2, title.slice(1)) : title;
     ok((row.cells.desc ?? '') === want && (row.cells.detail ?? '') === detail, `person statement, ${name} (${row.cells.desc} / ${row.cells.detail})`);
     // Nothing else of the transaction in anything that can be sent.
     const csv = await docToCsv(doc, 'toman', 'تومان').text();

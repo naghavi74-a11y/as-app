@@ -449,8 +449,6 @@ select.input { appearance: auto; }
 .stmt-list li:last-child .stmt-row { border-bottom: 0; }
 .stmt-amt { display: grid; justify-items: end; }
 .stmt-amt small { font-size: var(--fs-xs); }
-.stmt-amt .tag { margin-bottom: var(--s-0h); }
-.stmt-wide { display: none; }
 .bank-logo { display: inline-grid; place-items: center; flex: none; border-radius: var(--r-sm); background: #fff; border: 1px solid var(--line); padding: 3px; overflow: hidden; }
 .bank-logo img { width: 100%; height: 100%; object-fit: contain; }
 .toast.is-warn { background: var(--red); color: #fff; }
@@ -1471,8 +1469,6 @@ details[open] > summary::after { transform: rotate(-135deg); }
 .part-sum > div { display: flex; justify-content: space-between; gap: var(--s-3); }
 .part-sum dt { color: var(--muted); }
 .part-sum dd { margin: 0; }
-.part-sum .is-total { padding-top: var(--s-1); border-top: 1px solid var(--line); font-weight: 700; }
-.part-sum .is-total dt { color: inherit; }
 /* Selling: what you have + "All" (0.10.1) */
 .qty-have { display: flex; align-items: center; gap: var(--s-2); }
 /* Home: assets in their own box, not in the total (0.10.3, Ali) */
@@ -1603,8 +1599,6 @@ input, textarea, select { font-size: max(var(--fs-field), 1em); }
   .nav-icon { height: 24px; }
   .content { max-width: none; padding-bottom: calc(var(--gutter) + var(--sa-b)); padding-inline-start: calc(72px + 8px + var(--gutter) + max(var(--sa-l), var(--sa-r))); }
   .home-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-  .stmt-wide { display: block; }
-  .stmt-narrow { display: none; }
   .guide { place-items: center; }
   .toast { bottom: calc(12px + var(--sa-b)); }
   /* the lock: text on one side, keys on the other */
@@ -2060,3 +2054,20 @@ button.act-row:active, label.act-row:active { background: var(--surface-2); }
 .cmb-sms-tag { flex: 1; display: inline-flex; align-items: center; gap: var(--s-1h); color: var(--muted); font-size: var(--fs-sm); }
 .cmb-sms-acts { display: flex; flex: none; margin-inline-end: calc(-1 * var(--s-1h)); }
 @media (prefers-reduced-motion: reduce) { .sms-pick { transition: none; } }
+
+/* ---------- Debts and credits (0.27.0, Shahab): the list of people and one person's account ---------- */
+.avatar.is-in { background: var(--mint-soft); color: var(--mint); }
+.avatar.is-out { background: var(--red-soft); color: var(--red); }
+.avatar.is-even { background: var(--surface-2); color: var(--muted); }
+/* Held for a long press: no text selection and no menu of the phone. */
+.person-row { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+/* A long amount is written smaller, so the name keeps its place. */
+.person-sum { font-size: min(var(--fs-md), calc(210 * var(--u) / var(--n, 10))); }
+.person-sum .num.is-in { color: var(--mint); }
+.person-sum .num.is-out { color: var(--red); }
+/* What a line was is never cut away: two lines when it needs them. */
+.person-line .tx-main b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.person-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.person-acts { display: grid; gap: var(--s-2); }
+.person-acts .act-list { background: var(--surface); }
+.line-facts { margin-bottom: var(--s-3); }

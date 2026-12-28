@@ -1,49 +1,68 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Search, UserRound } from 'lucide-react';
-import { FileDown } from 'lucide-react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowDownLeft, ArrowUpRight, FileDown, HandCoins, Pencil, Plus, Search, UserRound } from 'lucide-react';
 import { ReportScreen } from './ReportCenter';
 import { formatJalali } from '../components/Inputs';
 import type { PersonSheetState } from '../components/PersonOpSheet';
 import { FieldError, need, useForm } from '../components/Form';
-import { BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
+import { SumCard } from '../components/SumCard';
+import { ActRow, BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import type { Entry, Person, PersonOp } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
-import { accountTotals, personParts, personShare, statement, type PersonPartKind } from '../lib/ledger';
+import { accountTotals, personParts, personShare, statement, type PersonPartKind, type StatementRow } from '../lib/ledger';
+import { useLongPress } from '../lib/long-press';
 import { digitsOnly, formatNumber, localDigits } from '../lib/money';
+import { settleAll, settleRow, type Settlement } from '../lib/settle';
 import { useSettings } from '../lib/settings';
 import { catName, deletePerson, personUse, savePerson, useCategories, useCheques, useEntries, usePeople, usePlans, useWallets, walletName } from '../lib/store';
 
-function BalanceTag({ value }: { value: number }) {
-  const { t, lang, unit } = useSettings();
-  if (value === 0) return <span className="tag">{t('people.settled')}</span>;
-  return (
-    <span className={'tag ' + (value > 0 ? 'is-in' : 'is-out')}>
-      {value > 0 ? t('people.receivable') : t('people.payable')}{' '}
-      <b className="num">{formatMoney(Math.abs(value), unit, lang)}</b> <small>{unitLabel(unit, lang)}</small>
-    </span>
-  );
+type OnRecord = (s: Omit<PersonSheetState, 'open'>) => void;
+
+/** Which side I am on (Shahab, 0.27.0): paid them more = I am the creditor (green), received more = the debtor (red). Words only: the amount stands beside it. */
+function SideTag({ balance }: { balance: number }) {
+  const { t } = useSettings();
+  return <span className={'tag' + (balance > 0 ? ' is-in' : balance < 0 ? ' is-out' : '')}>{t(balance > 0 ? 'people.imCreditor' : balance < 0 ? 'people.imDebtor' : 'people.settled')}</span>;
 }
 
 // ---------------- list ----------------
-export function PeopleScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id: string) => void }) {
+type Side = 'in' | 'out' | 'even';
+const sideOf = (balance: number): Side => (balance > 0 ? 'in' : balance < 0 ? 'out' : 'even');
+
+export function PeopleScreen({ onBack, onOpen, onRecord }: { onBack: () => void; onOpen: (id: string) => void; onRecord: OnRecord }) {
   const { t, lang, unit } = useSettings();
+  const toast = useToast();
   const people = usePeople();
   const entries = useEntries();
   const totals = useMemo(() => accountTotals(entries), [entries]);
   const [q, setQ] = useState('');
+  const [side, setSide] = useState<'all' | 'in' | 'out'>('all');
   const [editing, setEditing] = useState<Partial<Person> | null>(null);
+  const balanceOf = (p: Person) => totals.get('p:' + p.id) ?? 0;
 
-  let receivable = 0;
-  let payable = 0;
-  for (const p of people) {
-    const b = totals.get('p:' + p.id) ?? 0;
-    if (b > 0) receivable += b;
-    else payable -= b;
-  }
-  const list = people
+  /** The last day anything was recorded with each person. */
+  const last = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const e of entries) for (const a of e.accts) if (a.startsWith('p:') && (m.get(a) ?? '') < e.date) m.set(a, e.date);
+    return m;
+  }, [entries]);
+
+  const total = (s: Side) => people.reduce((n, p) => (sideOf(balanceOf(p)) === s ? n + Math.abs(balanceOf(p)) : n), 0);
+  const owed = total('in');
+  const owe = total('out');
+  const found = people
     .filter((p) => !q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a, b) => Math.abs(totals.get('p:' + b.id) ?? 0) - Math.abs(totals.get('p:' + a.id) ?? 0));
-  const money = (r: number) => formatMoney(r, unit, lang);
+    .sort((a, b) => Math.abs(balanceOf(b)) - Math.abs(balanceOf(a)));
+  const groups = (['in', 'out', 'even'] as const)
+    .filter((s) => side === 'all' || side === s)
+    .map((s) => ({ s, list: found.filter((p) => sideOf(balanceOf(p)) === s) }))
+    .filter((g) => g.list.length > 0);
+  const net = owed - owe;
+
+  // A long press on a person settles their account (Shahab, 0.27.0).
+  const press = useLongPress<Person>((p) => {
+    const s = settleAll(balanceOf(p));
+    if (!s) return toast(t('people.settledNow').replace('{name}', p.name));
+    onRecord({ personId: p.id, op: s.op, settle: s.amount });
+  });
 
   return (
     <SubScreen
@@ -51,16 +70,6 @@ export function PeopleScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (
       onBack={onBack}
       action={<button type="button" className="btn-primary is-small" onClick={() => setEditing({})}><Plus size={18} /> {t('add')}</button>}
     >
-      <div className="balance-split">
-        <div className="stat is-in"><span><small>{t('people.totalReceivable')}</small><b className="num">{money(receivable)}</b></span></div>
-        <div className="stat is-out"><span><small>{t('people.totalPayable')}</small><b className="num">{money(payable)}</b></span></div>
-      </div>
-      {people.length > 0 && (
-        <label className="search">
-          <Search size={18} aria-hidden="true" />
-          <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('people.pick')} placeholder={t('people.pick')} />
-        </label>
-      )}
       {people.length === 0 ? (
         <div className="empty">
           <UserRound size={40} className="muted" />
@@ -68,20 +77,58 @@ export function PeopleScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (
           <button type="button" className="btn-primary" onClick={() => setEditing({})}><Plus size={18} /> {t('people.add')}</button>
         </div>
       ) : (
-        <ul className="card list">
-          {list.map((p) => (
-            <li key={p.id}>
-              <button type="button" className="list-row" onClick={() => onOpen(p.id)}>
-                <span className="avatar">{p.name.trim().charAt(0)}</span>
-                <span className="list-main">
-                  <b>{p.name}</b>
-                  <small>{t(`people.${p.role}`)}</small>
-                </span>
-                <BalanceTag value={totals.get('p:' + p.id) ?? 0} />
-              </button>
-            </li>
+        <>
+          <SumCard
+            into={{ label: t('people.receivable'), value: owed }}
+            out={{ label: t('people.payable'), value: owe }}
+            net={t(net > 0 ? 'people.imCreditor' : net < 0 ? 'people.imDebtor' : 'people.settled')}
+            signed={false}
+          />
+          <label className="search">
+            <Search size={18} aria-hidden="true" />
+            <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('people.pick')} placeholder={t('people.pick')} />
+          </label>
+          <Segmented<'all' | 'in' | 'out'>
+            label={t('people.title')}
+            value={side}
+            onChange={setSide}
+            tone
+            options={[
+              { value: 'all', label: t('all') },
+              { value: 'in', label: t('people.receivable'), tone: 'income' },
+              { value: 'out', label: t('people.payable'), tone: 'expense' },
+            ]}
+          />
+          {groups.length === 0 && <p className="muted center">{t('people.noMatch')}</p>}
+          {groups.map(({ s, list }) => (
+            <section key={s} className="card day">
+              <div className="day-head"><b>{t(s === 'in' ? 'people.receivable' : s === 'out' ? 'people.payable' : 'people.settled')}</b><small>{formatNumber(list.length, lang)}</small></div>
+              <ul className="tx-list">
+                {list.map((p) => {
+                  const text = formatMoney(balanceOf(p), unit, lang);
+                  const day = last.get('p:' + p.id);
+                  return (
+                    <li key={p.id}>
+                      <button type="button" className="tx-row person-row" onClick={() => onOpen(p.id)} {...press(p)}>
+                        <span className={'avatar is-' + s} aria-hidden="true">{p.name.trim().charAt(0)}</span>
+                        <span className="tx-main">
+                          <b>{p.name}</b>
+                          <small>{[t(`people.${p.role}`), day && formatJalali(day, lang, false, false)].filter(Boolean).join(' · ')}</small>
+                        </span>
+                        {s !== 'even' && (
+                          <span className={'tx-amount person-sum is-' + s} style={{ '--n': text.length } as CSSProperties}>
+                            <span className="num">{text}</span>
+                            <small>{unitLabel(unit, lang)}</small>
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </>
       )}
       <PersonForm person={editing} onClose={() => setEditing(null)} onSaved={(id) => { setEditing(null); onOpen(id); }} />
     </SubScreen>
@@ -141,7 +188,18 @@ function PersonForm({ person, onClose, onSaved }: { person: Partial<Person> | nu
 }
 
 // ---------------- statement ----------------
-export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string; onBack: () => void; onRecord: (s: Omit<PersonSheetState, 'open'>) => void; onOpenEntry: (e: Entry) => void }) {
+/** A line of the statement, ready to be shown. */
+interface Line extends StatementRow {
+  title: string;
+  more: string;
+  when: string;
+  /** I gave (true) or got. */
+  paid: boolean;
+  /** Usually one amount; two when a purchase and its payment are one line. */
+  sums: { value: number; tone: 'in' | 'out' }[];
+}
+
+export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string; onBack: () => void; onRecord: OnRecord; onOpenEntry: (e: Entry) => void }) {
   const { t, lang, unit } = useSettings();
   const people = usePeople(true);
   const entries = useEntries();
@@ -150,6 +208,8 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
   const [editing, setEditing] = useState<Partial<Person> | null>(null);
   const [report, setReport] = useState(false);
   const [asking, setAsking] = useState(false);
+  /** The line that was tapped: edit it, or settle it (Shahab, 0.27.0). */
+  const [tapped, setTapped] = useState<Line | null>(null);
   const toast = useToast();
   const cheques = useCheques();
   const plans = usePlans();
@@ -179,22 +239,45 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
     const own = personShare(e, id);
     if (own) {
       const words = [own.cats.map((x) => catName(catMap.get(x), lang)).filter(Boolean).join('، '), ...own.notes, own.cheque ? t('due.addCheque') : ''].filter(Boolean);
-      return [words[0] ?? '', words.slice(1).join(' · ')];
+      return [words[0] ?? t('cmb.title'), words.slice(1).join(' · ')]; // never a line without a title (Shahab, 0.27.0)
     }
     const note = e.note ?? '';
     if (m.form === 'person') {
       const c = m.counter;
-      if (c.startsWith('c:')) return [`${catName(catMap.get(c.slice(2)), lang)} · ${t(`op.${m.op}`)}`, note]; // category first
-      if (c.startsWith('e:')) return [`${t('rp.part.openingLong')} · ${t(`op.${m.op}`)}`, note];
-      return [`${t(`op.${m.op}`)} · ${walletName(walletMap.get(c.slice(2)), lang)}`, note];
+      if (c.startsWith('c:')) return [catName(catMap.get(c.slice(2)), lang), [t('op.viaCategory'), note].filter(Boolean).join(' · ')];
+      if (c.startsWith('e:')) return [t('rp.part.openingLong'), note];
+      return [walletName(walletMap.get(c.slice(2)), lang), note];
     }
     return [note, ''];
   };
+
+  // "Received" or "Paid" (Shahab, 0.27.0), then what it was. The colour is the one of the same entry in Transactions: money out red, money in
+  // green; with no money moved (on credit, from before) what I took is red and what I gave is green.
+  const lines: Line[] = rows.map((r) => {
+    const kinds = personParts(r.entry, id);
+    const cash = (k: 'dr' | 'cr') => kinds.find((x) => x[k] > 0)?.kind === 'money';
+    const sums: Line['sums'] = [];
+    if (r.dr > 0) sums.push({ value: r.dr, tone: cash('dr') ? 'out' : 'in' });
+    if (r.cr > 0) sums.push({ value: r.cr, tone: cash('cr') ? 'in' : 'out' });
+    const [title, more] = describe(r.entry);
+    const what = t(r.dr > 0 && r.cr > 0 ? 'people.paidReceived' : r.dr > 0 ? 'people.paid' : 'people.received');
+    return { ...r, title: [what, title].filter(Boolean).join(' · '), more, sums, paid: r.dr > 0, when: `${formatJalali(r.entry.date, lang, false, false)}${r.entry.time ? ' · ' + localDigits(r.entry.time, lang) : ''}` };
+  });
+  // Only one kind = the balance itself, which already stands on top (Shahab, 0.27.0: the balance once).
+  const kinds = (['goods', 'money', 'opening'] as const).filter((k) => parts[k] !== 0);
+  const paid = rows.reduce((n, r) => n + r.dr, 0);
+  const received = rows.reduce((n, r) => n + r.cr, 0);
 
   const quick: { op: PersonOp; icon: ReactNode; cls: string }[] = [
     { op: 'pay', icon: <ArrowUpRight size={18} />, cls: 'is-expense' },
     { op: 'receive', icon: <ArrowDownLeft size={18} />, cls: 'is-income' },
   ];
+  const all = settleAll(balance);
+  const settle = (s: Settlement) => onRecord({ personId: id, op: s.op, settle: s.amount });
+  /** What settling will record: "Receive 600,000 Toman". */
+  const settleText = (s: Settlement) => `${t(`op.${s.op}`)} ${money(s.amount)} ${unitLabel(unit, lang)}`;
+  const ofTapped = tapped ? settleRow(tapped, balance) : undefined;
+  const then = (f: () => void) => { setTapped(null); f(); };
 
   return (
     <SubScreen
@@ -203,32 +286,43 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
       action={<button type="button" className="icon-btn" onClick={() => setEditing(p)} aria-label={t('edit')} title={t('edit')}><Pencil size={18} /></button>}
     >
       <section className="card hero">
-        <p className="muted small">{t('people.balance')}</p>
+        <div className="person-top">
+          <span className="muted small">{[t(`people.${p.role}`), p.phone && localDigits(p.phone, lang)].filter(Boolean).join(' · ')}</span>
+          <SideTag balance={balance} />
+        </div>
         <BigAmount value={money(Math.abs(balance))} unit={unitLabel(unit, lang)} tone={balance > 0 ? 'is-in' : balance < 0 ? 'is-out' : ''} />
-        <BalanceTag value={balance} />
-        {(parts.goods !== 0 || parts.opening !== 0) && (
+        {rows.length > 0 && (
           <dl className="part-sum">
-            {(['goods', 'money', 'opening'] as const).filter((k) => k !== 'opening' || parts.opening !== 0).map((k) => (
+            <div><dt>{t('people.paid')}</dt><dd className="num">{money(paid)}</dd></div>
+            <div><dt>{t('people.received')}</dt><dd className="num">{money(received)}</dd></div>
+          </dl>
+        )}
+        {kinds.length > 1 && (
+          <dl className="part-sum">
+            {kinds.map((k) => (
               <div key={k}>
                 <dt>{t(`rp.part.${k}Long`)}</dt>
-                <dd className={'num ' + (parts[k] > 0 ? 'is-in' : parts[k] < 0 ? 'is-out' : '')}>{parts[k] < 0 ? '−' : parts[k] > 0 ? '+' : ''}{money(Math.abs(parts[k]))}</dd>
+                <dd className={'num ' + (parts[k] > 0 ? 'is-in' : 'is-out')}>{parts[k] < 0 ? '−' : '+'}{money(Math.abs(parts[k]))}</dd>
               </div>
             ))}
-            <div className="is-total">
-              <dt>{t('people.balance')}</dt>
-              <dd className={'num ' + (balance > 0 ? 'is-in' : balance < 0 ? 'is-out' : '')}>{balance < 0 ? '−' : balance > 0 ? '+' : ''}{money(Math.abs(balance))}</dd>
-            </div>
           </dl>
         )}
       </section>
 
-      <div className="op-grid is-compact">
-        {quick.map((q) => (
-          <button key={q.op} type="button" className={'op-tile ' + q.cls} onClick={() => onRecord({ personId: id, op: q.op })}>
-            <span className="choice-icon">{q.icon}</span>
-            <strong>{t(`op.${q.op}`)}</strong>
-          </button>
-        ))}
+      <div className="person-acts">
+        <div className="op-grid is-compact">
+          {quick.map((q) => (
+            <button key={q.op} type="button" className={'op-tile ' + q.cls} onClick={() => onRecord({ personId: id, op: q.op })}>
+              <span className="choice-icon">{q.icon}</span>
+              <strong>{t(`op.${q.op}`)}</strong>
+            </button>
+          ))}
+        </div>
+        {all && (
+          <div className="act-list">
+            <ActRow icon={<HandCoins size={18} />} label={t('people.settle')} sub={settleText(all)} onClick={() => settle(all)} />
+          </div>
+        )}
       </div>
 
       <section className="card">
@@ -236,54 +330,28 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
           <h2>{t('people.statement')}</h2>
           <button type="button" className="chip" onClick={() => setReport(true)}><FileDown size={16} /> {t('rp.statementBtn')}</button>
         </div>
-        {rows.length === 0 ? (
+        {lines.length === 0 ? (
           <p className="muted">{t('people.noRows')}</p>
         ) : (
-          <>
-          <ul className="stmt-list stmt-narrow">
-            {[...rows].reverse().map((r) => ({ ...r, words: describe(r.entry) })).map((r) => (
+          <ul className="tx-list">
+            {[...lines].reverse().map((r) => (
               <li key={r.entry.id}>
-                <button type="button" className="stmt-row" onClick={() => onOpenEntry(r.entry)}>
-                  <span className="list-main">
-                    {r.words[0] && <b>{r.words[0]}</b>}
-                    <small>{formatJalali(r.entry.date, lang, false, false)}{r.entry.time ? ' · ' + localDigits(r.entry.time, lang) : ''}{r.words[1] && ' · ' + r.words[1]}</small>
+                <button type="button" className="tx-row person-line" aria-haspopup="dialog" onClick={() => setTapped(r)}>
+                  <span className={'tx-icon ' + (r.sums[0]?.tone === 'in' ? 'kind-income' : 'kind-expense')} aria-hidden="true">{r.paid ? <ArrowUpRight size={20} /> : <ArrowDownLeft size={20} />}</span>
+                  <span className="tx-main">
+                    <b>{r.title}</b>
+                    <small>{r.when}</small>
+                    {r.more && <small>{r.more}</small>}
                   </span>
-                  <span className="stmt-amt">
-                    {r.dr > 0 && <span className="tag is-in">{t('people.dr')} <b className="num">{money(r.dr)}</b></span>}
-                    {r.cr > 0 && <span className="tag is-out">{t('people.cr')} <b className="num">{money(r.cr)}</b></span>}
-                    <small className={'num ' + (r.balance > 0 ? 'is-in' : r.balance < 0 ? 'is-out' : 'muted')}>{t('people.balance')}: {money(Math.abs(r.balance))}</small>
+                  <span className="tx-amount person-sum" style={{ '--n': Math.max(...r.sums.map((x) => money(x.value).length)) } as CSSProperties}>
+                    {r.sums.map((x, i) => <span key={i} className={'num is-' + x.tone}>{money(x.value)}</span>)}
+                    <small>{t('people.balance')} <span className={'num ' + (r.balance > 0 ? 'is-in' : r.balance < 0 ? 'is-out' : '')}>{money(r.balance)}</span></small>
                   </span>
                 </button>
               </li>
             ))}
           </ul>
-          <div className="stmt-wide">
-            <table className="stmt">
-              <thead>
-                <tr>
-                  <th>{t('tx.date')}</th>
-                  <th>{t('tx.note')}</th>
-                  <th className="n">{t('people.dr')}</th>
-                  <th className="n">{t('people.cr')}</th>
-                  <th className="n">{t('people.balance')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...rows].reverse().map((r) => ({ ...r, words: describe(r.entry) })).map((r) => (
-                  <tr key={r.entry.id} onClick={() => onOpenEntry(r.entry)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpenEntry(r.entry)}>
-                    <td className="nowrap">{formatJalali(r.entry.date, lang, false, false)}</td>
-                    <td>{r.words[0]}{r.words[1] && <small className="muted"> · {r.words[1]}</small>}</td>
-                    <td className="n num">{r.dr ? money(r.dr) : ''}</td>
-                    <td className="n num">{r.cr ? money(r.cr) : ''}</td>
-                    <td className={'n num ' + (r.balance > 0 ? 'is-in' : r.balance < 0 ? 'is-out' : '')}>{money(Math.abs(r.balance))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          </>
         )}
-        <p className="hint stmt-wide">{t('people.dr')}: {t('people.receivable')} ↑ · {t('people.cr')}: {t('people.payable')} ↑</p>
       </section>
       <DeleteButton label={t('people.delete')} onClick={() => setAsking(true)} />
       <ConfirmPopup
@@ -295,6 +363,15 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
           ? [{ label: t('people.delAll').replace('{n}', formatNumber(use.own.length, lang)), run: () => remove(true) }, { label: t('people.delKeep'), run: () => remove(false) }]
           : [{ label: t('delete'), run: () => remove(false) }]}
       />
+      {tapped && (
+        <Sheet open popup onClose={() => setTapped(null)} title={tapped.title}>
+          <p className="muted small line-facts">{tapped.when} · <span className="num">{money(tapped.sums[0]?.value ?? 0)}</span> {unitLabel(unit, lang)}</p>
+          <div className="act-list">
+            <ActRow icon={<Pencil size={18} />} label={t('edit')} onClick={() => then(() => onOpenEntry(tapped.entry))} />
+            <ActRow icon={<HandCoins size={18} />} label={t('people.settleRow')} sub={ofTapped ? settleText(ofTapped) : t('people.nothingLeft')} off={!ofTapped} onClick={() => ofTapped && then(() => settle(ofTapped))} />
+          </div>
+        </Sheet>
+      )}
       <PersonForm person={editing} onClose={() => setEditing(null)} onSaved={() => setEditing(null)} />
       {report && <ReportScreen id="person" initial={{ personId: id }} initialPeriod={{ kind: 'all' }} onClose={() => setReport(false)} onOpenEntry={onOpenEntry} />}
     </SubScreen>
