@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
 import androidx.core.graphics.drawable.IconCompat;
@@ -104,8 +106,25 @@ public class PhonePlugin extends Plugin {
     @PluginMethod
     public void notifyStatus(PluginCall call) {
         JSObject r = new JSObject();
-        r.put("on", Build.VERSION.SDK_INT < 33 || getPermissionState("notify") == PermissionState.GRANTED);
+        boolean on = NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+        r.put("on", on);
+        // Android doesn't ask (again): only its own settings can turn them on.
+        r.put("denied", !on && (Build.VERSION.SDK_INT < 33 || getPermissionState("notify") == PermissionState.DENIED || getPermissionState("notify") == PermissionState.GRANTED));
         call.resolve(r);
+    }
+
+    /** 0.34.0: the notification settings of this app. */
+    @PluginMethod
+    public void notifySettings(PluginCall call) {
+        Intent i = Build.VERSION.SDK_INT >= 26
+            ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName())
+            : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getContext().getPackageName(), null));
+        try {
+            getActivity().startActivity(i);
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("no settings page");
+        }
     }
 
     /** A budget is near or at its limit and the app is not on the screen (0.20.0): the text comes ready from the app. */

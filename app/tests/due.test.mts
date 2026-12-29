@@ -16,7 +16,7 @@ const ok = (cond: boolean, msg: string) => {
 };
 
 const { addDaysISO } = await import('../src/lib/jalali.ts');
-const { addRepeat, buildSchedule, occurrences, dueItems, startPlans, payInstalment, openPlan, planStatus, cashCheque, passCheque, saveCheque, returnedCheques, chequeEntries, setChequeState, chequeStatus, recordRecurring, buildIcs, validSayad, rowAmount, needsAttention, doneToday, comingUp } = await import('../src/lib/due.ts');
+const { addRepeat, buildSchedule, occurrences, dueItems, startPlans, payInstalment, openPlan, planStatus, cashCheque, passCheque, saveCheque, returnedCheques, chequeEntries, setChequeState, chequeStatus, recordRecurring, validSayad, rowAmount, needsAttention, doneToday, comingUp } = await import('../src/lib/due.ts');
 const { db, OPENING_ACCOUNT } = await import('../src/lib/db.ts');
 const { isoToJalali, jalaliToISO } = await import('../src/lib/jalali.ts');
 const { accountTotals } = await import('../src/lib/ledger.ts');
@@ -381,14 +381,6 @@ ok(await balanced(), 'every entry balances');
   ok(pl.summary[0].value === left && pl.tables[0].rows.length === 6, 'instalments report: left to pay adds up');
   const up = R.upcomingReport(ctx as never, { kind: 'range', from: today, to: '2027-03-20' }, d);
   ok(up.tables[0].rows.length > 0 && up.summary[0].value > 0, `upcoming dues report has ${up.tables[0].rows.length} rows`);
-}
-
-// Calendar file
-{
-  const blob = buildIcs([{ key: 'rec:rent:2026-12-22', date: '2026-12-22', title: 'اجاره خانه — ۱۵٬۰۰۰٬۰۰۰ تومان', detail: 'TraWealth', remind: 3 }], 'TraWealth');
-  const text = await blob.text();
-  ok(text.includes('BEGIN:VEVENT') && text.includes('DTSTART;VALUE=DATE:20261222') && text.includes('TRIGGER:-PT63H'), 'calendar event with an alarm 3 days before at 09:00');
-  ok(text.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75), 'calendar lines folded');
 }
 
 // ---------------- Home's due dates (0.18.1) ----------------

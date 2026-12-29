@@ -3,9 +3,9 @@
  * Also the small pieces used elsewhere: the Home card, the watcher that brings in a loan on its day and
  * shows notifications, and the sheets that record a due item.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
-  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CheckCircle2, CalendarClock, CalendarPlus, Check, CircleDot, FileText, Landmark, Pencil, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, TriangleAlert, Undo2, X,
+  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CheckCircle2, CalendarClock, Check, CircleDot, FileText, Landmark, Pencil, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, TriangleAlert, Undo2, X,
 } from 'lucide-react';
 import { BankBadge, WalletMark } from '../components/Bank';
 import { CatIcon } from '../components/CatIcon';
@@ -18,12 +18,11 @@ import { BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, use
 import { bankByCode, defaultBankName } from '../data/banks';
 import { db, isMoney, type Cheque, type ChequeStatus, type Entry, type Recurring } from '../lib/db';
 import {
-  advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, comingUp, daysBetween, doneToday, dueItems, HOME_DAYS, needsAttention, notifyDue,
-  passCheque, payInstalment, recordRecurring, returnedCheques, setChequeState, startPlans, type DueItem,
+  advanceRecurring, cashCheque, chequeEntries, chequeStatus, comingUp, daysBetween, doneToday, dueItems, HOME_DAYS, needsAttention, notifyDue,
+  passCheque, payInstalment, recordRecurring, returnedCheques, setChequeState, startPlans, unregistered, type DueItem,
 } from '../lib/due';
 import { syncNow } from '../lib/sync';
 import { chequeName, chequeStatusKey, dueDay, instalmentLabel, itemTitle, lookMaps, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
-import { share } from '../lib/export/share';
 import { formatMoney, unitLabel } from '../lib/format';
 import { todayISO } from '../lib/jalali';
 import { amountInWords, formatNumber, fromRials, localDigits, toRials } from '../lib/money';
@@ -67,6 +66,12 @@ const ToneIcon = ({ i, look }: { i: DueItem; look: DueLook }) => {
   return <CatIcon name={look.cats.get(r?.categoryId ?? '')?.icon} />;
 };
 
+/** A cheque whose Sayad box isn't ticked says so in words too, not only by its yellow (0.34.0, Shahab). */
+const NotRegistered = ({ c }: { c: Cheque }) => {
+  const { t } = useSettings();
+  return <span className="chq-flag"><TriangleAlert size={13} aria-hidden="true" /> {t(c.dir === 'out' ? 'due.notRegistered' : 'due.notConfirmed')}</span>;
+};
+
 function DueRow({ i, look, onOpen, withAccount, plain }: { i: DueItem; look: DueLook; onOpen: (i: DueItem) => void; withAccount?: boolean; plain?: boolean }) {
   const { t, lang, unit } = useSettings();
   const kind = i.tone === 'out' ? 'kind-expense' : i.tone === 'in' ? 'kind-income' : 'kind-transfer';
@@ -78,13 +83,16 @@ function DueRow({ i, look, onOpen, withAccount, plain }: { i: DueItem; look: Due
   if (i.done) sub.push(t(i.tone === 'out' ? 'due.paidDone' : 'due.doneToday'));
   else if (i.days < 0 && !i.returned) sub.push(relDays(i.days, t, lang));
   if (withAccount && i.walletId) sub.push(walletName(look.wallets.get(i.walletId), lang));
+  const cheque = i.type === 'cheque' ? look.cheques.get(i.id) : undefined;
+  const yellow = !i.done && !i.returned && !!cheque && unregistered(cheque);
   return (
     <li>
-      <button type="button" className={'tx-row' + (i.done ? ' is-done' : i.returned ? ' is-returned' : '')} onClick={() => onOpen(i)}>
+      <button type="button" className={'tx-row' + (i.done ? ' is-done' : i.returned ? ' is-returned' : yellow ? ' is-unregistered' : '')} onClick={() => onOpen(i)}>
         {bought && !i.done ? <PlanMark p={bought} /> : <span className={'tx-icon ' + kind}>{i.done ? <CheckCircle2 size={20} /> : <ToneIcon i={i} look={look} />}</span>}
         <span className="tx-main">
           <b>{itemTitle(i, look)}</b>
           <small className={i.days < 0 || i.returned ? 'is-out' : undefined}>{sub.join(' · ')}</small>
+          {yellow && <NotRegistered c={cheque} />}
         </span>
         <span className={'tx-amount ' + (i.returned ? 'is-out' : plain ? 'is-plain' : 'is-' + i.tone)}>
           <span className="num">{plain || i.returned ? '' : i.tone === 'out' ? '−' : i.tone === 'in' ? '+' : ''}{formatMoney(i.amount, unit, lang)}</span>
@@ -284,6 +292,10 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
       action: { label: t('undo'), run: async () => { await db.cheques.put(before); for (const e of gone) await restoreEntry(e); } },
     });
   };
+  const doRegister = async () => {
+    await db.cheques.update(c.id, { registered: true });
+    toast({ text: t('due.saved'), action: { label: t('undo'), run: () => db.cheques.update(c.id, { registered: c.registered }) } });
+  };
   const doDelete = async () => {
     const gone = chequeEntries(c, entries);
     for (const e of gone) await deleteEntry(e.id);
@@ -297,15 +309,16 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
   const out = c.dir === 'out';
   const wallet = c.walletId ? look.wallets.get(c.walletId) : undefined;
   const acc = wallet ? walletName(wallet, lang) : '';
-  const bank = out ? undefined : bankByCode(c.bank);
+  const bank = out && wallet ? undefined : bankByCode(c.bank);
+  const yellow = status === 'waiting' && !c.registered;
   const who = look.people.get(c.personId ?? '')?.name ?? '';
   const facts: [string, string][] = [];
-  if (c.categoryId) facts.push([t(out ? 'due.chqFor' : 'due.chqForIn'), categoryPath(cats, c.categoryId, lang)]);
+  if (c.categoryId) facts.push([t('due.chqFor'), categoryPath(cats, c.categoryId, lang)]);
   if (!out && status === 'cashed' && acc) facts.push([t('due.depositedTo'), acc]);
   if (status === 'passed' && (c.passedTo || c.passedCategory)) facts.push([t('due.passedTo'), look.people.get(c.passedTo ?? '')?.name ?? catName(look.cats.get(c.passedCategory ?? ''), lang)]);
   if (c.serial) facts.push([t('due.serial'), localDigits(c.serial, lang)]);
   if (c.issued) facts.push([t('due.issued'), formatJalali(c.issued, lang)]);
-  facts.push([t(out ? 'due.registeredOutShort' : 'due.registeredInShort'), t(c.registered ? 'due.yes' : 'due.no')]);
+  if (!yellow) facts.push([t(out ? 'due.registeredOutShort' : 'due.registeredInShort'), t(c.registered ? 'due.yes' : 'due.no')]);
   if (c.note) facts.push([t('tx.note'), c.note]);
 
   const dateBtn = (
@@ -324,12 +337,12 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
       action={<button type="button" className="icon-btn" onClick={() => onEdit(c)} aria-label={t('due.chqEdit')} title={t('due.chqEdit')}><Pencil size={20} /></button>}
     >
       {/* The cheque itself, laid out like the paper one: bank and status, amount and words, who and when, Sayad ID. */}
-      <section className={'chq-paper ' + (status === 'bounced' ? 'is-returned' : out ? 'is-out' : 'is-in')}>
+      <section className={'chq-paper ' + (status === 'bounced' ? 'is-returned' : (out ? 'is-out' : 'is-in') + (yellow ? ' is-unregistered' : ''))}>
         <div className="chq-top">
           {wallet && out ? <WalletMark w={wallet} size={36} /> : bank ? <BankBadge code={bank.code} size={36} /> : <span className={'tx-icon ' + (out ? 'kind-expense' : 'kind-income')}><FileText size={20} /></span>}
           <span className="chq-bank">
             <small>{t(out ? 'due.chqOut' : 'due.chqIn')}</small>
-            <b>{out ? acc || t('due.addCheque') : bank ? defaultBankName(bank, lang) : t('due.addCheque')}</b>
+            <b>{(out && acc) || (bank ? defaultBankName(bank, lang) : t('due.addCheque'))}</b>
           </span>
           <span className={'chq-status st-' + status}>{status === 'bounced' && <TriangleAlert size={16} aria-hidden="true" />}{t(chequeStatusKey(status))}</span>
         </div>
@@ -343,6 +356,13 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
           </div>
           {c.sayad && <div><dt>{t('due.sayadShort')}</dt><dd className="num" dir="ltr">{localDigits(c.sayad.replace(/(\d{4})(?=\d)/g, '$1 '), lang)}</dd></div>}
         </dl>
+        {yellow && (
+          <div className="chq-warn">
+            <TriangleAlert size={18} aria-hidden="true" />
+            <span>{t(out ? 'due.notRegistered' : 'due.notConfirmed')}</span>
+            <button type="button" className="chip" onClick={doRegister}><Check size={16} aria-hidden="true" /> {t(out ? 'due.nowRegistered' : 'due.nowConfirmed')}</button>
+          </div>
+        )}
       </section>
 
       {action === 'cash' && (
@@ -519,33 +539,16 @@ export function HomeDueCard({ onSeeAll, onOpenEntry }: { onSeeAll: () => void; o
 type DueTab = 'upcoming' | 'recurring' | 'plans' | 'cheques';
 
 export function DueScreen({ onBack, onOpenEntry }: { onBack: () => void; onOpenEntry: (e: Entry) => void }) {
-  const { t, lang, unit } = useSettings();
-  const toast = useToast();
+  const { t } = useSettings();
   const [tab, setTab] = useKept<DueTab>('due.tab', 'upcoming');
   const data = useDue(60);
   const { items, returned, look, recurring, plans, cheques, entries } = data;
   const act = useDueActions(look, onOpenEntry);
-  const fmt = (r: number) => formatMoney(r, unit, lang);
-  const u = unitLabel(unit, lang);
-
-  const exportCalendar = async () => {
-    const all = dueItems({ recurring, plans, cheques, entries }, todayISO(), 366).filter((i) => i.days >= -31);
-    if (!all.length) return toast({ text: t('due.calEmpty') });
-    const blob = buildIcs(
-      all.map((i) => ({ key: i.key, date: i.date, title: `${itemTitle(i, look)} — ${fmt(i.amount)} ${u}`, detail: `TraWealth · ${t(i.type === 'cheque' ? 'due.tabCheques' : i.type === 'plan' ? 'due.tabPlans' : 'due.tabRecurring')}`, remind: i.remind })),
-      t('due.calName'),
-    );
-    const r = await share(blob, 'TraWealth-due.ics', t('due.calName'));
-    if (r !== 'cancelled') toast({ text: t('due.calDone') });
-  };
 
   return (
     <SubScreen
       title={t('due.title')}
       onBack={onBack}
-      action={
-        <button type="button" className="icon-btn" onClick={exportCalendar} aria-label={t('due.addCalendar')} title={t('due.addCalendar')}><CalendarPlus size={20} /></button>
-      }
     >
       <Segmented<DueTab>
         label={t('due.title')}
@@ -558,9 +561,9 @@ export function DueScreen({ onBack, onOpenEntry }: { onBack: () => void; onOpenE
           { value: 'cheques', label: t('due.tabCheques') },
         ]}
       />
-      {tab === 'upcoming' && <Upcoming items={items} returned={returned} look={look} act={act} onCalendar={exportCalendar} empty={!recurring.length && !plans.length && !cheques.length} />}
+      {tab === 'upcoming' && <Upcoming items={items} returned={returned} look={look} act={act} empty={!recurring.length && !plans.length && !cheques.length} />}
       {tab === 'recurring' && <RecurringList list={recurring} look={look} act={act} />}
-      {tab === 'plans' && <PlanList list={plans} entries={entries} onOpen={act.openPlan} onNew={act.newPlan} />}
+      {tab === 'plans' && <PlanList list={plans} entries={entries} onOpen={act.openPlan} actions={<PlanActs act={act} />} />}
       {tab === 'cheques' && <ChequeList list={cheques} entries={entries} look={look} act={act} />}
       {act.sheets}
     </SubScreen>
@@ -569,16 +572,26 @@ export function DueScreen({ onBack, onOpenEntry }: { onBack: () => void; onOpenE
 
 type Act = ReturnType<typeof useDueActions>;
 
-function AddRow({ act }: { act: Act }) {
+/**
+ * The add buttons of a tab (0.34.0, Shahab): right under the card with the sums, and they stay on top of the screen while the list
+ * under them moves, so they can always be tapped.
+ */
+function ActBar({ children, three }: { children: ReactNode; three?: boolean }) {
+  return <div className={'act-bar' + (three ? ' is-three' : '')}>{children}</div>;
+}
+const ActBtn = ({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) => (
+  <button type="button" className="act-btn" onClick={onClick}><span aria-hidden="true">{icon}</span><b>{label}</b></button>
+);
+
+const PlanActs = ({ act }: { act: Act }) => {
   const { t } = useSettings();
   return (
-    <div className="chips due-add">
-      <button type="button" className="chip" onClick={act.newRecurring}><RepeatIcon size={16} /> {t('due.addRecurring')}</button>
-      <button type="button" className="chip" onClick={() => act.newPlan()}><Landmark size={16} /> {t('due.addPlan')}</button>
-      <button type="button" className="chip" onClick={() => act.newCheque()}><FileText size={16} /> {t('due.addCheque')}</button>
-    </div>
+    <ActBar>
+      <ActBtn icon={<Landmark size={18} />} label={t('due.kindLoan')} onClick={() => act.newPlan('loan')} />
+      <ActBtn icon={<ShoppingBag size={18} />} label={t('due.kindPurchase')} onClick={() => act.newPlan('purchase')} />
+    </ActBar>
   );
-}
+};
 
 /** What there is to pay (red) and to receive (green): each on its own row, words and amount on one line at any size. */
 function SumRows({ out, in: into }: Record<'out' | 'in', [label: string, amount: number]>) {
@@ -595,16 +608,25 @@ function SumRows({ out, in: into }: Record<'out' | 'in', [label: string, amount:
   return <div className="sum-rows" style={{ '--n': n } as CSSProperties}>{row('out', out)}{row('in', into)}</div>;
 }
 
-function Upcoming({ items, returned, look, act, onCalendar, empty }: { items: DueItem[]; returned: DueItem[]; look: DueLook; act: Act; onCalendar: () => void; empty: boolean }) {
+function Upcoming({ items, returned, look, act, empty }: { items: DueItem[]; returned: DueItem[]; look: DueLook; act: Act; empty: boolean }) {
   const { t } = useSettings();
+  const acts = (
+    <ActBar three>
+      <ActBtn icon={<RepeatIcon size={18} />} label={t('due.addRecurring')} onClick={act.newRecurring} />
+      <ActBtn icon={<ShoppingBag size={18} />} label={t('due.addPlan')} onClick={() => act.newPlan()} />
+      <ActBtn icon={<FileText size={18} />} label={t('due.addCheque')} onClick={() => act.newCheque()} />
+    </ActBar>
+  );
   if (empty) {
     return (
-      <div className="empty">
-        <CalendarClock size={40} className="muted" />
-        <h2>{t('due.emptyTitle')}</h2>
-        <p>{t('due.emptyText')}</p>
-        <AddRow act={act} />
-      </div>
+      <>
+        {acts}
+        <div className="empty">
+          <CalendarClock size={40} className="muted" />
+          <h2>{t('due.emptyTitle')}</h2>
+          <p>{t('due.emptyText')}</p>
+        </div>
+      </>
     );
   }
   const groups: { key: string; title: string; list: DueItem[]; cls?: string }[] = [
@@ -622,8 +644,8 @@ function Upcoming({ items, returned, look, act, onCalendar, empty }: { items: Du
         <h2 className="list-title">{t('due.next30')}</h2>
         <SumRows out={[t('rp.due.list.pay'), sum('out')]} in={[t('rp.due.list.get'), sum('in')]} />
         <NotifyCard />
-        <button type="button" className="chip" onClick={onCalendar}><CalendarPlus size={16} /> {t('due.addCalendar')}</button>
       </section>
+      {acts}
       {items.length === 0 && <p className="muted center">{t('due.nothing60')}</p>}
       {groups.filter((g) => g.list.length).map((g) => (
         <section key={g.key} className="card">
@@ -631,8 +653,6 @@ function Upcoming({ items, returned, look, act, onCalendar, empty }: { items: Du
           <ul className="tx-list">{g.list.map((i) => <DueRow key={i.key} i={i} look={look} onOpen={act.open} />)}</ul>
         </section>
       ))}
-      {/* Only while the list is empty (Shahab): every kind is added in its own tab. */}
-      {!items.length && !returned.length && <AddRow act={act} />}
     </>
   );
 }
@@ -642,6 +662,7 @@ function RecurringList({ list, look, act }: { list: Recurring[]; look: DueLook; 
   const sorted = [...list].sort((a, b) => Number(!!a.paused) - Number(!!b.paused) || a.next.localeCompare(b.next));
   return (
     <>
+      <ActBar><ActBtn icon={<Plus size={18} />} label={t('due.addRecurring')} onClick={act.newRecurring} /></ActBar>
       {sorted.length ? (
         <ul className="card tx-list">
           {sorted.map((r) => {
@@ -665,7 +686,6 @@ function RecurringList({ list, look, act }: { list: Recurring[]; look: DueLook; 
       ) : (
         <div className="empty"><RepeatIcon size={36} className="muted" /><p>{t('due.recEmpty')}</p></div>
       )}
-      <button type="button" className="btn-primary is-block" onClick={act.newRecurring}><Plus size={18} /> {t('due.addRecurring')}</button>
     </>
   );
 }
@@ -675,15 +695,17 @@ function ChequeRow({ c, status, look, onOpen }: { c: Cheque; status: ChequeStatu
   const { t, lang, unit } = useSettings();
   const returned = status === 'bounced';
   const open = status === 'waiting';
+  const yellow = open && !c.registered;
   const days = daysBetween(todayISO(), c.due);
   const sub = [open || returned ? '' : t(chequeStatusKey(status)), dueDay(c.due, days, t, lang), open && days < 0 ? relDays(days, t, lang) : ''].filter(Boolean);
   return (
     <li>
-      <button type="button" className={'tx-row' + (returned ? ' is-returned' : open ? '' : ' is-settled')} onClick={onOpen}>
+      <button type="button" className={'tx-row' + (returned ? ' is-returned' : yellow ? ' is-unregistered' : open ? '' : ' is-settled')} onClick={onOpen}>
         <span className={'tx-icon ' + (returned || c.dir === 'out' ? 'kind-expense' : 'kind-income')}>{returned ? <TriangleAlert size={20} /> : open ? <FileText size={20} /> : status === 'cancelled' ? <X size={20} /> : <CheckCircle2 size={20} />}</span>
         <span className="tx-main">
           <b>{chequeName(c, look)}</b>
           <small className={returned || (open && days < 0) ? 'is-out' : undefined}>{sub.join(' · ')}</small>
+          {yellow && <NotRegistered c={c} />}
         </span>
         <span className={'tx-amount is-' + (returned || c.dir === 'out' ? 'out' : 'in')}><span className="num">{formatMoney(c.amount, unit, lang)}</span></span>
       </button>
@@ -710,6 +732,10 @@ function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Ent
   return (
     <>
       <SumRows out={[t('due.chqOutWaiting'), waiting('out')]} in={[t('due.chqInWaiting'), waiting('in')]} />
+      <ActBar>
+        {kind !== 'in' && <button type="button" className="btn-primary tone-expense" onClick={() => act.newCheque('out')}><Plus size={18} aria-hidden="true" /> {t('due.chqOut')}</button>}
+        {kind !== 'out' && <button type="button" className="btn-primary tone-income" onClick={() => act.newCheque('in')}><Plus size={18} aria-hidden="true" /> {t('due.chqIn')}</button>}
+      </ActBar>
       <div className="seg-tight">
         <Segmented<'all' | Cheque['dir']>
           label={t('due.chqDir')}
@@ -726,10 +752,6 @@ function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Ent
         </section>
       ))}
       {!groups.length && <div className="empty"><FileText size={36} className="muted" /><p>{list.length ? t('due.chqNoneHere') : t('due.chqEmpty')}</p></div>}
-      <div className="chq-add">
-        {kind !== 'in' && <button type="button" className="btn-primary tone-expense" onClick={() => act.newCheque('out')}><Plus size={18} aria-hidden="true" /> {t('due.chqOut')}</button>}
-        {kind !== 'out' && <button type="button" className="btn-primary tone-income" onClick={() => act.newCheque('in')}><Plus size={18} aria-hidden="true" /> {t('due.chqIn')}</button>}
-      </div>
     </>
   );
 }

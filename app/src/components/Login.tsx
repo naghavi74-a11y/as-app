@@ -9,12 +9,14 @@
  * this device and the account both have data, the user is asked whether to merge them (MergeData.tsx, 0.22.0). Adding a phone
  * number or Google account that already has an account of its own leads there too.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Smartphone } from 'lucide-react';
 import { googleAccessToken } from '../lib/google-drive';
 import { ApiError, call, deviceName, saveSession, session, type AccountUser } from '../lib/server';
 import { finishLogin, syncNow } from '../lib/sync';
 import { useSettings } from '../lib/settings';
+import { CODE_LENGTH, codeDigits as digits, listenForCode } from '../lib/otp';
+import { CODE_OK_MS, CodeBoxes } from './CodeBoxes';
 import { useGoogleSignIn } from './GoogleSignIn';
 import { useMerge } from './MergeData';
 import { useSyncKey } from './SyncKey';
@@ -22,7 +24,7 @@ import { FieldError } from './Form';
 import { Sheet, useToast } from './ui';
 import type { Key } from '../lib/i18n';
 
-type Step = null | { kind: 'phone'; phone: string; err?: string } | { kind: 'code'; phone: string; code: string; wait: number; err?: string; test?: string };
+type Step = null | { kind: 'phone'; phone: string; err?: string } | { kind: 'code'; phone: string; code: string; wait: number; err?: string; test?: string; /** The server accepted it: the check mark is on the screen. */ ok?: boolean };
 interface Login {
   token: string;
   user: AccountUser;
@@ -72,13 +74,31 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
     await key.open();
   };
 
+  // The code can come straight from its SMS (lib/otp.ts): listening starts before the SMS is asked for.
+  const stopListening = useRef<() => void>(() => undefined);
+  const stop = () => {
+    stopListening.current();
+    stopListening.current = () => undefined;
+  };
+  useEffect(() => stop, []);
+  const checking = useRef(false);
+  const fromSms = useRef<(code: string) => void>(() => undefined);
+  fromSms.current = (code) => step?.kind === 'code' && !step.ok && checkCode(code);
+  const close = () => {
+    stop();
+    setStep(null);
+  };
+
   const sendCode = async (phone: string) => {
     setBusy(true);
+    stop();
+    stopListening.current = listenForCode((code) => fromSms.current(code));
     try {
       const r = await call<{ wait: number; devCode?: string }>('POST', '/api/auth/code', { phone });
       setStep({ kind: 'code', phone, code: '', wait: Date.now() + r.wait * 1000, test: r.devCode });
       if (r.devCode) toast(t('lg.testCode').replace('{c}', r.devCode));
     } catch (e) {
+      stop();
       const wait = e instanceof ApiError && e.code === 'wait' ? Number(e.data.wait) || 60 : 0;
       if (wait && step?.kind === 'code') setStep({ ...step, wait: Date.now() + wait * 1000 });
       else setStep({ kind: 'phone', phone, err: t(loginErrorKey(e)) });
@@ -88,13 +108,20 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
   };
 
   const checkCode = async (code: string) => {
-    if (step?.kind !== 'code') return;
+    if (step?.kind !== 'code' || checking.current) return;
+    checking.current = true;
     setBusy(true);
+    setStep({ ...step, code, err: undefined });
     try {
-      await done(await call<Login>('POST', '/api/auth/phone', { phone: step.phone, code, device: deviceName(), merge: true }));
+      const r = await call<Login>('POST', '/api/auth/phone', { phone: step.phone, code, device: deviceName(), merge: true });
+      stop();
+      setStep({ ...step, code, err: undefined, ok: true });
+      await new Promise((go) => setTimeout(go, CODE_OK_MS));
+      await done(r);
     } catch (e) {
       setStep({ ...step, code, err: t(loginErrorKey(e)) });
     } finally {
+      checking.current = false;
       setBusy(false);
     }
   };
@@ -114,7 +141,6 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
     }
   });
 
-  const digits = (s: string) => s.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/\D/g, '');
   const trySend = () => {
     if (step?.kind !== 'phone') return;
     const phone = digits(step.phone);
@@ -128,13 +154,13 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
     <>
       <Sheet
         open={!!step}
-        onClose={() => setStep(null)}
+        onClose={close}
         title={t('lg.phone')}
         footer={
           step?.kind === 'phone' ? (
             <button type="button" className="btn-primary is-block" disabled={busy} onClick={trySend}>{t('lg.sendCode')}</button>
           ) : step?.kind === 'code' ? (
-            <button type="button" className="btn-primary is-block" disabled={busy} onClick={() => (step.code.length === 5 ? checkCode(step.code) : setStep({ ...step, err: t('lg.err.bad-code') }))}>{t('lg.enter')}</button>
+            <button type="button" className="btn-primary is-block" disabled={busy} onClick={() => (step.code.length === CODE_LENGTH ? checkCode(step.code) : setStep({ ...step, err: t('lg.err.bad-code') }))}>{t('lg.enter')}</button>
           ) : undefined
         }
       >
@@ -150,21 +176,16 @@ export function useLogin(onDone?: () => void): { openPhone: () => void; google: 
         {step?.kind === 'code' && (
           <>
             <p className="small">{t('lg.codeSent').replace('{p}', fmt(step.phone))}</p>
-            <label className="field">
-              <span className="field-label">{t('lg.codeLabel')}</span>
-              <input className="input code-input" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={5} value={fmt(step.code)}
-                onChange={(e) => {
-                  const code = digits(e.target.value).slice(0, 5);
-                  setStep({ ...step, code, err: undefined });
-                  if (code.length === 5) checkCode(code);
-                }} />
+            <div className="field">
+              <CodeBoxes value={step.code} state={step.ok ? 'ok' : busy ? 'checking' : step.err ? 'wrong' : 'typing'}
+                onChange={(code) => setStep({ ...step, code, err: undefined })} onFull={checkCode} />
               <FieldError text={step.err} />
-            </label>
+            </div>
             {step.test && <p className="muted small">{t('lg.testCode').replace('{c}', fmt(step.test))}</p>}
             <div className="bk-actions">
               {/* No timer on screen (Ali, 18 Dec): "send again" just appears once the server allows a new code. */}
               {left <= 0 && <button type="button" className="link-btn" disabled={busy} onClick={() => sendCode(step.phone)}>{t('lg.resend')}</button>}
-              <button type="button" className="link-btn" onClick={() => setStep({ kind: 'phone', phone: step.phone })}>{t('lg.changePhone')}</button>
+              <button type="button" className="link-btn" disabled={busy} onClick={() => { stop(); setStep({ kind: 'phone', phone: step.phone }); }}>{t('lg.changePhone')}</button>
             </div>
           </>
         )}

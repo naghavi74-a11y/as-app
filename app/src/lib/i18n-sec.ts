@@ -2,7 +2,7 @@
 export const SEC_FA = {
   'sec.title': 'امنیت و پشتیبان',
   'sec.lockTitle': 'قفل برنامه',
-  'sec.bioTitle': 'باز کردن TraWealth',
+  'sec.bioTitle': 'باز کردن با اثر انگشت',
   'sec.bioFailed': 'اثر انگشت روشن نشد. تنظیم اثر انگشت گوشی را بررسی کن.',
   'sec.usePin': 'با رمز',
   'sec.changePin': 'عوض کردن رمز',
@@ -92,6 +92,7 @@ export const SEC_FA = {
   'lg.phoneLabel': 'شماره موبایل',
   'lg.sendCode': 'فرستادن کد',
   'lg.codeLabel': 'کد ۵ رقمی',
+  'lg.codeOk': 'کد درست است',
   'lg.codeSent': 'کد به {p} پیامک شد.',
   'lg.resend': 'فرستادن دوباره کد',
   'lg.changePhone': 'عوض کردن شماره',
@@ -206,7 +207,7 @@ export const SEC_FA = {
 export const SEC_EN: Record<keyof typeof SEC_FA, string> = {
   'sec.title': 'Security & backup',
   'sec.lockTitle': 'App lock',
-  'sec.bioTitle': 'Unlock TraWealth',
+  'sec.bioTitle': 'Unlock with fingerprint',
   'sec.bioFailed': "Fingerprint couldn't be turned on. Check the phone's fingerprint settings.",
   'sec.usePin': 'Use PIN',
   'sec.changePin': 'Change PIN',
@@ -296,6 +297,7 @@ export const SEC_EN: Record<keyof typeof SEC_FA, string> = {
   'lg.phoneLabel': 'Mobile number',
   'lg.sendCode': 'Send code',
   'lg.codeLabel': '5-digit code',
+  'lg.codeOk': 'The code is correct',
   'lg.codeSent': 'Code sent by SMS to {p}.',
   'lg.resend': 'Send the code again',
   'lg.changePhone': 'Change number',

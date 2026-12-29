@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Ban, CheckCircle2, ClipboardPaste, Copy, Link2, MessageSquareText, Radio, Smartphone, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
+import { Ban, CheckCircle2, ChevronLeft, ChevronRight, ClipboardPaste, Copy, MessageSquareText, Radio, Smartphone, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { formatJalali, ZerosButton } from '../components/Inputs';
 import { BankBadge, WalletMark } from '../components/Bank';
 import { WalletField } from '../components/PickField';
@@ -15,7 +15,7 @@ import { useSettings } from '../lib/settings';
 import { splitSms, type ParsedSms } from '../lib/sms';
 import { smsTodo } from '../lib/sms-record';
 import { autoStatus, isAndroidApp, onSmsChanged, turnOn } from '../lib/sms-native';
-import { confirmReview, deleteStray, fixBalance, ingest, NOT_LINKED, processOne, setReview, smsId, strays } from '../lib/sms-pipeline';
+import { confirmReview, deleteStray, fixBalance, ingest, processOne, setReview, smsId, strays } from '../lib/sms-pipeline';
 import { newSms } from '../lib/sms-group';
 import { bankByCode, defaultBankName } from '../data/banks';
 import type { SmsRecord } from '../lib/db';
@@ -152,7 +152,6 @@ export function SmsScreen({ onBack, onOpenEntry, onChats, onChat, incoming }: { 
     toast({ text: t('sms.autoDenied'), tone: 'warn' });
   };
   const review = useSmsList('review');
-  const setAside = useSmsList(['ignored', 'rejected']).filter((x) => x.why !== NOT_LINKED).slice(0, 30);
   const waitAi = useSmsList('wait');
   const catLabel = (r: SmsRecord) => t((r.status === 'rejected' ? 'sms.cat.rejected' : `sms.cat.${r.category ?? 'other'}`) as never);
 
@@ -202,9 +201,6 @@ export function SmsScreen({ onBack, onOpenEntry, onChats, onChat, incoming }: { 
         </section>
       )}
 
-      {android && auto.permission && <NumbersCard onChats={onChats} onChat={onChat} />}
-      {android && <StrayCard look={look} onOpenEntry={onOpenEntry} onChat={onChat} />}
-
       {review.length > 0 && (
         <section className="card sms-results">
           <h2>{t('sms.reviewTitle')}</h2>
@@ -212,6 +208,14 @@ export function SmsScreen({ onBack, onOpenEntry, onChats, onChat, incoming }: { 
         </section>
       )}
       {waitAi.length > 0 && <p className="muted small">{t('sms.wait')}: {formatNumber(waitAi.length, lang)}</p>}
+
+      {/* The new ones first (0.34.0, Shahab): what waits to be checked, then what waits for its details. */}
+      {todo.length > 0 && (
+        <section className="card">
+          <h2>{t('sms.todoTitle')}</h2>
+          <ul className="tx-list">{todo.map((e) => <TxRow key={e.id} entry={e} look={look} onOpen={onOpenEntry} showDate />)}</ul>
+        </section>
+      )}
 
       {/* Paste box: kept for now (Shahab, 15 Dec); later only in the iPhone version. Android reads SMS by itself. */}
       <section className="card">
@@ -259,31 +263,8 @@ export function SmsScreen({ onBack, onOpenEntry, onChats, onChat, incoming }: { 
         </section>
       )}
 
-      <section className="card">
-        <h2>{t('sms.todoTitle')}</h2>
-        {todo.length ? (
-          <>
-            <ul className="tx-list">{todo.map((e) => <TxRow key={e.id} entry={e} look={look} onOpen={onOpenEntry} showDate />)}</ul>
-          </>
-        ) : (
-          <p className="muted small">{t('sms.todoEmpty')}</p>
-        )}
-      </section>
-
-      {setAside.length > 0 && (
-        <details className="card sms-aside">
-          <summary><Ban size={16} /> {t('sms.ignoredTitle')} ({formatNumber(setAside.length, lang)})</summary>
-          <ul className="list">
-            {setAside.map((r) => (
-              <li key={r.id} className="sms-result">
-                <small className="muted">{catLabel(r)}</small>
-                <small className="sms-snippet">{r.body.slice(0, 90)}</small>
-                <button type="button" className="link-btn" onClick={() => setReview(r.id, true)}>{t('sms.isTx')}</button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      {android && auto.permission && <NumbersCard onChats={onChats} onChat={onChat} />}
+      {android && <StrayCard look={look} onOpenEntry={onOpenEntry} onChat={onChat} />}
     </SubScreen>
   );
 }
@@ -291,6 +272,7 @@ export function SmsScreen({ onBack, onOpenEntry, onChats, onChat, incoming }: { 
 /** One SMS under review: amount, in / out and account can be fixed, then recorded or rejected. */
 function ReviewItem({ r, banks, onRecorded }: { r: SmsRecord; banks: import('../lib/db').Wallet[]; onRecorded: (id: string) => void }) {
   const { t, lang, unit } = useSettings();
+  const toast = useToast();
   // Shown and typed in the user's unit (toman by default); stored in rials.
   const [amount, setAmount] = useState(r.parsed?.amount ? String(fromRials(r.parsed.amount, unit)) : '');
   const [dir, setDir] = useState<'out' | 'in'>(r.parsed?.dir ?? 'out');
@@ -303,6 +285,10 @@ function ReviewItem({ r, banks, onRecorded }: { r: SmsRecord; banks: import('../
     setBusy(false);
     if (id) onRecorded(id); // 0.13.0: straight to "What was this?"
   })();
+  const reject = async () => {
+    await setReview(r.id, false);
+    toast({ text: t('sms.cat.rejected'), action: { label: t('undo'), run: () => setReview(r.id, true) } });
+  };
   const why = r.why === 'needWallet' ? t('sms.why.needWallet') : t('sms.why.unsure');
   return (
     <div className="sms-result sms-review">
@@ -325,7 +311,7 @@ function ReviewItem({ r, banks, onRecorded }: { r: SmsRecord; banks: import('../
       <FormAlert form={form} inline />
       <span className="field-label">{t('sms.pickWallet')}</span>
       <WalletField wallets={banks} value="" onChange={(id) => !busy && save(id)} label={t('sms.pickWallet')} />
-      <button type="button" className="link-btn" onClick={() => setReview(r.id, false)}><Ban size={14} /> {t('sms.reject')}</button>
+      <button type="button" className="link-btn" onClick={reject}><Ban size={14} /> {t('sms.reject')}</button>
     </div>
   );
 }
@@ -356,46 +342,59 @@ export function BalanceLine({ rec, onFixed }: { rec: SmsRecord; onFixed?: () => 
   );
 }
 
-/** The bank's numbers (0.16.0, Ali): the linked ones by account, the ones that look like a bank, and the way to the phone's chats. */
+/** How many numbers of one account show before "n more". */
+const NUMS = 4;
+
+/**
+ * The bank's numbers (0.16.0, Ali), a block for each account (0.34.0, Shahab): its logo, name and how many on top, then one number in each row,
+ * all starting at the same place. After them the ones that look like a bank, and the way to the phone's chats.
+ */
 function NumbersCard({ onChats, onChat }: { onChats: () => void; onChat: (key: string) => void }) {
-  const { t, lang } = useSettings();
+  const { t, lang, dir } = useSettings();
+  const [all, setAll] = useState<string[]>([]);
   const wallets = useWallets().filter((w) => w.type === 'bank');
   const suggested = useLiveQuery(() => db.smsSenders.where('status').equals('suggest').toArray(), []) ?? [];
   const linked = wallets.filter((w) => w.smsFrom?.length);
+  const go = dir === 'rtl' ? <ChevronLeft size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />;
   return (
-    <section className="card">
-      <h2><Link2 size={18} /> {t('sms.nums.title')}</h2>
-      {linked.length ? (
-        <ul className="nums">
-          {linked.map((w) => (
-            <li key={w.id}>
+    <section className="card nums-card">
+      <h2>{t('sms.nums.title')}</h2>
+      {!linked.length && <p className="muted small">{t('sms.nums.none')}</p>}
+      {linked.map((w) => {
+        const keys = w.smsFrom!;
+        const shown = all.includes(w.id) || keys.length <= NUMS + 1 ? keys : keys.slice(0, NUMS);
+        return (
+          <div key={w.id} className="nums-bank" role="group" aria-label={walletName(w, lang)}>
+            <div className="nums-head">
               <WalletMark w={w} size={36} />
-              <span className="list-main">
-                <b>{walletName(w, lang)}</b>
-                <span className="nums-keys">{w.smsFrom!.map((k) => <button key={k} type="button" className="chip" onClick={() => onChat(k)}><bdi dir="ltr">{localDigits(k, lang)}</bdi></button>)}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted small">{t('sms.nums.none')}</p>
-      )}
+              <b>{walletName(w, lang)}</b>
+              <small>{t('sms.nums.count').replace('{n}', formatNumber(keys.length, lang))}</small>
+            </div>
+            <ul>
+              {shown.map((k) => <li key={k}><button type="button" className="nums-row" onClick={() => onChat(k)}><bdi dir="ltr">{localDigits(k, lang)}</bdi>{go}</button></li>)}
+              {shown.length < keys.length && <li><button type="button" className="nums-row is-more" onClick={() => setAll([...all, w.id])}>{t('due.more').replace('{n}', formatNumber(keys.length - shown.length, lang))}</button></li>}
+            </ul>
+          </div>
+        );
+      })}
       {suggested.length > 0 && (
-        <>
-          <h3 className="small">{t('sms.nums.suggest')}</h3>
-          <ul className="nums">
+        <div className="nums-bank is-suggest" role="group" aria-label={t('sms.nums.suggest')}>
+          <div className="nums-head"><b>{t('sms.nums.suggest')}</b><small>{t('sms.nums.count').replace('{n}', formatNumber(suggested.length, lang))}</small></div>
+          <ul>
             {suggested.map((s) => {
               const b = bankByCode(s.bank);
               return (
                 <li key={s.id}>
-                  {b ? <BankBadge code={s.bank} size={36} /> : <span className="avatar"><MessageSquareText size={18} /></span>}
-                  <span className="list-main"><b><bdi dir="ltr">{localDigits(s.id, lang)}</bdi></b>{b && <small>{defaultBankName(b, lang)}</small>}</span>
-                  <button type="button" className="chip" onClick={() => onChat(s.id)}>{t('sms.nums.check')}</button>
+                  <button type="button" className="nums-row" onClick={() => onChat(s.id)}>
+                    {b ? <BankBadge code={s.bank} size={28} /> : <MessageSquareText size={20} aria-hidden="true" />}
+                    <span className="nums-who"><bdi dir="ltr">{localDigits(s.id, lang)}</bdi>{b && <small>{defaultBankName(b, lang)}</small>}</span>
+                    <span className="nums-link">{t('sms.nums.check')}</span>
+                  </button>
                 </li>
               );
             })}
           </ul>
-        </>
+        </div>
       )}
       <button type="button" className={(linked.length ? 'btn-ghost' : 'btn-primary') + ' is-block'} onClick={onChats}><MessageSquareText size={18} /> {t('sms.nums.pick')}</button>
     </section>

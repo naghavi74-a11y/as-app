@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { ChevronDown, Eye, EyeOff, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
-import { CatIcon } from '../components/CatIcon';
+import { CatBadge } from '../components/CatIcon';
 import { IconChooser } from '../components/Inputs';
 import { ActRow, ConfirmPopup, PromptSheet, Segmented, SubScreen, useToast } from '../components/ui';
 import { isAppCategory, TRANSFER_FEE_CATEGORY } from '../data/categories';
+import { catColor } from '../lib/cat-color';
 import type { Category } from '../lib/db';
 import { formatNumber } from '../lib/money';
 import { useKept } from '../lib/back';
@@ -136,7 +137,7 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
                   ><GripVertical size={18} /></button>
                 )}
                 <button type="button" className="tree-main" onClick={() => kids.length && toggle(c.id)} aria-expanded={kids.length ? isOpen : undefined}>
-                  <span className="cat-icon is-small"><CatIcon name={c.icon} size={18} /></span>
+                  <CatBadge name={c.icon} color={catColor(cats, c.id)} small />
                   <span className="tree-name">
                     {catName(c, lang)}
                     {c.archived && <small> · {t('cats.hidden')}</small>}
@@ -144,7 +145,7 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
                   {kids.length > 0 && (
                     <span className="tree-count">
                       {formatNumber(kids.length, lang)}
-                      <ChevronDown size={16} className={isOpen ? 'rot' : ''} />
+                      <ChevronDown size={20} className={isOpen ? 'rot' : ''} />
                     </span>
                   )}
                 </button>

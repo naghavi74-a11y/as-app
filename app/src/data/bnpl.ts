@@ -6,14 +6,15 @@
  * Snapp Pay (snapppay.ir, /faqs/, /financing/):
  *  - 4 instalments: four equal parts, no interest and no fee. Online: a quarter when buying, the others at the end of the
  *    next three months. In a shop: the first at the end of this month, the others at the end of the next three.
- *  - Pay at the end of the month: all of it on the last day of this month, no fee.
- *  - Credit from a bank: 23% a year in 12, 18 or 24 equal instalments (70,000,000 toman in 12 = 6,585,300 a month).
+ *  - Pay at the end of the month: all of it, no fee. Snapp Pay writes the last day of this month; here it is due on the 1st of the
+ *    next month, as with DigiPay (Shahab, 0.34.0).
+ *  - Credit from a bank (not offered here since 0.34.0, only kept for saved plans): 23% a year in 12, 18 or 24 equal instalments (70,000,000 toman in 12 = 6,585,300 a month).
  * DigiPay (mydigipay.com/bnpl/c-bnpl, /credit/c-credit; the fee: digikala.com/mag, digiato.com, vamgard.org):
  *  - 4 instalments (6 since Aban 1405): one part when buying, the others on the 1st of the next months. The buyer pays a fee
  *    that DigiPay shows before buying; 4%, 6% and 8% were reported, so it is asked and never filled in.
  *    How the fee is divided over the instalments is said nowhere: here evenly, and each instalment can be changed.
- *  - Pay next month: all of it on the 1st of next month, no fee.
- *  - Credit: 23% a year in 12 equal instalments, and a subscription of 14.5% paid at the start
+ *  - Pay at the end of the month: all of it on the 1st of next month, no fee.
+ *  - Credit (not offered here since 0.34.0): 23% a year in 12 equal instalments, and a subscription of 14.5% paid at the start
  *    (1,000,000,000 rials = 12 x 94,076,000 and 145,000,000).
  */
 import { addMonths } from '../lib/plan-edit';
@@ -38,6 +39,8 @@ export interface Way {
   rate?: number;
   /** A subscription paid once at the start; its usual percent when known. */
   subscription?: { usual?: number };
+  /** Not offered any more (0.34.0, Shahab: the loans of both); only a plan saved with it still shows it. */
+  old?: true;
 }
 export interface Provider { code: string; fa: string; en: string; ways: Way[] }
 
@@ -47,8 +50,8 @@ export const PROVIDERS: Provider[] = [
     ways: [
       { id: 'four', counts: [4], now: true, on: 'end', from: 1 },
       { id: 'store', counts: [4], on: 'end', from: 0 },
-      { id: 'month', counts: [1], on: 'end', from: 0 },
-      { id: 'credit', counts: [12, 18, 24], on: 'same', from: 1, rate: 23, subscription: {} },
+      { id: 'month', counts: [1], on: 'first', from: 1 },
+      { id: 'credit', counts: [12, 18, 24], on: 'same', from: 1, rate: 23, subscription: {}, old: true },
     ],
   },
   {
@@ -56,7 +59,7 @@ export const PROVIDERS: Provider[] = [
     ways: [
       { id: 'four', counts: [4, 6], now: true, on: 'first', from: 1, fee: { usual: [0, 4, 6, 8] } },
       { id: 'month', counts: [1], on: 'first', from: 1 },
-      { id: 'credit', counts: [12], on: 'same', from: 1, rate: 23, subscription: { usual: 14.5 } },
+      { id: 'credit', counts: [12], on: 'same', from: 1, rate: 23, subscription: { usual: 14.5 }, old: true },
     ],
   },
 ];

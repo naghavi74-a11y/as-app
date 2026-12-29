@@ -3,7 +3,7 @@
  * from Snapp Pay, DigiPay (their days and money: data/bnpl.ts) or another shop, each with its own fields. A loan or a purchase can also be
  * kept with only the instalment and how many are left. An edit is worked out by `editRows()` (lib/plan-edit.ts).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, CalendarDays, ChevronDown, ChevronUp, Landmark, Plus, ShoppingBag, Store, Wallet as WalletIcon } from 'lucide-react';
 import { feeOf, providerByCode, wayDates, wayParts, wayRows, type WayId } from '../data/bnpl';
 import { db, newId, type Entry, type Plan, type PlanRow } from '../lib/db';
@@ -216,6 +216,9 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
     }
     form.reset();
   };
+  /** After a way is picked the page moves on to the amount by itself (0.34.0, Shahab). */
+  const amountAt = useRef<HTMLDivElement>(null);
+  const goToAmount = () => requestAnimationFrame(() => amountAt.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   const pickWay = (id: WayId) => {
     const w = provider?.ways.find((x) => x.id === id);
     setWayId(id);
@@ -300,8 +303,8 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       need(left && !inst, 'inst', t('due.needInst')),
       need(left && !count, 'count', t('due.needLeft')),
       need(provider && !way, 'way', t('due.needWay')),
-      need(provider && way && !feeKnown, 'fee', t('due.needFee')),
       need(!left && !money, 'money', t('tx.needAmount')),
+      need(provider && way && !feeKnown, 'fee', t('due.needFee')),
       need(full && !buying && !bank && !noBank, 'bank', t('due.needBank')),
       need(!buying && bank === 'other' && !lender.trim(), 'lender', t('due.needLender')),
       need(full && (buying || (!bank && noBank)) && !name.trim(), 'name', t('due.needName')),
@@ -487,8 +490,8 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
           <FormPart icon={<WalletIcon size={18} />} title={t('due.secWay')}>
             <div className="field">
               <div className="way-list" role="radiogroup" aria-label={t('due.secWay')}>
-                {provider.ways.map((w) => (
-                  <button key={w.id} type="button" role="radio" aria-checked={wayId === w.id} className={'way-card' + (wayId === w.id ? ' is-on' : '')} onClick={() => pickWay(w.id)}>
+                {provider.ways.filter((w) => !w.old || (was?.type === type && was.way === w.id)).map((w) => (
+                  <button key={w.id} type="button" role="radio" aria-checked={wayId === w.id} className={'way-card' + (wayId === w.id ? ' is-on' : '')} onClick={() => { pickWay(w.id); goToAmount(); }}>
                     <span className="way-dot" aria-hidden="true" />
                     <strong>{t(`due.way.${provider.code}.${w.id}` as Key)}</strong>
                     <small>{t(`due.way.${provider.code}.${w.id}.sub` as Key)}</small>
@@ -496,6 +499,12 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
                 ))}
               </div>
               <FieldError text={form.err('way')} />
+            </div>
+          </FormPart>
+          <div className="way-next" ref={amountAt}>
+            <div className="field">
+              <span className="field-label">{t(way?.id === 'credit' ? 'due.creditAmount' : 'due.buyAmount')}</span>
+              <AmountInput value={money} onChange={setMoney} tone="expense" label={t(way?.id === 'credit' ? 'due.creditAmount' : 'due.buyAmount')} error={form.err('money')} />
             </div>
             {way && way.counts.length > 1 && (
               <div className="field">
@@ -514,10 +523,6 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
                 <FieldError text={form.err('fee')} />
               </div>
             )}
-          </FormPart>
-          <div className="field">
-            <span className="field-label">{t(way?.id === 'credit' ? 'due.creditAmount' : 'due.buyAmount')}</span>
-            <AmountInput value={money} onChange={setMoney} tone="expense" label={t(way?.id === 'credit' ? 'due.creditAmount' : 'due.buyAmount')} error={form.err('money')} />
           </div>
           <FormPart icon={<ShoppingBag size={18} />} title={t('due.secBuy')}>
             {categoryField}
