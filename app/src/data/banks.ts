@@ -24,6 +24,8 @@ export interface Bank {
   logo?: boolean;
   /** The logo's file name in public/banks: <code>.svg, .png for the logos from Shahab, .webp for the heavy ones. */
   logoFile?: string;
+  /** The logo is a full tile: no white box around it. */
+  tile?: boolean;
 }
 
 export const BANKS: Bank[] = [
@@ -69,7 +71,9 @@ export const BANKS: Bank[] = [
 
 const WITH_LOGO = new Set(["bankino", "baran", "blu", "dey", "eghtesad_novin", "gardeshgari", "iranzamin", "karafarin", "keshavarzi", "khavarmianeh", "maskan", "mehr_iran", "mellat", "melal", "melli", "noor", "omidbank", "parsian", "pasargad", "postbank", "refah", "resalat", "saderat", "saman", "sanat_madan", "sarmayeh", "sepah", "shahr", "sina", "tejarat", "tobank", "tosee_saderat", "tosee_taavon", "wepod"]);
 /** Logos sent by Shahab as pictures (neo-banks 0.6.2, Melal and Noor 0.15.2), made into 128×128 PNG files. */
-const PNG_LOGO = new Set(['baran', 'melal', 'noor', 'omidbank', 'tobank', 'wepod']);
+const PNG_LOGO = new Set(['baran', 'melal', 'noor', 'omidbank', 'tobank']);
+/** Logos that are a tile in the bank's own colour (0.30.1, Shahab): they fill the whole box, no white around them. */
+const TILE_LOGO = new Set(['wepod']);
 /**
  * Four of Ali's files hold thousands of tiny shapes (Melli: 372 KB) and were drawn again while Home's accounts were swiped. The
  * same logos as small pictures (160×160, 0.18.5); the files themselves are in docs/brand/bank-logos.
@@ -77,6 +81,7 @@ const PNG_LOGO = new Set(['baran', 'melal', 'noor', 'omidbank', 'tobank', 'wepod
 const WEBP_LOGO = new Set(['melli', 'pasargad', 'sepah', 'tejarat']);
 for (const b of BANKS) {
   b.logo = WITH_LOGO.has(b.code);
+  b.tile = TILE_LOGO.has(b.code);
   if (b.logo) b.logoFile = `${b.code}.${PNG_LOGO.has(b.code) ? 'png' : WEBP_LOGO.has(b.code) ? 'webp' : 'svg'}`;
 }
 

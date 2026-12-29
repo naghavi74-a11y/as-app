@@ -182,6 +182,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   user there. Tests `npx tsx tests/same-asset.test.mts`, `vault`, `backup`, `cd server && npm test`.
 - 0.24.2 (Shahab): **logos stay on the device** (web version): `app/logo-worker.js` → `sw.js` (built by `app/logo-keeper.ts` with the list of files in `public/brand|banks|venues|coins`), started by `lib/logos.ts`.
   It answers only for logo files: never add pages, code, data or prices to it, or people stay on an old version. A logo that fails leaves its place empty, never the bank's short name (`LogoImg` in `Bank.tsx`).
+  A logo that is a tile in its brand's colour (`tile`: WePod, Wallex; 0.30.1) fills its box: an SVG painted edge to edge, no white box or border (`.logo-tile`). A changed logo gets a new file name when it must be seen at the first opening.
   Test `npx tsx tests/logos.test.mts`.
 - 0.25.1 (Shahab): **start-up** = the first screen gets ready behind the waiting logo, then the motion plays: `playIntro()` (`lib/intro.ts`); anything to be seen or asked at the start waits for `introOver()`.
   Home's due card shows today, late items and `HOME_DAYS` (7) days only (`comingUp()` in `due.ts`). A new plan's first due date starts empty (its calendar opens on today).
