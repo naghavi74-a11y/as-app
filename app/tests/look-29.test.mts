@@ -28,15 +28,15 @@ const lum = (h: string) => {
 const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 const steps = [1, 2, 3, 4, 5].map((i) => hex(`hot-${i}`));
 const inks = [1, 2, 3, 4, 5].map((i) => hex(`hot-ink-${i}`));
-ok(steps.every((s) => s.length === 3 && s[1] === s[2]) && inks.every((s) => s.length === 3 && s[1] === s[2]), 'the colours stand in the light theme and, the same, in both dark ones');
-for (const [k, name] of [[0, 'light'], [1, 'dark']] as const) {
-  const c = steps.map((s) => s[k]);
-  const jumps = c.slice(1).map((x, i) => (k ? contrast(x, c[i]) * Math.sign(lum(x) - lum(c[i])) : contrast(x, c[i]) * Math.sign(lum(c[i]) - lum(x))));
-  ok(jumps.every((j) => j >= 1.4), `${name}: each step is clearly ${k ? 'lighter' : 'darker'} than the one before, so it reads without colours`, jumps);
-  ok(c.every((x, i) => contrast(x, inks[i][k]) >= 4.3), `${name}: the day's number can be read on every colour`, c.map((x, i) => contrast(x, inks[i][k]).toFixed(1)));
-}
+ok([...steps, ...inks].every((s) => s.length === 1), 'one set of colours for both themes, so a phone and a computer never differ (0.32.0)');
+const c = steps.map((s) => s[0]);
+ok(c.slice(1).every((x, i) => lum(x) < lum(c[i]) && contrast(x, c[i]) >= 1.4), 'each step is clearly darker than the one before, so it reads without colours');
+ok(c.every((x, i) => contrast(x, inks[i][0]) >= 4.3), "the day's number can be read on every colour", c.map((x, i) => contrast(x, inks[i][0]).toFixed(1)));
 const reports = read('../src/screens/Reports.tsx');
 ok(!/dayList|onPick=\{setDay\}/.test(reports), 'no list of transactions under the heat map');
+
+ok(/CalendarHeat/.test(reports) && !/CalendarHeat|heat-/.test(read('../src/lib/report/screen.ts') + read('../src/screens/ReportCenter.tsx')) && !/kind: '(calendar|week|matrix)'/.test(read('../src/lib/report/screen.ts')), 'the heat map stands only in the Summary (0.32.0)');
+ok(!/'analysis'/.test(reports), 'no Analysis tab');
 
 // ---------------- a transaction
 const row = read('../src/components/TxRow.tsx');

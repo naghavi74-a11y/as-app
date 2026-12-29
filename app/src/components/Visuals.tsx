@@ -1,22 +1,21 @@
 /**
- * The pictures of the reports (0.14.1, Shahab: "be creative and use whatever type is suitable; add a heat map"): heat maps
- * (calendar, day × hour, names × months), waterfall, treemap, bars around zero, in/out columns, stacked columns, balance
- * bars and a timeline. What each one shows is decided in lib/report/screen.ts.
+ * The pictures of the reports (0.14.1, Shahab: "be creative and use whatever type is suitable"): waterfall, treemap, bars around zero,
+ * in/out columns, plain columns, stacked columns, balance bars and a timeline. What each one shows is decided in lib/report/screen.ts.
+ * The heat map of spending (`CalendarHeat`) stands only in the Summary (0.32.0, Shahab), never in a report.
  *
  * All are drawn with plain boxes, so right-to-left comes by itself and nothing is wider than its card. Each has one line
  * on top that says what is touched (tap, slide a finger over it, or the arrow keys); before that it says the main thing.
- * Colours: spending goes from mint over violet to wine (--hot-*, 0.29.0), other amounts are one hue from light to dark (--heat-*); red / grey / green for loss and profit, and the pie's
+ * Colours: the heat map goes from mint over violet to wine (--hot-*), the same on every phone and computer, light or dark (0.32.0); red / grey / green for loss and profit, and the pie's
  * colours for parts. Amounts are in rials.
  */
 import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { formatMoney, unitLabel } from '../lib/format';
-import type { Key } from '../lib/i18n';
 import { finMonthOf, isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO } from '../lib/jalali';
 import { localDigits } from '../lib/money';
 import { pctText } from '../lib/report/doc';
-import type { Day, HeatTone, Visual } from '../lib/report/screen';
+import type { Visual } from '../lib/report/screen';
 import { useSettings } from '../lib/settings';
-import { Line, sliceColor, useCompact } from './Charts';
+import { Columns, Line, sliceColor, useCompact } from './Charts';
 import { formatJalali } from './Inputs';
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -78,24 +77,14 @@ export function heatLevels(values: number[]): (v: number) => number {
   };
 }
 
-/** `at`: the step of what the line on top says. A budget has its own key: "over" is not a step but a warning. */
-function HeatKey({ tone, at = 0 }: { tone: HeatTone; at?: number }) {
+/** `at`: the step of what the line on top says. */
+function HeatKey({ at }: { at: number }) {
   const { t } = useSettings();
-  if (tone !== 'use') {
-    return (
-      <div className={'heat-key heat-' + tone} aria-hidden="true">
-        <small>{t('viz.less')}</small>
-        <span className="heat-bar">{at > 0 && <b className={'h' + at} style={{ '--at': at } as CSSProperties} />}</span>
-        <small>{t('viz.more')}</small>
-      </div>
-    );
-  }
   return (
-    <div className={'heat-key heat-' + tone} aria-hidden="true">
+    <div className="heat-key" aria-hidden="true">
       <small>{t('viz.less')}</small>
-      {[1, 2, 3, 4, 5].map((l) => <i key={l} className={'h' + l} />)}
+      <span className="heat-bar">{at > 0 && <b className={'h' + at} style={{ '--at': at } as CSSProperties} />}</span>
       <small>{t('viz.more')}</small>
-      <i className="h-over" /><small>{t('viz.over')}</small>
     </div>
   );
 }
@@ -104,29 +93,28 @@ const WEEK_FA = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
 const WEEK_EN = ['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr'];
 const weekCol = (iso: string) => (new Date(iso + 'T12:00:00Z').getUTCDay() + 1) % 7;
 
-/** Money (or entries) by day. One month: a calendar. Longer: a row per month, a column per day. */
-export function CalendarHeat({ days, tone, label }: { days: Day[]; tone: HeatTone; label: string }) {
+/** Spending by day. One month: a calendar. Longer: a row per month, a column per day. */
+export function CalendarHeat({ days, label }: { days: { date: string; amount: number }[]; label: string }) {
   const { t, lang, full, n, months } = useText();
   const [at, setAt] = useState(-1);
   const level = heatLevels(days.map((d) => d.amount));
-  const say = (v: number) => (tone === 'count' ? (v ? t('viz.entries').replace('{n}', n(v)) : t('viz.nothing')) : v ? full(v) : t(tone === 'in' ? 'viz.noneIn' : 'viz.none'));
   const top = days.reduce((a, d) => (d.amount > a.amount ? d : a), days[0]);
   const cur = at >= 0 && at < days.length ? days[at] : undefined;
   const today = todayISO();
   const byMonth = days.length > 32;
   const show = cur ?? top;
-  const head = <Say name={<>{!cur && top.amount > 0 && `${t('viz.peak')}: `}{formatJalali(show.date, lang, true)}</>} value={say(show.amount)} tone={tone === 'in' ? 'in' : tone === 'out' && show.amount ? 'out' : undefined} />;
+  const head = <Say name={<>{!cur && top.amount > 0 && `${t('viz.peak')}: `}{formatJalali(show.date, lang, true)}</>} value={show.amount ? full(show.amount) : t('viz.none')} tone={show.amount ? 'out' : undefined} />;
   if (!byMonth) {
     const blank = weekCol(days[0].date);
     return (
       <>
         {head}
-        <Board n={days.length} at={at} onAt={setAt} row={7} label={label} className={'heat-cal heat-' + tone}>
+        <Board n={days.length} at={at} onAt={setAt} row={7} label={label} className="heat-cal">
           {(lang === 'fa' ? WEEK_FA : WEEK_EN).map((w, i) => <small key={w} className={i === 6 ? 'is-off' : ''}>{w}</small>)}
           {Array.from({ length: blank }, (_, i) => <span key={'b' + i} />)}
           {days.map((d, i) => <i key={d.date} data-i={i} className={'h' + level(d.amount) + (i === at ? ' is-at' : '') + (d.date === today ? ' is-today' : d.date > today ? ' is-next' : '')}>{n(isoToJalali(d.date)[2])}</i>)}
         </Board>
-        <HeatKey tone={tone} at={level(show.amount)} />
+        <HeatKey at={level(show.amount)} />
       </>
     );
   }
@@ -140,7 +128,7 @@ export function CalendarHeat({ days, tone, label }: { days: Day[]; tone: HeatTon
   return (
     <>
       {head}
-      <Board n={days.length} at={at} onAt={setAt} row={30} label={label} className={'heat-year heat-' + tone}>
+      <Board n={days.length} at={at} onAt={setAt} row={30} label={label} className="heat-year">
         {rows.map((r, k) => (
           <div key={k} className="heat-line">
             <small>{r.m}</small>
@@ -148,56 +136,7 @@ export function CalendarHeat({ days, tone, label }: { days: Day[]; tone: HeatTon
           </div>
         ))}
       </Board>
-      <HeatKey tone={tone} at={level(show.amount)} />
-    </>
-  );
-}
-
-/** When money is spent: part of the day × day of the week. */
-function WeekHeat({ cells, label }: { cells: number[][]; label: string }) {
-  const { t, lang, full } = useText();
-  const [at, setAt] = useState(-1);
-  const flat = cells.flat();
-  const level = heatLevels(flat);
-  const names = lang === 'fa' ? ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'] : ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-  const cur = at >= 0 ? at : flat.indexOf(Math.max(...flat));
-  return (
-    <>
-      <Say name={`${names[cur % 7]}، ${t(`viz.part${Math.floor(cur / 7)}` as Key)}`.replace('،', lang === 'fa' ? '،' : ',')} value={flat[cur] ? full(flat[cur]) : t('viz.none')} tone={flat[cur] ? 'out' : undefined} />
-      <Board n={35} at={at} onAt={setAt} row={7} label={label} className="heat-week heat-out">
-        <span />
-        {(lang === 'fa' ? WEEK_FA : WEEK_EN).map((w, i) => <small key={w} className={i === 6 ? 'is-off' : ''}>{w}</small>)}
-        {cells.map((row, r) => [
-          <small key={'p' + r} className="heat-name">{t(`viz.part${r}` as Key)}</small>,
-          ...row.map((v, c) => <i key={r + '-' + c} data-i={r * 7 + c} className={'h' + level(v) + (at === r * 7 + c ? ' is-at' : '')} />),
-        ])}
-      </Board>
-      <HeatKey tone="out" at={level(flat[cur])} />
-    </>
-  );
-}
-
-function MatrixHeat({ v, label }: { v: Extract<Visual, { kind: 'matrix' }>; label: string }) {
-  const { full, pct, n, months } = useText();
-  const [at, setAt] = useState(-1);
-  const flat = v.rows.flatMap((r) => r.values);
-  const rank = heatLevels(flat);
-  const cls = (x: number) => (v.tone === 'use' ? (x > 1 ? 'h-over' : 'h' + (x <= 0 ? 0 : Math.max(1, Math.ceil(x * 5)))) : 'h' + rank(x));
-  const C = v.months.length;
-  const cur = at >= 0 && at < flat.length ? at : flat.indexOf(Math.max(...flat));
-  const mo = v.months[cur % C];
-  return (
-    <>
-      <Say name={`${v.rows[Math.floor(cur / C)].name} · ${months[mo.m - 1]} ${n(mo.y)}`} value={v.tone === 'use' ? pct(flat[cur]) : full(flat[cur])} tone={v.tone === 'in' ? 'in' : v.tone === 'out' || flat[cur] > 1 ? 'out' : undefined} />
-      <Board n={flat.length} at={at} onAt={setAt} row={C} label={label} className={'heat-matrix heat-' + v.tone} style={{ '--n': C } as CSSProperties}>
-        <span />
-        {v.months.map((m) => <small key={`${m.y}-${m.m}`}>{n(m.m)}</small>)}
-        {v.rows.map((r, k) => [
-          <small key={'n' + k} className="heat-name">{r.name}</small>,
-          ...r.values.map((x, c) => <i key={k + '-' + c} data-i={k * C + c} className={cls(x) + (at === k * C + c ? ' is-at' : '')} />),
-        ])}
-      </Board>
-      <HeatKey tone={v.tone} at={rank(flat[cur])} />
+      <HeatKey at={level(show.amount)} />
     </>
   );
 }
@@ -449,9 +388,6 @@ export function Picture({ v, label }: { v: Visual; label: string }) {
   const { unit } = useSettings();
   const { full } = useText();
   switch (v.kind) {
-    case 'calendar': return <CalendarHeat days={v.days} tone={v.tone} label={label} />;
-    case 'week': return <WeekHeat cells={v.cells} label={label} />;
-    case 'matrix': return <MatrixHeat v={v} label={label} />;
     case 'waterfall': return <Waterfall steps={v.steps} label={label} />;
     case 'diverge': return <Diverge items={v.items} label={label} />;
     case 'treemap': return <Treemap items={v.items} label={label} />;
@@ -459,6 +395,10 @@ export function Picture({ v, label }: { v: Visual; label: string }) {
     case 'stack': return <Stack v={v} label={label} />;
     case 'balance': return <BalanceBars v={v} label={label} />;
     case 'timeline': return <Timeline v={v} label={label} />;
+    case 'columns': {
+      const f = unit === 'toman' ? 10 : 1;
+      return <Columns ariaLabel={label} labels={v.labels} series={[{ key: 'v', name: v.name, color: `var(--chart-${v.tone})` }]} values={v.values.map((x) => [x / f])} height={180} format={(x) => full(x * f)} />;
+    }
     case 'line': {
       const f = unit === 'toman' ? 10 : 1;
       return <Line ariaLabel={label} labels={v.labels} values={v.values.map((x) => x / f)} color="var(--brand)" height={180} format={(x) => full(x * f)} />;

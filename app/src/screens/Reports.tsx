@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, TrendingDown, TrendingUp } from 'lucide-react';
-import { DocView, ExportSheet, ReportList, ReportScreen, buildReport, spanOf, useReportCtx, type ReportId, type ReportParams } from './ReportCenter';
+import { ExportSheet, ReportList, ReportScreen, buildReport, spanOf, useReportCtx, type ReportId, type ReportParams } from './ReportCenter';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CatIcon } from '../components/CatIcon';
 import { BarList, Columns, DataTable, Donut, DonutLegend, Line, pctOf, Ring, sliceColor, Spark } from '../components/Charts';
@@ -12,7 +12,6 @@ import { Segmented, Sheet } from '../components/ui';
 import type { Entry } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Key } from '../lib/i18n';
-import { lookOf } from '../lib/report/screen';
 import { useWorthInput } from '../lib/use-worth';
 import { worthSeries, type WorthKind } from '../lib/worth';
 import { MonthName } from '../components/MonthName';
@@ -43,11 +42,11 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
   const [rangeFrom, setRangeFrom] = useKept('rep.from', todayISO());
   const [rangeTo, setRangeTo] = useKept('rep.to', todayISO());
   const [detail, setDetail] = useState<{ id: string; kind: 'expense' | 'income' } | null>(null);
-  const [tab, setTab] = useKept<'overview' | 'reports' | 'analysis'>('rep.tab', 'overview');
+  const [tab, setTab] = useKept<'overview' | 'reports'>('rep.tab', 'overview');
   const [report, setReport] = useState<{ id: ReportId; params?: ReportParams } | null>(null);
   const [exporting, setExporting] = useState(false);
   const rctx = useReportCtx();
-  const docFor = useMemo(() => (tab === 'reports' ? null : buildReport(rctx, tab === 'analysis' ? 'analysis' : 'overview', period, {})), [rctx, tab, period]);
+  const docFor = useMemo(() => (tab === 'reports' ? null : buildReport(rctx, 'overview', period, {})), [rctx, tab, period]);
 
   const catMap = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats]);
   const look: Lookups = useMemo(
@@ -124,13 +123,14 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
     <div className="screen">
       <div className="rp-title">
         <h1 className="screen-title">{t('reports.title')}</h1>
-        {docFor && <button type="button" className="icon-btn" onClick={() => setExporting(true)} aria-label={tab === 'analysis' ? t('exp.analysis') : t('exp.summary')} title={tab === 'analysis' ? t('exp.analysis') : t('exp.summary')}><Download size={22} /></button>}
+        {docFor && <button type="button" className="icon-btn" onClick={() => setExporting(true)} aria-label={t('exp.summary')} title={t('exp.summary')}><Download size={22} /></button>}
       </div>
-      <Segmented<'overview' | 'reports' | 'analysis'>
+      {/* No "Analysis" tab any more (Shahab, 0.32.0): its findings are the report "Smart analysis". */}
+      <Segmented<'overview' | 'reports'>
         label={t('reports.title')}
         value={tab}
         onChange={setTab}
-        options={[{ value: 'overview', label: t('rp.tabOverview') }, { value: 'reports', label: t('rp.tabReports') }, { value: 'analysis', label: t('rp.tabAnalysis') }]}
+        options={[{ value: 'overview', label: t('rp.tabOverview') }, { value: 'reports', label: t('rp.tabReports') }]}
       />
       {tab === 'reports' && <ReportList onPick={(id) => setReport({ id })} />}
       {tab !== 'reports' && (<>
@@ -155,8 +155,6 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
         </section>
       )}
 
-      {tab === 'analysis' && docFor && <DocView doc={docFor} look={lookOf(rctx, docFor, spanOf(period))} />}
-      {tab === 'overview' && (<>
       <div className="tiles">
         <div className="tile"><small>{t('rep.income')}</small><b className="num is-in">{money(cur.income)}</b>{delta(cur.income, old.income, true)}<Spark values={series.slice(-6).map((s) => s.income)} color={IN} /></div>
         <div className="tile"><small>{t('rep.expense')}</small><b className="num is-out">{money(cur.expense)}</b>{delta(cur.expense, old.expense, false)}<Spark values={series.slice(-6).map((s) => s.expense)} color={OUT} /></div>
@@ -206,7 +204,7 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
       {daily.some((d) => d.amount > 0) && (
         <section className="card viz-card">
           <h2>{t('viz.calendar')}</h2>
-          <CalendarHeat key={from} days={daily} tone="out" label={t('viz.calendar')} />
+          <CalendarHeat key={from} days={daily} label={t('viz.calendar')} />
         </section>
       )}
 
@@ -263,7 +261,6 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
         </button>
       )}
 
-      </>)}
       </>)}
       {docFor && <ExportSheet doc={docFor} span={spanOf(period)} open={exporting} onClose={() => setExporting(false)} />}
       {report && <ReportScreen id={report.id} initial={report.params} initialPeriod={report.id === 'category' ? period : undefined} onClose={() => setReport(null)} onOpenEntry={onOpen} />}

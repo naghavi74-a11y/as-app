@@ -4,7 +4,7 @@ import { Ban, CheckCircle2, ClipboardPaste, Copy, Link2, MessageSquareText, Radi
 import { formatJalali, ZerosButton } from '../components/Inputs';
 import { BankBadge, WalletMark } from '../components/Bank';
 import { WalletField } from '../components/PickField';
-import { entryText, TxRow, type Lookups } from '../components/TxRow';
+import { TxRow, type Lookups } from '../components/TxRow';
 import { FieldError, FormAlert, need, useForm } from '../components/Form';
 import { Segmented, SubScreen, useToast } from '../components/ui';
 import { db, type Entry } from '../lib/db';
@@ -16,9 +16,7 @@ import { splitSms, type ParsedSms } from '../lib/sms';
 import { smsTodo } from '../lib/sms-record';
 import { autoStatus, isAndroidApp, onSmsChanged, turnOn } from '../lib/sms-native';
 import { confirmReview, deleteStray, fixBalance, ingest, NOT_LINKED, processOne, setReview, smsId, strays } from '../lib/sms-pipeline';
-import { linkedKeys } from '../lib/sms-senders';
-import { lastSms } from '../lib/sms-group';
-import { smsWaiting } from '../lib/sms-kind';
+import { newSms } from '../lib/sms-group';
 import { bankByCode, defaultBankName } from '../data/banks';
 import type { SmsRecord } from '../lib/db';
 import { useCategories, usePeople, useWallets, walletName } from '../lib/store';
@@ -47,59 +45,46 @@ export function useAutoSms() {
   return state;
 }
 
-/** How many bank SMS Home shows (Shahab, 0.28.0: only the last few; the rest are on the SMS screen). */
+/** How many of them Home shows at once; the rest are on the SMS screen. */
 const HOME_SMS = 4;
 
 /**
- * Home: the last bank SMS, each opening its own transaction. Numbers that only look like a bank are never mentioned here (Shahab),
- * only on the SMS screen; what must be done before anything is recorded still is: turning reading on and linking the first number.
+ * Home: the new bank SMS whose details are still missing (Shahab, 0.32.0), each opening its question "What was this?". Nothing waiting = no card at all;
+ * turning automatic reading on and linking a number are asked on the SMS screen.
  */
 export function SmsHomeCard({ entries, look, onSeeAll, onOpen }: { entries: Entry[]; look: Lookups; onSeeAll: () => void; onOpen: (e: Entry) => void }) {
   const { t, lang, unit } = useSettings();
-  const auto = useAutoSms();
   const review = useSmsList('review');
-  const linked = useLiveQuery(async () => linkedKeys(await db.wallets.toArray()).length, []);
-  const last = useMemo(() => lastSms(entries, review, HOME_SMS), [entries, review]);
-  const prompt = isAndroidApp() && !auto.on ? 'sms.autoPrompt' : auto.on && linked === 0 ? 'sms.homeLink' : undefined;
+  const fresh = useMemo(() => newSms(entries, review, HOME_SMS), [entries, review]);
+  if (!fresh.length) return null;
   return (
-    <>
-      {prompt && (
-        <button type="button" className="card sms-card" onClick={onSeeAll}>
-          {prompt === 'sms.homeLink' ? <Link2 size={20} /> : <Radio size={20} />}
-          <span>{t(prompt)}</span>
-        </button>
-      )}
-      {last.length > 0 && (
-        <section className="card">
-          <div className="card-head">
-            <h2>{t('sms.title')}</h2>
-            <button type="button" className="link-btn" onClick={onSeeAll}>{t('home.seeAll')}</button>
-          </div>
-          <ul className="tx-list">
-            {last.map((x) => {
-              const w = look.wallets.get(x.walletId ?? '');
-              const [date, time] = x.when.split(' ');
-              const waits = !x.entry || smsWaiting(x.entry);
-              return (
-                <li key={x.key}>
-                  <button type="button" className="tx-row" onClick={() => (x.entry ? onOpen(x.entry) : onSeeAll())}>
-                    {w ? <WalletMark w={w} size={40} /> : <span className="tx-icon kind-sms"><MessageSquareText size={20} /></span>}
-                    <span className="tx-main">
-                      <b>{walletName(w, lang) || t('sms.title')}</b>
-                      <small className="tx-brief">
-                        <span>{formatJalali(date, lang, false, false)}{time !== '99:99' && ` · ${localDigits(time, lang)}`}</span>
-                        <span className={waits ? 'is-warn-text' : undefined}>{x.entry ? (waits ? t('sms.grp.todo') : entryText(x.entry, look, t, lang).title) : t('sms.toCheck')}</span>
-                      </small>
-                    </span>
-                    {!!x.amount && <span className={'tx-amount is-' + (x.dir ?? 'out')}><span className="num">{x.dir === 'in' ? '+' : '−'}{formatMoney(x.amount, unit, lang)}</span></span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-    </>
+    <section className="card">
+      <div className="card-head">
+        <h2>{t('sms.homeNew')}</h2>
+        <button type="button" className="link-btn" onClick={onSeeAll}>{t('home.seeAll')}</button>
+      </div>
+      <ul className="tx-list">
+        {fresh.map((x) => {
+          const w = look.wallets.get(x.walletId ?? '');
+          const [date, time] = x.when.split(' ');
+          return (
+            <li key={x.key}>
+              <button type="button" className="tx-row" onClick={() => (x.entry ? onOpen(x.entry) : onSeeAll())}>
+                {w ? <WalletMark w={w} size={40} /> : <span className="tx-icon kind-sms"><MessageSquareText size={20} /></span>}
+                <span className="tx-main">
+                  <b>{walletName(w, lang) || t('sms.title')}</b>
+                  <small className="tx-brief">
+                    <span>{formatJalali(date, lang, false, false)}{time !== '99:99' && ` · ${localDigits(time, lang)}`}</span>
+                    <span className="is-warn-text">{t(x.entry ? 'sms.grp.todo' : 'sms.toCheck')}</span>
+                  </small>
+                </span>
+                {!!x.amount && <span className={'tx-amount is-' + (x.dir ?? 'out')}><span className="num">{x.dir === 'in' ? '+' : '−'}{formatMoney(x.amount, unit, lang)}</span></span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
