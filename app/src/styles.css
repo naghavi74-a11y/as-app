@@ -781,6 +781,63 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-size: var(--fs-fi
 .plan-result .facts dd.is-out { color: var(--red); }
 .plan-result .btn-ghost { background: var(--surface); width: 100%; }
 
+/* Loans and instalment purchases (0.31.0): the four kinds with their logos, the ways of a provider, the list and the page. */
+.plan-types .op-tile { padding: var(--s-2h); min-height: 56px; }
+.plan-types strong, .plan-shops strong { overflow-wrap: anywhere; }
+.op-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.plan-shops .op-tile { justify-items: center; align-content: start; gap: var(--s-1); padding: var(--s-2h) var(--s-1); text-align: center; }
+.plan-shops .choice-icon { margin: 0; }
+.pct-box { flex: 1.6 1 0; min-width: 0; position: relative; direction: ltr; }
+.pct-box .input { width: 100%; padding-inline-end: var(--s-6); }
+.pct-box > span { position: absolute; inset-block: 0; inset-inline-end: var(--s-2h); display: grid; place-items: center; color: var(--muted); pointer-events: none; }
+.way-list { display: grid; gap: var(--s-2); }
+.way-card { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--s-2h); row-gap: var(--s-0h); padding: var(--s-2h) var(--s-3); text-align: start; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.way-card strong { font-size: var(--fs-md); }
+.way-card small { grid-column: 2; color: var(--muted); font-size: var(--fs-xs); line-height: 1.6; }
+.way-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); }
+.way-card.is-on { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+.way-card.is-on .way-dot { border: 5px solid var(--brand); }
+.plan-mark { display: grid; place-items: center; flex: none; border-radius: var(--r-sm); background: var(--brand-soft); color: var(--brand); }
+.plan-next .plan-mark { width: 40px; height: 40px; }
+.plan-mark.is-late { background: var(--red-soft); color: var(--red); }
+.plan-sum { display: grid; gap: var(--s-1); }
+.plan-sum .is-out .num, .plan-hero .is-out .num { color: var(--red); }
+.plan-month { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); margin: var(--s-2) 0 0; padding-top: var(--s-2h); border-top: 1px solid color-mix(in srgb, var(--brand) 18%, transparent); white-space: nowrap; }
+.plan-month b { color: var(--red); }
+.plan-month small { font-weight: 400; color: var(--muted); }
+.plan-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2h); }
+.plan-card { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-2h); row-gap: var(--s-3); text-align: start; }
+.plan-card.is-done { opacity: 0.72; }
+.plan-card-main { min-width: 0; display: grid; gap: var(--s-0h); }
+.plan-card-main b { font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-card-main small { display: flex; align-items: center; gap: var(--s-1); color: var(--muted); font-size: var(--fs-xs); }
+.plan-card-main .is-out { color: var(--red); }
+.plan-card-each { color: var(--red); font-weight: 700; white-space: nowrap; }
+.plan-card-each small { font-weight: 400; color: var(--muted); }
+.plan-card-foot { grid-column: 1 / -1; display: grid; gap: var(--s-1h); }
+.plan-card-foot small { color: var(--muted); font-size: var(--fs-xs); }
+.plan-card-left { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); padding-top: var(--s-2h); border-top: 1px solid var(--line); white-space: nowrap; }
+.plan-card-left small { color: var(--muted); font-size: var(--fs-xs); font-weight: 400; }
+.plan-bar { display: flex; gap: 3px; }
+.plan-bar i { flex: 1 1 0; height: 8px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--muted) 26%, transparent); }
+.plan-bar .is-paid { background: var(--mint); }
+.plan-bar .is-late { background: var(--red); }
+.mini-bar.plan-bar-long { height: 8px; margin: 0; background: color-mix(in srgb, var(--muted) 26%, transparent); }
+.plan-bar-long > span { background: var(--mint); }
+.plan-hero { display: grid; gap: var(--s-1h); }
+.plan-hero-top { display: flex; align-items: center; gap: var(--s-2h); margin-bottom: var(--s-1); }
+.plan-hero-top p { flex: 1; min-width: 0; margin: 0; display: grid; }
+.plan-hero-top small { color: var(--muted); font-size: var(--fs-xs); }
+.plan-hero-top .plan-mark { background: var(--surface); }
+.plan-late { flex: none; display: inline-flex; align-items: center; gap: var(--s-1); padding: var(--s-1) var(--s-2h); border-radius: var(--r-pill); background: var(--red-soft); color: var(--red); font-size: var(--fs-xs); font-weight: 700; }
+.plan-over { display: flex; align-items: center; gap: var(--s-2); margin: 0; color: var(--mint); font-weight: 700; }
+.plan-next { width: 100%; display: flex; align-items: center; gap: var(--s-2h); text-align: start; }
+.plan-next .plan-card-main { flex: 1; }
+.plan-facts { padding-block: var(--s-1); }
+.plan-facts .facts { margin: 0; }
+.plan-facts .facts > div:last-child { border-bottom: 0; }
+.plan-facts .is-out { color: var(--red); }
+
 /* The instalments (0.18.5): a row each, by year. Paid = green all over; the next one has a ring; a late one is red. */
 .card.sched-card { padding: var(--s-1) var(--s-2) var(--s-2); }
 .sched { width: 100%; border-collapse: separate; border-spacing: 0 var(--s-1); font-size: var(--fs-md); }

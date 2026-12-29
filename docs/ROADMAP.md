@@ -283,3 +283,11 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 ## Shahab's changes of 29 December (0.33.0)
 - Every setting of the user is saved with the account and in backups, and comes back on every device. The app lock and the permission for notifications belong to one device.
 - Notifications in the web version through the browser's own service (Web Push), so iPhone users get them without an App Store app: iOS 16.4 or newer, app on the Home Screen. Texts are locked on the device.
+## Loans, Snapp Pay and DigiPay (0.31.0, 2026-12-29, Shahab)
+- Editing a loan never marks a future instalment as paid: the next due date stays, the paid ones are the months before it.
+- Snapp Pay: 4 equal parts without a fee; online a quarter now and the rest at the end of the next 3 months, in a shop from the end of this month; loan 23% for 12 / 18 / 24 months.
+  Sources: https://snapppay.ir/faqs/ , https://snapppay.ir/financing/
+- DigiPay: the first part now, the rest on the 1st of the next months; the fee is shown at the purchase and typed by the user (4, 6 or 8% are offered); loan 23% for 12 months plus a subscription of 14.5%.
+  Sources: https://www.mydigipay.com/bnpl/c-bnpl/ , https://www.mydigipay.com/credit/c-credit/ , https://www.digikala.com/mag/digipay-loan-fee/
+- **Assumption, not confirmed by DigiPay's pages:** its fee is split evenly over the instalments. Each instalment can be changed by hand.
+- A plan can be added with only the instalment and the number left; its total and interest stay unknown.

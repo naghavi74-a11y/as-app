@@ -1,6 +1,7 @@
 /** Words for the due list: names of items, how often things repeat, "in 3 days". Used by the screens and the reports. */
 import type { Category, Cheque, ChequeStatus, Person, Plan, Recurring, Repeat, Wallet } from './db';
 import { BANKS, bankByCode, defaultBankName } from '../data/banks';
+import { providerByCode } from '../data/bnpl';
 import type { DueItem } from './due';
 import type { Key, Lang } from './i18n';
 import { isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO, weekdayOf } from './jalali';
@@ -33,15 +34,17 @@ export function chequeName(c: Cheque, L: Pick<DueLook, 't' | 'cats' | 'people' |
   return fill(L.t(c.dir === 'out' ? 'due.chqTo' : 'due.chqFrom'), { name: who }, L.lang);
 }
 
-/** Who gave the loan or sold the thing: a bank, a typed name, or (before 0.15.0) a person. '' when not said. */
-export function lenderName(p: Pick<Plan, 'bank' | 'lender' | 'personId'>, L: Pick<DueLook, 'people' | 'lang'>): string {
+/** Who gave the loan or sold the thing: Snapp Pay or DigiPay, a bank, a typed name, or (before 0.15.0) a person. '' when not said. */
+export function lenderName(p: Pick<Plan, 'bank' | 'lender' | 'personId' | 'provider'>, L: Pick<DueLook, 'people' | 'lang'>): string {
+  const by = providerByCode(p.provider);
+  if (by) return L.lang === 'fa' ? by.fa : by.en;
   const bank = bankByCode(p.bank);
   return bank ? defaultBankName(bank, L.lang) : p.lender ?? L.people.get(p.personId ?? '')?.name ?? '';
 }
 /** A plan's name: what was typed, else its bank's (or lender's) name (Shahab, 0.18.5). */
-export const planName = (typed: string, p: Pick<Plan, 'bank' | 'lender'>, lang: Lang): string => typed.trim() || lenderName(p, { people: new Map(), lang }).trim();
+export const planName = (typed: string, p: Pick<Plan, 'bank' | 'lender' | 'provider'>, lang: Lang): string => typed.trim() || lenderName(p, { people: new Map(), lang }).trim();
 /** Was the name filled in from its bank or lender? Then it is not something the user typed, and follows a change of bank. */
-export const namedByLender = (p: Pick<Plan, 'name' | 'bank' | 'lender'>): boolean => !!p.name && (['fa', 'en'] as const).some((l) => planName('', p, l) === p.name);
+export const namedByLender = (p: Pick<Plan, 'name' | 'bank' | 'lender' | 'provider'>): boolean => !!p.name && (['fa', 'en'] as const).some((l) => planName('', p, l) === p.name);
 /** The bank a typed name means ("بانک ملی ایران" → Melli): only a full match of the name. */
 export function bankNamed(name: string): string | undefined {
   const bare = (s: string) => s.toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/بانک|ایران|bank|[\s\u200c]/g, '');

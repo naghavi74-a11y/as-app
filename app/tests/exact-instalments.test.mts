@@ -100,8 +100,9 @@ const back = upgradeTables({ plans: structuredClone(plans), entries: [structured
 check((id) => back.find((p) => p.id === id)!, 'old backup');
 
 // ---------- loans saved by 0.14.1 - 0.19.0: only the last instalment changes ----------
-const { startPlans, reschedule } = await import('../src/lib/due.ts');
-const { exactParts } = await import('../src/lib/plan-exact.ts');
+const { startPlans } = await import('../src/lib/due.ts');
+const { editRows } = await import('../src/lib/plan-edit.ts');
+const { bankParts, exactParts } = await import('../src/lib/plan-exact.ts');
 const eq = (id: string, over: object = {}) => ({ ...base, id, name: id, principal: P, rate: 23, rows: exactParts(P, 18, 23).map(([principal, interest], i) => ({ n: i + 1, due: `2027-${String((i % 12) + 1).padStart(2, '0')}-10`, principal, interest })), ...over });
 await db.plans.clear();
 await db.entries.clear();
@@ -118,7 +119,7 @@ const o = await after('open');
 ok(o.slice(0, 17).every((r, i) => JSON.stringify(r) === JSON.stringify(eq('open').rows[i])) && rowAmount(o[17]) === 132_428_751 && sum(o) === P, 'an open loan: the last instalment becomes 132,428,751, the others stay', rowAmount(o[17]));
 ok(JSON.stringify(await after('done')) === JSON.stringify(done.rows) && JSON.stringify(await after('typed')) === JSON.stringify(typed.rows), 'a paid one and one with typed amounts stay');
 const plan = (await db.plans.get('open'))!;
-const again = reschedule(plan, await db.entries.toArray(), { principal: P, count: 18, next: '2027-02-10', rate: 23, pre: 0 });
+const again = editRows(plan, new Set([1]), { paid: 1, principal: P, count: 18, next: '2027-02-10', parts: (p, n) => bankParts(p, n, 23 / 1200), same: false, anchor: 'next', today: '2026-12-29' }).rows;
 ok(sum(again) === P && again.slice(1, 17).every((r) => rowAmount(r) === 132_428_759), 'edited after a payment: the rest is still 132,428,759', again.map(rowAmount));
 
 console.log(fail ? `${fail} FAILED` : 'ALL PASSED');

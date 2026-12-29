@@ -10,6 +10,7 @@ import {
 } from './db';
 import { addDaysISO, isoToJalali, jalaliMonthLength, jalaliToISO, todayISO } from './jalali';
 import { bankParts, lastExact, paidByPlan } from './plan-exact';
+import { straightRows } from './plan-edit';
 import { deleteEntry, saveEntry } from './store';
 
 // =====================================================================================
@@ -324,8 +325,16 @@ export async function adoptSms(p: Plan, row: PlanRow, e: Entry, noteLabel: strin
   });
 }
 
+/**
+ * The entries that open a plan, by what they are: the loan that came in, what was paid down (or a loan's fees), and the
+ * subscription of a DigiPay or Snapp Pay credit (0.31.0).
+ */
+const START_ACTS = ['start', 'down', 'fee'] as const;
+type StartAct = (typeof START_ACTS)[number];
+export const isStartEntry = (e: Pick<Entry, 'src'>) => e.src?.kind === 'plan' && (START_ACTS as readonly string[]).includes(e.src.act ?? '');
+
 /** The same on every device (0.22.0): a device that hasn't synced for days also records a loan's start on its day, and it must count once. */
-const startId = (p: Pick<Plan, 'id'>, act: 'start' | 'down') => `plan.${p.id}.${act}`;
+const startId = (p: Pick<Plan, 'id'>, act: StartAct) => `plan.${p.id}.${act}`;
 
 /**
  * The entries that open a plan (only money that really moves):
@@ -337,94 +346,87 @@ export async function openPlan(p: Plan, o: { start: 'new' | 'old'; date: string;
   if (o.start === 'old') return;
   // Money only moves when it really does: a loan received / purchase made on a later day waits for that day.
   if (o.date > today) {
-    await db.plans.update(p.id, { pendingStart: { date: o.date, label: o.label, feeLabel: o.feeLabel, downWalletId: o.downWalletId } });
+    if (startMoney(p, o).size) await db.plans.update(p.id, { pendingStart: { date: o.date, label: o.label, feeLabel: o.feeLabel, downWalletId: o.downWalletId } });
     return;
   }
-  const note = `${p.name} — ${o.label}`;
+  for (const [act, w] of startMoney(p, { receiveWalletId: p.walletId, downWalletId: o.downWalletId, label: o.label, feeLabel: o.feeLabel }))
+    await saveEntry({ id: startId(p, act), kind: w.kind, date: o.date, note: `${p.name} — ${w.note}`, meta: { form: 'simple', amount: w.amount, walletId: w.walletId, categoryId: w.categoryId }, src: { kind: 'plan', id: p.id, act } });
+}
+
+/** The money that moves on the day a plan starts. */
+function startMoney(p: Plan, o: { receiveWalletId?: string; downWalletId?: string; label: string; feeLabel?: string }) {
+  const m = new Map<StartAct, { kind: 'income' | 'expense'; amount: number; walletId: string; categoryId: string; note: string }>();
+  const receive = o.receiveWalletId || p.walletId || '';
+  const from = o.downWalletId || receive;
+  const fee = p.fee ? { kind: 'expense' as const, amount: p.fee, walletId: from, categoryId: p.interestCategory, note: o.feeLabel ?? o.label } : undefined;
   if (p.kind === 'loan') {
-    await saveEntry({ id: startId(p, 'start'), kind: 'income', date: o.date, note, meta: { form: 'simple', amount: p.principal, walletId: p.walletId ?? '', categoryId: LOAN_INCOME_CATEGORY }, src: { kind: 'plan', id: p.id, act: 'start' } });
-    if (p.fee) await saveEntry({ id: startId(p, 'down'), kind: 'expense', date: o.date, note: `${p.name} — ${o.feeLabel ?? o.label}`, meta: { form: 'simple', amount: p.fee, walletId: o.downWalletId || p.walletId || '', categoryId: p.interestCategory }, src: { kind: 'plan', id: p.id, act: 'down' } });
-    return;
+    m.set('start', { kind: 'income', amount: p.principal, walletId: receive, categoryId: LOAN_INCOME_CATEGORY, note: o.label });
+    if (fee) m.set('down', fee);
+    return m;
   }
-  if (p.down) await saveEntry({ id: startId(p, 'down'), kind: 'expense', date: o.date, note, meta: { form: 'simple', amount: p.down, walletId: o.downWalletId || p.walletId || '', categoryId: p.categoryId ?? 'loans.bnpl' }, src: { kind: 'plan', id: p.id, act: 'down' } });
+  if (p.down) m.set('down', { kind: 'expense', amount: p.down, walletId: from, categoryId: p.categoryId ?? 'loans.bnpl', note: o.label });
+  if (fee) m.set('fee', fee);
+  return m;
 }
 
 // ---------------- editing a plan (0.14.0, Shahab: everything can be changed) ----------------
-/** Instalments that stay as they are when a plan is edited: the ones with an entry, and the first `pre` ones. */
-export const settledRows = (plan: Plan, entries: Entry[], pre: number) => {
-  const paid = paidRows(plan, entries);
-  return new Set([...paid.keys(), ...Array.from({ length: pre }, (_, i) => i + 1)]);
-};
-
-/**
- * The instalments after an edit: the settled ones keep their date and amount, and what is left of the debt is spread
- * over the others from the next due date on.
- */
-export function reschedule(plan: Plan, entries: Entry[], o: { principal: number; count: number; next: string; rate?: number; amount?: number; pre: number }): PlanRow[] {
-  const settled = settledRows(plan, entries, o.pre);
-  const paid = paidRows(plan, entries);
-  const whole = () => buildSchedule({ principal: o.principal, count: o.count, first: firstFromNext(o.next, settled.size), rate: o.rate, amount: o.amount });
-  const kept = Array.from({ length: o.count }, (_, i) => i + 1)
-    .filter((n) => settled.has(n))
-    .map((n): PlanRow => {
-      const { pre: _pre, ...row } = plan.rows.find((r) => r.n === n) ?? whole()[n - 1];
-      return paid.has(n) ? row : { ...row, pre: true };
-    });
-  const open = Array.from({ length: o.count }, (_, i) => i + 1).filter((n) => !settled.has(n));
-  if (!open.length) return kept;
-  const left = Math.max(0, o.principal - kept.reduce((s, r) => s + r.principal, 0));
-  const rest = buildSchedule({ principal: left, count: open.length, first: o.next, rate: o.rate, amount: o.amount }).map((r, i) => ({ ...r, n: open[i] }));
-  return [...kept, ...rest].sort((a, b) => a.n - b.n);
-}
-
 /** One instalment with another date or amount: the difference is markup, the debt part stays. */
 export function changeRow(r: PlanRow, o: { due: string; amount: number }): PlanRow {
   const principal = Math.min(r.principal, o.amount);
   return { ...r, due: o.due, principal, interest: o.amount - principal };
 }
 
-const planStartEntries = (id: string) => db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === id && (e.src.act === 'start' || e.src.act === 'down')).toArray();
+const planStartEntries = (id: string) => db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === id && isStartEntry(e)).toArray();
 
 export interface PlanStart { start: 'new' | 'old'; date: string; receiveWalletId?: string; downWalletId?: string; label: string; feeLabel?: string }
+/** "Instalment 3 of 12" in an entry's note after the plan has other numbers: only when it still says the old ones. */
+export function relabel(text: string, was: [n: number, of: number], now: [n: number, of: number]): string {
+  const read = (x: string) => Number(x.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))));
+  const found = text.match(/[\d۰-۹]+/g)?.map(read) ?? [];
+  if (found.length !== 2 || found[0] !== was[0] || found[1] !== was[1]) return text;
+  let k = 0;
+  return text.replace(/[\d۰-۹]+/g, (x) => {
+    const v = String(now[k++]);
+    return /[۰-۹]/.test(x) ? v.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]) : v;
+  });
+}
+
 /**
  * Saves an edited plan. Paid instalments stay paid; their entries follow a new name or category. `start` (only when the
  * loan's receipt / the down payment was changed): the entries that opened the plan are corrected, added or removed.
+ * `moved`: recorded instalments that have another number now (`editRows()` in plan-edit.ts).
  */
-export async function updatePlan(old: Plan, plan: Plan, start?: PlanStart, today = todayISO()) {
+export async function updatePlan(old: Plan, plan: Plan, start?: PlanStart, today = todayISO(), moved: ReadonlyMap<number, number> = new Map()) {
   await db.plans.put(plan);
   const was = instalmentCategory(old);
   const cat = instalmentCategory(plan);
-  if (old.name !== plan.name || was !== cat) {
+  if (old.name !== plan.name || was !== cat || moved.size || old.rows.length !== plan.rows.length) {
     for (const e of await db.entries.filter((x) => x.src?.kind === 'plan' && x.src.id === plan.id).toArray()) {
-      const note = e.note?.startsWith(`${old.name} — `) ? plan.name + e.note.slice(old.name.length) : e.note;
-      const meta = e.src?.n && e.meta.form === 'simple' && e.meta.categoryId === was ? { ...e.meta, categoryId: cat } : e.meta;
-      await saveEntry({ id: e.id, kind: e.kind, date: e.date, time: e.time, note, tags: e.tags, meta, src: e.src });
+      const n = e.src!.n && (moved.get(e.src!.n) ?? e.src!.n);
+      const rest = e.note?.startsWith(`${old.name} — `) ? e.note.slice(old.name.length + 3) : undefined;
+      const note = rest === undefined ? e.note : `${plan.name} — ${n ? relabel(rest, [e.src!.n!, old.rows.length], [n, plan.rows.length]) : rest}`;
+      const meta = n && e.meta.form === 'simple' && e.meta.categoryId === was ? { ...e.meta, categoryId: cat } : e.meta;
+      if (note === e.note && meta === e.meta && n === e.src!.n) continue;
+      await saveEntry({ id: e.id, kind: e.kind, date: e.date, time: e.time, note, tags: e.tags, meta, src: n ? { ...e.src!, n } : e.src });
     }
   }
   if (!start) return;
   const have = new Map((await planStartEntries(plan.id)).map((e) => [e.src!.act!, e]));
   const later = start.start === 'new' && start.date > today;
-  const want = new Map<string, { kind: 'income' | 'expense'; amount: number; walletId: string; categoryId: string; note: string }>();
-  if (start.start === 'new' && !later) {
-    const receive = start.receiveWalletId || plan.walletId || '';
-    if (plan.kind === 'loan') {
-      want.set('start', { kind: 'income', amount: plan.principal, walletId: receive, categoryId: LOAN_INCOME_CATEGORY, note: start.label });
-      if (plan.fee) want.set('down', { kind: 'expense', amount: plan.fee, walletId: start.downWalletId || receive, categoryId: plan.interestCategory, note: start.feeLabel ?? start.label });
-    } else if (plan.down) want.set('down', { kind: 'expense', amount: plan.down, walletId: start.downWalletId || plan.walletId || '', categoryId: plan.categoryId ?? 'loans.bnpl', note: start.label });
-  }
-  for (const act of ['start', 'down']) {
+  const want = start.start === 'new' && !later ? startMoney(plan, start) : new Map<StartAct, never>();
+  for (const act of START_ACTS) {
     const e = have.get(act);
     const w = want.get(act);
     if (e && !w) await deleteEntry(e.id);
     if (w) await saveEntry({ id: e?.id, kind: w.kind, date: start.date, time: e?.date === start.date ? e.time : undefined, note: `${plan.name} — ${w.note}`, tags: e?.tags, meta: { form: 'simple', amount: w.amount, walletId: w.walletId, categoryId: w.categoryId }, src: e?.src ?? { kind: 'plan', id: plan.id, act } });
   }
-  await db.plans.update(plan.id, { pendingStart: later && (plan.kind === 'loan' || plan.down) ? { date: start.date, label: start.label, feeLabel: start.feeLabel, downWalletId: start.downWalletId } : undefined });
+  await db.plans.update(plan.id, { pendingStart: later && startMoney(plan, start).size ? { date: start.date, label: start.label, feeLabel: start.feeLabel, downWalletId: start.downWalletId } : undefined });
 }
 
 /** Deletes a plan with its opening entry; paid instalments stay as normal entries unless asked. */
 export async function deletePlan(p: Plan, withPayments: boolean) {
   const list = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id).toArray();
-  for (const e of list) if (withPayments || e.src?.act === 'start' || e.src?.act === 'down') await deleteEntry(e.id);
+  for (const e of list) if (withPayments || isStartEntry(e)) await deleteEntry(e.id);
   await db.plans.delete(p.id);
 }
 
@@ -505,18 +507,21 @@ export function startPlans(today = todayISO()): Promise<number> {
     const plans = await db.plans.toArray();
     // Loans saved before 0.20.0: the last instalment as the bank has it (plan-exact.ts). Here, not in a database upgrade, so
     // that it also reaches plans that come later from another device or an old backup.
-    if (plans.some((p) => p.rate)) {
+    // The same for instalments that editing called paid on a day still to come, until 0.30 (plan-edit.ts).
+    if (plans.some((p) => p.rate || p.rows?.some((r) => r.pre))) {
       const paid = paidByPlan(await db.entries.toArray());
       for (const p of plans) {
-        const next = lastExact(p, paid.get(p.id) ?? new Set());
-        if (next !== p) await db.plans.update(p.id, { rows: next.rows });
+        const mine = paid.get(p.id) ?? new Set<number>();
+        const next = lastExact(p, mine).rows;
+        const rows = next && straightRows(next, mine);
+        if (rows !== p.rows) await db.plans.update(p.id, { rows });
       }
     }
     for (const p of plans) {
       const ps = p.pendingStart;
       if (!ps || ps.date > today) continue;
       await db.plans.update(p.id, { pendingStart: undefined });
-      const started = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && (e.src.act === 'start' || e.src.act === 'down')).count();
+      const started = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && isStartEntry(e)).count();
       if (!started) {
         await openPlan({ ...p, pendingStart: undefined }, { start: 'new', date: ps.date, downWalletId: ps.downWalletId, label: ps.label, feeLabel: ps.feeLabel }, today);
         made++;

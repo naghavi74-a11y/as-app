@@ -5,23 +5,24 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
-  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CheckCircle2, CalendarClock, CalendarPlus, Check, CircleDot, FileText, Landmark, Pencil, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, Trash2, TriangleAlert, Undo2, X,
+  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CheckCircle2, CalendarClock, CalendarPlus, Check, CircleDot, FileText, Landmark, Pencil, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, TriangleAlert, Undo2, X,
 } from 'lucide-react';
 import { BankBadge, WalletMark } from '../components/Bank';
 import { CatIcon } from '../components/CatIcon';
-import { ChequeSheet, PlanSheet, RecurringSheet, ScheduleTable, type ChequeSheetState, type InstalmentState, type PlanSheetState, type RecurringSheetState } from '../components/DueForms';
+import { ChequeSheet, RecurringSheet, type ChequeSheetState, type RecurringSheetState } from '../components/DueForms';
 import { FieldError, FormAlert, need, useForm } from '../components/Form';
 import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from '../components/Inputs';
 import { WalletField } from '../components/PickField';
+import { PlanSheet, type PlanSheetState, type PlanKind } from '../components/PlanForm';
 import { BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { bankByCode, defaultBankName } from '../data/banks';
-import { db, isMoney, type Cheque, type ChequeStatus, type Entry, type Plan, type PlanRow, type Recurring } from '../lib/db';
+import { db, isMoney, type Cheque, type ChequeStatus, type Entry, type Recurring } from '../lib/db';
 import {
-  advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, comingUp, daysBetween, deletePlan, doneToday, dueItems, HOME_DAYS, needsAttention, notifyDue,
-  passCheque, payInstalment, planStatus, recordRecurring, returnedCheques, rowAmount, setChequeState, startPlans, type DueItem,
+  advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, comingUp, daysBetween, doneToday, dueItems, HOME_DAYS, needsAttention, notifyDue,
+  passCheque, payInstalment, recordRecurring, returnedCheques, setChequeState, startPlans, type DueItem,
 } from '../lib/due';
 import { syncNow } from '../lib/sync';
-import { chequeName, chequeStatusKey, dueDay, instalmentLabel, itemTitle, lenderName, lookMaps, namedByLender, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
+import { chequeName, chequeStatusKey, dueDay, instalmentLabel, itemTitle, lookMaps, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
 import { share } from '../lib/export/share';
 import { formatMoney, unitLabel } from '../lib/format';
 import { todayISO } from '../lib/jalali';
@@ -30,6 +31,7 @@ import { useKept } from '../lib/back';
 import { NotifyCard } from '../components/Push';
 import { useSettings } from '../lib/settings';
 import { categoryPath, catName, deleteEntry, restoreEntry, useCategories, useCheques, useEntries, usePeople, usePlans, useRecurring, useWallets, walletName } from '../lib/store';
+import { PlanDetail, PlanList, PlanMark } from './Plans';
 
 // =====================================================================================
 // Data
@@ -68,6 +70,9 @@ const ToneIcon = ({ i, look }: { i: DueItem; look: DueLook }) => {
 function DueRow({ i, look, onOpen, withAccount, plain }: { i: DueItem; look: DueLook; onOpen: (i: DueItem) => void; withAccount?: boolean; plain?: boolean }) {
   const { t, lang, unit } = useSettings();
   const kind = i.tone === 'out' ? 'kind-expense' : i.tone === 'in' ? 'kind-income' : 'kind-transfer';
+  // Bought with Snapp Pay or DigiPay: its logo.
+  const plan = i.type === 'plan' ? look.plans.get(i.id) : undefined;
+  const bought = plan?.provider ? plan : undefined;
   // The day is said once, the same on Home and in "What's due" (dueDay); only a late one also says how late.
   const sub = [dueDay(i.date, i.days, t, lang)];
   if (i.done) sub.push(t(i.tone === 'out' ? 'due.paidDone' : 'due.doneToday'));
@@ -76,7 +81,7 @@ function DueRow({ i, look, onOpen, withAccount, plain }: { i: DueItem; look: Due
   return (
     <li>
       <button type="button" className={'tx-row' + (i.done ? ' is-done' : i.returned ? ' is-returned' : '')} onClick={() => onOpen(i)}>
-        <span className={'tx-icon ' + kind}>{i.done ? <CheckCircle2 size={20} /> : <ToneIcon i={i} look={look} />}</span>
+        {bought && !i.done ? <PlanMark p={bought} /> : <span className={'tx-icon ' + kind}>{i.done ? <CheckCircle2 size={20} /> : <ToneIcon i={i} look={look} />}</span>}
         <span className="tx-main">
           <b>{itemTitle(i, look)}</b>
           <small className={i.days < 0 || i.returned ? 'is-out' : undefined}>{sub.join(' · ')}</small>
@@ -212,89 +217,11 @@ export function useDueActions(look: DueLook, onOpenEntry?: (e: Entry) => void) {
     sheets,
     newRecurring: () => setRecSheet({ open: true }),
     editRecurring: (r: Recurring) => setRecSheet({ open: true, edit: r }),
-    newPlan: () => setPlanSheet({ open: true }),
+    newPlan: (type?: PlanKind) => setPlanSheet({ open: true, type }),
     openPlan: (id: string) => setPlanId(id),
     newCheque: (dir: Cheque['dir'] = 'out') => setChqSheet({ open: true, dir }),
     openCheque: (id: string) => setChqId(id),
   };
-}
-
-// =====================================================================================
-// Plan details
-// =====================================================================================
-function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { id: string | null; look: DueLook; onClose: () => void; onPay: (i: DueItem) => void; onEdit: (p: Plan) => void; onOpenEntry?: (e: Entry) => void }) {
-  const { t, lang, unit } = useSettings();
-  const toast = useToast();
-  const entries = useEntries();
-  const [asking, setAsking] = useState(false);
-  const p = id ? look.plans.get(id) : undefined;
-  useEffect(() => setAsking(false), [id]);
-  if (!id || !p) return null;
-  const st = planStatus(p, entries);
-  const today = todayISO();
-  const fmt = (r: number) => formatMoney(r, unit, lang);
-  const u = unitLabel(unit, lang);
-  const total = p.rows.length;
-  /** Instalments recorded in the app: deleting asks what happens to them. */
-  const paidHere = st.paid.size > 0;
-  // A loan named after its bank doesn't say the bank twice.
-  const who = namedByLender(p) ? '' : lenderName(p, look);
-
-  const state = (r: PlanRow): InstalmentState => (r.pre || st.paid.has(r.n) ? 'paid' : r.due < today ? 'late' : r.n === st.next?.n ? 'next' : 'open');
-  const onRow = (r: PlanRow) => {
-    if (r.pre) return;
-    const e = st.paid.get(r.n);
-    if (e) {
-      if (onOpenEntry) {
-        onClose();
-        onOpenEntry(e);
-      }
-      return;
-    }
-    onPay({ key: `plan:${p.id}:${r.n}`, type: 'plan', id: p.id, n: r.n, date: r.due, amount: rowAmount(r), tone: 'out', remind: p.remind, days: daysBetween(today, r.due) });
-  };
-  const remove = async (withPayments: boolean) => {
-    const keep = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && (withPayments || e.src.act === 'start' || e.src.act === 'down')).toArray();
-    await deletePlan(p, withPayments);
-    onClose();
-    toast({ text: t('due.planDeleted'), action: { label: t('undo'), run: async () => { await db.plans.put(p); for (const e of keep) await restoreEntry(e); } } });
-  };
-
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={p.name}
-      full
-      footer={
-        <div className="foot-row">
-          <button type="button" className="btn-ghost is-danger" onClick={() => setAsking(true)} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
-          <button type="button" className="btn-ghost" onClick={() => onEdit(p)}>{t('edit')}</button>
-          {st.next && <button type="button" className="btn-primary is-block tone-expense" onClick={() => onRow(st.next!)}>{t('due.payNext')}</button>}
-        </div>
-      }
-    >
-      <p className="muted">
-        {[t(p.kind === 'loan' ? 'due.kindLoan' : 'due.kindPurchase'), who, p.rate ? `${t('due.rate')} ${localDigits(String(p.rate), lang)}٪` : ''].filter(Boolean).join(lang === 'fa' ? '، ' : ', ')}
-      </p>
-      <div className="tiles">
-        <div className="tile"><small>{t('due.leftToPay')}</small><b className="num is-out">{fmt(st.leftTotal)}</b><small>{u}</small></div>
-        <div className="tile"><small>{t('due.leftPrincipal')}</small><b className="num">{fmt(st.leftPrincipal)}</b><small>{u}</small></div>
-        <div className="tile"><small>{t('due.progress')}</small><b>{formatNumber(st.done, lang)} / {formatNumber(total, lang)}</b><small>{t('due.instalments')}</small></div>
-        <div className="tile"><small>{t('due.totalInterest')}</small><b className="num is-out">{fmt(st.totalInterest)}</b><small>{u}</small></div>
-      </div>
-      <span className="mini-bar is-big" aria-hidden="true"><span style={{ width: `${(st.done / total) * 100}%` }} /></span>
-      {st.finished && <p className="hint is-in">{t('due.planDone')}</p>}
-      <ScheduleTable rows={p.rows} state={state} onRow={onRow} canOpen={(r) => !r.pre} />
-      <ConfirmPopup
-        open={asking}
-        onClose={() => setAsking(false)}
-        title={t('deleteAsk').replace('{name}', p.name)}
-        text={paidHere ? t('due.deletePlanQ') : undefined}
-        yes={paidHere ? [{ label: t('due.deletePlanOnly'), run: () => remove(false) }, { label: t('due.deletePlanAll'), run: () => remove(true) }] : [{ label: t('delete'), run: () => remove(false) }]}
-      />
-    </Sheet>
-  );
 }
 
 // =====================================================================================
@@ -633,7 +560,7 @@ export function DueScreen({ onBack, onOpenEntry }: { onBack: () => void; onOpenE
       />
       {tab === 'upcoming' && <Upcoming items={items} returned={returned} look={look} act={act} onCalendar={exportCalendar} empty={!recurring.length && !plans.length && !cheques.length} />}
       {tab === 'recurring' && <RecurringList list={recurring} look={look} act={act} />}
-      {tab === 'plans' && <PlanList list={plans} entries={entries} look={look} act={act} />}
+      {tab === 'plans' && <PlanList list={plans} entries={entries} onOpen={act.openPlan} onNew={act.newPlan} />}
       {tab === 'cheques' && <ChequeList list={cheques} entries={entries} look={look} act={act} />}
       {act.sheets}
     </SubScreen>
@@ -647,7 +574,7 @@ function AddRow({ act }: { act: Act }) {
   return (
     <div className="chips due-add">
       <button type="button" className="chip" onClick={act.newRecurring}><RepeatIcon size={16} /> {t('due.addRecurring')}</button>
-      <button type="button" className="chip" onClick={act.newPlan}><Landmark size={16} /> {t('due.addPlan')}</button>
+      <button type="button" className="chip" onClick={() => act.newPlan()}><Landmark size={16} /> {t('due.addPlan')}</button>
       <button type="button" className="chip" onClick={() => act.newCheque()}><FileText size={16} /> {t('due.addCheque')}</button>
     </div>
   );
@@ -738,35 +665,6 @@ function RecurringList({ list, look, act }: { list: Recurring[]; look: DueLook; 
         <div className="empty"><RepeatIcon size={36} className="muted" /><p>{t('due.recEmpty')}</p></div>
       )}
       <button type="button" className="btn-primary is-block" onClick={act.newRecurring}><Plus size={18} /> {t('due.addRecurring')}</button>
-    </>
-  );
-}
-
-function PlanList({ list, entries, look, act }: { list: Plan[]; entries: Entry[]; look: DueLook; act: Act }) {
-  const { t, lang, unit } = useSettings();
-  const rows = list.map((p) => ({ p, st: planStatus(p, entries) })).sort((a, b) => Number(a.st.finished) - Number(b.st.finished) || (a.st.next?.due ?? '').localeCompare(b.st.next?.due ?? ''));
-  return (
-    <>
-      {rows.length ? (
-        <ul className="card tx-list">
-          {rows.map(({ p, st }) => (
-            <li key={p.id}>
-              <button type="button" className={'tx-row' + (st.finished ? ' is-dim' : '')} onClick={() => act.openPlan(p.id)}>
-                {p.bank ? <BankBadge code={p.bank} size={40} /> : <span className="tx-icon kind-expense">{p.kind === 'loan' ? <Landmark size={20} /> : <ShoppingBag size={20} />}</span>}
-                <span className="tx-main">
-                  <b>{p.name}</b>
-                  <small>{[`${formatNumber(st.done, lang)}/${formatNumber(p.rows.length, lang)}`, st.next ? `${t('due.nextShort')} ${dueDay(st.next.due, daysBetween(todayISO(), st.next.due), t, lang)}` : t('due.planDone'), namedByLender(p) ? '' : lenderName(p, look)].filter(Boolean).join(' · ')}</small>
-                  <span className="mini-bar" aria-hidden="true"><span style={{ width: `${(st.done / p.rows.length) * 100}%` }} /></span>
-                </span>
-                <span className="tx-amount is-out"><span className="num">{formatMoney(st.leftTotal, unit, lang)}</span><small>{t('due.left')}</small></span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="empty"><Landmark size={36} className="muted" /><p>{t('due.planEmpty')}</p></div>
-      )}
-      <button type="button" className="btn-primary is-block" onClick={act.newPlan}><Plus size={18} /> {t('due.addPlan')}</button>
     </>
   );
 }

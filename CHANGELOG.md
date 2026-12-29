@@ -30,6 +30,17 @@ Newest first. Each entry: date · who · version — what changed, and notes for
   or file manager, whatever their code does; these APKs show on a phone whether that is our case.
 - **For Ali:** no data changes. The test signing key and its password are public in this repo: anyone can sign an "update" of our app. Before the store version we need a private key.
 
+## 2026-12-29 · Shahab · 0.31.0 — Loan editing fixed, Snapp Pay and DigiPay, instalments without a loan amount
+- **Editing a loan no longer marks future instalments as paid.** Changing "Instalments paid" gave rows with a future date the state "Paid" and used a date twice or skipped a month. Now the next due date stays
+  where it was, paid instalments are the months before it, and instalments paid from the app keep their transaction (its "2 of 12" is rewritten when the number changes). More paid than there are = an error at the field.
+  Plans the old edit had damaged are put right by themselves when the app opens.
+- **Snapp Pay and DigiPay** are choices inside Instalment purchase ("Bought from": Snapp Pay, DigiPay, another shop), with their own ways of paying and dates: Snapp Pay in 4 without a fee (online: a quarter now, then the end of the next 3 months; in a shop: from the end of this month),
+  end of the month, and its loan (23%, 12 / 18 / 24). DigiPay in 4 or 6 with the fee it showed (first part now, then the 1st of each month), 1st of next month without a fee, and its loan (23%, 12, plus the subscription).
+- **Only what is left:** a loan or purchase can be added with just the instalment and how many are left. No total, no interest and no opening balance are guessed; reports leave those cells empty.
+- **New look** of the list (left to pay, this month, a card per plan with its progress), of a plan's page (next instalment, details, schedule) and of the form.
+- **For Ali:** the rules of both companies = `data/bnpl.ts` (sources in `docs/ROADMAP.md`); all editing of rows = `lib/plan-edit.ts` (`editRows()`; `reschedule()` and `settledRows()` are gone); form `components/PlanForm.tsx`, pages
+  `screens/Plans.tsx`. New optional fields on `Plan`: `provider`, `way`, `boughtOn`, `feePct`, `noTotal`; no new Dexie version. Tests `npx tsx tests/plan-edit.test.mts`, `tests/bnpl.test.mts`.
+
 ## 2026-12-28 · Shahab · 0.30.0 — Update option, and a longer Getting started guide
 - **Security and backup → App update:** shows the version; "Update" opens the places to get the newest app: Myket and Direct download. Direct download says "Coming soon" until it is connected.
   **Myket also says "Coming soon" until the app's page on Myket is filled in** (`MYKET_PAGE` in `lib/update.ts`, one line). Then the Android app opens the page inside Myket, or Myket's website when Myket isn't installed.

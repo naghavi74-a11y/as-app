@@ -201,6 +201,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   new setting goes there, never in a localStorage key of its own; only what belongs to one device stays out (lock, permissions, tokens). **Notifications of the web version**: `lib/push.ts` (on / off, plans for every device of
   the account), `push-plan.ts` (pure: what and when), `push-lock.ts` (locks a text for one device), `components/Push.tsx`, `server/src/push.ts` (sends at the time; never a readable text there). `sw.js` shows them: every push
   must show something, or an iPhone takes the permission away. Tests `npx tsx tests/settings-sync.test.mts`, `npx tsx tests/push.test.mts`.
+- 0.31.0 (Shahab): **a plan's rows are changed only by `editRows()`** (`lib/plan-edit.ts`): the next due date stays, what is paid = the months before it, never a future one; recorded instalments keep their entry
+  (`updatePlan(…, moved)` renumbers). `straightRows()` repairs plans damaged before. **Snapp Pay / DigiPay** = `data/bnpl.ts` (`PROVIDERS`, `wayDates()`, `wayParts()`; a changed rule is changed there), picked only inside Instalment purchase, never next to Loan, `Plan.provider` / `way` / `boughtOn` /
+  `feePct`; `Plan.noTotal` = only instalment and number left: never show or add up its principal or interest. Form `components/PlanForm.tsx`, pages `screens/Plans.tsx`. Tests `plan-edit`, `bnpl`, `exact-instalments`, `due`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed
