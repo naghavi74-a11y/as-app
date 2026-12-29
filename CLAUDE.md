@@ -190,7 +190,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   then the exchange's name, then the form asks. `rightKind()` (run by `unify()`) puts saved ones right; a newer list = a newer `LISTED`. The trading fee follows the kind: `feeKindOf()` in `trade-fees.ts`. The 13 kinds, sources, which fees are
   estimates, how to update: `docs/FUNDS.md`. Test `npx tsx tests/fund-kinds.test.mts`.
 - 0.27.0 (Shahab): **Debts and credits** (`screens/People.tsx`): balance = paid − received: above 0 "You are the creditor" (green), below 0 "You are the debtor" (red); a line says only Received / Paid, the balance stands
-  once on top. **Settle** = `lib/settle.ts` (`settleAll()`, `settleRow()`), only fills in `PersonOpSheet` (`settle`, rials); a tap on a line = window with Edit / Settle; long press = `lib/long-press.ts`. Every line has a
+  once on top. **Settle** = `lib/settle.ts` (`settleAll()`, `settleRow()`), only fills in `PersonOpSheet` (`settle`, rials); a tap on a line = window with Edit / Settle; no long press on a name (removed in 0.34.1, Shahab). Every line has a
   title (`cmb.title` when `personShare()` has none). `isOpening(e)` entries stay out of Home's recent list. `SumCard` = two totals and the rest (also Transactions). Test `npx tsx tests/settle.test.mts`.
 - 0.29.0 (Shahab): **Home shows the values of the Assets page**: everything through `useAssetData()` (`screens/Assets.tsx`), never worked out again on Home; the box under the total = `as.total`, cash and banks included.
   The dock's curve = `.nav-shape` (a mask, `--nav-cut`). **A transaction row is two lines, never three** (`TxRow`, `.tx-two`). The heat map of spending = `--hot-1`…`--hot-5` (one set for both themes, 0.32.0), no list under it. Coin = `Mascot.tsx`.

@@ -274,7 +274,7 @@ export function Reports({ onOpen, onPeople, onPerson }: { onOpen: (e: Entry) => 
                 const text = money(Math.abs(balance));
                 return (
                   <li key={p.id}>
-                    <button type="button" className="tx-row person-row" onClick={() => onPerson(p.id)}>
+                    <button type="button" className="tx-row" onClick={() => onPerson(p.id)}>
                       <span className={'avatar is-' + s} aria-hidden="true">{p.name.trim().charAt(0)}</span>
                       <span className="tx-main"><b>{p.name}</b><small>{t(s === 'in' ? 'people.receivable' : 'people.payable')}</small></span>
                       <span className={'tx-amount person-sum is-' + s} style={{ '--n': text.length } as CSSProperties}><span className="num">{text}</span></span>

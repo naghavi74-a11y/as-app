@@ -9,7 +9,6 @@ import { ActRow, BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScr
 import type { Entry, Person, PersonOp } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { accountTotals, personParts, personShare, statement, type StatementRow } from '../lib/ledger';
-import { useLongPress } from '../lib/long-press';
 import { digitsOnly, formatNumber, localDigits } from '../lib/money';
 import { settleAll, settleRow, type Settlement } from '../lib/settle';
 import { useSettings } from '../lib/settings';
@@ -27,9 +26,8 @@ function SideTag({ balance }: { balance: number }) {
 type Side = 'in' | 'out' | 'even';
 const sideOf = (balance: number): Side => (balance > 0 ? 'in' : balance < 0 ? 'out' : 'even');
 
-export function PeopleScreen({ onBack, onOpen, onRecord }: { onBack: () => void; onOpen: (id: string) => void; onRecord: OnRecord }) {
+export function PeopleScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id: string) => void }) {
   const { t, lang, unit } = useSettings();
-  const toast = useToast();
   const people = usePeople();
   const entries = useEntries();
   const totals = useMemo(() => accountTotals(entries), [entries]);
@@ -56,13 +54,6 @@ export function PeopleScreen({ onBack, onOpen, onRecord }: { onBack: () => void;
     .map((s) => ({ s, list: found.filter((p) => sideOf(balanceOf(p)) === s) }))
     .filter((g) => g.list.length > 0);
   const net = owed - owe;
-
-  // A long press on a person settles their account (Shahab, 0.27.0).
-  const press = useLongPress<Person>((p) => {
-    const s = settleAll(balanceOf(p));
-    if (!s) return toast(t('people.settledNow').replace('{name}', p.name));
-    onRecord({ personId: p.id, op: s.op, settle: s.amount });
-  });
 
   return (
     <SubScreen
@@ -109,7 +100,7 @@ export function PeopleScreen({ onBack, onOpen, onRecord }: { onBack: () => void;
                   const day = last.get('p:' + p.id);
                   return (
                     <li key={p.id}>
-                      <button type="button" className="tx-row person-row" onClick={() => onOpen(p.id)} {...press(p)}>
+                      <button type="button" className="tx-row" onClick={() => onOpen(p.id)}>
                         <span className={'avatar is-' + s} aria-hidden="true">{p.name.trim().charAt(0)}</span>
                         <span className="tx-main">
                           <b>{p.name}</b>

@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-29 · Shahab · 0.34.1 — No long press on a person's name
+- **Debts and credits:** pressing and holding a name does nothing special any more (Shahab: "just erase this feature"). A tap opens the person as before; "Settle" stays on the person's page and in the window of one line.
+- For the other side: `lib/long-press.ts` is deleted. No data changes.
+
 ## 2026-12-29 · Shahab · 0.34.0 — Due dates and cheques, categories in rows, bank SMS page, login code in five boxes
 - **What's due:** the add buttons are under the sums of every tab and stay at the top while scrolling. Adding to a calendar is gone everywhere, with its icons. The line "notifications aren't possible here" is gone.
 - **Cheques:** the form has Basic information (amount, due date, from / payee, purpose, bank, Sayad, reminder) and a closed Advanced options part (Sayad ID, serial, date written, note). A cheque that isn't ticked in Sayad is yellow, with

@@ -2197,8 +2197,6 @@ button.act-row:active, label.act-row:active { background: var(--surface-2); }
 .avatar.is-in { background: var(--mint-soft); color: var(--mint); }
 .avatar.is-out { background: var(--red-soft); color: var(--red); }
 .avatar.is-even { background: var(--surface-2); color: var(--muted); }
-/* Held for a long press: no text selection and no menu of the phone. */
-.person-row { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 /* A long amount is written smaller, so the name keeps its place. */
 .person-sum { font-size: min(var(--fs-md), calc(210 * var(--u) / var(--n, 10))); }
 .person-sum .num.is-in { color: var(--mint); }

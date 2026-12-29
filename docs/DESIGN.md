@@ -187,7 +187,7 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 ## Debts and credits (0.27.0, Shahab)
 - The list: one `SumCard` (they owe you, you owe, which side you are on), tabs, then a card per group with the same rows as Transactions (`.tx-row`); the letter's disc has the group's colour.
 - A person: hero with the side in words + colour, the balance once, then paid and received; Pay / Receive tiles with Settle under them, filled in the main button colour because it closes the account (0.32.0, Shahab; a quiet row when nothing is left); statement rows = arrow, "Paid · what", amount, running balance.
-- A tap on a line = a small window in the middle with `ActRow`s. A long press always has a visible button that does the same.
+- A tap on a line = a small window in the middle with `ActRow`s. No long press (removed in 0.34.1, Shahab): a tap opens the person, Settle is a visible button.
 
 ## Coin and the transaction rows (0.29.0, Shahab)
 - **Coin** (`Mascot.tsx`): one soft turquoise shape, two eyes, a small smile; no rim, cheeks or outline. It breathes, blinks and looks aside, and winks while its message is open.
