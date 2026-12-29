@@ -9,6 +9,7 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - **Snapp Pay and DigiPay** are choices inside Instalment purchase ("Bought from": Snapp Pay, DigiPay, another shop), with their own ways of paying and dates: Snapp Pay in 4 without a fee (online: a quarter now, then the end of the next 3 months; in a shop: from the end of this month),
   end of the month, and its loan (23%, 12 / 18 / 24). DigiPay in 4 or 6 with the fee it showed (first part now, then the 1st of each month), 1st of next month without a fee, and its loan (23%, 12, plus the subscription).
 - **Only what is left:** a loan or purchase can be added with just the instalment and how many are left. No total, no interest and no opening balance are guessed; reports leave those cells empty.
+- **Upcoming:** the three add buttons at the bottom show only while nothing is listed there; each kind is added in its own tab.
 - **New look** of the list (left to pay, this month, a card per plan with its progress), of a plan's page (next instalment, details, schedule) and of the form.
 - **For Ali:** the rules of both companies = `data/bnpl.ts` (sources in `docs/ROADMAP.md`); all editing of rows = `lib/plan-edit.ts` (`editRows()`; `reschedule()` and `settledRows()` are gone); form `components/PlanForm.tsx`, pages
   `screens/Plans.tsx`. New optional fields on `Plan`: `provider`, `way`, `boughtOn`, `feePct`, `noTotal`; no new Dexie version. Tests `npx tsx tests/plan-edit.test.mts`, `tests/bnpl.test.mts`.
