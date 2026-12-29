@@ -5,7 +5,7 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 ## 2026-12-29 · Shahab · 0.32.0 — New checkboxes, one page for every person, only new SMS on Home, one heat map
 - **Checkboxes** look the same everywhere: a bigger box with rounded corners in a full-width row, the whole row can be tapped, and a chosen one is filled and framed.
 - **Debts and credits:** every person has the same page. People with goods on credit or a balance from before had an extra block of the older design, and a settled person had no Settle row; both are the same for all now. The balance under
-  each line is gone; it stands once on top. (Goods, money and from before are still in the exported statement.)
+  each line is gone; it stands once on top. **Settle** is a filled button, so it stands apart from Pay and Receive. (Goods, money and from before are still in the exported statement.)
 - **Home, SMS:** only new bank SMS without their details (or waiting to be checked), at most 4. When there are none, there is no SMS card at all; turning on automatic reading is on the SMS screen.
 - **Heat map:** the same five colours on every phone and computer. They differed because the light and the dark theme each had their own. It is only in Reports → Summary; other reports show columns instead.
 - **Reports:** the Analysis tab is gone. Its findings are still in the list of reports as "Smart analysis", without a heat map.

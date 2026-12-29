@@ -299,8 +299,8 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
             </button>
           ))}
         </div>
-        <div className="act-list">
-          <ActRow icon={<HandCoins size={18} />} label={t('people.settle')} sub={all ? settleText(all) : t('people.nothingLeft')} off={!all} onClick={() => all && settle(all)} />
+        <div className={'act-list' + (all ? ' is-main' : '')}>
+          <ActRow icon={<HandCoins size={20} />} label={t('people.settle')} sub={all ? settleText(all) : t('people.nothingLeft')} off={!all} onClick={() => all && settle(all)} />
         </div>
       </div>
 
