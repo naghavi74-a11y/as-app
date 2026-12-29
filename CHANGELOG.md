@@ -14,21 +14,18 @@ Newest first. Each entry: date · who · version — what changed, and notes for
   Notifications: `lib/push.ts`, `push-plan.ts` (what and when), `push-lock.ts` (RFC 8291), `components/Push.tsx`, `server/src/push.ts`; `sw.js` now also shows notifications. The key that signs them is made once in the
   server's database, nothing to set. **Needs the new server on Liara;** `/api/health` → `push` shows whether Apple, Google, Mozilla and Microsoft can be reached from there. Tests `settings-sync`, `push`.
 
-## 2026-12-28 · Shahab · 0.30.1 — WePod and Wallex logos fill their box
-- **WePod** is green and **Wallex** is navy from edge to edge: no white corners, frame or border around them any more. The signs themselves are the same, now sharp at every size, and both stand exactly in the middle.
-- Who already has the app gets the new logos with the first opening of the new version (new file names, so the logos kept on the device don't bring the old ones back).
-- **For Ali:** a logo that is a tile in its own colour = `tile` in `data/banks.ts` (`TILE_LOGO`) or `data/venues.ts` (file `<code>.svg`, `venueLogo()`), drawn without the white box (`.logo-tile`). The old pictures are in `docs/brand/`.
-  No data changes. Test `npx tsx tests/logos.test.mts`.
-
-## 2026-12-28 · Shahab · 0.30.2 — Safer Android build, and test APKs for Google Play Protect
-- **The Android app is a normal (release) build now.** Until 0.30.0 it was a debug build: a computer connected by USB with debugging on could read all of the app's data. Same signing key: it installs over the old app
-  and the data stays. Android's app info shows the real version (it said 0.18.1 since then).
-- **The update option is not a downloader** (checked in the published 0.30.0 APK): no permission to install apps, no download or install code. It only opens Myket; `openLink()` now refuses every other address.
-- Files shared from the app can come only from the app's own folders (`file_paths.xml` allowed the whole shared storage).
-- **Each Android run checks its own APK** (`app/android/check-apk.sh`): not debuggable, right version, and exactly the permissions we chose. A new permission must be added there too.
-- **Test APKs** in Artifacts, never published: "check" (other app id and key) and new "nosms" (the same without the SMS permissions). Google blocks apps with SMS permissions that are installed from a browser, chat app
-  or file manager, whatever their code does; these APKs show on a phone whether that is our case.
-- **For Ali:** no data changes. The test signing key and its password are public in this repo: anyone can sign an "update" of our app. Before the store version we need a private key.
+## 2026-12-29 · Shahab · 0.32.0 — New checkboxes, one page for every person, only new SMS on Home, one heat map
+- **Checkboxes** look the same everywhere: a bigger box with rounded corners in a full-width row, the whole row can be tapped, and a chosen one is filled and framed.
+- **Debts and credits:** every person has the same page. People with goods on credit or a balance from before had an extra block of the older design, and a settled person had no Settle row; both are the same for all now. The balance under
+  each line is gone; it stands once on top. **Settle** is a filled button, so it stands apart from Pay and Receive. (Goods, money and from before are still in the exported statement.)
+- **Home, SMS:** only new bank SMS without their details (or waiting to be checked), at most 4. When there are none, there is no SMS card at all; turning on automatic reading is on the SMS screen.
+- **Heat map:** the same five colours on every phone and computer. They differed because the light and the dark theme each had their own. It is only in Reports → Summary; other reports show columns instead.
+- **Reports:** the Analysis tab is gone. Its findings are still in the list of reports as "Smart analysis", without a heat map.
+- **Reports → Summary, three sections redesigned** (Shahab's screenshots): the four boxes on top are one card (income, expense, what is left, then the savings rate and the average per day). When more was spent than came in it
+  says "Overspent" and how much of the income was spent ("16 times") instead of a rate like "−1,492%". Accounts: closing balance beside the name, in and out on their own lines, the busiest first, accounts without movement folded away;
+  a tap opens the account's statement. Debts and credits: the same card and rows as its own page; a tap opens that person.
+- **For Ali:** `SumLines` (`SumCard.tsx`) = the lines of `SumCard` inside another card, with a change next to a label. Every `<input type="checkbox">` gets the look from styles.css by itself (`.tick` = the same box inside a button with `role="checkbox"`); `newSms()` replaces `lastSms()` in `lib/sms-group.ts`; `Visual` 'calendar', 'week' and
+  'matrix' are gone, 'columns' is new (`report/screen.ts`); `--heat-*` is gone and `--hot-*` stands once in tokens.css. No data changes. Tests `one-look`, `look-29`.
 
 ## 2026-12-29 · Shahab · 0.31.0 — Loan editing fixed, Snapp Pay and DigiPay, instalments without a loan amount
 - **Editing a loan no longer marks future instalments as paid.** Changing "Instalments paid" gave rows with a future date the state "Paid" and used a date twice or skipped a month. Now the next due date stays
@@ -42,18 +39,21 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - **For Ali:** the rules of both companies = `data/bnpl.ts` (sources in `docs/ROADMAP.md`); all editing of rows = `lib/plan-edit.ts` (`editRows()`; `reschedule()` and `settledRows()` are gone); form `components/PlanForm.tsx`, pages
   `screens/Plans.tsx`. New optional fields on `Plan`: `provider`, `way`, `boughtOn`, `feePct`, `noTotal`; no new Dexie version. Tests `npx tsx tests/plan-edit.test.mts`, `tests/bnpl.test.mts`.
 
-## 2026-12-29 · Shahab · 0.32.0 — New checkboxes, one page for every person, only new SMS on Home, one heat map
-- **Checkboxes** look the same everywhere: a bigger box with rounded corners in a full-width row, the whole row can be tapped, and a chosen one is filled and framed.
-- **Debts and credits:** every person has the same page. People with goods on credit or a balance from before had an extra block of the older design, and a settled person had no Settle row; both are the same for all now. The balance under
-  each line is gone; it stands once on top. **Settle** is a filled button, so it stands apart from Pay and Receive. (Goods, money and from before are still in the exported statement.)
-- **Home, SMS:** only new bank SMS without their details (or waiting to be checked), at most 4. When there are none, there is no SMS card at all; turning on automatic reading is on the SMS screen.
-- **Heat map:** the same five colours on every phone and computer. They differed because the light and the dark theme each had their own. It is only in Reports → Summary; other reports show columns instead.
-- **Reports:** the Analysis tab is gone. Its findings are still in the list of reports as "Smart analysis", without a heat map.
-- **Reports → Summary, three sections redesigned** (Shahab's screenshots): the four boxes on top are one card (income, expense, what is left, then the savings rate and the average per day). When more was spent than came in it
-  says "Overspent" and how much of the income was spent ("16 times") instead of a rate like "−1,492%". Accounts: closing balance beside the name, in and out on their own lines, the busiest first, accounts without movement folded away;
-  a tap opens the account's statement. Debts and credits: the same card and rows as its own page; a tap opens that person.
-- **For Ali:** `SumLines` (`SumCard.tsx`) = the lines of `SumCard` inside another card, with a change next to a label. Every `<input type="checkbox">` gets the look from styles.css by itself (`.tick` = the same box inside a button with `role="checkbox"`); `newSms()` replaces `lastSms()` in `lib/sms-group.ts`; `Visual` 'calendar', 'week' and
-  'matrix' are gone, 'columns' is new (`report/screen.ts`); `--heat-*` is gone and `--hot-*` stands once in tokens.css. No data changes. Tests `one-look`, `look-29`.
+## 2026-12-28 · Shahab · 0.30.2 — Safer Android build, and test APKs for Google Play Protect
+- **The Android app is a normal (release) build now.** Until 0.30.0 it was a debug build: a computer connected by USB with debugging on could read all of the app's data. Same signing key: it installs over the old app
+  and the data stays. Android's app info shows the real version (it said 0.18.1 since then).
+- **The update option is not a downloader** (checked in the published 0.30.0 APK): no permission to install apps, no download or install code. It only opens Myket; `openLink()` now refuses every other address.
+- Files shared from the app can come only from the app's own folders (`file_paths.xml` allowed the whole shared storage).
+- **Each Android run checks its own APK** (`app/android/check-apk.sh`): not debuggable, right version, and exactly the permissions we chose. A new permission must be added there too.
+- **Test APKs** in Artifacts, never published: "check" (other app id and key) and new "nosms" (the same without the SMS permissions). Google blocks apps with SMS permissions that are installed from a browser, chat app
+  or file manager, whatever their code does; these APKs show on a phone whether that is our case.
+- **For Ali:** no data changes. The test signing key and its password are public in this repo: anyone can sign an "update" of our app. Before the store version we need a private key.
+
+## 2026-12-28 · Shahab · 0.30.1 — WePod and Wallex logos fill their box
+- **WePod** is green and **Wallex** is navy from edge to edge: no white corners, frame or border around them any more. The signs themselves are the same, now sharp at every size, and both stand exactly in the middle.
+- Who already has the app gets the new logos with the first opening of the new version (new file names, so the logos kept on the device don't bring the old ones back).
+- **For Ali:** a logo that is a tile in its own colour = `tile` in `data/banks.ts` (`TILE_LOGO`) or `data/venues.ts` (file `<code>.svg`, `venueLogo()`), drawn without the white box (`.logo-tile`). The old pictures are in `docs/brand/`.
+  No data changes. Test `npx tsx tests/logos.test.mts`.
 
 ## 2026-12-28 · Shahab · 0.30.0 — Update option, and a longer Getting started guide
 - **Security and backup → App update:** shows the version; "Update" opens the places to get the newest app: Myket and Direct download. Direct download says "Coming soon" until it is connected.
