@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the "nosms" test APK (android.yml): the same app without the SMS permissions and the SMS receiver. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
+    <application>
+        <receiver android:name="ir.asapp.money.SmsReceiver" tools:node="remove" />
+    </application>
+</manifest>

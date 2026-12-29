@@ -20,6 +20,16 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - **For Ali:** a logo that is a tile in its own colour = `tile` in `data/banks.ts` (`TILE_LOGO`) or `data/venues.ts` (file `<code>.svg`, `venueLogo()`), drawn without the white box (`.logo-tile`). The old pictures are in `docs/brand/`.
   No data changes. Test `npx tsx tests/logos.test.mts`.
 
+## 2026-12-28 · Shahab · 0.30.2 — Safer Android build, and test APKs for Google Play Protect
+- **The Android app is a normal (release) build now.** Until 0.30.0 it was a debug build: a computer connected by USB with debugging on could read all of the app's data. Same signing key: it installs over the old app
+  and the data stays. Android's app info shows the real version (it said 0.18.1 since then).
+- **The update option is not a downloader** (checked in the published 0.30.0 APK): no permission to install apps, no download or install code. It only opens Myket; `openLink()` now refuses every other address.
+- Files shared from the app can come only from the app's own folders (`file_paths.xml` allowed the whole shared storage).
+- **Each Android run checks its own APK** (`app/android/check-apk.sh`): not debuggable, right version, and exactly the permissions we chose. A new permission must be added there too.
+- **Test APKs** in Artifacts, never published: "check" (other app id and key) and new "nosms" (the same without the SMS permissions). Google blocks apps with SMS permissions that are installed from a browser, chat app
+  or file manager, whatever their code does; these APKs show on a phone whether that is our case.
+- **For Ali:** no data changes. The test signing key and its password are public in this repo: anyone can sign an "update" of our app. Before the store version we need a private key.
+
 ## 2026-12-28 · Shahab · 0.30.0 — Update option, and a longer Getting started guide
 - **Security and backup → App update:** shows the version; "Update" opens the places to get the newest app: Myket and Direct download. Direct download says "Coming soon" until it is connected.
   **Myket also says "Coming soon" until the app's page on Myket is filled in** (`MYKET_PAGE` in `lib/update.ts`, one line). Then the Android app opens the page inside Myket, or Myket's website when Myket isn't installed.

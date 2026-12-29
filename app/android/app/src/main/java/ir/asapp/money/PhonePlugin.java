@@ -115,6 +115,13 @@ public class PhonePlugin extends Plugin {
         notifyStatus(call);
     }
 
+    /** Only the store's own addresses: the Myket app, or its website over https. */
+    static boolean storeLink(Uri uri) {
+        if ("myket".equals(uri.getScheme())) return true;
+        String host = uri.getHost();
+        return "https".equals(uri.getScheme()) && ("myket.ir".equals(host) || "www.myket.ir".equals(host));
+    }
+
     /** 0.30.0 "Update": opens the first address that some app on the phone can open (Myket itself, else its web page). */
     @PluginMethod
     public void openLink(PluginCall call) {
@@ -122,8 +129,10 @@ public class PhonePlugin extends Plugin {
         try {
             List<String> links = call.getArray("links", new JSArray()).toList();
             for (String link : links) {
+                Uri uri = Uri.parse(link);
+                if (!storeLink(uri)) continue;
                 try {
-                    getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)));
+                    getActivity().startActivity(new Intent(Intent.ACTION_VIEW, uri));
                     opened = true;
                     break;
                 } catch (ActivityNotFoundException e) {

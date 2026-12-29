@@ -10,7 +10,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI sets AS_VERSION_CODE to the build number, so each test build can update the one before.
         versionCode = Integer.parseInt(System.getenv("AS_VERSION_CODE") ?: "1")
-        versionName = "0.18.1"
+        versionName = System.getenv("AS_VERSION_NAME") ?: "dev"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -36,11 +36,15 @@ android {
             keyPassword 'android'
         }
     }
+    // Test APK without SMS reading (android.yml), to see whether Play Protect reacts to the SMS permissions.
+    if (System.getenv("AS_NO_SMS") == "1") sourceSets.release.manifest.srcFile 'src/nosms/AndroidManifest.xml'
     buildTypes {
         debug {
             signingConfig System.getenv("AS_SIGN") == "check" ? signingConfigs.check : signingConfigs.test
         }
+        // What users get since 0.30.2: not debuggable. Same test key as before, so it installs over the older ones.
         release {
+            signingConfig System.getenv("AS_SIGN") == "check" ? signingConfigs.check : signingConfigs.test
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
