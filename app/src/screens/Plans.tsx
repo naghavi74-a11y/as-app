@@ -89,7 +89,7 @@ export function PlanList({ list, entries, onOpen, actions }: { list: Plan[]; ent
       {open.length > 0 && (
         <section className="card hero plan-sum">
           <p className="plan-main" style={{ '--n': t('due.monthLeft').length * 0.6 + fmt(left).length + u.length * 0.6 } as CSSProperties}><span>{t('due.monthLeft')}</span><b className="num">{fmt(left)} <small>{u}</small></b></p>
-          <p className="plan-month"><span>{t('due.monthTotal')}</span><b className="num">{fmt(left + paid)} <small>{u}</small></b></p>
+          <p className="plan-month" style={{ '--n': t('due.monthTotal').length + fmt(left + paid).length + u.length } as CSSProperties}><span>{t('due.monthTotal')}</span><b className="num">{fmt(left + paid)} <small>{u}</small></b></p>
         </section>
       )}
       {actions}

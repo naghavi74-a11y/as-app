@@ -4,7 +4,6 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Shahab, 2026-12-29] **0.34.0, a list of 21**: cheque form and yellow cheques, instalments tab, Snapp Pay / DigiPay, no calendar export, categories in rows, bank SMS page, notification question, login code in five boxes (branch `claude/project-thread-b20efk`).
 - [Shahab, 2026-12-27] **trawealth.ir**: the domain and https work, the server runs 0.25.0 there. Left: Google Cloud (web address `https://trawealth.ir`, name TraWealth), so Google login works at the new address.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
@@ -17,6 +16,8 @@ Format: `- [Name, date] task — short note`
   0.30.2 (release build, APK check) doesn't stop the warning. No way around it chosen yet.
 
 ## Waiting for test
+- [Shahab, 2026-12-29] 0.34.0 Due dates and cheques, categories in rows, bank SMS page, login code in five boxes, question for notifications (pull request, not published). To test on a real Android phone: a login by phone (Google's question
+  for the code), and the window for notifications.
 - [Shahab, 2026-12-29] 0.33.1 Login codes through Faraz SMS instead of SMS.ir: live on Liara since 29 Dec, 12:28 UTC; Faraz SMS accepted a real code. To test: a real login by phone at trawealth.ir and in the Android app.
 - [Shahab, 2026-12-29] 0.33.0 Settings saved with the account and in backups; notifications in the web version, also on iPhone. To check after the server update: `/api/health` → `push.apple` is true. To test on a real
   iPhone: More → "Notifications on this device", follow the steps, log in from the Home Screen, turn it on (one arrives at once); then a cheque due tomorrow with the app closed.

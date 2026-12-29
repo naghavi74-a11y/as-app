@@ -64,7 +64,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - `app/src/data/` — category tree, Iranian banks (BIN → bank, logos), crypto/currency list.
 - `app/src/components/` — shared UI (sheets, inputs, charts, date/time, fee field).
 - `app/src/lib/due.ts` — Part 3 "What's due": Jalali repeats, instalment schedules, due list, recording
-  (recurring, instalments, cheques), .ics and notifications; `due-text.ts` (names), `i18n-due.ts` (texts),
+  (recurring, instalments, cheques) and notifications (no calendar export: removed in 0.34.0); `due-text.ts` (names), `i18n-due.ts` (texts),
   `report/due-reports.ts`. UI: `screens/Due.tsx`, `components/DueForms.tsx`. Entries made by them carry `entry.src`;
   an instalment counts as paid when its entry exists. Loan rules (Shahab, 0.8.2): loan received = income
   (`loan_in`), instalments / fees / down payments = expenses; no person debt for plans. `e:opening` = opening-balance account.
@@ -204,6 +204,11 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.31.0 (Shahab): **a plan's rows are changed only by `editRows()`** (`lib/plan-edit.ts`): the next due date stays, what is paid = the months before it, never a future one; recorded instalments keep their entry
   (`updatePlan(…, moved)` renumbers). `straightRows()` repairs plans damaged before. **Snapp Pay / DigiPay** = `data/bnpl.ts` (`PROVIDERS`, `wayDates()`, `wayParts()`; a changed rule is changed there), picked only inside Instalment purchase, never next to Loan, `Plan.provider` / `way` / `boughtOn` /
   `feePct`; `Plan.noTotal` = only instalment and number left: never show or add up its principal or interest. Form `components/PlanForm.tsx`, pages `screens/Plans.tsx`. Tests `plan-edit`, `bnpl`, `exact-instalments`, `due`.
+- 0.34.0 (Shahab): **What's due**: the add buttons of every tab = `ActBar` (`screens/Due.tsx`, `.act-bar` stays on top while scrolling), below the sums and above any filter. **Cheque form** (`ChequeSheet`) = basic fields, all needed
+  (never the word "required"), and a closed "Advanced options" part. `unregistered()` (`due.ts`) = waiting and not ticked in Sayad = yellow everywhere (`--amber*`, the only yellow). `Way.old` (`data/bnpl.ts`) = a way that is no longer offered but
+  still works in saved plans. **Categories** = rows, opened in place; colour of an icon = `catColor()` (10 colours, `--cat-*`) through `CatBadge`. **Login code** = `components/CodeBoxes.tsx` (one real field over five drawn boxes: never five fields, or
+  autofill and paste break), straight from the SMS = `lib/otp.ts` ↔ `OtpPlugin.java` (Google's SMS User Consent, no SMS permission; only an SMS that names us). **Question for notifications** = `components/NotifyPrompt.tsx` + `lib/notify-ask.ts`
+  (after 3 days, twice at most; it promises only what that device really gets). Test `npx tsx tests/look-34.test.mts`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed
@@ -241,7 +246,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **Every expense / withdrawal / debt increase is RED everywhere.** Income and money owed to you green,
   transfers neutral/purple.
 - **Minimalist design** (flat surfaces, hairline borders, one accent). Other styles only where asked.
-  Look (0.12.0, Shahab: no blue, no yellow): "Graphite & Turquoise", 60-30-10 = quiet neutral surfaces / graphite (`--stone`,
+  Look (0.12.0, Shahab: no blue, no yellow; yellow only warns about a cheque that isn't in Sayad, 0.34.0): "Graphite & Turquoise", 60-30-10 = quiet neutral surfaces / graphite (`--stone`,
   `--brand-deep`, `--btn`) / turquoise (`--accent`: add button and markers; `--brand`: links, picked items). Transfers use `--transfer` (violet).
   **One font, Vazirmatn, for every text and number** (Shahab, 0.28.0): no `font-family` in styles.css; titles and big amounts `--fw-title` with `--fs-h1` / `--fs-h2`. Motion respects reduced-motion.
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
@@ -290,7 +295,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `lib/crypto/recognize.ts` or `codec.ts`.
 - `npx tsx tests/reports.test.mts` — report numbers must agree (trial balance, statements, net worth…);
   run after touching `lib/report/` or `ledger.ts`. `npx tsx tests/catalog.test.mts` — crypto catalog.
-- `npx tsx tests/due.test.mts` — repeats, schedules, nothing recorded by itself, instalments, cheques, opening balances, .ics, the
+- `npx tsx tests/due.test.mts` — repeats, schedules, nothing recorded by itself, instalments, cheques, opening balances, the
   three due reports (uses `fake-indexeddb`); run after touching `lib/due.ts`, `ledger.ts` or the db schema.
 - `npx tsx tests/banks.test.mts` — card prefixes, merged banks, the v8 upgrade, per-source fees; run after touching
   `data/banks.ts`, the db schema or combined-entry fees.
