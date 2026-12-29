@@ -81,7 +81,7 @@ function serveFile(dir: string, req: IncomingMessage, res: ServerResponse) {
 /** Our app's own OAuth clients in Google Cloud, Web and Android (not secret; docs/GOOGLE-SETUP.md). */
 const GOOGLE_CLIENTS =
   '745932995522-8f55c6qhnk36u2d5st62j6pbr487qlfu.apps.googleusercontent.com,745932995522-buthuga8049pfdkqhu4k0t66ptl261ru.apps.googleusercontent.com' +
-  ',745932995522-q5npsovdo8ejaekj7l3aedtc43t8ed8c.apps.googleusercontent.com'; // the Android app since 0.34.1 (private key)
+  ',745932995522-q5npsovdo8ejaekj7l3aedtc43t8ed8c.apps.googleusercontent.com'; // the Android app since 0.34.2 (private key)
 
 export function startServer() {
   const dataDir = process.env.DATA_DIR || (existsSync('/data') ? '/data' : './data');

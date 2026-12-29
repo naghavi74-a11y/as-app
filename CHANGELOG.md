@@ -2,7 +2,7 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
-## 2026-12-29 · Shahab · 0.34.1 — The Android app gets a private signing key
+## 2026-12-29 · Shahab · 0.34.2 — The Android app gets a private signing key
 - **Nobody else can make an update of our app any more.** The key that proves an update comes from us was public in this repo, with its password. New versions are signed with a private key.
 - **Nothing to do for users:** Android 9 and newer moves to the new key with the next normal update and keeps all data. Android 7 and 8 can't change keys: they still update, but keep trusting the old one.
 - **For Ali:** before this can go to `main` you save two secrets on GitHub, four steps in `docs/ANDROID-KEY.md`. Without them the Android build on `main` stops on purpose. Keep the two files: you hold the second copy.

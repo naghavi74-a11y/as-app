@@ -16,7 +16,7 @@ Format: `- [Name, date] task — short note`
   0.30.2 (release build, APK check) doesn't stop the warning. No way around it chosen yet.
 
 ## Waiting for test
-- [Shahab, 2026-12-29] 0.34.1 Private signing key for the Android app. **Waiting for Ali:** the two secrets on GitHub (`docs/ANDROID-KEY.md`), then it goes to `main`. To test: the update installs over the app that is
+- [Shahab, 2026-12-29] 0.34.2 Private signing key for the Android app. **Waiting for Ali:** the two secrets on GitHub (`docs/ANDROID-KEY.md`), then it goes to `main`. To test: the update installs over the app that is
   already on the phone, the data is still there, and Google login works in it.
 - [Shahab, 2026-12-29] 0.34.0 Due dates and cheques, categories in rows, bank SMS page, login code in five boxes, question for notifications. To test on a real Android phone: a login by phone (Google's question
   for the code), and the window for notifications.
