@@ -430,6 +430,9 @@ export async function deletePlan(p: Plan, withPayments: boolean) {
   await db.plans.delete(p.id);
 }
 
+/** A waiting cheque whose Sayad box isn't ticked: shown in yellow until it is (0.34.0, Shahab). A returned one stays red. */
+export const unregistered = (c: Cheque) => c.status === 'waiting' && !c.registered;
+
 /** What a cleared cheque does (0.19.0): one I issued leaves the account, one I received comes into it; and the person's debt / the category. */
 function cashedAs(c: Cheque, walletId: string): Pick<Entry, 'kind' | 'meta'> {
   if (c.dir === 'out') {
@@ -533,54 +536,8 @@ export function startPlans(today = todayISO()): Promise<number> {
 }
 
 // =====================================================================================
-// Calendar file (.ics) and notifications
+// Notifications
 // =====================================================================================
-const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
-/** Folds lines at 74 bytes as the calendar format requires. */
-function fold(line: string): string {
-  const enc = new TextEncoder();
-  if (enc.encode(line).length <= 74) return line;
-  const out: string[] = [];
-  let cur = '';
-  for (const ch of line) {
-    if (enc.encode(cur + ch).length > 73) {
-      out.push(cur);
-      cur = ' ' + ch;
-    } else cur += ch;
-  }
-  out.push(cur);
-  return out.join('\r\n');
-}
-
-export function buildIcs(items: { key: string; date: string; title: string; detail: string; remind: number }[], calName: string): Blob {
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TraWealth//Due dates//FA', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsText(calName)}`];
-  for (const i of items) {
-    const d = i.date.replace(/-/g, '');
-    const end = addDaysISO(i.date, 1).replace(/-/g, '');
-    // Alarm at 09:00, `remind` days before (all-day events start at midnight).
-    const trigger = i.remind > 0 ? `-PT${i.remind * 24 - 9}H` : 'PT9H';
-    lines.push(
-      'BEGIN:VEVENT',
-      `UID:${i.key.replace(/[^a-zA-Z0-9:._-]/g, '')}@as-app`,
-      `DTSTAMP:${stamp}`,
-      `DTSTART;VALUE=DATE:${d}`,
-      `DTEND;VALUE=DATE:${end}`,
-      fold(`SUMMARY:${icsText(i.title)}`),
-      fold(`DESCRIPTION:${icsText(i.detail)}`),
-      'TRANSP:TRANSPARENT',
-      'BEGIN:VALARM',
-      'ACTION:DISPLAY',
-      fold(`DESCRIPTION:${icsText(i.title)}`),
-      `TRIGGER:${trigger}`,
-      'END:VALARM',
-      'END:VEVENT',
-    );
-  }
-  lines.push('END:VCALENDAR');
-  return new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' });
-}
-
 const NOTIFY_KEY = 'as.notified.v1';
 const ICON = `${import.meta.env?.BASE_URL ?? '/'}icon-192.png`;
 export const NOTIFY_ON_KEY = 'as.notify.on';

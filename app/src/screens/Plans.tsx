@@ -1,10 +1,9 @@
 /** Loans and instalment purchases (0.31.0, Shahab): the list with what is left in all, and the page of one of them. */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { CalendarClock, CheckCircle2, ChevronDown, ChevronUp, Landmark, ShoppingBag, Trash2, TriangleAlert } from 'lucide-react';
 import { BankBadge, ProviderBadge } from '../components/Bank';
 import { ScheduleTable, type InstalmentState } from '../components/DueForms';
 import { formatJalali } from '../components/Inputs';
-import { PlanTypes, type PlanKind } from '../components/PlanForm';
 import { BigAmount, ConfirmPopup, Sheet, useToast } from '../components/ui';
 import { wayOf } from '../data/bnpl';
 import { db, type Entry, type Plan, type PlanRow } from '../lib/db';
@@ -41,7 +40,7 @@ const lateOnes = (st: Status, today: string) => st.left.filter((r) => r.due < to
 // =====================================================================================
 // The list
 // =====================================================================================
-export function PlanList({ list, entries, onOpen, onNew }: { list: Plan[]; entries: Entry[]; onOpen: (id: string) => void; onNew: (type: PlanKind) => void }) {
+export function PlanList({ list, entries, onOpen, actions }: { list: Plan[]; entries: Entry[]; onOpen: (id: string) => void; /** The add buttons, under the card. */ actions: ReactNode }) {
   const { t, lang, unit } = useSettings();
   const [old, setOld] = useState(false);
   const today = todayISO();
@@ -50,9 +49,11 @@ export function PlanList({ list, entries, onOpen, onNew }: { list: Plan[]; entri
   const all = list.map((p) => ({ p, st: planStatus(p, entries) })).sort((a, b) => (a.st.next?.due ?? '').localeCompare(b.st.next?.due ?? ''));
   const open = all.filter((x) => !x.st.finished);
   const done = all.filter((x) => x.st.finished);
-  const [, monthEnd] = finMonthRange(...finMonthOf(today));
   const sum = (rows: PlanRow[]) => rows.reduce((s, r) => s + rowAmount(r), 0);
-  const month = sum(open.flatMap((x) => x.st.left).filter((r) => r.due <= monthEnd));
+  // This month (0.34.0, Shahab): what is still to pay, late ones too, and under it everything that was or is due in it.
+  const [monthStart, monthEnd] = finMonthRange(...finMonthOf(today));
+  const left = sum(open.flatMap((x) => x.st.left).filter((r) => r.due <= monthEnd));
+  const paid = sum(all.flatMap((x) => x.p.rows.filter((r) => r.due >= monthStart && r.due <= monthEnd && !x.st.left.includes(r))));
 
   const card = ({ p, st }: (typeof all)[number]) => {
     const late = lateOnes(st, today);
@@ -87,11 +88,11 @@ export function PlanList({ list, entries, onOpen, onNew }: { list: Plan[]; entri
     <>
       {open.length > 0 && (
         <section className="card hero plan-sum">
-          <p className="muted small">{t('due.leftToPay')}</p>
-          <BigAmount value={fmt(open.reduce((s, x) => s + x.st.leftTotal, 0))} unit={u} tone="is-out" />
-          <p className="plan-month"><span>{t('due.thisMonth')}</span><b className="num">{fmt(month)} <small>{u}</small></b></p>
+          <p className="plan-main" style={{ '--n': t('due.monthLeft').length * 0.6 + fmt(left).length + u.length * 0.6 } as CSSProperties}><span>{t('due.monthLeft')}</span><b className="num">{fmt(left)} <small>{u}</small></b></p>
+          <p className="plan-month" style={{ '--n': t('due.monthTotal').length + fmt(left + paid).length + u.length } as CSSProperties}><span>{t('due.monthTotal')}</span><b className="num">{fmt(left + paid)} <small>{u}</small></b></p>
         </section>
       )}
+      {actions}
       {!all.length && <div className="empty"><Landmark size={36} className="muted" /><p>{t('due.planEmpty')}</p></div>}
       {group('due.loans', open.filter((x) => x.p.kind === 'loan'))}
       {group('due.purchases', open.filter((x) => x.p.kind === 'purchase'))}
@@ -101,10 +102,6 @@ export function PlanList({ list, entries, onOpen, onNew }: { list: Plan[]; entri
           {old && <ul className="plan-cards">{done.map(card)}</ul>}
         </section>
       )}
-      <section>
-        <div className="section-head"><h2>{t('due.addNew')}</h2></div>
-        <PlanTypes onPick={onNew} />
-      </section>
     </>
   );
 }

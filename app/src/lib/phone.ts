@@ -19,9 +19,10 @@ interface PhonePlugin {
   introDone(): Promise<void>;
   openedFor(): Promise<{ target?: string }>;
   setState(o: { remind: boolean; lang: Lang; todo: number; addTx: string; addInvest: string; addBudget: string }): Promise<void>;
-  notifyStatus(): Promise<{ on: boolean }>;
+  notifyStatus(): Promise<{ on: boolean; denied?: boolean }>;
   budgetNote(o: { channel: string; title: string; text: string }): Promise<{ on: boolean }>;
   askNotify(): Promise<{ on: boolean }>;
+  notifySettings(): Promise<void>;
   openLink(o: { links: string[] }): Promise<{ opened: boolean }>;
   addListener(event: 'open', fn: (e: { target: string }) => void): Promise<PluginListenerHandle>;
 }
@@ -60,6 +61,17 @@ export async function askOnce() {
   if (!isAndroidApp() || localStorage.getItem(ASKED_KEY)) return;
   localStorage.setItem(ASKED_KEY, '1');
   await Phone.askNotify().catch(() => undefined);
+}
+
+/** Android app: are its notifications allowed? `denied` = Android doesn't show its question any more. */
+export const notifyStatus = () => Phone.notifyStatus().catch(() => ({ on: true, denied: false }));
+/** From a tap: Android's question, or the app's notification settings when Android won't ask again. True = allowed now. */
+export async function askNotifications(): Promise<boolean> {
+  if ((await notifyStatus()).denied) {
+    await Phone.notifySettings().catch(() => undefined);
+    return false;
+  }
+  return (await Phone.askNotify().catch(() => ({ on: false }))).on;
 }
 
 /** Android app only: opens the first of these Myket addresses that an app on the phone can open (`storeLink()` in PhonePlugin.java refuses others). False = none could. */

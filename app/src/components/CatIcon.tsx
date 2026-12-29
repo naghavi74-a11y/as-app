@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import {
   Ambulance, ArrowLeftRight, Award, Baby, BadgePercent, Banknote, Bed, Beef, Bone, BookOpen, Bot, Brain, Briefcase,
   Building, Building2, Bus, CalendarClock, Cake, Candy, Car, Carrot, ChartLine, CircleEllipsis, ClipboardCheck,
@@ -31,6 +32,11 @@ const ICONS: Record<string, LucideIcon> = {
 /** Icons offered when the user creates or edits a category (main or sub): every icon the app has. */
 const NOT_PICKABLE = new Set(['ArrowLeftRight', 'RotateCcw', 'CircleEllipsis']);
 export const PICKABLE_ICONS = Object.keys(ICONS).filter((n) => !NOT_PICKABLE.has(n));
+
+/** The icon in its box, in the category's own colour (lib/cat-color.ts). */
+export const CatBadge = ({ name, color, small }: { name?: string; color: string; small?: boolean }) => (
+  <span className={'cat-icon is-hue' + (small ? ' is-small' : '')} style={{ '--hue': color } as CSSProperties}><CatIcon name={name} size={small ? 18 : 20} /></span>
+);
 
 export function CatIcon({ name, size = 20 }: { name?: string; size?: number }) {
   const Icon = (name && ICONS[name]) || Tag;

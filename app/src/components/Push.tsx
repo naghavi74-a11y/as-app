@@ -8,6 +8,7 @@ import type { Key } from '../lib/i18n';
 import { localDigits } from '../lib/money';
 import { isIos, pushState, turnOff, turnOn } from '../lib/push';
 import { accountState } from '../lib/server';
+import { neverAsk } from '../lib/notify-ask';
 import { useSettings } from '../lib/settings';
 import { guideText } from './Guide';
 import { Segmented, Sheet, useToast } from './ui';
@@ -31,7 +32,10 @@ export function usePush() {
     if (on && (state === 'old' || state === 'blocked')) return toast({ text: t(state === 'old' ? 'push.old' : blocked), tone: 'warn' });
     setBusy(true);
     try {
-      if (!on) return await turnOff();
+      if (!on) {
+        neverAsk(); // off on purpose: NotifyPrompt.tsx leaves this device alone
+        return await turnOff();
+      }
       const r = await turnOn();
       if (r === 'on') toast({ text: t('push.hello'), tone: 'ok' });
       else if (r === 'open') toast({ text: t('due.notifyOnToast') });
@@ -87,7 +91,7 @@ export function PushSetting({ push }: { push: ReturnType<typeof usePush> }) {
 export function NotifyCard() {
   const { t } = useSettings();
   const { state, busy, set, blocked, ui } = usePush();
-  if (state === 'none') return <p className="hint">{t('due.notifyUnsupported')}</p>;
+  if (state === 'none') return null;
   const on = state === 'on';
   const no = state === 'blocked' || state === 'old';
   return (

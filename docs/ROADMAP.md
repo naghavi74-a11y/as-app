@@ -100,7 +100,7 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   cheque clears; passing on settles the drawer and pays the receiver without touching accounts; bounce/cancel/back
   removes what it recorded. Sayad registration/confirmation is a tick box (no Sayad API access).
 - Reminders: due list + badge on Home, browser notifications (need https/localhost; once a day per item, only
-  while the app is opened — real push comes with the Android app / server), **.ics calendar file** with alarms,
+  while the app is opened — real push comes with the Android app / server; the .ics calendar file was taken out in 0.34.0),
   and **per-item days before** (0/1/3/7).
 
 ## Part 4 "Bank SMS" decisions (0.7.0, 2026-12-15)
@@ -278,6 +278,13 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 ## Shahab's changes of 28 December (0.29.0)
 - Home's box under the total shows everything the user owns, exactly the amount on top of the Assets page (before: without cash and bank accounts, so the two differed).
 - The dock dips around the add button, a new Coin, transactions in two lines, a heat map in five colours without a list under it.
+
+## Shahab's changes of 29 December (0.34.0, a list of 21)
+- What's due: add buttons always in reach under the sums; no calendar export; the instalments tab leads with what is left this month. Cheques: form in two parts, yellow until confirmed in Sayad, "Serial" only.
+- Instalment purchase: the loans of Snapp Pay and DigiPay are no longer offered; "end of month" is due on the 1st of the next month for both; DigiPay = "4 or 6 instalments" and "End of month".
+- Categories in rows with ten icon colours; bank SMS page: new SMS first, numbers grouped by bank, no list of excluded SMS.
+- Login code: five boxes, a check mark at the end, and the code straight from the SMS (Android: Google's question; Chrome on Android: needs the SMS to end with `@trawealth.ir #code`; iPhone: the keyboard).
+- The app asks for notifications after three days, twice at most. **Open:** the Android app has no notification for due dates while it is closed (only bank SMS, budgets and the evening reminder).
 
 ## Shahab's changes of 29 December (0.33.0)
 - Every setting of the user is saved with the account and in backups, and comes back on every device. The app lock and the permission for notifications belong to one device.

@@ -99,13 +99,22 @@ function TagPicker({ kind, selected, onClose, onPick }: { kind: TagKind | null; 
   return (
     <>
       <Sheet open={!adding} onClose={onClose} title={title}>
-        <ul className="list pick-list">
+        {/* The new one comes first and the card stands higher (0.34.0, Shahab): at the very bottom of the screen it was hard to reach. */}
+        <ul className="list tag-picks">
           <li>
-            <button type="button" className={'list-row' + (!selected ? ' is-on' : '')} onClick={() => onPick(null)}>
-              <span className="list-main"><b>{t('tag.none')}</b></span>
-              {!selected && <Check size={18} />}
+            <button type="button" className="list-row is-add" onClick={() => setAdding(true)}>
+              <span className="cat-icon"><Plus size={20} aria-hidden="true" /></span>
+              <span className="list-main"><b>{newLabel}</b></span>
             </button>
           </li>
+          {(list.length > 0 || selected) && (
+            <li>
+              <button type="button" className={'list-row' + (!selected ? ' is-on' : '')} onClick={() => onPick(null)}>
+                <span className="list-main"><b>{t('tag.none')}</b></span>
+                {!selected && <Check size={18} />}
+              </button>
+            </li>
+          )}
           {list.map((x) => (
             <li key={x.id}>
               <button type="button" className={'list-row' + (x.id === selected ? ' is-on' : '')} onClick={() => onPick(x.id)}>
@@ -116,7 +125,6 @@ function TagPicker({ kind, selected, onClose, onPick }: { kind: TagKind | null; 
             </li>
           ))}
         </ul>
-        <button type="button" className="chip" onClick={() => setAdding(true)}><Plus size={16} /> {newLabel}</button>
       </Sheet>
       <PromptSheet
         open={adding}
