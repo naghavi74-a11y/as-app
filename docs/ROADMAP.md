@@ -291,3 +291,7 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   Sources: https://www.mydigipay.com/bnpl/c-bnpl/ , https://www.mydigipay.com/credit/c-credit/ , https://www.digikala.com/mag/digipay-loan-fee/
 - **Assumption, not confirmed by DigiPay's pages:** its fee is split evenly over the instalments. Each instalment can be changed by hand.
 - A plan can be added with only the instalment and the number left; its total and interest stay unknown.
+## Shahab's changes of 29 December (0.32.0)
+- One look for every checkbox; every person in Debts and credits has the same page, without the balance under each line; Home shows only bank SMS that still need their details, and no SMS card otherwise.
+- The heat map has the same colours everywhere and is only in Reports → Summary; the Analysis tab is gone (its findings stay in the list of reports as "Smart analysis").
+- Reports → Summary: the four boxes on top, the accounts and the debts were redesigned from Shahab's screenshots.

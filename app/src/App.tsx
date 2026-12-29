@@ -271,7 +271,7 @@ export function App() {
         {route === 'smschats' && <SmsChatsScreen onBack={back} onOpen={(k) => go(`smschat:${k}`)} />}
         {route.startsWith('smschat:') && <SmsChatScreen id={route.slice(8)} forWallet={linkFor} onBack={back} onAccounts={() => go('wallets')} />}
         {route === 'transactions' && <Transactions onAdd={openNew} onOpen={openEntry} />}
-        {route === 'reports' && <Reports onOpen={openEntry} onPeople={() => go('people')} />}
+        {route === 'reports' && <Reports onOpen={openEntry} onPeople={() => go('people')} onPerson={(id) => go(`person:${id}`)} />}
         {route === 'more' && <More onWallets={() => go('wallets')} onCategories={() => go('categories')} onPeople={() => go('people')} onBudgets={() => go('budgets')} onTags={() => go('tags')} onDue={() => go('due')} onSms={() => go('sms')} onSecurity={() => go('security')} onAssets={() => go('assets')} onGuide={() => setGuide(true)} />}
         {route === 'assets' && <AssetsScreen onBack={back} onOpenWallet={(id) => go(`wallet:${id}`)} onOpenAsset={(id) => go(`asset:${id}`)} onInvest={openInvest} onOpenEntry={openEntry} />}
         {route.startsWith('asset:') && <AssetDetail id={route.slice(6)} onBack={back} onInvest={openInvest} onOpenEntry={openEntry} onOpenWallet={(id) => go(`wallet:${id}`)} />}

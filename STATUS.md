@@ -20,6 +20,7 @@ Format: `- [Name, date] task — short note`
 - [Shahab, 2026-12-28] 0.30.1 WePod and Wallex logos fill their box. To test: open the app that is already on the phone, both logos have no white around them.
 - [Shahab, 2026-12-29] 0.31.0 Loan editing fixed, Snapp Pay and DigiPay, instalments without a loan amount, new loan pages (pull request, not on main yet). To test: a real DigiPay purchase in 4 or 6 against its app
   (how DigiPay splits its fee over the instalments is an assumption: evenly).
+- [Shahab, 2026-12-29] 0.32.0 New checkboxes, one page for every person in Debts and credits, only new SMS on Home, one heat map (only in Summary), no Analysis tab. Three sections of Reports → Summary redesigned from Shahab's screenshots.
 - [Shahab, 2026-12-28] 0.30.0 "App update" in Security and backup (Myket, Direct download later) and a Getting started guide with 9 slides. Left: the app's page on Myket (`MYKET_PAGE`). To test on a real Android phone: Update → Myket.
 - [Shahab, 2026-12-28] 0.29.0 Same values on Home and Assets, curved menu, new Coin, transactions in two lines, new heat map. To test on a real phone: the curve of the menu, and scrolling behind it.
 - [Shahab, 2026-12-28] 0.28.0 One font, the phone's app on computers, last 4 SMS on Home, cash only for exchanges and brokers, every category in the forms, «ولت». To test: the web version on a

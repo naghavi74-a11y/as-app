@@ -4,7 +4,6 @@
  * here for); "All" also shows the ones already sorted, with what they were.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Check } from 'lucide-react';
 import { formatMoney, unitLabel } from '../lib/format';
 import { formatNumber, localDigits } from '../lib/money';
 import { useSettings } from '../lib/settings';
@@ -96,7 +95,7 @@ export function SmsPicker({ open, list, value, onClose, onPick }: { open: boolea
               const on = ids.has(p.id);
               return (
                 <button key={p.id} type="button" role="checkbox" aria-checked={on} className={'sms-pick' + (on ? ' is-on' : '')} onClick={() => toggle(p.id)}>
-                  <span className="sms-pick-tick" aria-hidden="true">{on && <Check size={16} strokeWidth={3} />}</span>
+                  <span className="tick" aria-hidden="true" />
                   {w && <WalletMark w={w} size={36} />}
                   <span className="sms-pick-main">
                     <b>{walletName(w, lang)}</b>

@@ -8,7 +8,7 @@ import { SumCard } from '../components/SumCard';
 import { ActRow, BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import type { Entry, Person, PersonOp } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
-import { accountTotals, personParts, personShare, statement, type PersonPartKind, type StatementRow } from '../lib/ledger';
+import { accountTotals, personParts, personShare, statement, type StatementRow } from '../lib/ledger';
 import { useLongPress } from '../lib/long-press';
 import { digitsOnly, formatNumber, localDigits } from '../lib/money';
 import { settleAll, settleRow, type Settlement } from '../lib/settle';
@@ -216,12 +216,6 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
   const use = useMemo(() => personUse(id, entries, cheques, plans), [id, entries, cheques, plans]);
   const p = people.find((x) => x.id === id);
   const rows = useMemo(() => statement(entries, 'p:' + id), [entries, id]);
-  // Goods & services, money and from-before: their sum is the balance (a tester, 20 Dec; Ali: in every report).
-  const parts = useMemo(() => {
-    const sum: Record<PersonPartKind, number> = { goods: 0, money: 0, opening: 0 };
-    for (const r of rows) for (const x of personParts(r.entry, id)) sum[x.kind] += x.dr - x.cr;
-    return sum;
-  }, [rows, id]);
   if (!p) return null;
   const balance = rows.length ? rows[rows.length - 1].balance : 0;
   const money = (r: number) => formatMoney(r, unit, lang);
@@ -263,8 +257,6 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
     const what = t(r.dr > 0 && r.cr > 0 ? 'people.paidReceived' : r.dr > 0 ? 'people.paid' : 'people.received');
     return { ...r, title: [what, title].filter(Boolean).join(' · '), more, sums, paid: r.dr > 0, when: `${formatJalali(r.entry.date, lang, false, false)}${r.entry.time ? ' · ' + localDigits(r.entry.time, lang) : ''}` };
   });
-  // Only one kind = the balance itself, which already stands on top (Shahab, 0.27.0: the balance once).
-  const kinds = (['goods', 'money', 'opening'] as const).filter((k) => parts[k] !== 0);
   const paid = rows.reduce((n, r) => n + r.dr, 0);
   const received = rows.reduce((n, r) => n + r.cr, 0);
 
@@ -291,22 +283,11 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
           <SideTag balance={balance} />
         </div>
         <BigAmount value={money(Math.abs(balance))} unit={unitLabel(unit, lang)} tone={balance > 0 ? 'is-in' : balance < 0 ? 'is-out' : ''} />
-        {rows.length > 0 && (
-          <dl className="part-sum">
-            <div><dt>{t('people.paid')}</dt><dd className="num">{money(paid)}</dd></div>
-            <div><dt>{t('people.received')}</dt><dd className="num">{money(received)}</dd></div>
-          </dl>
-        )}
-        {kinds.length > 1 && (
-          <dl className="part-sum">
-            {kinds.map((k) => (
-              <div key={k}>
-                <dt>{t(`rp.part.${k}Long`)}</dt>
-                <dd className={'num ' + (parts[k] > 0 ? 'is-in' : 'is-out')}>{parts[k] < 0 ? '−' : '+'}{money(Math.abs(parts[k]))}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+        {/* The same two lines for everybody (Shahab, 0.32.0). Goods, money and from before stand in the statement that is exported. */}
+        <dl className="part-sum">
+          <div><dt>{t('people.paid')}</dt><dd className="num">{money(paid)}</dd></div>
+          <div><dt>{t('people.received')}</dt><dd className="num">{money(received)}</dd></div>
+        </dl>
       </section>
 
       <div className="person-acts">
@@ -318,11 +299,9 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
             </button>
           ))}
         </div>
-        {all && (
-          <div className="act-list">
-            <ActRow icon={<HandCoins size={18} />} label={t('people.settle')} sub={settleText(all)} onClick={() => settle(all)} />
-          </div>
-        )}
+        <div className={'act-list' + (all ? ' is-main' : '')}>
+          <ActRow icon={<HandCoins size={20} />} label={t('people.settle')} sub={all ? settleText(all) : t('people.nothingLeft')} off={!all} onClick={() => all && settle(all)} />
+        </div>
       </div>
 
       <section className="card">
@@ -345,7 +324,6 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
                   </span>
                   <span className="tx-amount person-sum" style={{ '--n': Math.max(...r.sums.map((x) => money(x.value).length)) } as CSSProperties}>
                     {r.sums.map((x, i) => <span key={i} className={'num is-' + x.tone}>{money(x.value)}</span>)}
-                    <small>{t('people.balance')} <span className={'num ' + (r.balance > 0 ? 'is-in' : r.balance < 0 ? 'is-out' : '')}>{money(r.balance)}</span></small>
                   </span>
                 </button>
               </li>

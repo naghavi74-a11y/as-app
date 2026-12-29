@@ -42,7 +42,7 @@
   --s-4h: calc(18 * var(--u)); --s-5: calc(20 * var(--u)); --s-5h: calc(22 * var(--u)); --s-6: calc(24 * var(--u));
   --s-7: calc(28 * var(--u)); --s-8: calc(32 * var(--u)); --s-10: calc(40 * var(--u));
   /* radius: grows with the size of the thing — chips < controls < tiles < cards < hero, sheets, dock */
-  --r-xs: 6px; --r-sm: 10px; --r-md: 14px; --r-lg: 18px; --r-xl: 22px; --r-2xl: 28px; --r-pill: 999px;
+  --r-xs: 6px; --r-tick: 8px; --r-sm: 10px; --r-md: 14px; --r-lg: 18px; --r-xl: 22px; --r-2xl: 28px; --r-pill: 999px;
   /* elevation: flat by default; only floating things (dock, sheets, toasts, the vault) are lifted */
   --shadow: 16 24 27;
   --e-1: 0 1px 2px rgb(var(--shadow) / 0.08);
@@ -66,10 +66,8 @@
   --chart-out: #e03131;
   /* The slices of a pie, in this order (checked with the colour-blind test, light and dark); --c-rest = everything else. */
   --c1: #0b8f86; --c2: #e0662a; --c3: #7a4fe0; --c4: #6a9a16; --c5: #d13f8b; --c6: #a3632a; --c-rest: #9aa5a8;
-  /* The five steps of a heat map of one colour (income, entries, budgets), as shares of that colour (--heat). */
-  --heat-1: 14%; --heat-2: 30%; --heat-3: 50%; --heat-4: 74%; --heat-5: 100%;
   /* Spending goes through five colours (0.29.0, Shahab: not only red): mint, turquoise, violet, magenta, wine. Each step is also clearly
-     darker than the one before (on dark: lighter), so it reads without seeing colours. --hot-ink-*: the day's number on each. */
+     darker than the one before, so it reads without seeing colours. The same five in both themes (0.32.0, Shahab): never write others for dark. --hot-ink-*: the day's number on each. */
   --hot-1: #c4f1e9; --hot-2: #4fcdbd; --hot-3: #a182ec; --hot-4: #cc2f80; --hot-5: #8f1230;
   --hot-ink-1: #14191b; --hot-ink-2: #14191b; --hot-ink-3: #14191b; --hot-ink-4: #ffffff; --hot-ink-5: #ffffff;
   color-scheme: light;
@@ -122,9 +120,6 @@
   --chart-in: #2fae5f;
   --chart-out: #ee4b4b;
   --c1: #14a89c; --c2: #e8743a; --c3: #9273ee; --c4: #7ba82a; --c5: #e2579c; --c6: #b27336; --c-rest: #5d696d;
-  --heat-1: 20%; --heat-2: 36%; --heat-3: 52%; --heat-4: 66%; --heat-5: 80%;
-  --hot-1: #17433e; --hot-2: #17695f; --hot-3: #8264da; --hot-4: #f0609f; --hot-5: #ffb48c;
-  --hot-ink-1: #ffffff; --hot-ink-2: #ffffff; --hot-ink-3: #ffffff; --hot-ink-4: #0d1011; --hot-ink-5: #0d1011;
   color-scheme: dark;
   --bg: #0d1011; --surface: #161b1d; --surface-2: #212829; --ink: #edf2f1; --muted: #9ba8aa; --line: #293133; --title: #edf2f1;
   --mint: #58d98a; --mint-soft: #14301f; --red: #ff7070; --red-soft: #3a1c1e; --on-red: #2a0a0b;
@@ -139,9 +134,6 @@
     --chart-in: #2fae5f;
     --chart-out: #ee4b4b;
     --c1: #14a89c; --c2: #e8743a; --c3: #9273ee; --c4: #7ba82a; --c5: #e2579c; --c6: #b27336; --c-rest: #5d696d;
-    --heat-1: 20%; --heat-2: 36%; --heat-3: 52%; --heat-4: 66%; --heat-5: 80%;
-    --hot-1: #17433e; --hot-2: #17695f; --hot-3: #8264da; --hot-4: #f0609f; --hot-5: #ffb48c;
-    --hot-ink-1: #ffffff; --hot-ink-2: #ffffff; --hot-ink-3: #ffffff; --hot-ink-4: #0d1011; --hot-ink-5: #0d1011;
   color-scheme: dark;
     --bg: #0d1011; --surface: #161b1d; --surface-2: #212829; --ink: #edf2f1; --muted: #9ba8aa; --line: #293133; --title: #edf2f1;
     --mint: #58d98a; --mint-soft: #14301f; --red: #ff7070; --red-soft: #3a1c1e; --on-red: #2a0a0b;

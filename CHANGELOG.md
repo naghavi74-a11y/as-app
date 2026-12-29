@@ -41,6 +41,19 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - **For Ali:** the rules of both companies = `data/bnpl.ts` (sources in `docs/ROADMAP.md`); all editing of rows = `lib/plan-edit.ts` (`editRows()`; `reschedule()` and `settledRows()` are gone); form `components/PlanForm.tsx`, pages
   `screens/Plans.tsx`. New optional fields on `Plan`: `provider`, `way`, `boughtOn`, `feePct`, `noTotal`; no new Dexie version. Tests `npx tsx tests/plan-edit.test.mts`, `tests/bnpl.test.mts`.
 
+## 2026-12-29 · Shahab · 0.32.0 — New checkboxes, one page for every person, only new SMS on Home, one heat map
+- **Checkboxes** look the same everywhere: a bigger box with rounded corners in a full-width row, the whole row can be tapped, and a chosen one is filled and framed.
+- **Debts and credits:** every person has the same page. People with goods on credit or a balance from before had an extra block of the older design, and a settled person had no Settle row; both are the same for all now. The balance under
+  each line is gone; it stands once on top. **Settle** is a filled button, so it stands apart from Pay and Receive. (Goods, money and from before are still in the exported statement.)
+- **Home, SMS:** only new bank SMS without their details (or waiting to be checked), at most 4. When there are none, there is no SMS card at all; turning on automatic reading is on the SMS screen.
+- **Heat map:** the same five colours on every phone and computer. They differed because the light and the dark theme each had their own. It is only in Reports → Summary; other reports show columns instead.
+- **Reports:** the Analysis tab is gone. Its findings are still in the list of reports as "Smart analysis", without a heat map.
+- **Reports → Summary, three sections redesigned** (Shahab's screenshots): the four boxes on top are one card (income, expense, what is left, then the savings rate and the average per day). When more was spent than came in it
+  says "Overspent" and how much of the income was spent ("16 times") instead of a rate like "−1,492%". Accounts: closing balance beside the name, in and out on their own lines, the busiest first, accounts without movement folded away;
+  a tap opens the account's statement. Debts and credits: the same card and rows as its own page; a tap opens that person.
+- **For Ali:** `SumLines` (`SumCard.tsx`) = the lines of `SumCard` inside another card, with a change next to a label. Every `<input type="checkbox">` gets the look from styles.css by itself (`.tick` = the same box inside a button with `role="checkbox"`); `newSms()` replaces `lastSms()` in `lib/sms-group.ts`; `Visual` 'calendar', 'week' and
+  'matrix' are gone, 'columns' is new (`report/screen.ts`); `--heat-*` is gone and `--hot-*` stands once in tokens.css. No data changes. Tests `one-look`, `look-29`.
+
 ## 2026-12-28 · Shahab · 0.30.0 — Update option, and a longer Getting started guide
 - **Security and backup → App update:** shows the version; "Update" opens the places to get the newest app: Myket and Direct download. Direct download says "Coming soon" until it is connected.
   **Myket also says "Coming soon" until the app's page on Myket is filled in** (`MYKET_PAGE` in `lib/update.ts`, one line). Then the Android app opens the page inside Myket, or Myket's website when Myket isn't installed.

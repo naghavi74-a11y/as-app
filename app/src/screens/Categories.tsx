@@ -182,7 +182,7 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
       <section className="card">{renderLevel(null, 0)}</section>
       <label className="check">
         <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
-        {t('cats.showHidden')}
+        <span>{t('cats.showHidden')}</span>
       </label>
 
       <PromptSheet
