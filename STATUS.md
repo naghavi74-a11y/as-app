@@ -13,7 +13,7 @@ Format: `- [Name, date] task — short note`
   (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
 
 ## Waiting for test
-- [Shahab, 2026-12-29] 0.32.0 New checkboxes, one page for every person in Debts and credits, only new SMS on Home, one heat map (only in Summary), no Analysis tab. Left: the new look of the Reports sections (waits for Shahab's screenshots).
+- [Shahab, 2026-12-29] 0.32.0 New checkboxes, one page for every person in Debts and credits, only new SMS on Home, one heat map (only in Summary), no Analysis tab. Three sections of Reports → Summary redesigned from Shahab's screenshots.
 - [Shahab, 2026-12-28] 0.30.0 "App update" in Security and backup (Myket, Direct download later) and a Getting started guide with 9 slides. Left: the app's page on Myket (`MYKET_PAGE`). To test on a real Android phone: Update → Myket.
 - [Shahab, 2026-12-28] 0.29.0 Same values on Home and Assets, curved menu, new Coin, transactions in two lines, new heat map. To test on a real phone: the curve of the menu, and scrolling behind it.
 - [Shahab, 2026-12-28] 0.28.0 One font, the phone's app on computers, last 4 SMS on Home, cash only for exchanges and brokers, every category in the forms, «ولت». To test: the web version on a

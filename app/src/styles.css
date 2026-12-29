@@ -432,8 +432,6 @@ select.input { appearance: auto; }
 .op-grid.is-compact .op-tile { min-height: 0; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--s-2); }
 .op-grid.is-compact .op-tile .choice-icon { margin: 0; }
 
-.people-sum { display: grid; gap: var(--s-1); text-align: start; font: inherit; color: inherit; width: 100%; }
-.people-sum .balance-split { margin-top: var(--s-1h); }
 .avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); font-weight: 800; flex: none; }
 .tag { display: inline-flex; align-items: baseline; gap: var(--s-1); font-size: var(--fs-xs); padding: var(--s-1) var(--s-2h); border-radius: var(--r-pill); background: var(--surface-2); color: var(--muted); white-space: nowrap; }
 .tag.is-in { background: var(--mint-soft); color: var(--mint); }
@@ -507,12 +505,7 @@ select.input { appearance: auto; }
 .ring-part { transition: stroke-dasharray var(--d-slow) var(--ease); }
 .ring b { font-size: var(--fs-xs); font-weight: 700; }
 .spark { display: block; width: 100%; height: 24px; margin-top: var(--s-1h); }
-.tile-ring { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-1); }
 .worth-debt { display: flex; justify-content: space-between; gap: var(--s-2); margin-top: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
-.flow-bars { display: grid; gap: 3px; margin-top: var(--s-1); }
-.flow-bars i { display: block; height: 5px; border-radius: 3px; min-width: 2px; }
-.split-bar { display: flex; gap: 2px; height: 10px; margin-top: var(--s-3); }
-.split-bar i { border-radius: 5px; min-width: 4px; }
 
 .insight-chart { grid-column: 1 / -1; min-width: 0; }
 .insight-chart .ring { display: grid; margin-inline: auto; }
@@ -535,15 +528,6 @@ select.input { appearance: auto; }
 .barlist-meta { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--muted); }
 .barlist-meta small { font-size: var(--fs-xs); }
 
-.flow-list { list-style: none; margin: var(--s-2) 0 0; padding: 0; }
-.flow-list li { display: flex; align-items: center; gap: var(--s-2h); padding: var(--s-2h) 0; border-bottom: 1px solid var(--line); }
-.flow-list li:last-child { border-bottom: 0; }
-.flow-list small { font-size: var(--fs-xs); }
-.flow-end { display: grid; justify-items: end; }
-.debt-mini { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-1); font-size: var(--fs-sm); }
-.debt-mini li { display: flex; justify-content: space-between; gap: var(--s-2); }
-.debt-mini li > span { min-width: 0; overflow-wrap: anywhere; }
-.debt-mini li > b { flex: none; }
 
 .budget { display: grid; gap: var(--s-1h); padding: var(--s-1h) 0; }
 .budget-top { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); }
@@ -1863,7 +1847,6 @@ ul.viz { list-style: none; margin: 0; padding: 0; user-select: auto; -webkit-use
 .sheet:has(.doc), .sheet:has(.rp-about) { background: var(--bg); }
 .sheet .doc > .card, .sheet .doc .insight { background: var(--surface); border-color: var(--line); }
 .period-pick:has(+ .rp-sub) { margin-bottom: 0; }
-.flow-two { display: flex; flex-wrap: wrap; gap: 0 var(--s-3); }
 
 /* ---------- errors in forms (0.15.0, Ali): components/Form.tsx ---------- */
 /* The message under its field. The shape next to it says "error" without the colour. */
@@ -1919,7 +1902,7 @@ p.is-warn, .list-main small.is-warn { color: var(--warn); }
 /* Cash and what is held (0.18.3): one line each, so an amount of any length stays whole; the bar shows their shares. */
 .split { display: grid; margin-block: var(--s-2) var(--s-3); }
 .split:last-child { margin-bottom: 0; }
-.split-bar { height: 6px; border-radius: var(--r-pill); background: var(--c1); overflow: hidden; margin-bottom: var(--s-1h); }
+.split-bar { height: 6px; margin-top: var(--s-3); border-radius: var(--r-pill); background: var(--c1); overflow: hidden; margin-bottom: var(--s-1h); }
 .split-bar i { display: block; height: 100%; width: var(--part); background: var(--c3); box-shadow: 0 0 0 2px var(--brand-soft); transition: width var(--d-slow) var(--ease); }
 .split-row { display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: 48px; border: 0; background: none; color: inherit; font: inherit; text-align: start; padding: 0; }
 .split-row + .split-row { border-top: 1px solid color-mix(in srgb, var(--brand) 16%, transparent); }
@@ -2022,6 +2005,8 @@ button.act-row:active, label.act-row:active { background: var(--surface-2); }
 .month-line.is-out .month-ico { background: var(--red-soft); color: var(--red); }
 .month-line.is-in b, .month-line.is-in .month-bar-line { color: var(--mint); }
 .month-line.is-out b, .month-line.is-out .month-bar-line, .month-net.is-out b { color: var(--red); }
+.month-line .delta { margin-inline-start: var(--s-1); }
+.month-line .delta, .rep-sum .facts .delta { vertical-align: middle; }
 .month-net { border-top: 1px solid var(--line); padding-top: var(--s-3); }
 .month-net p > span { color: var(--ink); font-weight: 700; font-size: var(--fs-md); }
 .month-net b { color: var(--ink); }
@@ -2105,3 +2090,36 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--focus); outline-
 .check:has(input:checked), .check-row:has(input:checked) { background: var(--brand-soft); border-color: var(--brand); }
 .check:active input, .check-row:active input, .sms-pick:active .tick, .link-account:active .tick { transform: scale(0.9); }
 @media (prefers-reduced-motion: reduce) { input[type='checkbox'], input[type='checkbox']::after, .tick, .tick::after, .check, .check-row { transition: none; } }
+
+/* ---------- Reports, Summary (0.32.0, Shahab): the period on top, each account's money, debts and credits ---------- */
+.rep-sum .facts { margin: var(--s-3) 0 0; border-top: 1px solid var(--line); }
+.rep-sum .facts > div { align-items: baseline; }
+.rep-sum .facts > div:last-of-type { border-bottom: 0; padding-bottom: 0; }
+.rep-sum .facts dd { flex: none; }
+.rep-sum .facts dd.is-out { color: var(--red); }
+.rep-sum .delta svg, .flow-line svg { flex: none; vertical-align: -2px; }
+.rep-sum > p { margin: var(--s-3) 0 0; }
+.card-head .link-btn { padding-inline-end: 0; }
+.flow-head { flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); margin-bottom: 0; }
+.flow-head h2 { margin: 0; }
+.flow-head small { flex: none; font-size: var(--fs-xs); }
+.flow-list { list-style: none; margin: 0; padding: 0; }
+.flow-list > li + li { border-top: 1px solid var(--line); }
+.flow-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: var(--s-1h) var(--s-2h); width: 100%; min-height: 60px; padding: var(--s-3) 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.flow-row:active { background: var(--surface-2); }
+.flow-name { grid-column: 2; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.flow-name b { font-weight: 600; }
+.flow-end { font-weight: 700; white-space: nowrap; font-size: min(var(--fs-md), calc(210 * var(--u) / var(--n, 10))); }
+/* in and out: the word, how the two compare, the amount; the three columns line up */
+.flow-lines { grid-column: 2 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-0h) var(--s-2h); align-items: center; font-size: var(--fs-sm); }
+.flow-line { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.flow-line > span { white-space: nowrap; }
+.flow-line > .num { text-align: end; font-weight: 600; }
+.flow-line > i { display: block; height: calc(5 * var(--u)); border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+.flow-line > i > i { display: block; height: 100%; border-radius: inherit; background: currentColor; }
+.flow-line.is-in { color: var(--mint); }
+.flow-line.is-out { color: var(--red); }
+.flow-still { border-top: 1px solid var(--line); }
+.flow-still:first-child, .flow-head + .flow-still { border-top: 0; }
+.flow-still > summary { min-height: 48px; cursor: pointer; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+.rep-people { margin-top: var(--s-3); border-top: 1px solid var(--line); }

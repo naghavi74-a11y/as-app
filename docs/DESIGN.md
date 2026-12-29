@@ -123,6 +123,8 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
   darker than the last, so it reads without seeing colours. A month is a calendar of round spots that grow with the amount; no list of transactions under it.
   Empty cells are neutral grey, and always "less … more" under them. Touch, slide or
   the arrow keys pick a part; its number stands above the picture.
+- Summary (0.32.0, Shahab's screenshots): in against out is always the lines of `SumCard`, with the change next to the label and small facts under the total. An account = its closing balance beside its name, then in and out on
+  their own lines whose bars compare the two; accounts nothing happened to are folded away. Every row can be tapped (the account's statement, the person).
 - A report's page is `--bg` with white cards. Filters live in one sheet and show as chips that can be removed.
 
 ## Boxes and small windows (0.14.1)

@@ -1,15 +1,16 @@
-import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, TrendingDown, TrendingUp } from 'lucide-react';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, TrendingDown, TrendingUp } from 'lucide-react';
 import { ExportSheet, ReportList, ReportScreen, buildReport, spanOf, useReportCtx, type ReportId, type ReportParams } from './ReportCenter';
 import { CardTail, WalletMark } from '../components/Bank';
 import { CatIcon } from '../components/CatIcon';
-import { BarList, Columns, DataTable, Donut, DonutLegend, Line, pctOf, Ring, sliceColor, Spark } from '../components/Charts';
+import { BarList, Columns, DataTable, Donut, DonutLegend, Line, pctOf, sliceColor } from '../components/Charts';
 import { DateField, formatJalali } from '../components/Inputs';
 import { CalendarHeat } from '../components/Visuals';
+import { SumLines } from '../components/SumCard';
 import { Mascot } from '../components/Mascot';
 import { TxRow, type Lookups } from '../components/TxRow';
 import { Segmented, Sheet } from '../components/ui';
-import type { Entry } from '../lib/db';
+import type { Entry, Wallet } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Key } from '../lib/i18n';
 import { useWorthInput } from '../lib/use-worth';
@@ -29,7 +30,7 @@ import { catName, useCategories, useEntries, usePeople, useWallets, walletName, 
 const IN = 'var(--chart-in)';
 const OUT = 'var(--chart-out)';
 
-export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPeople: () => void }) {
+export function Reports({ onOpen, onPeople, onPerson }: { onOpen: (e: Entry) => void; onPeople: () => void; onPerson: (id: string) => void }) {
   const { t, lang, unit, dir, hideBalances } = useSettings();
   const entries = useEntries();
   const cats = useCategories();
@@ -71,6 +72,7 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
 
   const money = (r: number) => formatMoney(r, unit, lang);
   const shown = (r: number) => `${r < 0 ? '−' : ''}${formatMoney(r, unit, lang)} ${unitLabel(unit, lang)}`;
+  const amount = (r: number) => <><span className="num">{money(r)}</span> <small className="muted">{unitLabel(unit, lang)}</small></>;
   const disp = (r: number) => fromRials(r, unit);
   const fmtDisp = (v: number) => `${formatNumber(whole(v), lang)} ${unitLabel(unit, lang)}`;
   const months = lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN;
@@ -85,8 +87,11 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
   const worthNow = worth[worth.length - 1];
   const made = useMemo(() => (Object.entries(worthNow.parts) as [WorthKind, number][]).filter(([k, v]) => k !== 'payable' && v > 0).map(([k, v]) => ({ id: k, name: t(`worth.${k}` as Key), amount: v })), [worthNow, t]);
   const flows = useMemo(() => walletFlows(entries, wallets, from, to), [entries, wallets, from, to]);
-  const flowMax = Math.max(1, ...flows.flatMap((f) => [f.inn, f.out]));
+  // The busiest account first; the ones nothing happened to are folded away under them.
+  const moved = flows.filter((f) => f.inn > 0 || f.out > 0).sort((a, b) => Math.max(b.inn, b.out) - Math.max(a.inn, a.out));
+  const still = flows.filter((f) => !f.inn && !f.out);
   const debts = useMemo(() => debtSummary(entries, people, to), [entries, people, to]);
+  const owedNet = debts.receivable - debts.payable;
   // A month as a calendar, a longer period (up to a year) as months × days.
   const daily = useMemo(() => (daysBetween(from, to) <= 372 ? dailyExpense(entries, catMap, from, to) : []), [entries, catMap, from, to]);
   const top = useMemo(() => topExpenses(entries, catMap, from, to, 8), [entries, catMap, from, to]);
@@ -107,16 +112,17 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
   const Next = dir === 'rtl' ? ChevronLeft : ChevronRight;
 
   const delta = (a: number, b: number, upIsGood: boolean) => {
-    if (!b) return null;
+    if (!b) return undefined;
     const c = (a - b) / Math.abs(b);
-    if (Math.abs(c) < 0.005) return null;
+    if (Math.abs(c) < 0.005) return undefined;
     const good = upIsGood ? c > 0 : c < 0;
-    return (
-      <small className={'delta ' + (good ? 'is-in' : 'is-out')}>
-        {c > 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />} {pct(Math.abs(c))}
-      </small>
-    );
+    const text = pct(Math.abs(c));
+    return { len: text.length + 2, node: <small className={'delta ' + (good ? 'is-in' : 'is-out')}>{c > 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />} {text}</small> };
   };
+  const perDay = cur.expense / elapsed;
+  const perDayWas = old.expense / Math.max(1, daysBetween(pFrom, pTo));
+  /** What of the income is left; when more was spent than came in, how much of the income that was (never "−1,492%"). */
+  const spentOf = cur.income > 0 ? cur.expense / cur.income : 0;
   const empty = !cur.income && !cur.expense;
 
   return (
@@ -155,14 +161,24 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
         </section>
       )}
 
-      <div className="tiles">
-        <div className="tile"><small>{t('rep.income')}</small><b className="num is-in">{money(cur.income)}</b>{delta(cur.income, old.income, true)}<Spark values={series.slice(-6).map((s) => s.income)} color={IN} /></div>
-        <div className="tile"><small>{t('rep.expense')}</small><b className="num is-out">{money(cur.expense)}</b>{delta(cur.expense, old.expense, false)}<Spark values={series.slice(-6).map((s) => s.expense)} color={OUT} /></div>
-        <div className="tile"><small>{t('rep.saved')}</small><b className={'num ' + (saved < 0 ? 'is-out' : '')}>{saved < 0 ? '−' : ''}{money(Math.abs(saved))}</b>
-          {cur.income > 0 && <span className="tile-ring"><Ring value={saved / cur.income} color={saved < 0 ? OUT : IN} size={46} /><small className="muted">{t('rep.savingsRate')}</small></span>}</div>
-        <div className="tile"><small>{t('rep.avgDaily')}</small><b className="num">{money(cur.expense / elapsed)}</b>{delta(cur.expense / elapsed, old.expense / Math.max(1, daysBetween(pFrom, pTo)), false)}{period.kind === 'month' && daily.length > 0 && <Spark values={daily.slice(0, elapsed).map((d) => d.amount)} color="var(--brand)" />}</div>
-      </div>
-      <p className="muted small center">{unitLabel(unit, lang)}{(old.income > 0 || old.expense > 0) && ` · ${running ? t('rep.vsPrevSame') : t('rep.vsPrev')}`}</p>
+      {/* One card instead of four boxes (Shahab, 0.32.0): the same lines as Transactions and Debts and credits. */}
+      <section className="card rep-sum">
+        <SumLines
+          into={{ label: t('rep.income'), value: cur.income, change: delta(cur.income, old.income, true) }}
+          out={{ label: t('rep.expense'), value: cur.expense, change: delta(cur.expense, old.expense, false) }}
+          net={t(saved < 0 ? 'rep.short' : 'rep.saved')}
+          signed={false}
+        />
+        {!empty && (
+          <dl className="facts">
+            {cur.income > 0 && (saved >= 0
+              ? <div><dt>{t('rep.savingsRate')}</dt><dd className="num">{pct(saved / cur.income)}</dd></div>
+              : <div><dt>{t('rep.spentOf')}</dt><dd className="is-out">{spentOf < 2 ? pct(spentOf) : t('rep.times').replace('{n}', formatNumber(spentOf, lang, spentOf < 10 ? 1 : 0))}</dd></div>)}
+            <div><dt>{t('rep.avgDaily')} {delta(perDay, perDayWas, false)?.node}</dt><dd>{amount(perDay)}</dd></div>
+          </dl>
+        )}
+        {(old.income > 0 || old.expense > 0) && <p className="muted small center">{running ? t('rep.vsPrevSame') : t('rep.vsPrev')}</p>}
+      </section>
 
       {empty ? (
         <div className="empty"><Mascot size={88} mood="hopeful" /><p>{t('rep.noData')}</p></div>
@@ -215,21 +231,18 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
         </section>
       )}
 
-      <section className="card">
-        <h2>{t('rep.accounts')}</h2>
-        <ul className="flow-list">
-          {flows.map((f) => (
-            <li key={f.wallet.id}>
-              <WalletMark w={f.wallet} size={32} />
-              <span className="list-main"><b>{walletName(f.wallet, lang)} <CardTail w={f.wallet} /></b>
-                <small className="flow-two"><span className="is-in">{t('rep.in')} <span className="num">{money(f.inn)}</span></span><span className="is-out">{t('rep.out')} <span className="num">{money(f.out)}</span></span></small>
-                {(f.inn > 0 || f.out > 0) && <span className="flow-bars" aria-hidden="true"><i style={{ width: `${(f.inn / flowMax) * 100}%`, background: IN }} /><i style={{ width: `${(f.out / flowMax) * 100}%`, background: OUT }} /></span>}
-              </span>
-              <span className="flow-end"><small className="muted">{t('rep.end')}</small><b className={'num ' + (f.end < 0 && !hideBalances ? 'is-out' : '')}>{hideBalances ? HIDDEN : `${f.end < 0 ? '−' : ''}${money(Math.abs(f.end))}`}</b></span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {flows.length > 0 && (
+        <section className="card">
+          <div className="card-head flow-head"><h2>{t('rep.accounts')}</h2><small className="muted">{t('rep.end')} · {unitLabel(unit, lang)}</small></div>
+          {moved.length > 0 && <ul className="flow-list">{moved.map((f) => <FlowRow key={f.wallet.id} f={f} onOpen={() => setReport({ id: 'account', params: { walletId: f.wallet.id } })} />)}</ul>}
+          {still.length > 0 && (
+            <details className="flow-still">
+              <summary>{t('rep.still').replace('{n}', formatNumber(still.length, lang))}</summary>
+              <ul className="flow-list">{still.map((f) => <FlowRow key={f.wallet.id} f={f} onOpen={() => setReport({ id: 'account', params: { walletId: f.wallet.id } })} />)}</ul>
+            </details>
+          )}
+        </section>
+      )}
 
       <section className="card">
         <h2>{t('rep.netWorth')}</h2>
@@ -246,24 +259,37 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
       </section>
 
       {people.length > 0 && (
-        <button type="button" className="card people-sum" onClick={onPeople}>
-          <h2>{t('rep.debts')}</h2>
-          <div className="balance-split">
-            <div className="stat is-in"><span><small>{t('people.totalReceivable')}</small><b className="num">{money(debts.receivable)}</b></span></div>
-            <div className="stat is-out"><span><small>{t('people.totalPayable')}</small><b className="num">{money(debts.payable)}</b></span></div>
-          </div>
-          {debts.receivable + debts.payable > 0 && <span className="split-bar" aria-hidden="true">{debts.receivable > 0 && <i style={{ flexGrow: debts.receivable, background: IN }} />}{debts.payable > 0 && <i style={{ flexGrow: debts.payable, background: OUT }} />}</span>}
-          <ul className="debt-mini">
-            {debts.rows.slice(0, 5).map((r) => (
-              <li key={r.person.id}><span>{r.person.name}</span><b className={'num ' + (r.balance > 0 ? 'is-in' : 'is-out')}>{money(Math.abs(r.balance))}</b></li>
-            ))}
-          </ul>
-        </button>
+        <section className="card">
+          <div className="card-head"><h2>{t('rep.debts')}</h2><button type="button" className="link-btn" onClick={onPeople}>{t('home.seeAll')}</button></div>
+          <SumLines
+            into={{ label: t('people.receivable'), value: debts.receivable }}
+            out={{ label: t('people.payable'), value: debts.payable }}
+            net={t(owedNet > 0 ? 'people.imCreditor' : owedNet < 0 ? 'people.imDebtor' : 'people.settled')}
+            signed={false}
+          />
+          {debts.rows.length > 0 && (
+            <ul className="tx-list rep-people">
+              {debts.rows.slice(0, 5).map(({ person: p, balance }) => {
+                const s = balance > 0 ? 'in' : 'out';
+                const text = money(Math.abs(balance));
+                return (
+                  <li key={p.id}>
+                    <button type="button" className="tx-row person-row" onClick={() => onPerson(p.id)}>
+                      <span className={'avatar is-' + s} aria-hidden="true">{p.name.trim().charAt(0)}</span>
+                      <span className="tx-main"><b>{p.name}</b><small>{t(s === 'in' ? 'people.receivable' : 'people.payable')}</small></span>
+                      <span className={'tx-amount person-sum is-' + s} style={{ '--n': text.length } as CSSProperties}><span className="num">{text}</span></span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       )}
 
       </>)}
       {docFor && <ExportSheet doc={docFor} span={spanOf(period)} open={exporting} onClose={() => setExporting(false)} />}
-      {report && <ReportScreen id={report.id} initial={report.params} initialPeriod={report.id === 'category' ? period : undefined} onClose={() => setReport(null)} onOpenEntry={onOpen} />}
+      {report && <ReportScreen id={report.id} initial={report.params} initialPeriod={report.id === 'category' || report.id === 'account' ? period : undefined} onClose={() => setReport(null)} onOpenEntry={onOpen} />}
       {detail && (
         <CategoryDetail
           id={detail.id}
@@ -278,6 +304,31 @@ export function Reports({ onOpen, onPeople }: { onOpen: (e: Entry) => void; onPe
         />
       )}
     </div>
+  );
+}
+
+/** One account in the period: its balance at the end, then what came in and what went out, each on its own line (Shahab, 0.32.0). */
+function FlowRow({ f, onOpen }: { f: { wallet: Wallet; inn: number; out: number; end: number }; onOpen: () => void }) {
+  const { t, lang, unit, hideBalances } = useSettings();
+  const money = (r: number) => formatMoney(r, unit, lang);
+  const end = hideBalances ? HIDDEN : `${f.end < 0 ? '−' : ''}${money(Math.abs(f.end))}`;
+  const most = Math.max(f.inn, f.out);
+  const line = (kind: 'in' | 'out', v: number) => v > 0 && (
+    <span className={'flow-line is-' + kind}>
+      <span>{kind === 'in' ? <ArrowDown size={14} aria-hidden="true" /> : <ArrowUp size={14} aria-hidden="true" />} {t(`rep.${kind}`)}</span>
+      <i aria-hidden="true"><i style={{ width: `${(v / most) * 100}%` }} /></i>
+      <span className="num">{money(v)}</span>
+    </span>
+  );
+  return (
+    <li>
+      <button type="button" className="flow-row" onClick={onOpen} style={{ '--n': end.length } as CSSProperties}>
+        <WalletMark w={f.wallet} size={36} />
+        <span className="flow-name"><b>{walletName(f.wallet, lang)}</b> <CardTail w={f.wallet} /></span>
+        <b className={'flow-end num' + (f.end < 0 && !hideBalances ? ' is-out' : '')}>{end}</b>
+        {most > 0 && <span className="flow-lines">{line('in', f.inn)}{line('out', f.out)}</span>}
+      </button>
+    </li>
   );
 }
 

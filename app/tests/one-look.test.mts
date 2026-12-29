@@ -63,5 +63,10 @@ const said = { ...list[0], src: { kind: 'sms', id: 'sa' } } as Entry;
 ok(newSms([said, list[2], list[3], list[5]], [], 4).length === 0, 'its details recorded: gone from Home, and with nothing waiting there is nothing to show');
 ok(/if \(!fresh\.length\) return null;/.test(read('../src/screens/Sms.tsx')), 'no card at all then');
 
+// ---------------- Reports → Summary (0.32.0): the same card for in and out, never small boxes or a negative rate
+const rep = read('../src/screens/Reports.tsx');
+ok(!/className="tiles?"|balance-split|<Ring/.test(rep) && (rep.match(/<SumLines/g) ?? []).length === 2, 'the period and the debts are the lines of SumCard');
+ok(/saved >= 0\s*\?[^\n]*rep\.savingsRate/.test(rep), 'a savings rate only when something was saved');
+
 console.log(bad ? `\n${bad} FAILED` : '\nall passed');
 process.exit(bad ? 1 : 0);

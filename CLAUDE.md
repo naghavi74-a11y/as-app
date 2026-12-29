@@ -258,6 +258,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **Home shows only new bank SMS without their details** (`newSms()`, at most 4; Shahab, 0.32.0) and no SMS card at all when there are none; it never says that numbers look like a bank's (0.28.0). Both belong to the SMS screen.
 - **The heat map is only in Reports → Summary, in the same colours in light and dark** (Shahab, 0.32.0): `--hot-*` stands once in tokens.css; never a heat map in another report, no Analysis tab.
 - **One checkbox look** (Shahab, 0.32.0): a plain `<input type="checkbox">` in a `<label className="check-row">`; inside a button with `role="checkbox"` a `<span className="tick">`. Never another box.
+- **Income against expense, or owed against owing, is always the same card** (Shahab, 0.32.0): `SumCard` / `SumLines`, never small boxes side by side; no negative savings rate, `rep.spentOf` instead.
 - **Every person in Debts and credits has the same page** (Shahab, 0.32.0): no block or button that only some people see; no balance under a line.
 - **No explaining text under cards** (Shahab, 0.12.0): only data, errors, states, and warnings about money or safety.
 - **Money is stored as integer rials.** Convert only for display/input (`money.ts`).
