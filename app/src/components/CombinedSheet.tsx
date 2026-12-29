@@ -339,10 +339,10 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
     const plan = planOf(r);
     return (
       <div key={r.id} className={'cmb-row cmb-sms is-' + (r.side === 'from' ? 'out' : 'in')}>
-        {w && <WalletMark w={w} size={36} />}
+        {w && <WalletMark w={w} size={40} />}
         <div className="cmb-sms-main">
           <p><b>{walletName(w, lang)}</b><b className="cmb-sms-sum"><span className="num">{formatMoney(toRials(plan.sent, unit), unit, lang)}</span></b></p>
-          <small><MessageSquareText size={13} aria-hidden="true" /> {p ? `${formatJalali(p.date, lang, false, false)}${p.time ? ` · ${localDigits(p.time, lang)}` : ''}` : t('sms.grp.row')}{plan.fee ? ` · ${t('tx.fee')} ${formatMoney(toRials(plan.fee, unit), unit, lang)}` : ''}{r.note ? ` · ${r.note}` : ''}</small>
+          <small><MessageSquareText size={14} aria-hidden="true" /> {p ? `${formatJalali(p.date, lang, false, false)}${p.time ? ` · ${localDigits(p.time, lang)}` : ''}` : t('sms.grp.row')}{plan.fee ? ` · ${t('tx.fee')} ${formatMoney(toRials(plan.fee, unit), unit, lang)}` : ''}{r.note ? ` · ${r.note}` : ''}</small>
         </div>
         <div className="cmb-sms-acts">
           <button type="button" className="icon-btn is-quiet" onClick={() => update(r.id, { opened: true })} aria-label={t('sms.grp.edit')} title={t('sms.grp.edit')}><Pencil size={16} /></button>
@@ -380,7 +380,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
         {list.map((r) => isShort(r) ? smsRow(r) : (
           <div key={r.id} className="cmb-row">
             <div className="cmb-row-top">
-              {isSmsAccount(r) ? <span className="cmb-sms-tag"><MessageSquareText size={15} aria-hidden="true" /> {t('sms.fromSms')}</span> : <Segmented<RowType> label={t('cmb.typeWallet')} value={r.type} onChange={(v) => update(r.id, { type: v, auto: v === 'asset' ? undefined : r.auto, ref: '', at: undefined, forCategory: undefined, tags: undefined, fee: newFee(), qty: v === 'asset' ? '' : undefined, sum: v === 'asset' ? newSum() : undefined })} options={typeOptions} />}
+              {isSmsAccount(r) ? <span className="cmb-sms-tag"><MessageSquareText size={16} aria-hidden="true" /> {t('sms.fromSms')}</span> : <Segmented<RowType> label={t('cmb.typeWallet')} value={r.type} onChange={(v) => update(r.id, { type: v, auto: v === 'asset' ? undefined : r.auto, ref: '', at: undefined, forCategory: undefined, tags: undefined, fee: newFee(), qty: v === 'asset' ? '' : undefined, sum: v === 'asset' ? newSum() : undefined })} options={typeOptions} />}
               {(list.length > 1 || r.sms) && (
                 <button type="button" className="icon-btn is-quiet" onClick={() => remove(r.id)} aria-label={t('cmb.remove')} title={t('cmb.remove')}>
                   <X size={18} />

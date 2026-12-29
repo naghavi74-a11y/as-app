@@ -125,8 +125,8 @@ export function SmsKindSheet({ entry, onClose, onPick, onFlipped }: { entry?: En
       </div>
 
       <div className="sms-ask-more">
-        <button type="button" className="link-btn" onClick={flip}><ArrowLeftRight size={15} /> {t(core.dir === 'out' ? 'sms.ask.wasIn' : 'sms.ask.wasOut')}</button>
-        <button type="button" className="link-btn is-danger" onClick={remove}><Trash2 size={15} /> {t('sms.ask.delete')}</button>
+        <button type="button" className="link-btn" onClick={flip}><ArrowLeftRight size={16} /> {t(core.dir === 'out' ? 'sms.ask.wasIn' : 'sms.ask.wasOut')}</button>
+        <button type="button" className="link-btn is-danger" onClick={remove}><Trash2 size={16} /> {t('sms.ask.delete')}</button>
       </div>
     </Sheet>
   );

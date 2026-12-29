@@ -88,7 +88,7 @@ export function TimeSheet({ value, onClose, onPick }: { value?: string; onClose:
       popup
       onClose={onClose}
       title={t('tx.time')}
-      action={<button type="button" className="chip" onClick={now}><RotateCcw size={15} aria-hidden="true" /> {t('when.now')}</button>}
+      action={<button type="button" className="chip" onClick={now}><RotateCcw size={16} aria-hidden="true" /> {t('when.now')}</button>}
       footer={<button type="button" className="btn-primary is-block" onClick={() => onPick(picked)}>{t('when.setTime')} <span className="num">{localDigits(picked, lang)}</span></button>}
     >
       <div className="wheels" dir="ltr">

@@ -5,7 +5,7 @@ import { formatJalali } from '../components/Inputs';
 import type { PersonSheetState } from '../components/PersonOpSheet';
 import { FieldError, need, useForm } from '../components/Form';
 import { SumCard } from '../components/SumCard';
-import { ActRow, BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
+import { ActBtn, ActRow, Acts, BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import type { Entry, Person, PersonOp } from '../lib/db';
 import { formatMoney, unitLabel } from '../lib/format';
 import { accountTotals, personParts, personShare, statement, type StatementRow } from '../lib/ledger';
@@ -63,7 +63,7 @@ export function PeopleScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (
     >
       {people.length === 0 ? (
         <div className="empty">
-          <UserRound size={40} className="muted" />
+          <UserRound size={28} className="muted" />
           <p>{t('people.empty')}</p>
           <button type="button" className="btn-primary" onClick={() => setEditing({})}><Plus size={18} /> {t('people.add')}</button>
         </div>
@@ -251,9 +251,9 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
   const paid = rows.reduce((n, r) => n + r.dr, 0);
   const received = rows.reduce((n, r) => n + r.cr, 0);
 
-  const quick: { op: PersonOp; icon: ReactNode; cls: string }[] = [
-    { op: 'pay', icon: <ArrowUpRight size={18} />, cls: 'is-expense' },
-    { op: 'receive', icon: <ArrowDownLeft size={18} />, cls: 'is-income' },
+  const quick: { op: PersonOp; icon: ReactNode; tone: 'in' | 'out' }[] = [
+    { op: 'pay', icon: <ArrowUpRight size={18} />, tone: 'out' },
+    { op: 'receive', icon: <ArrowDownLeft size={18} />, tone: 'in' },
   ];
   const all = settleAll(balance);
   const settle = (s: Settlement) => onRecord({ personId: id, op: s.op, settle: s.amount });
@@ -282,14 +282,7 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
       </section>
 
       <div className="person-acts">
-        <div className="op-grid is-compact">
-          {quick.map((q) => (
-            <button key={q.op} type="button" className={'op-tile ' + q.cls} onClick={() => onRecord({ personId: id, op: q.op })}>
-              <span className="choice-icon">{q.icon}</span>
-              <strong>{t(`op.${q.op}`)}</strong>
-            </button>
-          ))}
-        </div>
+        <Acts>{quick.map((q) => <ActBtn key={q.op} tone={q.tone} icon={q.icon} label={t(`op.${q.op}`)} onClick={() => onRecord({ personId: id, op: q.op })} />)}</Acts>
         {/* Only the word, in the app's turquoise (Shahab, 0.34.1): the amount stands on top of the page and in the form. */}
         <button type="button" className="btn-primary is-block settle-btn" disabled={!all} onClick={() => all && settle(all)}>{t('people.settle')}</button>
       </div>
@@ -297,7 +290,7 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
       <section className="card">
         <div className="card-head">
           <h2>{t('people.statement')}</h2>
-          <button type="button" className="chip" onClick={() => setReport(true)}><FileDown size={16} /> {t('rp.statementBtn')}</button>
+          <button type="button" className="link-btn" onClick={() => setReport(true)}><FileDown size={16} /> {t('rp.statementBtn')}</button>
         </div>
         {lines.length === 0 ? (
           <p className="muted">{t('people.noRows')}</p>

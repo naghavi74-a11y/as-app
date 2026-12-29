@@ -16,7 +16,8 @@ export function SumCard(props: SumProps) {
   return <section className="card"><SumLines {...props} /></section>;
 }
 
-interface SumProps { into: Side; out: Side; net: string; signed?: boolean }
+/** `net`: the words of the last line; without it only the two amounts are shown (sums that don't belong together, like cheques to pay and to receive). */
+interface SumProps { into: Side; out: Side; net?: string; signed?: boolean }
 /** The same lines inside a card that holds more (Reports, 0.32.0). */
 export function SumLines({ into, out, net, signed = true }: SumProps) {
   const { lang, unit } = useSettings();
@@ -25,8 +26,8 @@ export function SumLines({ into, out, net, signed = true }: SumProps) {
   const last = (left < 0 && signed ? '−' : '') + money(signed ? left : Math.abs(left));
   const most = Math.max(into.value, out.value);
   /** A label longer than "Expense" takes room from its amount. */
-  const room = (label: string, text: string, change = 0) => text.length + Math.max(0, label.length + change * 0.8 - 8) * 0.8;
-  const n = Math.max(room(into.label, money(into.value), into.change?.len), room(out.label, money(out.value), out.change?.len), room(net, last));
+  const room = (label: string, text: string, change = 0) => text.length + Math.max(0, label.length + (change && change + 5) * 0.8 - 8) * 0.8;
+  const n = Math.max(room(into.label, money(into.value), into.change?.len), room(out.label, money(out.value), out.change?.len), net ? room(net, last) : 0);
   const amount = (text: string) => <b><span className="num">{text}</span> <small>{unitLabel(unit, lang)}</small></b>;
   const row = (kind: 'in' | 'out', { label, value, change }: Side) => (
     <div className={'month-line is-' + kind}>
@@ -39,7 +40,7 @@ export function SumLines({ into, out, net, signed = true }: SumProps) {
     <div className="month-sum" style={{ '--n': n } as CSSProperties}>
       {row('in', into)}
       {row('out', out)}
-      <div className={'month-net' + (left < 0 ? ' is-out' : '')}><p><span>{net}</span>{amount(last)}</p></div>
+      {net && <div className={'month-net' + (left < 0 ? ' is-out' : '')}><p><span>{net}</span>{amount(last)}</p></div>}
     </div>
   );
 }

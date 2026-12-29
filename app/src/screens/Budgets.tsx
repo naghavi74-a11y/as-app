@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { CircleAlert, Gauge, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CircleAlert, Gauge, Pencil, Plus } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon';
 import { AmountInput, CategoryPicker } from '../components/Inputs';
 import { need, useForm } from '../components/Form';
-import { ActRow, BigAmount, ConfirmPopup, Sheet, SubScreen, useToast } from '../components/ui';
+import { BigAmount, ConfirmPopup, DeleteButton, Sheet, SubScreen, useToast } from '../components/ui';
 import { formatMoney, unitLabel } from '../lib/format';
 import { MonthName } from '../components/MonthName';
 import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
@@ -60,7 +60,7 @@ function TotalBudget({ s, to, onEdit }: { s?: BudgetStatus; /** Last day of this
   if (!s) {
     return (
       <section className="card budget-total is-none">
-        <span className="budget-none" aria-hidden="true"><Gauge size={26} /></span>
+        <span className="budget-none" aria-hidden="true"><Gauge size={24} /></span>
         <h2>{t('bud.total')}</h2>
         <button type="button" className="btn-primary" onClick={onEdit}><Plus size={18} aria-hidden="true" /> {t('bud.set')}</button>
       </section>
@@ -129,7 +129,11 @@ export function BudgetsScreen({ onBack, add, onAddOpened }: { onBack: () => void
   const nameOf = (id: string) => (id === 'total' ? t('bud.total') : categoryPath(cats, id.slice(2), lang));
 
   return (
-    <SubScreen title={t('bud.title')} onBack={onBack}>
+    <SubScreen
+      title={t('bud.title')}
+      onBack={onBack}
+      action={<button type="button" className="btn-primary is-small" onClick={() => setPicking(true)}><Plus size={18} /> {t('add')}</button>}
+    >
       <div className="month-bar is-only"><MonthName y={y} m={m} /></div>
 
       <TotalBudget s={total} to={finMonthRange(y, m)[1]} onEdit={() => setEdit({ id: 'total', amount: total ? fromRials(total.budget.amount, unit) : 0 })} />
@@ -137,7 +141,6 @@ export function BudgetsScreen({ onBack, add, onAddOpened }: { onBack: () => void
       <section className="card">
         <div className="card-head">
           <h2>{t('bud.cats')}</h2>
-          <button type="button" className="btn-primary is-small" onClick={() => setPicking(true)}><Plus size={18} /> {t('add')}</button>
         </div>
         {perCat.length === 0 ? (
           <p className="muted small">{t('bud.none')}</p>
@@ -194,7 +197,7 @@ export function BudgetsScreen({ onBack, add, onAddOpened }: { onBack: () => void
           </div>
         )}
         {edit && budgets.some((b) => b.id === edit.id) && (
-          <div className="act-list"><ActRow icon={<Trash2 size={20} />} label={t('bud.remove')} danger onClick={() => setAsk(true)} /></div>
+          <DeleteButton label={t('bud.remove')} onClick={() => setAsk(true)} />
         )}
       </Sheet>
       <ConfirmPopup open={ask} title={t('bud.removeQ')} yes={[{ label: t('delete'), run: remove }]} onClose={() => setAsk(false)} />

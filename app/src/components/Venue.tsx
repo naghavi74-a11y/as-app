@@ -86,7 +86,7 @@ export function VenueSplit({ w, cash, held, heldName, show }: { w: Wallet; cash:
       <button type="button" className="split-row" onClick={() => setEditing(true)} aria-label={`${t('ven.cash')}: ${text(cash)}. ${t('ven.setCash')}`}>
         <span className="split-dot is-cash" aria-hidden="true" />
         <span className="split-name">{t('ven.cash')} <small>{pct(cashPct)}</small></span>
-        {cash === 0 && !hideBalances ? <span className="split-add"><Plus size={16} aria-hidden="true" /> {t('ven.addCash')}</span> : <>{amount(cash)}<Pencil size={15} className="split-pen" aria-hidden="true" /></>}
+        {cash === 0 && !hideBalances ? <span className="split-add"><Plus size={16} aria-hidden="true" /> {t('ven.addCash')}</span> : <>{amount(cash)}<Pencil size={16} className="split-pen" aria-hidden="true" /></>}
       </button>
       <div className="split-row">
         <span className="split-dot" aria-hidden="true" />

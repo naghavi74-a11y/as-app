@@ -111,7 +111,7 @@ export function FieldError({ text }: { text?: string }) {
       el?.removeAttribute('aria-describedby');
     };
   }, [on, id]);
-  return text ? <p className="field-error" id={id} ref={ref}><CircleAlert size={15} aria-hidden="true" /> <span>{text}</span></p> : null;
+  return text ? <p className="field-error" id={id} ref={ref}><CircleAlert size={16} aria-hidden="true" /> <span>{text}</span></p> : null;
 }
 
 /**
@@ -191,7 +191,7 @@ export function CrashGuard({ children }: { children: ReactNode }) {
     <Catcher
       view={(details) => (
         <div className="crash" role="alert">
-          <CircleAlert size={40} aria-hidden="true" />
+          <CircleAlert size={28} aria-hidden="true" />
           <h1>{t('form.crash')}</h1>
           <p>{t('form.crashText')}</p>
           <button type="button" className="btn-primary" onClick={() => { location.hash = ''; location.reload(); }}>{t('form.reload')}</button>

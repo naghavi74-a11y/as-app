@@ -4,6 +4,28 @@ The look of the app on the web and in the Android app. Everything here is in cod
 the tokens are in `app/src/styles/tokens.css` and the components are in `app/src/styles.css`. Change the token, not the screens.
 (0.10.0 was "Lapis & Saffron"; Shahab asked for no blue and no yellow. Since 0.34.0 yellow, `--amber*`, has one meaning: a cheque that isn't confirmed in Sayad.)
 
+## One system for every page (0.35.0, Shahab: "as if one designer made it")
+Every screen is built from the same parts. Their sizes stand once in `tokens.css` ("The parts of the app"); the rules are Part 8 of `styles.css`. A new screen uses these classes and brings no radius, height, shadow or heading size of its own.
+
+| Part | Look | Classes, code |
+|---|---|---|
+| Card | 22px corner, 18px inside, hairline, no shadow; also the hero and the vault | `.card`, `.hero`, `.vault`; `--card-r`, `--card-pad` |
+| Box with an icon and a name | 18px corner | `.more-tile`, `.choice`, `.op-tile`, `.export-format`, `.wallet-tile`, `.act-list`; `--tile-r` |
+| Anything pressed or typed into | 14px corner, 50px high (40 for small ones), flat | `.btn-primary`, `.btn-ghost`, `.input`, `.picker-btn`, `.when-btn`, `.segmented`, `.act-btn`; `--ctl-r`, `--ctl-h`, `--ctl-h-sm` |
+| Row of a list | 60px or more: a 40px tile, name (`md`, 700) over a small grey line, amount; one line between rows, none after the last | `.tx-row`, `.list-row`, `.stmt-row`, `.cat-row`; `--row-h`, `--row-pad` |
+| Tile behind an icon | rounded square, 40px (32 in headings and dense lists), soft tint with the icon in the colour | `.tx-icon`, `.list-icon`, `.choice-icon`, `.act-icon`, `.cat-icon`, `.bank-badge.is-soft`; `--mark`, `--mark-sm` |
+| Round | only people, coins and a picture that stands alone in the middle (64px) | `.avatar`, `.empty`, `.confirm-icon`; `--disc` |
+| Icon | Lucide, one line weight; 14, 16, 18, 20, 24 (28 alone) | `--icon-w`; never `strokeWidth` on an icon |
+
+- **Headings:** a tab's page `--fs-h1`; a page with a back arrow, a window or a popup `--fs-h2`; a card or section `h2` = `lg`; a group of rows (a day, "Returned cheques", "Cash and banks") = one small grey label (`.list-title`), red only for something late or returned.
+- **Buttons:** one filled button finishes something (Save, Log in, Settle). What a page lets you start stands side by side, unfilled, with the icon in its colour: `<Acts><ActBtn tone="out" | "in" | "buy" …/></Acts>`. "+ Add" is always in the page's head. Delete = `DeleteButton`.
+- **Switch between options** (`.segmented`): a groove and a white thumb on every ground (`--track`, `--thumb`); a colour only in the word (Expense red, Income green).
+- **A picked box or chip:** turquoise line and soft ground. A field that is still empty has a normal line and grey words; a dashed line means only "a place to add something".
+- **A full window is a page:** same ground, same white cards, same head. Small windows (bottom sheet, popup) keep quiet cards.
+- **The currency stands after the number** in every row, in Persian on its left.
+- Text on red, green or violet buttons = `--on-red`, `--on-mint`, `--on-transfer`.
+- Checked by `npx tsx tests/design-system.test.mts`.
+
 ## Direction
 Persian turquoise (firoozeh) set in dark stone. Calm enough to trust with money, with one bright colour.
 **The one bold thing is the Home "vault" card.** Everything around it stays quiet: flat surfaces, hairline borders.
@@ -55,12 +77,12 @@ or something about money or safety that the user can't see from the screen.
 - **Hero** (`.hero`): the summary at the top of a detail screen (an account, a person, assets). It has a tinted turquoise background and a big amount.
 - **Card** (`.card`): white surface, hairline border, for content lists.
 - **Tile** (`.quick-btn`, `.more-tile`, `.wallet-tile`): a small, tappable square with an icon on a tinted disc.
-- **Alert** (`.budget-alert`): a red edge fading into the card.
+- **Alert** (`.budget-alert`): a red line around a soft red card.
 - **Action bar** (`.act-bar`, 0.34.0): the add buttons of a page, under its sums; it stays at the top while the page scrolls.
 - **Category rows** (`.cat-row`, 0.34.0): one category per line, its icon on a disc in one of ten colours (`--cat-1`…`--cat-10`), an arrow when it has sub-categories, which open below it.
 - **Code boxes** (`.code-boxes`, 0.34.0): the login code; the boxes light up, join and become a check mark once it is accepted.
 - **Empty** (`.empty`): a dashed border and the icon on a turquoise disc. It says what to do next.
-- Inside a sheet, cards turn quiet (`--surface-2`, no border).
+- Inside a small window (bottom sheet, popup), cards turn quiet (`--surface-2`, no border); in a full window they look as on a page (0.35.0).
 
 ## Navigation
 - Phones and tablets: a floating graphite dock at the bottom. It has the turquoise add button in the middle, and a turquoise marker slides to the active tab.

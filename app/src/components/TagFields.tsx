@@ -24,7 +24,7 @@ export const tagColor = (t?: Pick<Tag, 'color'>) => TAG_COLORS[t?.color ?? ''] ?
 export function TagMark({ tag, size = 18 }: { tag?: Tag; size?: number }) {
   const kind = tag?.kind ?? 'project';
   return (
-    <span className="tag-mark" style={{ ['--tag' as string]: tagColor(tag), width: size + 14, height: size + 14 }} aria-hidden="true">
+    <span className="tag-mark" style={{ ['--tag' as string]: tagColor(tag), width: size > 18 ? 40 : 32, height: size > 18 ? 40 : 32 }} aria-hidden="true">
       <CatIcon name={tag?.icon || TAG_DEFAULT_ICON[kind]} size={size} />
     </span>
   );

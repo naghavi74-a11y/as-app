@@ -18,19 +18,19 @@ export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onD
   const n = (v: number) => localDigits(String(v), lang);
   const groups: { title: string; items: { label: string; icon: ReactNode; go: () => void }[] }[] = [
     { title: t('ui.groupMoney'), items: [
-      { label: t('wallets.title'), icon: <Wallet size={21} />, go: onWallets },
-      { label: t('as.title'), icon: <Gem size={21} />, go: onAssets },
-      { label: t('people.title'), icon: <Users size={21} />, go: onPeople },
+      { label: t('wallets.title'), icon: <Wallet size={20} />, go: onWallets },
+      { label: t('as.title'), icon: <Gem size={20} />, go: onAssets },
+      { label: t('people.title'), icon: <Users size={20} />, go: onPeople },
     ] },
     { title: t('ui.groupPlan'), items: [
-      { label: t('due.title'), icon: <CalendarClock size={21} />, go: onDue },
-      { label: t('bud.title'), icon: <Gauge size={21} />, go: onBudgets },
-      { label: t('tag.title'), icon: <Tags size={21} />, go: onTags },
+      { label: t('due.title'), icon: <CalendarClock size={20} />, go: onDue },
+      { label: t('bud.title'), icon: <Gauge size={20} />, go: onBudgets },
+      { label: t('tag.title'), icon: <Tags size={20} />, go: onTags },
     ] },
     { title: t('ui.groupPhone'), items: [
-      { label: t('cats.title'), icon: <ListTree size={21} />, go: onCategories },
-      { label: t('sms.title'), icon: <MessageSquareText size={21} />, go: onSms },
-      { label: t('sec.title'), icon: <ShieldCheck size={21} />, go: onSecurity },
+      { label: t('cats.title'), icon: <ListTree size={20} />, go: onCategories },
+      { label: t('sms.title'), icon: <MessageSquareText size={20} />, go: onSms },
+      { label: t('sec.title'), icon: <ShieldCheck size={20} />, go: onSecurity },
     ] },
   ];
 

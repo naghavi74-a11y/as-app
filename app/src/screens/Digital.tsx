@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeftRight, Ban, ChartLine, ChevronDown, ChevronUp, ClipboardPaste, Copy, ExternalLink, Minus, Pencil, Plus, QrCode, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 import { FieldError, need, useForm } from '../components/Form';
 import { CoinBadge } from '../components/Bank';
-import { BigAmount, ConfirmPopup, PromptSheet, Segmented, Sheet, useToast } from '../components/ui';
+import { ActBtn, Acts, BigAmount, ConfirmPopup, PromptSheet, Segmented, Sheet, useToast } from '../components/ui';
 import { PickField } from '../components/PickField';
 import { CoinPicker } from '../components/CoinPicker';
 import { AssetForm } from '../components/AssetForm';
@@ -173,7 +173,7 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
                 {!oldAt && <><span className="live-dot" aria-hidden="true" /> {t('dw.live')}{newestPrice || lastRead ? ` · ${t('dw.updated')} ${time(newestPrice || lastRead)}` : ''}</>}
               </span>
             )}
-            <button type="button" className="icon-btn" onClick={() => read(true)} disabled={reading} aria-label={t('refresh')} title={t('refresh')}>
+            <button type="button" className="icon-btn is-quiet" onClick={() => read(true)} disabled={reading} aria-label={t('refresh')} title={t('refresh')}>
               <RefreshCw size={18} className={reading ? 'spin' : ''} />
             </button>
           </span>
@@ -200,10 +200,10 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
           <h2>{t(cash === undefined ? 'dw.assets' : 'ven.coins')}</h2>
         </div>
         {/* 0.13.0 (Ali): coins are bought and sold here too, from any account. */}
-        <div className="range-row dw-trade">
-          <button type="button" className="btn-primary tone-transfer" onClick={() => onInvest('buy', undefined, w.id)}><Plus size={18} /> {t('coin.buy')}</button>
-          <button type="button" className="btn-ghost" onClick={() => onInvest('sell', undefined, w.id)} disabled={!lines.some((l) => l.amount > 0)}><Minus size={18} /> {t('coin.sell')}</button>
-        </div>
+        <Acts>
+          <ActBtn tone="buy" icon={<Plus size={18} />} label={t('coin.buy')} onClick={() => onInvest('buy', undefined, w.id)} />
+          <ActBtn tone="in" icon={<Minus size={18} />} label={t('coin.sell')} onClick={() => onInvest('sell', undefined, w.id)} disabled={!lines.some((l) => l.amount > 0)} />
+        </Acts>
         {lines.length === 0 && p.others.length === 0 ? (
           <p className="muted">{reading ? t('dw.reading') : t(cash === undefined ? 'dw.empty' : 'ven.noCoins')}</p>
         ) : (
@@ -246,7 +246,7 @@ export function DigitalWallet({ w, cash, onInvest, onOpenCoin }: { w: Wallet; ca
           <p className="hint is-warn">{t('ven.strayNote')}</p>
           {stray.map((l) => (
             <div key={l.coin} className="list-row">
-              <CoinBadge coin={l.coin} sym={l.sym} size={32} />
+              <CoinBadge coin={l.coin} sym={l.sym} size={40} />
               <span className="list-main"><b>{l.name}</b><small>{hideBalances ? HIDDEN : formatAmount(l.amount, lang)}</small></span>
               <button type="button" className="chip" onClick={() => toAsset(l)}>{t('ven.moveOut')}</button>
             </div>
@@ -844,7 +844,7 @@ function SourceSheet({ w, src, onClose }: { w: Wallet; src?: CryptoSource; onClo
               return (
                 <li key={n}>
                   {ex ? (
-                    <a href={ex.replace('{a}', encodeURIComponent(addrFor(n)))} target="_blank" rel="noreferrer noopener">{netName(n, lang)} <ExternalLink size={13} /></a>
+                    <a href={ex.replace('{a}', encodeURIComponent(addrFor(n)))} target="_blank" rel="noreferrer noopener">{netName(n, lang)} <ExternalLink size={14} /></a>
                   ) : (
                     netName(n, lang)
                   )}

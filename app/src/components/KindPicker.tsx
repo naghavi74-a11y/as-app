@@ -11,12 +11,12 @@ import type { Key } from '../lib/i18n';
 export type AddKind = 'expense' | 'income' | 'transfer' | 'invest' | 'person' | 'combined';
 
 export const ADD_KINDS: { k: AddKind; label: Key; icon: ReactNode }[] = [
-  { k: 'expense', label: 'kind.expense', icon: <Minus size={18} strokeWidth={2.4} /> },
-  { k: 'income', label: 'kind.income', icon: <Plus size={18} strokeWidth={2.4} /> },
-  { k: 'transfer', label: 'kind.transfer', icon: <ArrowLeftRight size={17} /> },
-  { k: 'invest', label: 'inv.title', icon: <TrendingUp size={17} /> },
-  { k: 'person', label: 'tx.personLink', icon: <HandCoins size={17} /> },
-  { k: 'combined', label: 'kind.combined', icon: <Layers size={17} /> },
+  { k: 'expense', label: 'kind.expense', icon: <Minus size={18} /> },
+  { k: 'income', label: 'kind.income', icon: <Plus size={18} /> },
+  { k: 'transfer', label: 'kind.transfer', icon: <ArrowLeftRight size={18} /> },
+  { k: 'invest', label: 'inv.title', icon: <TrendingUp size={18} /> },
+  { k: 'person', label: 'tx.personLink', icon: <HandCoins size={18} /> },
+  { k: 'combined', label: 'kind.combined', icon: <Layers size={18} /> },
 ];
 
 /** `only`: just these kinds (an SMS of money out can't be an income). */

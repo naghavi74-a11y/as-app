@@ -199,7 +199,7 @@ export function useSyncKey(onDone?: () => void): { open: () => Promise<void>; ch
           {field('a', 'key.pw', a, setA)}
           <ul className="pw-rules">
             {(['short', 'letter', 'digit', 'sign'] as const).map((r) => (
-              <li key={r} className={rules[r] ? 'is-ok' : ''}>{rules[r] ? <Check size={15} aria-hidden="true" /> : <Circle size={15} aria-hidden="true" />} {t(`key.r.${r}` as Key)}</li>
+              <li key={r} className={rules[r] ? 'is-ok' : ''}>{rules[r] ? <Check size={16} aria-hidden="true" /> : <Circle size={16} aria-hidden="true" />} {t(`key.r.${r}` as Key)}</li>
             ))}
           </ul>
           {field('b', 'key.again', b, setB)}

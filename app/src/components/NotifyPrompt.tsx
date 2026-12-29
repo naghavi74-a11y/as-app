@@ -67,7 +67,7 @@ export function NotifyPrompt({ ready }: { ready: boolean }) {
         }
       >
         <div className="ask-notify">
-          <span className="ask-bell" aria-hidden="true"><Bell size={30} /></span>
+          <span className="ask-bell" aria-hidden="true"><Bell size={28} /></span>
           <p>{t(android ? 'push.ask.textApp' : 'push.ask.text')}</p>
           <ul>
             {list.map(([Icon, k]) => <li key={k}><Icon size={20} aria-hidden="true" /> {t(k)}</li>)}
