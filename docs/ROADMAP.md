@@ -279,3 +279,7 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 ## Shahab's changes of 28 December (0.29.0)
 - Home's box under the total shows everything the user owns, exactly the amount on top of the Assets page (before: without cash and bank accounts, so the two differed).
 - The dock dips around the add button, a new Coin, transactions in two lines, a heat map in five colours without a list under it.
+
+## Shahab's changes of 29 December (0.32.0)
+- One look for every checkbox; every person in Debts and credits has the same page, without the balance under each line; Home shows only bank SMS that still need their details, and no SMS card otherwise.
+- The heat map has the same colours everywhere and is only in Reports → Summary; the Analysis tab is gone (its findings stay in the list of reports as "Smart analysis").

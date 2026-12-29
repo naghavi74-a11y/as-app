@@ -117,10 +117,10 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 ## Reports (0.14.1)
 - A report on the phone is: one big number, its picture, then rows (`components/ReportRows.tsx`: name, a small line under it, the amount at the end).
   Never a table with columns to scroll. What a report shows is decided in `lib/report/screen.ts` (`lookOf()`).
-- The picture follows the question (`components/Visuals.tsx`): when = heat map; how a total came to be = waterfall; parts of many = map of boxes;
+- The picture follows the question (`components/Visuals.tsx`): amounts over time = columns; how a total came to be = waterfall; parts of many = map of boxes;
   better or worse = two-way bars; a balance over time = step line; what is coming = timeline.
-- Heat maps have five steps. Spending goes through five colours (`--hot-1` … `--hot-5`: mint, turquoise, violet, magenta, wine; 0.29.0, Shahab), each also clearly darker than the last
-  (lighter on dark), so it reads without seeing colours. Income, entries and budgets keep one hue (`--heat-1` … `--heat-5`). A month is a calendar of round spots that grow with the amount; no list of transactions under it.
+- One heat map, the days of spending in Reports → Summary (0.32.0, Shahab), in five colours (`--hot-1` … `--hot-5`: mint, turquoise, violet, magenta, wine), the same in the light and the dark theme, each clearly
+  darker than the last, so it reads without seeing colours. A month is a calendar of round spots that grow with the amount; no list of transactions under it.
   Empty cells are neutral grey, and always "less … more" under them. Touch, slide or
   the arrow keys pick a part; its number stands above the picture.
 - A report's page is `--bg` with white cards. Filters live in one sheet and show as chips that can be removed.
@@ -181,3 +181,8 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 - **Coin** (`Mascot.tsx`): one soft turquoise shape, two eyes, a small smile; no rim, cheeks or outline. It breathes, blinks and looks aside, and winks while its message is open.
 - **A transaction is two lines, never three** (`TxRow.tsx`): what it was and the amount; then account, time, instalment, tags and the fee. Both use the whole row. A long account name is cut first; a tag
   without room is left out.
+
+## Checkboxes (0.32.0, Shahab)
+- One look for all: a 24px box with `--r-tick` corners and a 2px `--muted` line, at the start of a full-width row of at least 52px with a hairline frame. The whole row is the target.
+- On = filled `--brand` with the mark, and the row gets `--brand-soft` and a `--brand` frame: three signs, never colour alone. Works by itself for every `<input type="checkbox">` in a `.check-row`.
+- An on/off setting that is saved at once is a `Switch`, one of several is a `Segmented` or a list, never a checkbox.

@@ -161,7 +161,7 @@ export function lookOf(ctx: RCtx, doc: ReportDoc, span: Span, ref?: string): Loo
     case 'income-by-month': {
       const months = monthsOf(span, ctx);
       const [kind, tone] = doc.slug === 'expense-by-month' ? (['expense', 'out'] as const) : (['income', 'in'] as const);
-      add(t(kind === 'expense' ? 'viz.spentTime' : 'viz.earnedTime'), columnsOf(ctx, inSpan().map((e) => ({ date: e.date, amount: kindAmount(ctx, e, kind) })), t(`rep.${kind}`), tone, byDay));
+      add(t(kind === 'expense' ? 'viz.spentTime' : 'viz.earnedTime'), columnsOf(ctx, ctx.entries.filter((e) => e.date >= months[0].from && e.date <= months[months.length - 1].to).map((e) => ({ date: e.date, amount: kindAmount(ctx, e, kind) })), t(`rep.${kind}`), tone)); // the months of the table, also when one month is chosen
       look(0, { fold: true, phone: { title: 'name', amounts: ['total'], side: 'avg', more: months.map((_, i) => 'm' + i).reverse() } });
       break;
     }

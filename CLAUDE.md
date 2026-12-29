@@ -192,7 +192,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   once on top. **Settle** = `lib/settle.ts` (`settleAll()`, `settleRow()`), only fills in `PersonOpSheet` (`settle`, rials); a tap on a line = window with Edit / Settle; long press = `lib/long-press.ts`. Every line has a
   title (`cmb.title` when `personShare()` has none). `isOpening(e)` entries stay out of Home's recent list. `SumCard` = two totals and the rest (also Transactions). Test `npx tsx tests/settle.test.mts`.
 - 0.29.0 (Shahab): **Home shows the values of the Assets page**: everything through `useAssetData()` (`screens/Assets.tsx`), never worked out again on Home; the box under the total = `as.total`, cash and banks included.
-  The dock's curve = `.nav-shape` (a mask, `--nav-cut`). **A transaction row is two lines, never three** (`TxRow`, `.tx-two`). The heat map of spending = `--hot-1`…`--hot-5`, no list under it. Coin = `Mascot.tsx`.
+  The dock's curve = `.nav-shape` (a mask, `--nav-cut`). **A transaction row is two lines, never three** (`TxRow`, `.tx-two`). The heat map of spending = `--hot-1`…`--hot-5` (one set for both themes, 0.32.0), no list under it. Coin = `Mascot.tsx`.
   Test `npx tsx tests/look-29.test.mts`.
 - 0.30.0 (Shahab): **Getting started** = `components/Guide.tsx` (9 slides), texts `lib/i18n-guide.ts`: name a button or page as `{its.key}`, never typed out; a new main feature gets a slide or a step. **Update**
   = `UpdateCard` (Security) + `lib/update.ts`: `MYKET_PAGE` empty = "Coming soon", never a link to a page that isn't there; direct download comes later. Test `npx tsx tests/guide.test.mts`.
@@ -255,7 +255,10 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **A computer shows exactly the phone's app** (Shahab, 0.28.0; like Snapp): a 430px column in the middle. Never a `(min-width)` layout; `position: fixed` starts from `var(--side)`; `--vw` instead of `vw`.
 - **An exchange or broker on Home shows only its cash** (Shahab, 0.28.0): what it holds is in the assets already.
 - **"Wallet" is «ولت» in Persian** (Shahab, 0.28.0), never the old word; only the exchange KifPoolMe keeps its own name.
-- **Home shows the last 4 bank SMS** (`lastSms()`), and never says that numbers look like a bank's (Shahab, 0.28.0); that stays on the SMS screen.
+- **Home shows only new bank SMS without their details** (`newSms()`, at most 4; Shahab, 0.32.0) and no SMS card at all when there are none; it never says that numbers look like a bank's (0.28.0). Both belong to the SMS screen.
+- **The heat map is only in Reports → Summary, in the same colours in light and dark** (Shahab, 0.32.0): `--hot-*` stands once in tokens.css; never a heat map in another report, no Analysis tab.
+- **One checkbox look** (Shahab, 0.32.0): a plain `<input type="checkbox">` in a `<label className="check-row">`; inside a button with `role="checkbox"` a `<span className="tick">`. Never another box.
+- **Every person in Debts and credits has the same page** (Shahab, 0.32.0): no block or button that only some people see; no balance under a line.
 - **No explaining text under cards** (Shahab, 0.12.0): only data, errors, states, and warnings about money or safety.
 - **Money is stored as integer rials.** Convert only for display/input (`money.ts`).
 - **Dates are stored as Gregorian `YYYY-MM-DD` and shown as Jalali** (`jalali.ts`, tested 2015–2045).
