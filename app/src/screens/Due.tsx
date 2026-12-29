@@ -13,7 +13,7 @@ import { ChequeSheet, RecurringSheet, type ChequeSheetState, type RecurringSheet
 import { FieldError, FormAlert, need, useForm } from '../components/Form';
 import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from '../components/Inputs';
 import { WalletField } from '../components/PickField';
-import { PlanSheet, type PlanSheetState, type PlanType } from '../components/PlanForm';
+import { PlanSheet, type PlanSheetState, type PlanKind } from '../components/PlanForm';
 import { BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { bankByCode, defaultBankName } from '../data/banks';
 import { db, isMoney, type Cheque, type ChequeStatus, type Entry, type Recurring } from '../lib/db';
@@ -216,7 +216,7 @@ export function useDueActions(look: DueLook, onOpenEntry?: (e: Entry) => void) {
     sheets,
     newRecurring: () => setRecSheet({ open: true }),
     editRecurring: (r: Recurring) => setRecSheet({ open: true, edit: r }),
-    newPlan: (type?: PlanType) => setPlanSheet({ open: true, type }),
+    newPlan: (type?: PlanKind) => setPlanSheet({ open: true, type }),
     openPlan: (id: string) => setPlanId(id),
     newCheque: (dir: Cheque['dir'] = 'out') => setChqSheet({ open: true, dir }),
     openCheque: (id: string) => setChqId(id),

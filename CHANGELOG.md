@@ -6,7 +6,7 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - **Editing a loan no longer marks future instalments as paid.** Changing "Instalments paid" gave rows with a future date the state "Paid" and used a date twice or skipped a month. Now the next due date stays
   where it was, paid instalments are the months before it, and instalments paid from the app keep their transaction (its "2 of 12" is rewritten when the number changes). More paid than there are = an error at the field.
   Plans the old edit had damaged are put right by themselves when the app opens.
-- **Snapp Pay and DigiPay** are their own choices, with their own ways of paying and dates: Snapp Pay in 4 without a fee (online: a quarter now, then the end of the next 3 months; in a shop: from the end of this month),
+- **Snapp Pay and DigiPay** are choices inside Instalment purchase ("Bought from": Snapp Pay, DigiPay, another shop), with their own ways of paying and dates: Snapp Pay in 4 without a fee (online: a quarter now, then the end of the next 3 months; in a shop: from the end of this month),
   end of the month, and its loan (23%, 12 / 18 / 24). DigiPay in 4 or 6 with the fee it showed (first part now, then the 1st of each month), 1st of next month without a fee, and its loan (23%, 12, plus the subscription).
 - **Only what is left:** a loan or purchase can be added with just the instalment and how many are left. No total, no interest and no opening balance are guessed; reports leave those cells empty.
 - **New look** of the list (left to pay, this month, a card per plan with its progress), of a plan's page (next instalment, details, schedule) and of the form.

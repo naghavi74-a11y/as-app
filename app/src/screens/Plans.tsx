@@ -4,7 +4,7 @@ import { CalendarClock, CheckCircle2, ChevronDown, ChevronUp, Landmark, Shopping
 import { BankBadge, ProviderBadge } from '../components/Bank';
 import { ScheduleTable, type InstalmentState } from '../components/DueForms';
 import { formatJalali } from '../components/Inputs';
-import { PlanTypes, type PlanType } from '../components/PlanForm';
+import { PlanTypes, type PlanKind } from '../components/PlanForm';
 import { BigAmount, ConfirmPopup, Sheet, useToast } from '../components/ui';
 import { wayOf } from '../data/bnpl';
 import { db, type Entry, type Plan, type PlanRow } from '../lib/db';
@@ -41,7 +41,7 @@ const lateOnes = (st: Status, today: string) => st.left.filter((r) => r.due < to
 // =====================================================================================
 // The list
 // =====================================================================================
-export function PlanList({ list, entries, onOpen, onNew }: { list: Plan[]; entries: Entry[]; onOpen: (id: string) => void; onNew: (type: PlanType) => void }) {
+export function PlanList({ list, entries, onOpen, onNew }: { list: Plan[]; entries: Entry[]; onOpen: (id: string) => void; onNew: (type: PlanKind) => void }) {
   const { t, lang, unit } = useSettings();
   const [old, setOld] = useState(false);
   const today = todayISO();

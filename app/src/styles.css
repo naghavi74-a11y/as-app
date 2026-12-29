@@ -783,7 +783,10 @@ textarea.addr-input { resize: vertical; min-height: 56px; font-size: var(--fs-fi
 
 /* Loans and instalment purchases (0.31.0): the four kinds with their logos, the ways of a provider, the list and the page. */
 .plan-types .op-tile { padding: var(--s-2h); min-height: 56px; }
-.plan-types strong { overflow-wrap: anywhere; }
+.plan-types strong, .plan-shops strong { overflow-wrap: anywhere; }
+.op-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.plan-shops .op-tile { justify-items: center; align-content: start; gap: var(--s-1); padding: var(--s-2h) var(--s-1); text-align: center; }
+.plan-shops .choice-icon { margin: 0; }
 .pct-box { flex: 1.6 1 0; min-width: 0; position: relative; direction: ltr; }
 .pct-box .input { width: 100%; padding-inline-end: var(--s-6); }
 .pct-box > span { position: absolute; inset-block: 0; inset-inline-end: var(--s-2h); display: grid; place-items: center; color: var(--muted); pointer-events: none; }

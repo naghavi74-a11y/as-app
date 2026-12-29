@@ -1,10 +1,10 @@
 /**
- * The form of a loan or an instalment purchase, new or saved (0.31.0, Shahab). Four things can be added, each with its own
- * fields: a loan, a purchase, Snapp Pay and DigiPay (their days and money: data/bnpl.ts). A loan or a purchase can also be
+ * The form of a loan or an instalment purchase, new or saved (0.31.0, Shahab). A loan or a purchase; a purchase is
+ * from Snapp Pay, DigiPay (their days and money: data/bnpl.ts) or another shop, each with its own fields. A loan or a purchase can also be
  * kept with only the instalment and how many are left. An edit is worked out by `editRows()` (lib/plan-edit.ts).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Bell, CalendarDays, ChevronDown, ChevronUp, Landmark, Plus, ShoppingBag, Wallet as WalletIcon } from 'lucide-react';
+import { Bell, CalendarDays, ChevronDown, ChevronUp, Landmark, Plus, ShoppingBag, Store, Wallet as WalletIcon } from 'lucide-react';
 import { feeOf, providerByCode, wayDates, wayParts, wayRows, type WayId } from '../data/bnpl';
 import { db, newId, type Entry, type Plan, type PlanRow } from '../lib/db';
 import { buildSchedule, changeRow, firstFromNext, openPlan, paidRows, payInstalment, rowAmount, updatePlan } from '../lib/due';
@@ -24,13 +24,16 @@ import { AmountInput, CategoryField, formatJalali } from './Inputs';
 import { BankField, WalletField } from './PickField';
 import { BigAmount, Segmented, Sheet, useToast } from './ui';
 
-export const PLAN_TYPES = ['loan', 'purchase', 'snapppay', 'digipay'] as const;
-export type PlanType = (typeof PLAN_TYPES)[number];
+export type PlanKind = Plan['kind'];
+/** A loan, a purchase from any other shop, or one of the companies. */
+type PlanType = PlanKind | 'snapppay' | 'digipay';
+/** Where something was bought: Snapp Pay and DigiPay belong to a purchase, never next to a loan (Shahab). */
+const SHOPS: Exclude<PlanType, 'loan'>[] = ['snapppay', 'digipay', 'purchase'];
 export interface PlanSheetState {
   open: boolean;
   edit?: Plan;
   /** What was tapped to open the form. */
-  type?: PlanType;
+  type?: PlanKind;
 }
 type How = 'rate' | 'amount';
 type Mode = 'full' | 'left';
@@ -44,20 +47,17 @@ const dayOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear(
 /** The names a plan without a bank or a name gets. */
 const PLAIN_NAMES: string[] = [DUE_FA, DUE_EN].flatMap((x) => [x['due.kindLoan'], x['due.kindPurchase']]);
 
-/** The four things that can be added, with the providers' own logos. */
-export function PlanTypes({ value, onPick }: { value?: PlanType; onPick: (t: PlanType) => void }) {
-  const { t, lang } = useSettings();
+/** A loan or an instalment purchase. */
+export function PlanTypes({ value, onPick }: { value?: PlanKind; onPick: (t: PlanKind) => void }) {
+  const { t } = useSettings();
   return (
     <div className="op-grid is-compact plan-types" role={value ? 'radiogroup' : undefined} aria-label={t('due.planKind')}>
-      {PLAN_TYPES.map((k) => {
-        const by = providerByCode(k);
-        return (
-          <button key={k} type="button" role={value ? 'radio' : undefined} aria-checked={value ? value === k : undefined} className={'op-tile is-expense' + (value === k ? ' is-on' : '')} onClick={() => onPick(k)}>
-            {by ? <ProviderBadge code={k} size={34} /> : <span className="choice-icon">{k === 'loan' ? <Landmark size={18} /> : <ShoppingBag size={18} />}</span>}
-            <strong>{by ? by[lang] : t(k === 'loan' ? 'due.kindLoan' : 'due.kindPurchase')}</strong>
-          </button>
-        );
-      })}
+      {(['loan', 'purchase'] as const).map((k) => (
+        <button key={k} type="button" role={value ? 'radio' : undefined} aria-checked={value ? value === k : undefined} className={'op-tile is-expense' + (value === k ? ' is-on' : '')} onClick={() => onPick(k)}>
+          <span className="choice-icon">{k === 'loan' ? <Landmark size={18} /> : <ShoppingBag size={18} />}</span>
+          <strong>{t(k === 'loan' ? 'due.kindLoan' : 'due.kindPurchase')}</strong>
+        </button>
+      ))}
     </div>
   );
 }
@@ -76,6 +76,8 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const edit = state.edit;
 
   const [type, setType] = useState<PlanType>('loan');
+  /** A purchase whose shop isn't picked yet: nothing else is asked before that. */
+  const [noShop, setNoShop] = useState(false);
   const [mode, setMode] = useState<Mode>('full');
   const [name, setName] = useState('');
   /** Who gave the loan: a bank, or 'other' (then its name). Buying: only the seller's name. */
@@ -121,6 +123,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
     if (edit) {
       const f = planForm(edit, entries, unit);
       setType(f.type);
+      setNoShop(false);
       setMode(f.mode);
       setName(namedByLender(edit) || (edit.noTotal && PLAIN_NAMES.includes(edit.name)) ? '' : edit.name);
       const who = f.type === 'loan' || f.type === 'purchase' ? lenderName(edit, { people: new Map(people.map((p) => [p.id, p])), lang }) : '';
@@ -161,7 +164,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
     setMoreOpen(false);
     setRemind(3);
     setNote('');
-    pickType(state.type ?? 'loan');
+    pickKind(state.type ?? 'loan');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.open, edit]);
 
@@ -169,13 +172,14 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   const way = provider?.ways.find((w) => w.id === wayId);
   const buying = type !== 'loan';
   /** Only the instalment and how many are left. */
-  const left = !provider && mode === 'left';
-  const full = !provider && !left;
+  const left = !provider && !noShop && mode === 'left';
+  const full = !provider && !noShop && !left;
 
   /** Everything whose meaning is another one with another kind starts again. */
   const pickType = (k: PlanType) => {
     const by = !!providerByCode(k);
     setType(k);
+    setNoShop(false);
     setWayId('');
     setFeePct('');
     setChanged(new Map());
@@ -184,12 +188,19 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       if (was) setStartDate(k !== was.type && by ? was.known ?? '' : was.startDate);
       return;
     }
+    setMode('full');
     setDown(by ? null : 0);
     setStart('new');
     setPaid(null);
     setCount(by ? 0 : 12);
     setFirst(''); // Shahab (0.25.1): picked by the user; its calendar opens on today, not a month ahead
     setStartDate(by ? today : '');
+  };
+  const pickKind = (k: PlanKind) => {
+    // A saved purchase goes back to its own shop.
+    if (k === 'purchase' && was && was.type !== 'loan') { pickType(was.type); return; }
+    pickType(k);
+    setNoShop(k === 'purchase');
   };
   const pickMode = (m: Mode) => {
     setMode(m);
@@ -279,6 +290,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
   /** A loan saved before its bank was required (0.18.5) can still be edited without one. */
   const noBank = !!edit && edit.kind === 'loan' && !lenderName(edit, { people: new Map(people.map((p) => [p.id, p])), lang });
   const form = useForm([state.open, edit], () => {
+    if (noShop) return [need(true, 'shop', t('due.needShop'))];
     const openRows = rows.filter(isOpen);
     const toCover = debt - rows.filter((r) => !isOpen(r)).reduce((s, r) => s + r.principal, 0);
     const downBad = type === 'purchase' && full && money > 0 && (down ?? 0) >= money;
@@ -429,9 +441,27 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
       form={form}
       footer={<button type="button" className="btn-primary is-block tone-expense" onClick={submit}>{t('save')}</button>}
     >
-      <PlanTypes value={type} onPick={(k) => { if (k !== type) { pickType(k); form.reset(); } }} />
+      <PlanTypes value={buying ? 'purchase' : 'loan'} onPick={(k) => { if ((k === 'purchase') !== buying) { pickKind(k); form.reset(); } }} />
+      {buying && (
+        <div className="field">
+          <span className="field-label">{t('due.boughtFrom')}</span>
+          <div className="op-grid is-three plan-shops" role="radiogroup" aria-label={t('due.boughtFrom')}>
+            {SHOPS.map((k) => {
+              const by = providerByCode(k);
+              const on = !noShop && type === k;
+              return (
+                <button key={k} type="button" role="radio" aria-checked={on} className={'op-tile is-expense' + (on ? ' is-on' : '')} onClick={() => { if (!on) { pickType(k); form.reset(); } }}>
+                  {by ? <ProviderBadge code={k} size={34} /> : <span className="choice-icon"><Store size={18} /></span>}
+                  <strong>{by ? by[lang] : t('due.otherShop')}</strong>
+                </button>
+              );
+            })}
+          </div>
+          <FieldError text={form.err('shop')} />
+        </div>
+      )}
       {/* A saved loan with an amount keeps it: taking it away would also take back the money that came in. */}
-      {!provider && (!edit || edit.noTotal) && (
+      {!provider && !noShop && (!edit || edit.noTotal) && (
         <Segmented<Mode> label={t('due.planKind')} value={mode} onChange={pickMode} options={[{ value: 'full', label: t('due.modeFull') }, { value: 'left', label: t('due.modeLeft') }]} />
       )}
 
@@ -608,10 +638,12 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
           {noteField}
         </FormPart>
       )}
-      <FormPart icon={<Bell size={18} />} title={t('due.secRemind')}>
-        <RemindField value={remind} onChange={setRemind} label={false} />
-      </FormPart>
-      {!left && noteField}
+      {!noShop && (
+        <FormPart icon={<Bell size={18} />} title={t('due.secRemind')}>
+          <RemindField value={remind} onChange={setRemind} label={false} />
+        </FormPart>
+      )}
+      {!left && !noShop && noteField}
       <InstalmentSheet row={row} of={rows.length} onClose={() => setRow(null)} onSave={(n, v) => { setChanged(new Map(changed).set(n, v)); setRow(null); }} />
     </Sheet>
   );
