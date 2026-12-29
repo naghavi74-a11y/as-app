@@ -28,8 +28,11 @@ all three), sign up (national ID needed), top up a small amount:
      line and no web service) and add credit.
   2. New pattern (ارسال بر اساس پترن), website `https://trawealth.ir`, one variable `code`, the app's name in the text (they ask for it):
      approved for us: `کد ورود به تراولث` / `کد: %code%` / `trawealth.ir`, type number → approval usually takes up to 24 hours → note the pattern's code.
+     To let Chrome on Android fill in the code (0.34.0), the text's **last line** must be `@trawealth.ir #%code%` (a new pattern, then its code in `SMS_TEMPLATE`). iPhones and the Android app don't need it.
   3. On the server: `SMS_PROVIDER` = `farazsms`, `SMS_API_KEY` = the panel's API key, `SMS_TEMPLATE` = the pattern's code, `SMS_LINE` = a **service** line
      (ours: the shared one, `90008361`). From a line that isn't one, people who blocked adverts get no code.
+- **Protection of the credit (0.33.2):** a phone gets at most 5 codes an hour and 10 a day; one internet address can waste 15 an hour and 40 a day; all together 30 an hour and 100 a day (phones
+  that have an account are counted apart, with the same numbers). "Wasted" = nobody logged in with it. When the app has many new users a day, set `SMS_WASTE_DAY` higher (e.g. `500`); the rest follows.
 - **Kavenegar** (kavenegar.com): Panel → *Verify / lookup* → new template, text e.g.
   `کد ورود TraWealth: %token%` → wait for approval. Then on Liara: `SMS_PROVIDER` = `kavenegar`, `SMS_API_KEY` = the API key
   from the panel, `SMS_TEMPLATE` = the template's name.

@@ -18,6 +18,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GoogleDrivePlugin.class);
         // 0.14.0: menu on a long press of the icon, evening reminder.
         registerPlugin(PhonePlugin.class);
+        // 0.34.0: the login code from its SMS, after the user allows it.
+        registerPlugin(OtpPlugin.class);
         super.onCreate(savedInstanceState);
         // The start-up motion is on the logo's own dark; PhonePlugin.introDone() gives the bars the app's graphite back.
         bars(0xFF00020B);

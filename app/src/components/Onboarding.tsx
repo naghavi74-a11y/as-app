@@ -25,6 +25,8 @@ const CHANGED = 'as-welcomed';
 /** Seconds in the app, on screen, before the login page comes. */
 const SHOW_AFTER = 45;
 export const onboardingDone = () => !!localStorage.getItem(DONE);
+/** When it was answered (ms), 0 = not yet. */
+export const onboardedAt = () => Number(localStorage.getItem(DONE)) || 0;
 
 /** True once the login page has been answered (or wasn't needed). */
 export function useWelcomed(): boolean {
@@ -37,7 +39,7 @@ export function useWelcomed(): boolean {
   return done;
 }
 
-const typing = () => !!document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
+export const typing = () => !!document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
 
 export function Onboarding({ children }: { children: ReactNode }) {
   const done = useWelcomed();

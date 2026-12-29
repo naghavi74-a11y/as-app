@@ -2,7 +2,7 @@
 
 The look of the app on the web and in the Android app. Everything here is in code:
 the tokens are in `app/src/styles/tokens.css` and the components are in `app/src/styles.css`. Change the token, not the screens.
-(0.10.0 was "Lapis & Saffron"; Shahab asked for no blue and no yellow.)
+(0.10.0 was "Lapis & Saffron"; Shahab asked for no blue and no yellow. Since 0.34.0 yellow, `--amber*`, has one meaning: a cheque that isn't confirmed in Sayad.)
 
 ## Direction
 Persian turquoise (firoozeh) set in dark stone. Calm enough to trust with money, with one bright colour.
@@ -54,8 +54,11 @@ or something about money or safety that the user can't see from the screen.
 - **Vault** (`.vault`): the Home total only. Graphite with a turquoise glow and coin rings, white text.
 - **Hero** (`.hero`): the summary at the top of a detail screen (an account, a person, assets). It has a tinted turquoise background and a big amount.
 - **Card** (`.card`): white surface, hairline border, for content lists.
-- **Tile** (`.quick-btn`, `.more-tile`, `.wallet-tile`, `.cat-tile`): a small, tappable square with an icon on a tinted disc.
+- **Tile** (`.quick-btn`, `.more-tile`, `.wallet-tile`): a small, tappable square with an icon on a tinted disc.
 - **Alert** (`.budget-alert`): a red edge fading into the card.
+- **Action bar** (`.act-bar`, 0.34.0): the add buttons of a page, under its sums; it stays at the top while the page scrolls.
+- **Category rows** (`.cat-row`, 0.34.0): one category per line, its icon on a disc in one of ten colours (`--cat-1`…`--cat-10`), an arrow when it has sub-categories, which open below it.
+- **Code boxes** (`.code-boxes`, 0.34.0): the login code; the boxes light up, join and become a check mark once it is accepted.
 - **Empty** (`.empty`): a dashed border and the icon on a turquoise disc. It says what to do next.
 - Inside a sheet, cards turn quiet (`--surface-2`, no border).
 

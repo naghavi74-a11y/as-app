@@ -2,11 +2,33 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
-## 2026-12-29 · Shahab · 0.33.3 — The Android app gets a private signing key
+## 2026-12-29 · Shahab · 0.34.1 — The Android app gets a private signing key
 - **Nobody else can make an update of our app any more.** The key that proves an update comes from us was public in this repo, with its password. New versions are signed with a private key.
 - **Nothing to do for users:** Android 9 and newer moves to the new key with the next normal update and keeps all data. Android 7 and 8 can't change keys: they still update, but keep trusting the old one.
 - **For Ali:** before this can go to `main` you save two secrets on GitHub, four steps in `docs/ANDROID-KEY.md`. Without them the Android build on `main` stops on purpose. Keep the two files: you hold the second copy.
   `app/android/sign-apk.sh` signs and checks, `release-key.txt` is the key's public fingerprint. Don't delete `test-signing.keystore`: the hand-over is proven with it. No data changes.
+
+## 2026-12-29 · Shahab · 0.34.0 — Due dates and cheques, categories in rows, bank SMS page, login code in five boxes
+- **What's due:** the add buttons are under the sums of every tab and stay at the top while scrolling. Adding to a calendar is gone everywhere, with its icons. The line "notifications aren't possible here" is gone.
+- **Cheques:** the form has Basic information (amount, due date, from / payee, purpose, bank, Sayad, reminder) and a closed Advanced options part (Sayad ID, serial, date written, note). A cheque that isn't ticked in Sayad is yellow, with
+  one button to confirm it. "Purpose" is a category, or "settles what is owed".
+- **Instalments:** the card on top leads with what is left this month, then all instalments of the month.
+- **Instalment purchase:** no more Snapp Pay loan and DigiPay loan (saved ones keep working). DigiPay: "4 or 6 instalments" and "End of month". End of month is due on the 1st of the next month for both; its description says "end of this month" for both (Shahab). After a payment method is picked the page goes to
+  the amount. Another shop: "Only instalments".
+- **Categories:** one row per category with a coloured icon (10 colours); a tap opens its sub-categories right below it. Both in the picker and in the settings.
+- **Bank SMS:** new SMS under the automatic reading card, then the box for pasting, then the numbers, grouped by bank with one number per line. The list of excluded SMS is gone.
+- **Members in an expense:** "New member" is the first row and stays in view.
+- **Login code:** five boxes, a wrong code shakes, an accepted one joins into a check mark. In the Android app Google asks "allow TraWealth to read this message?" and the code is filled in; iPhones offer it above the keyboard.
+- **Notifications:** who hasn't turned them on is asked once after three days, and once more a month after "Later".
+- **Unlock:** «باز کردن با اثر انگشت».
+- **For Ali:** no new data fields and no new Dexie version; `Way.old` marks a payment method that is no longer offered. New: `lib/otp.ts`, `OtpPlugin.java` (Google's SMS User Consent; library `play-services-auth-api-phone`, **no new permission**),
+  `components/CodeBoxes.tsx`, `components/NotifyPrompt.tsx`, `lib/notify-ask.ts`, `lib/cat-color.ts`; `buildIcs()` is gone. Chrome on Android fills the code only when the SMS ends with `@trawealth.ir #code`: see `docs/SERVER-SETUP.md`. Test `look-34`.
+
+## 2026-12-29 · Shahab · 0.33.2 — Nobody can use up the SMS credit
+- **Login codes have strict limits**, because each one costs money: 5 an hour and 10 a day for one phone (also when it logs in with them); codes that nobody uses: 15 an hour and 40 a day from one internet connection,
+  30 an hour and 100 a day in all. People who already have an account are counted apart, so an attack with made-up numbers doesn't keep them out. Before: one a minute for a phone and 600 an hour in all.
+- **A hole closed:** by writing made-up addresses into a request, the limits per connection could be got around (also those for wrong codes). The server now takes the address that Liara itself adds.
+- **For Ali:** `smsLimits()` in `server/src/sms.ts`, `visitorOf()` in `api.ts`, table `codesms`. When there are many new users a day, set `SMS_WASTE_DAY` on Liara (default 100). **Needs the new server on Liara.**
 
 ## 2026-12-29 · Shahab · 0.33.1 — Login codes through Faraz SMS
 - **Login by phone:** the server sends the codes through Faraz SMS (live on Liara since 29 Dec). SMS.ir sends nothing before eNAMAD is approved; Faraz SMS doesn't ask for it. The privacy page names the new service.

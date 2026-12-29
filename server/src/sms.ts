@@ -142,6 +142,28 @@ export const consoleSms = (): SmsSender => ({
   },
 });
 
+/**
+ * How many login SMS may go out, so that nobody can use up the credit (Shahab, 29 Dec). "Wasted" = no login came of it.
+ * One number to change as the app grows: SMS_WASTE_DAY on the server (100 when not set); an hour gets 30% of it, all SMS
+ * of a day together 10 times as many. Phones that have an account are counted apart, so an attack with made-up numbers
+ * never keeps the users out.
+ */
+export interface SmsLimits {
+  phoneHour: number;
+  phoneDay: number;
+  /** Wasted ones from one internet address (many phones of one operator share an address). */
+  ipHour: number;
+  ipDay: number;
+  wasteHour: number;
+  wasteDay: number;
+  allDay: number;
+}
+export function smsLimits(env: Record<string, string | undefined> = process.env): SmsLimits {
+  const n = Math.floor(Number(env.SMS_WASTE_DAY));
+  const day = Number.isFinite(n) && n > 0 ? n : 100;
+  return { phoneHour: 5, phoneDay: 10, ipHour: 15, ipDay: 40, wasteHour: Math.ceil(day * 0.3), wasteDay: day, allDay: day * 10 };
+}
+
 export function smsFromEnv(env: Record<string, string | undefined> = process.env): SmsSender | null {
   const p = (env.SMS_PROVIDER || '').toLowerCase();
   const key = env.SMS_API_KEY || '';

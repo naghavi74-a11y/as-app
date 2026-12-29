@@ -3,7 +3,7 @@
  * of a form, the instalment table). Loans and instalment purchases: PlanForm.tsx.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Bell, CalendarDays, Pencil, Trash2, X } from 'lucide-react';
+import { Bell, CalendarDays, ChevronDown, FileText, Handshake, Pencil, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { db, newId, type Cheque, type PlanRow, type Recurring, type Repeat } from '../lib/db';
 import { rowAmount, saveCheque, validSayad } from '../lib/due';
 import { isoToJalali, todayISO } from '../lib/jalali';
@@ -20,12 +20,12 @@ import { Segmented, Sheet, useToast } from './ui';
 // Small shared fields
 // =====================================================================================
 /** A date button that opens the Jalali calendar (any date, past or future). */
-export function DueDateField({ value, onChange, label, clearable, error }: { value: string; onChange: (iso: string) => void; label: string; clearable?: boolean; error?: string }) {
+export function DueDateField({ value, onChange, label, clearable, quiet, error }: { value: string; onChange: (iso: string) => void; label: string; clearable?: boolean; /** Without "(optional)": the part it stands in says so. */ quiet?: boolean; error?: string }) {
   const { t, lang } = useSettings();
   const [open, setOpen] = useState(false);
   return (
     <div className="field">
-      <span className="field-label">{label}{clearable && <small> ({t('optional')})</small>}</span>
+      <span className="field-label">{label}{clearable && !quiet && <small> ({t('optional')})</small>}</span>
       <div className="due-date">
         <button type="button" className={'when-btn' + (value ? '' : ' is-empty')} onClick={() => setOpen(true)}>
           <CalendarDays size={18} className="muted" />
@@ -307,7 +307,7 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
   const banks = wallets.filter((w) => w.type === 'bank');
   const [dir, setDir] = useState<Cheque['dir']>('out');
   const [amount, setAmount] = useState(0);
-  const [due, setDue] = useState(todayISO());
+  const [due, setDue] = useState('');
   const [personId, setPersonId] = useState('');
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [walletId, setWalletId] = useState('');
@@ -318,13 +318,16 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
   const [registered, setRegistered] = useState(false);
   const [remind, setRemind] = useState(3);
   const [note, setNote] = useState('');
+  /** What it is for: a category, or an old debt between the two (then it has no category, and clearing it settles that debt). */
+  const [settles, setSettles] = useState(false);
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     if (!state.open) return;
     const c = state.edit;
     setDir(c?.dir ?? state.dir ?? 'out');
     setAmount(c ? fromRials(c.amount, unit) : 0);
-    setDue(c?.due ?? todayISO());
+    setDue(c?.due ?? '');
     setPersonId(c?.personId ?? '');
     setCategoryId(c?.categoryId);
     setWalletId(c?.walletId ?? '');
@@ -335,15 +338,27 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
     setRegistered(!!c?.registered);
     setRemind(c?.remind ?? 3);
     setNote(c?.note ?? '');
+    setSettles(!!c?.personId && !c.categoryId);
+    setMore(!!(c && (c.sayad || c.serial || c.issued || c.note)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.open, state.edit, state.dir]);
 
+  const out = dir === 'out';
+  // An issued one is on one of the user's own bank accounts; who has none in the app picks the bank itself.
+  const onAccount = out && (banks.length > 0 || !!walletId);
+  // A cheque saved before a field was required (0.34.0) can still be edited without it.
+  const old = state.edit?.dir === dir ? state.edit : undefined;
   const form = useForm([state.open, state.edit, state.dir], () => [
     need(!amount, 'amount', t('tx.needAmount')),
-    need(dir === 'in' && !personId, 'person', t('due.needDrawer')),
-    need(dir === 'out' && !personId && !categoryId, 'person', t('due.needPayee')),
+    need(!due, 'due', t('due.needDue')),
+    need(!personId && (!old || old.personId || !categoryId), 'person', t(out ? 'due.needPayee' : 'due.needDrawer')),
+    need(!categoryId && !settles, 'for', t('due.needFor')),
+    need(onAccount ? !walletId && (!old || old.walletId) : !bank && (!old || old.bank), 'bank', t('due.needBank')),
     need(sayad && !validSayad(sayad), 'sayad', t('due.badSayad').replace('{n}', formatNumber(16 - sayad.length, lang))),
   ]);
+  // A wrong Sayad ID is never hidden behind the closed part.
+  const badSayad = !!form.err('sayad');
+  useEffect(() => { if (badSayad) setMore(true); }, [badSayad]);
 
   const submit = form.save(async () => {
     const c: Cheque = {
@@ -354,9 +369,9 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
       due,
       issued: issued || undefined,
       personId: personId || undefined,
-      categoryId,
-      walletId: dir === 'out' ? walletId || undefined : state.edit?.walletId,
-      bank: dir === 'in' ? bank || undefined : undefined,
+      categoryId: settles ? undefined : categoryId,
+      walletId: out ? walletId || undefined : state.edit?.walletId,
+      bank: onAccount ? undefined : bank || undefined,
       sayad: sayad || undefined,
       serial: serial.trim() || undefined,
       registered: registered || undefined,
@@ -377,60 +392,68 @@ export function ChequeSheet({ state, onClose, onSaved }: { state: ChequeSheetSta
       title={state.edit ? t('due.chqEdit') : t('due.chqNew')}
       full
       form={form}
-      footer={<button type="button" className={'btn-primary is-block tone-' + (dir === 'out' ? 'expense' : 'income')} onClick={submit}>{t('save')}</button>}
+      footer={<button type="button" className={'btn-primary is-block tone-' + (out ? 'expense' : 'income')} onClick={submit}>{t('save')}</button>}
     >
       <Segmented<Cheque['dir']>
         label={t('due.chqDir')}
         value={dir}
-        onChange={(d) => { setDir(d); setCategoryId(undefined); form.reset(); }}
+        onChange={(d) => { setDir(d); setCategoryId(undefined); setSettles(false); form.reset(); }}
         tone
         options={[{ value: 'out', label: t('due.chqOut'), tone: 'expense' }, { value: 'in', label: t('due.chqIn'), tone: 'income' }]}
       />
-      <AmountInput value={amount} onChange={setAmount} tone={dir === 'out' ? 'expense' : 'income'} label={t('tx.amount')} error={form.err('amount')} />
-      <DueDateField value={due} onChange={setDue} label={t('due.chqDue')} />
-      <div className="field">
-        <span className="field-label">{dir === 'out' ? t('due.payee') : t('due.drawer')}{dir === 'out' && <small> ({t('optional')})</small>}</span>
-        <PersonField people={people} value={personId} onChange={setPersonId} />
-        <FieldError text={form.err('person')} />
-      </div>
-      <div className="field">
-        <span className="field-label">{dir === 'out' ? t('due.chqFor') : t('due.chqForIn')} <small>({t('optional')})</small></span>
-        <CategoryField cats={cats} kind={dir === 'out' ? 'expense' : 'income'} value={categoryId} onChange={setCategoryId} path={categoryPath(cats, categoryId, lang)} />
-        {categoryId && <button type="button" className="link-btn" onClick={() => setCategoryId(undefined)}>{t('due.clearCategory')}</button>}
-      </div>
-      {dir === 'out' ? (
+      <FormPart icon={<FileText size={18} />} title={t('due.chqBasic')}>
+        <AmountInput value={amount} onChange={setAmount} tone={out ? 'expense' : 'income'} label={t('tx.amount')} error={form.err('amount')} />
+        <DueDateField value={due} onChange={setDue} label={t('due.chqDue')} error={form.err('due')} />
         <div className="field">
-          <span className="field-label">{t('due.chqAccount')} <small>({t('optional')})</small></span>
-          {banks.length ? <WalletField wallets={banks} value={walletId} onChange={setWalletId} label={t('due.chqAccount')} /> : <p className="hint">{t('due.noBankAccount')}</p>}
+          <span className="field-label">{t(out ? 'due.payee' : 'due.drawer')}</span>
+          <PersonField people={people} value={personId} onChange={setPersonId} />
+          <FieldError text={form.err('person')} />
         </div>
-      ) : (
         <div className="field">
-          <span className="field-label">{t('due.chqBank')} <small>({t('optional')})</small></span>
-          <BankField label={t('due.chqBank')} placeholder="—" value={bank} onChange={setBank} first={{ id: '', name: '—' }} />
+          <span className="field-label">{t('due.chqFor')}</span>
+          {!settles && <CategoryField cats={cats} kind={out ? 'expense' : 'income'} value={categoryId} onChange={setCategoryId} path={categoryPath(cats, categoryId, lang)} />}
+          {/* Not for a category but for an old debt between the two. */}
+          <button type="button" className={'chip is-select chq-settles' + (settles ? ' is-on' : '')} aria-pressed={settles} onClick={() => setSettles(!settles)}><Handshake size={16} aria-hidden="true" /> {t(out ? 'due.chqSettleOut' : 'due.chqSettleIn')}</button>
+          <FieldError text={form.err('for')} />
         </div>
-      )}
-      <label className="field">
-        <span className="field-label">{t('due.sayad')} <small>({t('optional')})</small></span>
-        <input className="input num-input" inputMode="numeric" dir="ltr" value={localDigits(sayad, lang)} placeholder={localDigits('0000000000000000', lang)} onChange={(e) => setSayad(digitsOnly(e.target.value).slice(0, 16))} />
-        <FieldError text={form.err('sayad')} />
-      </label>
-      <label className="check-row">
-        <input type="checkbox" checked={registered} onChange={(e) => setRegistered(e.target.checked)} />
-        <span>{dir === 'out' ? t('due.registeredOut') : t('due.registeredIn')}</span>
-      </label>
-      <div className="range-row">
-        <label className="field">
-          <span className="field-label">{t('due.serial')} <small>({t('optional')})</small></span>
-          <input className="input num-input" dir="ltr" value={serial} onChange={(e) => setSerial(e.target.value.slice(0, 30))} />
+        <div className="field">
+          <span className="field-label">{t('due.chqBank')}</span>
+          {onAccount
+            ? <WalletField wallets={banks} value={walletId} onChange={setWalletId} label={t('due.chqBank')} />
+            : <BankField label={t('due.chqBank')} placeholder={t('cmb.pick')} value={bank} onChange={setBank} first={[]} />}
+          <FieldError text={form.err('bank')} />
+        </div>
+        <label className="check-row">
+          <input type="checkbox" checked={registered} onChange={(e) => setRegistered(e.target.checked)} />
+          <span>{t(out ? 'due.registeredOut' : 'due.registeredIn')}</span>
         </label>
-        <span />
-      </div>
-      <DueDateField value={issued} onChange={setIssued} label={t('due.issued')} clearable />
-      <RemindField value={remind} onChange={setRemind} />
-      <label className="field">
-        <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
-        <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+        <RemindField value={remind} onChange={setRemind} />
+      </FormPart>
+      <section className={'card form-part form-more' + (more ? ' is-open' : '')}>
+        <button type="button" className="form-more-head" aria-expanded={more} onClick={() => setMore(!more)}>
+          <span className="form-part-icon" aria-hidden="true"><SlidersHorizontal size={18} /></span>
+          <b>{t('due.chqAdvanced')}</b>
+          <ChevronDown size={20} aria-hidden="true" />
+        </button>
+        {more && (
+          <>
+            <label className="field">
+              <span className="field-label">{t('due.sayad')}</span>
+              <input className="input num-input" inputMode="numeric" dir="ltr" value={localDigits(sayad, lang)} placeholder={localDigits('0000000000000000', lang)} onChange={(e) => setSayad(digitsOnly(e.target.value).slice(0, 16))} />
+              <FieldError text={form.err('sayad')} />
+            </label>
+            <label className="field">
+              <span className="field-label">{t('due.serial')}</span>
+              <input className="input num-input" dir="ltr" value={serial} onChange={(e) => setSerial(e.target.value.slice(0, 30))} />
+            </label>
+            <DueDateField value={issued} onChange={setIssued} label={t('due.issued')} clearable quiet />
+            <label className="field">
+              <span className="field-label">{t('tx.note')}</span>
+              <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+            </label>
+          </>
+        )}
+      </section>
     </Sheet>
   );
 }

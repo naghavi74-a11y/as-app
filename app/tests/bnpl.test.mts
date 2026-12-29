@@ -36,7 +36,8 @@ const bal = async (a: string) => accountTotals(await all()).get(a) ?? 0;
   const store = wayRows(way('snapppay', 'store'), { principal: 40_000_000, count: 4, boughtOn: day(1405, 10, 8) });
   ok(days(store) === '1405/10/30 1405/11/30 1405/12/29 1406/1/31', 'in a shop: from the end of this month', days(store));
   const month = wayRows(way('snapppay', 'month'), { principal: 7_654_321, count: 1, boughtOn: day(1405, 6, 2) });
-  ok(days(month) === '1405/6/31' && total(month) === 7_654_321, 'all of it at the end of the month');
+  ok(days(month) === '1405/7/1' && total(month) === 7_654_321, 'end of month: due on the 1st of the next one (Shahab, 0.34.0)', days(month));
+  ok(days(wayRows(way('snapppay', 'month'), { principal: 1_000_000, count: 1, boughtOn: day(1405, 12, 29) })) === '1406/1/1', 'also over the new year');
   const credit = wayRows(way('snapppay', 'credit'), { principal: 700_000_000, count: 12, boughtOn: day(1405, 10, 8) });
   ok(Math.abs(rowAmount(credit[0]) - 65_853_000) < 1000 && Math.abs(total(credit) - 790_236_000) < 10_000, 'credit: 70,000,000 toman in 12 = 6,585,300 a month, as snapppay.ir says', [rowAmount(credit[0]), total(credit)]);
   ok(days(credit.slice(0, 2)) === '1405/11/8 1405/12/8', 'the first one a month later');
@@ -57,6 +58,7 @@ const bal = async (a: string) => accountTotals(await all()).get(a) ?? 0;
     const rows = wayRows(credit, { principal: p, count: 12, boughtOn: day(1405, 10, 8) });
     ok(Math.abs(rowAmount(rows[0]) - each) < 1000 && Math.abs(total(rows) - sum) < 10_000 && feeOf(p, credit.subscription!.usual) === sub, `credit of ${p}: as mydigipay.com says`, [rowAmount(rows[0]), total(rows)]);
   }
+  ok(PROVIDERS.map((x) => x.ways.filter((w) => !w.old).map((w) => w.id).join()).join(' | ') === 'four,store,month | four,month', 'the loans of both are no longer offered (Shahab, 0.34.0), saved ones keep working');
   ok(PROVIDERS.every((x) => x.ways.every((w) => w.counts.length > 0)), 'every way has its number of instalments');
 }
 

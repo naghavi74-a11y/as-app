@@ -103,6 +103,14 @@
   --people-soft: #fbe6f1;
   --focus: var(--brand);
   --warn: #a8480f;
+  /* Yellow = a cheque that isn't in the Sayad system yet (0.34.0, Shahab), and nothing else: the app's look has no yellow. */
+  --amber: #7a5600;
+  --amber-line: #e3b009;
+  --amber-soft: #fff4cc;
+  /* The icons of the categories (0.34.0, Shahab: ten colours): neighbours in the list are far apart; a sub-category has its parent's.
+     Kept clear of the money colours by the quiet box behind them. */
+  --cat-1: #0b8f86; --cat-2: #d9591c; --cat-3: #7a4fe0; --cat-4: #3f8f2e; --cat-5: #c9327f;
+  --cat-6: #8f5a24; --cat-7: #8e3a9e; --cat-8: #7d7a12; --cat-9: #c93a3a; --cat-10: #56656d;
   /* The dark stone of the vault, the lock and the welcome screen (always dark, in both themes). */
   --stone: #171c1f;
   --stone-2: #22292d;
@@ -128,6 +136,8 @@
   --transfer: #b49cff; --transfer-soft: #2b2446;
   --invest: #dcae80; --invest-soft: #33271b; --people: #f08cc0; --people-soft: #3a1d2d;
   --warn: #f5a672; --stone: #1b2224; --stone-2: #283133; --scrim: rgb(0 0 0 / 0.6); --shadow: 0 0 0;
+  --amber: #f7d154; --amber-line: #d9a90f; --amber-soft: #37300f;
+  --cat-1: #35c9bb; --cat-2: #f58a55; --cat-3: #a58cf5; --cat-4: #7cc46a; --cat-5: #ef7fb4; --cat-6: #d2a06c; --cat-7: #d08be0; --cat-8: #c2b84a; --cat-9: #f27d7d; --cat-10: #a3b3bb;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -142,5 +152,7 @@
     --transfer: #b49cff; --transfer-soft: #2b2446;
     --invest: #dcae80; --invest-soft: #33271b; --people: #f08cc0; --people-soft: #3a1d2d;
     --warn: #f5a672; --stone: #1b2224; --stone-2: #283133; --scrim: rgb(0 0 0 / 0.6); --shadow: 0 0 0;
+    --amber: #f7d154; --amber-line: #d9a90f; --amber-soft: #37300f;
+    --cat-1: #35c9bb; --cat-2: #f58a55; --cat-3: #a58cf5; --cat-4: #7cc46a; --cat-5: #ef7fb4; --cat-6: #d2a06c; --cat-7: #d08be0; --cat-8: #c2b84a; --cat-9: #f27d7d; --cat-10: #a3b3bb;
   }
 }

@@ -6,6 +6,7 @@ import { appState, goBack, keepState, openWindows, undoingBack, whenSettled } fr
 import { backIsKeyboard } from './lib/keyboard';
 import { Guide, guideDone } from './components/Guide';
 import { useWelcomed } from './components/Onboarding';
+import { NotifyPrompt } from './components/NotifyPrompt';
 import { reducedMotion, useToast } from './components/ui';
 import { BottomNav, type Tab } from './components/BottomNav';
 import { CombinedSheet, type CombinedStart } from './components/CombinedSheet';
@@ -288,6 +289,7 @@ export function App() {
       </main>
       <BottomNav tab={tab} onTab={go} onAdd={openNew} badge={{ home: dueCount }} />
       <DueWatcher onCount={setDueCount} />
+      <NotifyPrompt ready={welcomed && !guide} />
       <BudgetWatcher onOpen={() => target.current('budgets')} />
       <TxSheet
         state={txSheet}

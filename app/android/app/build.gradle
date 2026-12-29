@@ -19,7 +19,7 @@ android {
         }
     }
     // The old key: public in this repo, so it proves nothing. Gradle signs with it only so that the APK is complete;
-    // what users get is signed again with our private key by ../sign-apk.sh (0.33.3, docs/ANDROID-KEY.md).
+    // what users get is signed again with our private key by ../sign-apk.sh (0.34.1, docs/ANDROID-KEY.md).
     signingConfigs {
         test {
             storeFile file('test-signing.keystore')
@@ -66,6 +66,8 @@ dependencies {
     // Part 5: fingerprint / face lock and Google sign-in for Drive backup.
     implementation "androidx.biometric:biometric:1.1.0"
     implementation "com.google.android.gms:play-services-auth:21.3.0"
+    // 0.34.0: the login code from its SMS (OtpPlugin.java); needs no SMS permission.
+    implementation "com.google.android.gms:play-services-auth-api-phone:18.1.0"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

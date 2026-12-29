@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { catColor } from '../lib/cat-color';
 import type { Category, Person } from '../lib/db';
 import {
   addDaysISO, isoToJalali, jalaliMonthLength, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO, weekdayOf,
@@ -7,7 +8,7 @@ import {
 import { amountInWords, digitsOnly, formatNumber, localDigits, whole } from '../lib/money';
 import { useSettings } from '../lib/settings';
 import { addCategory, catName, childrenOf, savePerson } from '../lib/store';
-import { CatIcon, PICKABLE_ICONS } from './CatIcon';
+import { CatBadge, CatIcon, PICKABLE_ICONS } from './CatIcon';
 import { FieldError } from './Form';
 import { PickField } from './PickField';
 import { PromptSheet, Sheet, useToast } from './ui';
@@ -201,9 +202,7 @@ export function CategoryField({
   return (
     <>
       <button type="button" className={'picker-btn' + (value ? '' : ' is-empty')} onClick={() => setOpen(true)}>
-        <span className="cat-icon">
-          <CatIcon name={value ? icon : 'Shapes'} />
-        </span>
+        {value ? <CatBadge name={icon} color={catColor(cats, value)} /> : <span className="cat-icon"><CatIcon name="Shapes" /></span>}
         <span>{value ? path : t('tx.pickCategory')}</span>
       </button>
       <CategoryPicker
@@ -220,78 +219,67 @@ export function CategoryField({
   );
 }
 
-/** Drill-down picker: main categories, then their sub-categories, at any depth. New categories can be added at every level. */
-export function CategoryPicker({
-  open,
-  onClose,
-  cats,
-  kind,
-  onPick,
-}: {
-  open: boolean;
-  onClose: () => void;
-  cats: Category[];
-  kind: 'expense' | 'income';
-  onPick: (id: string) => void;
-}) {
+/**
+ * The categories in rows (0.34.0, Shahab): only the main ones at first; one with sub-categories has an arrow, and a tap shows them in rows right
+ * under it. A main category itself is the first of those rows. New ones can be added at every level.
+ */
+export function CategoryPicker({ open, onClose, cats, kind, onPick }: { open: boolean; onClose: () => void; cats: Category[]; kind: 'expense' | 'income'; onPick: (id: string) => void }) {
   const { t, lang } = useSettings();
   const toast = useToast();
-  const [stack, setStack] = useState<string[]>([]);
-  const [adding, setAdding] = useState(false);
+  const [shown, setShown] = useState<string[]>([]);
+  /** Where a new one goes: under this one, or (null) among the main ones. */
+  const [adding, setAdding] = useState<Category | null | undefined>();
   const [icon, setIcon] = useState('Tag');
   useEffect(() => {
-    if (open) setStack([]);
+    if (open) setShown([]);
   }, [open]);
+  const add = (parent: Category | null) => { setIcon(parent?.icon ?? 'Tag'); setAdding(parent); };
+  // What was just opened is brought into view, its sub-categories too.
+  const list = useRef<HTMLUListElement>(null);
+  const last = shown[shown.length - 1];
+  useEffect(() => {
+    if (last) list.current?.querySelector('[data-kids="' + CSS.escape(last) + '"]')?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [last]);
 
-  const parentId = stack.length ? stack[stack.length - 1] : null;
-  const parent = cats.find((c) => c.id === parentId);
   // Everything that stands in the category settings can be picked here, hidden ones aside (Shahab, 0.28.0).
-  const list = childrenOf(cats, parentId, kind);
-  const title = parent ? catName(parent, lang) : t('tx.pickCategory');
-
-  const tap = (c: Category) => {
-    if (childrenOf(cats, c.id, kind).length) setStack([...stack, c.id]);
-    else onPick(c.id);
-  };
+  const rows = (parent: Category | null) => childrenOf(cats, parent?.id ?? null, kind).map((c) => {
+    const kids = childrenOf(cats, c.id, kind).length > 0;
+    const isOpen = shown.includes(c.id);
+    return (
+      <li key={c.id}>
+        <button type="button" className="cat-row" aria-expanded={kids ? isOpen : undefined} onClick={() => (kids ? setShown(isOpen ? shown.filter((x) => x !== c.id) : [...shown, c.id]) : onPick(c.id))}>
+          <CatBadge name={c.icon} color={catColor(cats, c.id)} small={!!parent} />
+          <span className="cat-name">{catName(c, lang)}</span>
+          {kids && <ChevronDown size={20} className="cat-arrow" aria-hidden="true" />}
+        </button>
+        {kids && isOpen && (
+          <ul className="cat-rows is-sub" data-kids={c.id} style={{ '--hue': catColor(cats, c.id) } as CSSProperties}>
+            <li><button type="button" className="cat-row" onClick={() => onPick(c.id)}><span className="cat-icon is-small is-hue"><Check size={18} aria-hidden="true" /></span><span className="cat-name">{t('cats.this')}</span></button></li>
+            {rows(c)}
+            <li><button type="button" className="cat-row is-add" onClick={() => add(c)}><span className="cat-icon is-small"><Plus size={18} aria-hidden="true" /></span><span className="cat-name">{t('cats.newSub')}</span></button></li>
+          </ul>
+        )}
+      </li>
+    );
+  });
 
   return (
     <>
-      {/* Back goes up one level first (0.14.1), then closes the list. */}
-      <Sheet open={open} onClose={() => (stack.length ? setStack(stack.slice(0, -1)) : onClose())} title={title} full>
-        {parent && (
-          <div className="picker-top">
-            <button type="button" className="chip is-select is-on" onClick={() => onPick(parent.id)}>
-              <Check size={16} /> {t('cats.this')}
-            </button>
-          </div>
-        )}
-        <div className={parent ? 'cat-list' : 'cat-grid'}>
-          {list.map((c) => (
-            <button key={c.id} type="button" className="cat-tile" onClick={() => tap(c)}>
-              <span className="cat-icon">
-                <CatIcon name={c.icon} />
-              </span>
-              <span className="cat-name">{catName(c, lang)}</span>
-              {childrenOf(cats, c.id, kind).length > 0 && <span className="cat-more" aria-hidden="true">›</span>}
-            </button>
-          ))}
-          <button type="button" className="cat-tile is-add" onClick={() => { setIcon(parent?.icon ?? 'Tag'); setAdding(true); }}>
-            <span className="cat-icon">
-              <Plus size={20} />
-            </span>
-            <span className="cat-name">{parent ? t('cats.addSub') : t('cats.addMain')}</span>
-          </button>
-        </div>
+      <Sheet open={open} onClose={onClose} title={t('tx.pickCategory')} full>
+        <ul className="cat-rows" ref={list}>
+          {rows(null)}
+          <li><button type="button" className="cat-row is-add" onClick={() => add(null)}><span className="cat-icon"><Plus size={20} aria-hidden="true" /></span><span className="cat-name">{t('cats.addMain')}</span></button></li>
+        </ul>
       </Sheet>
       <PromptSheet
-        open={adding}
-        title={parent ? `${t('cats.addSub')} · ${catName(parent, lang)}` : t('cats.addMain')}
+        open={adding !== undefined}
+        title={adding ? `${t('cats.addSub')} · ${catName(adding, lang)}` : t('cats.addMain')}
         label={t('cats.newName')}
-        onClose={() => setAdding(false)}
+        onClose={() => setAdding(undefined)}
         extra={<IconChooser value={icon} onChange={setIcon} />}
         onSubmit={async (name) => {
-          const id = await addCategory(parentId, kind, name, icon);
-          setAdding(false);
+          const id = await addCategory(adding?.id ?? null, kind, name, icon);
+          setAdding(undefined);
           toast(t('cats.added'));
           onPick(id);
         }}

@@ -3,7 +3,7 @@
 # From main, the newest APK is put on the repo's Releases page (0.11.4, Ali), always at the same address:
 #   https://github.com/naghavi74-a11y/as-app/releases/download/android-latest/TraWealth.apk
 # Every run also keeps its APKs (with the "check" and "nosms" ones) in "Artifacts" (TraWealth-android) for 30 days.
-# Signing (0.33.3): app/android/sign-apk.sh, our private key from the secrets ANDROID_KEY_B64 / ANDROID_KEY_PASSWORD
+# Signing (0.34.1): app/android/sign-apk.sh, our private key from the secrets ANDROID_KEY_B64 / ANDROID_KEY_PASSWORD
 # (docs/ANDROID-KEY.md). On main a missing or wrong key stops the run, so nothing is ever published with the old public key.
 name: Android test app (APK)
 

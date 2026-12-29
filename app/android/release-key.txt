@@ -1,4 +1,4 @@
 # The certificate of the private Android key (docs/ANDROID-KEY.md). Public: it only says which key is ours.
 # Made 29 Dec 2026, valid until 9 Feb 2057. sign-apk.sh stops when the GitHub secrets hold another key.
-sha256=f50489c3599f23a069d3f6e0232ded9c2237009d47767f03bb5efb90180ab911
-sha1=40:F8:D4:96:54:BC:AB:E2:52:BD:F3:0D:84:ED:E3:0B:0D:D2:D8:3F
+sha256=eb06150f8f2e5419d14b20a5454a69b23c78af4cfbefccccfb07078df987dda0
+sha1=84:FE:75:6D:6D:32:A6:D2:8C:26:A9:2E:44:DB:66:3B:42:E0:F2:B4
