@@ -3,7 +3,7 @@
  * browser's cache and the network. Run: npx tsx tests/logos.test.mts
  */
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { listLogos, workerCode } from '../logo-keeper';
 
@@ -129,14 +129,25 @@ await test('without internet the download stops soon', async () => {
   assert.ok(p.net.asked.length < 20, String(p.net.asked.length));
 });
 
+await test('a tile logo is its brand\'s colour from edge to edge, with nothing white around it (WePod, Wallex)', async () => {
+  const { BANKS } = await import('../src/data/banks');
+  const { VENUES, venueLogo } = await import('../src/data/venues');
+  const tiles = [...BANKS.filter((b) => b.tile).map((b) => `banks/${b.logoFile}`), ...VENUES.filter((v) => v.tile).map((v) => `venues/${venueLogo(v)}`)];
+  assert.deepEqual(tiles, ['banks/wepod.svg', 'venues/wallex.svg']);
+  for (const file of tiles) {
+    const svg = readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
+    assert.match(svg, /viewBox="0 0 100 100"><path fill="#(?!fff)[0-9a-f]{6}" d="M0 0h100v100H0z"\/>/, file);
+  }
+});
+
 await test('the list has every logo file the app can show', async () => {
   const list = listLogos(new URL('../public/', import.meta.url).pathname);
   const { coinLogo } = await import('../src/data/coin-logos');
   for (const c of ['btc', 'eth', 'usdt', 'ton', 'xaut']) assert.ok(list[`coins/${coinLogo(c)}`], c);
   const { BANKS } = await import('../src/data/banks');
-  const { VENUES } = await import('../src/data/venues');
+  const { VENUES, venueLogo } = await import('../src/data/venues');
   for (const b of BANKS) if (b.logo) assert.ok(list[`banks/${b.logoFile}`], b.code);
-  for (const v of VENUES) if (v.logo) assert.ok(list[`venues/${v.code}.webp`], v.code);
+  for (const v of VENUES) if (v.logo) assert.ok(list[`venues/${venueLogo(v)}`], v.code);
   assert.ok(Object.keys(list).filter((x) => x.startsWith('coins/')).length > 300);
   assert.ok(Object.keys(list).every((x) => existsSync(new URL('../public/' + x, import.meta.url))));
   assert.equal(Object.keys(list)[0].split('/')[0], 'brand');

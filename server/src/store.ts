@@ -14,6 +14,7 @@
  *             wins) and a server counter (`seq`) that devices use to ask "what's new since…".
  * - merged    accounts that became part of another one (0.22.0): old account id → the account now.
  * - counts    how many devices opened the app each day, only sums (0.24.0, stats.ts).
+ * - push_…    notifications waiting for devices of the web version (0.33.0, push.ts): locked text, no account with it.
  * - rows      data synced before 0.17.0, readable. A device moves its account's rows to `locked` and they are deleted here.
  */
 import { DatabaseSync } from 'node:sqlite';

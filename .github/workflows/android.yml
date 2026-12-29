@@ -2,7 +2,7 @@
 # Runs on pushes that change the app (main and Claude's work branches) and by hand from the Actions tab.
 # From main, the newest APK is put on the repo's Releases page (0.11.4, Ali), always at the same address:
 #   https://github.com/naghavi74-a11y/as-app/releases/download/android-latest/TraWealth.apk
-# Every run also keeps its APKs (with the "check" one) in "Artifacts" (TraWealth-android) for 30 days.
+# Every run also keeps its APKs (with the "check" and "nosms" ones) in "Artifacts" (TraWealth-android) for 30 days.
 # Test builds share one fixed test key (app/android/app/test-signing.keystore), so each installs over the last.
 name: Android test app (APK)
 
@@ -48,21 +48,37 @@ jobs:
           VITE_SERVER_URL: ${{ vars.SERVER_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
       - run: npx cap sync android
-      - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
-        env:
-          AS_VERSION_CODE: ${{ github.run_number }}
-      # Kept outside the build folder: the second build below empties it.
-      - run: mkdir -p apk-out && mv android/app/build/outputs/apk/debug/app-debug.apk "apk-out/TraWealth-${{ github.run_number }}.apk"
-      # Play Protect test (Shahab, 18 Dec): the same app under another app id, name and test key. It installs next to
-      # the normal one. If only this one passes, Google judges our old key / app id, not the code.
-      - name: Side-by-side "check" APK (other app id and key)
+      # A release build: a debuggable one lets any computer connected by USB read the app's data (0.30.2).
+      - name: Build the APK
         run: |
-          sed -i 's|<string name="app_name">TraWealth</string>|<string name="app_name">TraWealth check</string>|' android/app/src/main/res/values/strings.xml
-          cd android && ./gradlew assembleDebug --no-daemon
-          mv app/build/outputs/apk/debug/app-debug.apk "../apk-out/TraWealth-${{ github.run_number }}-check.apk"
+          version=$(grep -oE "Version [0-9]+(\.[0-9]+)+" src/lib/i18n.ts | head -1 | cut -d' ' -f2)
+          test -n "$version"
+          echo "AS_VERSION_NAME=$version" >> "$GITHUB_ENV"
+          export AS_VERSION_NAME="$version"
+          chmod +x android/gradlew
+          (cd android && ./gradlew assembleRelease --no-daemon)
+          # Kept outside the build folder: the builds below empty it.
+          mkdir -p apk-out
+          mv android/app/build/outputs/apk/release/app-release.apk "apk-out/TraWealth-$AS_VERSION_CODE.apk"
+          bash android/check-apk.sh "apk-out/TraWealth-$AS_VERSION_CODE.apk" ir.asapp.money "$version" sms
         env:
           AS_VERSION_CODE: ${{ github.run_number }}
-          AS_APP_ID: ir.asapp.money.check
+      # Play Protect tests (Shahab, 18 and 28 Dec), never published: they install next to the normal app.
+      # "check" = the same app with another app id and test key. "nosms" = as "check", but without the SMS permissions.
+      # check passes and the normal one doesn't: Google judges our key / app id. Only nosms passes: it is the SMS permissions.
+      - name: Test APKs "check" and "nosms"
+        run: |
+          names=android/app/src/main/res/values/strings.xml
+          sed -i 's|<string name="app_name">TraWealth</string>|<string name="app_name">TraWealth check</string>|' $names
+          (cd android && AS_APP_ID=ir.asapp.money.check ./gradlew assembleRelease --no-daemon)
+          mv android/app/build/outputs/apk/release/app-release.apk "apk-out/TraWealth-$AS_VERSION_CODE-check.apk"
+          bash android/check-apk.sh "apk-out/TraWealth-$AS_VERSION_CODE-check.apk" ir.asapp.money.check "$AS_VERSION_NAME" sms
+          sed -i 's|TraWealth check</string>|TraWealth nosms</string>|' $names
+          (cd android && AS_APP_ID=ir.asapp.money.nosms AS_NO_SMS=1 ./gradlew assembleRelease --no-daemon)
+          mv android/app/build/outputs/apk/release/app-release.apk "apk-out/TraWealth-$AS_VERSION_CODE-nosms.apk"
+          bash android/check-apk.sh "apk-out/TraWealth-$AS_VERSION_CODE-nosms.apk" ir.asapp.money.nosms "$AS_VERSION_NAME" nosms
+        env:
+          AS_VERSION_CODE: ${{ github.run_number }}
           AS_SIGN: check
       - uses: actions/upload-artifact@v4
         with:

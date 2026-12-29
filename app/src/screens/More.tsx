@@ -1,18 +1,20 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { CalendarClock, Tags, Gauge, Gem, ListTree, MessageSquareText, ShieldCheck, Sparkles, Users, Wallet } from 'lucide-react';
 import { LoginCard } from '../components/Account';
 import { Segmented, useToast } from '../components/ui';
 import { PickField } from '../components/PickField';
+import { PushSetting, usePush } from '../components/Push';
 import type { Lang } from '../lib/i18n';
 import { localDigits } from '../lib/money';
-import { reminderOn, setReminder } from '../lib/phone';
+import { setReminder } from '../lib/phone';
+import { pushOn } from '../lib/push';
 import { isAndroidApp } from '../lib/sms-native';
 import { useSettings, type Theme, type Unit } from '../lib/settings';
 
 export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onDue, onSms, onSecurity, onAssets, onGuide }: { onGuide: () => void; onAssets: () => void; onWallets: () => void; onCategories: () => void; onPeople: () => void; onBudgets: () => void; onTags: () => void; onDue: () => void; onSms: () => void; onSecurity: () => void }) {
-  const { t, lang, unit, theme, monthStart, set } = useSettings();
+  const { t, lang, unit, theme, monthStart, evening, set } = useSettings();
   const toast = useToast();
-  const [evening, setEvening] = useState(reminderOn);
+  const push = usePush();
   const n = (v: number) => localDigits(String(v), lang);
   const groups: { title: string; items: { label: string; icon: ReactNode; go: () => void }[] }[] = [
     { title: t('ui.groupMoney'), items: [
@@ -84,7 +86,8 @@ export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onD
             options={Array.from({ length: 31 }, (_, i) => ({ id: String(i + 1), name: t('more.monthDay').replace('{d}', n(i + 1)) }))}
           />
         </div>
-        {isAndroidApp() && (
+        <PushSetting push={push} />
+        {(isAndroidApp() || pushOn()) && (
           <div className="setting">
             <span className="setting-label">{t('more.evening')}</span>
             <Segmented<'on' | 'off'>
@@ -92,7 +95,6 @@ export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onD
               value={evening ? 'on' : 'off'}
               onChange={async (v) => {
                 const ok = await setReminder(v === 'on', lang, t);
-                setEvening(v === 'on' && ok);
                 if (!ok) toast({ text: t('ph.refused'), tone: 'warn' });
               }}
               options={[{ value: 'on', label: t('more.on') }, { value: 'off', label: t('more.off') }]}

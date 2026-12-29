@@ -3,7 +3,7 @@ import { Banknote, ChartLine, Coins, FileText, Gem, Layers, Shapes, Wallet as Wa
 import { presetById } from '../data/assets';
 import { bankByCode } from '../data/banks';
 import { coinLogo } from '../data/coin-logos';
-import { venueByCode } from '../data/venues';
+import { venueByCode, venueLogo } from '../data/venues';
 import { coinSym } from '../lib/crypto/coins';
 import { isVenue, type Wallet } from '../lib/db';
 import { localDigits } from '../lib/money';
@@ -35,7 +35,7 @@ export function BankBadge({ code, size = 36 }: { code?: string; size?: number })
   if (!b) return null;
   if (b.logo)
     return (
-      <span className="bank-logo" style={{ width: size, height: size }} aria-hidden="true">
+      <span className={'bank-logo' + (b.tile ? ' logo-tile' : '')} style={{ width: size, height: size }} aria-hidden="true">
         <LogoImg key={b.logoFile} file={`banks/${b.logoFile}`} size={size} />
       </span>
     );
@@ -54,12 +54,21 @@ export function VenueBadge({ code, name, size = 36 }: { code?: string; name?: st
   const v = venueByCode(code);
   if (v?.logo)
     return (
-      <span className="bank-logo venue-logo" style={{ width: size, height: size }} aria-hidden="true">
-        <LogoImg key={v.code} file={`venues/${v.code}.webp`} size={size} />
+      <span className={'bank-logo venue-logo' + (v.tile ? ' logo-tile' : '')} style={{ width: size, height: size }} aria-hidden="true">
+        <LogoImg key={v.code} file={`venues/${venueLogo(v)}`} size={size} />
       </span>
     );
   const letter = [...((v && (lang === 'fa' ? v.fa : v.en)) || name || '؟')][0].toUpperCase();
   return <span className="coin-mark venue-letter" style={{ width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">{letter}</span>;
+}
+
+/** Snapp Pay's or DigiPay's logo (public/venues). */
+export function ProviderBadge({ code, size = 36 }: { code: string; size?: number }) {
+  return (
+    <span className="bank-logo venue-logo" style={{ width: size, height: size }} aria-hidden="true">
+      <LogoImg key={code} file={`venues/${code}.svg`} size={size} />
+    </span>
+  );
 }
 
 /** A crypto coin: its logo (public/coins), or its symbol on a quiet badge when there is none. */

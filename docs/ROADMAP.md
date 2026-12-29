@@ -103,7 +103,6 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   while the app is opened — real push comes with the Android app / server), **.ics calendar file** with alarms,
   and **per-item days before** (0/1/3/7).
 
-
 ## Part 4 "Bank SMS" decisions (0.7.0, 2026-12-15)
 - Shahab: the SMS's transaction is recorded straight away; the user adds the details (category, note) afterwards.
   Unsorted entries sit under the hidden category "Not sorted yet" and in a "Waiting for details" list.
@@ -279,3 +278,21 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 ## Shahab's changes of 28 December (0.29.0)
 - Home's box under the total shows everything the user owns, exactly the amount on top of the Assets page (before: without cash and bank accounts, so the two differed).
 - The dock dips around the add button, a new Coin, transactions in two lines, a heat map in five colours without a list under it.
+
+## Shahab's changes of 29 December (0.33.0)
+- Every setting of the user is saved with the account and in backups, and comes back on every device. The app lock and the permission for notifications belong to one device.
+- Notifications in the web version through the browser's own service (Web Push), so iPhone users get them without an App Store app: iOS 16.4 or newer, app on the Home Screen. Texts are locked on the device.
+
+## Loans, Snapp Pay and DigiPay (0.31.0, 2026-12-29, Shahab)
+- Editing a loan never marks a future instalment as paid: the next due date stays, the paid ones are the months before it.
+- Snapp Pay: 4 equal parts without a fee; online a quarter now and the rest at the end of the next 3 months, in a shop from the end of this month; loan 23% for 12 / 18 / 24 months.
+  Sources: https://snapppay.ir/faqs/ , https://snapppay.ir/financing/
+- DigiPay: the first part now, the rest on the 1st of the next months; the fee is shown at the purchase and typed by the user (4, 6 or 8% are offered); loan 23% for 12 months plus a subscription of 14.5%.
+  Sources: https://www.mydigipay.com/bnpl/c-bnpl/ , https://www.mydigipay.com/credit/c-credit/ , https://www.digikala.com/mag/digipay-loan-fee/
+- **Assumption, not confirmed by DigiPay's pages:** its fee is split evenly over the instalments. Each instalment can be changed by hand.
+- A plan can be added with only the instalment and the number left; its total and interest stay unknown.
+
+## Shahab's changes of 29 December (0.32.0)
+- One look for every checkbox; every person in Debts and credits has the same page, without the balance under each line; Home shows only bank SMS that still need their details, and no SMS card otherwise.
+- The heat map has the same colours everywhere and is only in Reports → Summary; the Analysis tab is gone (its findings stay in the list of reports as "Smart analysis").
+- Reports → Summary: the four boxes on top, the accounts and the debts were redesigned from Shahab's screenshots.

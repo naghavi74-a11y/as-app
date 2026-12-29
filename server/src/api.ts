@@ -17,6 +17,7 @@
  *   DELETE /api/account                                    → the account and all its data are deleted
  *   POST /api/ai/sms          { text, from }               → { result } the AI's checked reading of one SMS (ai.ts)
  *   POST /api/count           { away, fresh }              → one more device today; nothing about which one (stats.ts)
+ *   GET  /api/push/key, POST /api/push, /api/push/off     → notifications of the web version (push.ts); no login is looked at
  *   GET  /api/stats           (key)                        → only numbers, for the private page /stats
  *
  * A device sends `Authorization: Bearer <token>`. When it is already logged in, logging in with the other kind (phone
@@ -30,6 +31,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { SmsSender } from './sms';
 import { openAiChat, readSms, type AiConfig, type ChatFn } from './ai';
+import { Push, pushAddress } from './push';
 import { Counter } from './stats';
 import type { Store, User } from './store';
 
@@ -63,6 +65,8 @@ export interface ApiOptions {
   health?: () => Record<string, unknown>;
   /** The key of the private page with the number of users; without it there is no such page. */
   statsKey?: string;
+  /** Notifications of the web version (push.ts). */
+  push?: Push;
   /** For tests: replaces the AI service. */
   aiChat?: ChatFn;
   /** For tests: replaces Google's token check. */
@@ -192,6 +196,17 @@ export function makeApi(o: ApiOptions) {
   const aiPerUser = new Limit(o.ai?.daily ?? 300, 86_400_000);
   const countsPerIp = new Limit(2000, 3_600_000);
   const counter = new Counter(o.store);
+  /** Many phones share an address (mobile operators), so the limit per device is the one that matters. */
+  const pushPerIp = new Limit(5000, 3_600_000);
+  const pushPerDevice = new Limit(240, 3_600_000);
+  const hellosPerDevice = new Limit(10, 3_600_000);
+  const pushFor = (req: IncomingMessage, b: Json) => {
+    const url = pushAddress(b.to);
+    if (!o.push) throw new Fail(503, 'push-not-set-up');
+    if (!url) throw new Fail(400, 'bad-address');
+    if (!pushPerDevice.take(url.href) || !pushPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
+    return { push: o.push, url };
+  };
   const googleCheck = o.googleCheck ?? googleTokenInfo;
 
   const publicUser = (u: User) => {
@@ -261,6 +276,31 @@ export function makeApi(o: ApiOptions) {
       const b = await body(req, 256);
       if (!countsPerIp.take(ipOf(req))) throw new Fail(429, 'too-many');
       counter.add(b);
+      return [200, { ok: true }];
+    },
+
+    'GET /api/push/key': async () => {
+      if (!o.push) throw new Fail(503, 'push-not-set-up');
+      return [200, { key: o.push.key }];
+    },
+
+    'POST /api/push': async (req) => {
+      const b = await body(req, 1 << 20);
+      const { push, url } = pushFor(req, b);
+      const notes = Push.read(b.notes);
+      const hello = b.hello === undefined ? undefined : Push.read([{ at: Date.now() + 60_000, ttl: 600, b: b.hello as string }])?.[0];
+      if (!notes || (b.hello !== undefined && !hello)) throw new Fail(400, 'bad-notes');
+      if (!push.put(url, notes)) return [200, { ok: false, gone: true }];
+      if (!hello) return [200, { ok: true }];
+      if (!hellosPerDevice.take(url.href)) throw new Fail(429, 'too-many');
+      const r = await push.send(url, hello.b, hello.ttl);
+      if (r === 'gone') push.off(url);
+      return [200, { ok: r !== 'gone', gone: r === 'gone', sent: r === 'sent' }];
+    },
+
+    'POST /api/push/off': async (req) => {
+      const { push, url } = pushFor(req, await body(req, 4096));
+      push.off(url);
       return [200, { ok: true }];
     },
 

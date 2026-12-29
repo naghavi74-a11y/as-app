@@ -2,6 +2,7 @@
  * Keeps the logos on the device (0.24.2, Shahab): banks, exchanges and brokers, coins and our own brand. Becomes sw.js next to
  * index.html (logo-keeper.ts fills in __LOGOS__: file → mark of its content). It answers ONLY for the files in that list. The app's
  * pages, code, data and prices always go straight to the internet, so nobody can stay on an old version because of it: keep it so.
+ * It also shows the notifications that come while the app is closed (0.33.0, src/lib/push.ts) and opens the app on a tap.
  */
 const LOGOS = __LOGOS__;
 const CACHE = 'trawealth-logos';
@@ -77,13 +78,29 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('message', (e) => {
   if (e.data === 'fill') e.waitUntil((filling ??= fill().finally(() => (filling = null))));
 });
-// With a worker, the browser gives it the taps on our notifications (due.ts `webNote`): show the app.
+// A notification from our server (push.ts wrote it). Something must be shown for every one, or an iPhone takes the permission away.
+self.addEventListener('push', (e) => {
+  let n = {};
+  try {
+    n = e.data.json().notification ?? {};
+  } catch {
+    /* not readable: only the name is shown */
+  }
+  const { title, navigate, ...rest } = n;
+  e.waitUntil(self.registration.showNotification(title || 'TraWealth', { badge: `${BASE}icon-192.png`, ...rest, data: { navigate } }));
+});
+// With a worker, the browser gives it the taps on our notifications (also due.ts `webNote`): show the app, at the right page.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
+  const to = e.notification.data?.navigate;
+  const url = to?.startsWith(BASE) ? to : BASE;
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((all) => {
       const open = all.find((c) => c.url.startsWith(BASE));
-      return open ? open.focus() : self.clients.openWindow(BASE);
+      if (!open) return self.clients.openWindow(url);
+      // The app is open: it goes there by itself, without loading again.
+      open.postMessage({ go: new URL(url).searchParams.get('go') });
+      return open.focus();
     }),
   );
 });

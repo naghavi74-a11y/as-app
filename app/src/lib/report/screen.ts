@@ -1,29 +1,21 @@
 /**
- * How a report looks on the screen (0.14.1, Shahab: "they are messy", "be creative with charts", "add a heat map").
+ * How a report looks on the screen (0.14.1, Shahab: "they are messy", "be creative with charts"). No heat maps here: the only one is in the Summary (0.32.0, Shahab).
  * The report itself (doc.ts, build.ts) stays plain data for the PDF, Excel, CSV and picture. This file adds, per report:
- * - `visuals`: the pictures on top (heat maps, waterfall, treemap…), drawn by components/Visuals.tsx;
+ * - `visuals`: the pictures on top (waterfall, treemap, columns…), drawn by components/Visuals.tsx;
  * - `tables`: how one row reads on a phone (`Phone`), drawn by components/ReportRows.tsx. A table without an entry here
  *   gets a sensible row from `phoneOf()`, so a new report never falls back to a wide table.
  * Amounts in rials, dates ISO.
  */
-import { isMoney, type Entry } from '../db';
+import { isMoney } from '../db';
 import { rowAmount } from '../due';
-import { addDaysISO, finMonthOf, finMonthRange, isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
+import { addDaysISO, finMonthOf, isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA } from '../jalali';
 import { assetMoves } from '../ledger';
 import { localDigits } from '../money';
 import { descendants } from '../reports';
 import { ALL_FROM, ALL_TO, kindAmount, linesOfTag, monthsOf, tagTotals, type RCtx, type Span } from './build';
 import type { Phone, ReportDoc, Table } from './doc';
 
-export type HeatTone = 'out' | 'in' | 'count' | 'use';
-export interface Day { date: string; amount: number }
 export type Visual =
-  /** A month as a calendar, a longer period as months × days; the darker the day, the more money (or entries). */
-  | { kind: 'calendar'; days: Day[]; tone: HeatTone }
-  /** Day of the week × part of the day. */
-  | { kind: 'week'; cells: number[][] }
-  /** Names × months. `use`: a share of a limit, above 1 = over it. */
-  | { kind: 'matrix'; months: { y: number; m: number }[]; rows: { name: string; values: number[] }[]; tone: HeatTone }
   /** From the first amount to the last, step by step. */
   | { kind: 'waterfall'; steps: { name: string; amount: number; total?: boolean }[] }
   /** Parts of a whole as areas; `change` colours them (loss red, profit green). */
@@ -33,6 +25,8 @@ export type Visual =
   /** Money in upwards, money out downwards, over time. */
   | { kind: 'mirror'; labels: string[]; short: string[]; up: number[]; down: number[]; names: [string, string] }
   | { kind: 'line'; labels: string[]; values: number[] }
+  /** One amount for each month (or day of one month). */
+  | { kind: 'columns'; labels: string[]; values: number[]; name: string; tone: 'in' | 'out' }
   /** Two parts of each column (principal and interest). */
   | { kind: 'stack'; labels: string[]; a: number[]; b: number[]; names: [string, string]; now: number }
   /** What is owned on top, what of it is owed below. */
@@ -67,46 +61,6 @@ const MAIN: Record<string, number> = {
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const monthNames = (ctx: RCtx) => (ctx.lang === 'fa' ? JALALI_MONTHS_FA : JALALI_MONTHS_EN);
-
-/** The part of a period that has days to show: no further back than a year, not after today. */
-function shownSpan(ctx: RCtx, span: Span): { from: string; to: string } {
-  const to = span.to > ctx.today ? (span.kind === 'month' ? span.to : ctx.today) : span.to;
-  if (span.kind === 'month') return { from: span.from, to };
-  const [y, m] = finMonthOf(to);
-  const back = finMonthRange(m === 12 ? y : y - 1, m === 12 ? 1 : m + 1)[0];
-  return { from: span.from > back ? span.from : back, to: span.kind === 'year' ? span.to : to };
-}
-
-/** An amount for every day of the period, or nothing when no day has one. */
-export function daysOf(ctx: RCtx, span: Span, amount: (e: Entry) => number): Day[] | undefined {
-  const { from, to } = shownSpan(ctx, span);
-  const map = new Map<string, number>();
-  for (const e of ctx.entries) if (e.date >= from && e.date <= to) {
-    const a = amount(e);
-    if (a) map.set(e.date, (map.get(e.date) ?? 0) + a);
-  }
-  if (![...map.values()].some((v) => v > 0)) return undefined;
-  const out: Day[] = [];
-  // "All" starts with the month of the first one.
-  const first = span.kind === 'all' ? finMonthRange(...finMonthOf([...map.keys()].sort()[0]))[0] : from;
-  for (let d = first; d <= to; d = addDaysISO(d, 1)) out.push({ date: d, amount: Math.max(0, map.get(d) ?? 0) });
-  return out;
-}
-
-/** Spending by part of the day (row) and day of the week (column, Saturday first). Entries without a time don't count. */
-export function weekOf(ctx: RCtx, span: Span): number[][] | undefined {
-  const cells = Array.from({ length: 5 }, () => new Array<number>(7).fill(0));
-  let n = 0;
-  for (const e of ctx.entries) {
-    if (!e.time || e.date < span.from || e.date > span.to) continue;
-    const a = kindAmount(ctx, e, 'expense');
-    if (a <= 0) continue;
-    const h = Number(e.time.slice(0, 2));
-    cells[h < 6 ? 0 : h < 11 ? 1 : h < 15 ? 2 : h < 19 ? 3 : 4][(new Date(e.date + 'T12:00:00Z').getUTCDay() + 1) % 7] += a;
-    n++;
-  }
-  return n >= 5 ? cells : undefined;
-}
 
 /** Amounts by month (or by day inside one month), as columns up and down. */
 function mirrorOf(ctx: RCtx, items: { date: string; up: number; down: number }[], names: [string, string], byDay?: Span): Visual | undefined {
@@ -163,15 +117,10 @@ function lineOf(ctx: RCtx, tb: Table | undefined, signed: boolean): Visual | und
   return { kind: 'line', labels: [...(first !== undefined ? [''] : []), ...days.map(([d]) => name(d))], values: [...(first !== undefined ? [first] : []), ...days.map(([, v]) => v)] };
 }
 
-/** Each main row by month, largest first; the small ones together. */
-function matrixOf(ctx: RCtx, tb: Table, months: { y: number; m: number }[], tone: HeatTone, value: (r: Table['rows'][number], i: number) => number): Visual | undefined {
-  const from = Math.max(0, months.length - 12);
-  const rows = tb.rows.filter((r) => !r.level && !r.heading).map((r) => ({ name: String(r.cells.name ?? ''), values: months.map((_, i) => value(r, i)).slice(from) })).filter((r) => r.values.some((v) => v > 0));
-  if (!rows.length || months.length < 2) return undefined;
-  const top = rows.slice(0, tone === 'use' ? 12 : 9);
-  const rest = rows.slice(top.length);
-  if (rest.length && tone !== 'use') top.push({ name: ctx.t('viz.other'), values: top[0].values.map((_, i) => sum(rest.map((r) => r.values[i]))) });
-  return { kind: 'matrix', months: months.slice(from), rows: top, tone };
+/** Only one side of `mirrorOf`: columns, with a place for every month (or day). */
+function columnsOf(ctx: RCtx, items: { date: string; amount: number }[], name: string, tone: 'in' | 'out', byDay?: Span): Visual | undefined {
+  const m = mirrorOf(ctx, items.map((i) => ({ date: i.date, up: Math.max(0, i.amount), down: 0 })), [name, ''], byDay);
+  return m?.kind === 'mirror' ? { kind: 'columns', labels: m.short, values: m.up, name, tone } : undefined;
 }
 
 const TREE: Phone = { title: 'name', amounts: ['amount'], side: 'change', bar: 'share' };
@@ -183,10 +132,8 @@ export function lookOf(ctx: RCtx, doc: ReportDoc, span: Span, ref?: string): Loo
   const visuals: { title: string; v: Visual }[] = [];
   const tables: TableLook[] = doc.tables.map(() => ({}));
   const add = (title: string, v: Visual | undefined) => { if (v) visuals.push({ title, v }); };
-  const calendar = (title: string, tone: HeatTone, amount: (e: Entry) => number) => {
-    const days = daysOf(ctx, span, amount);
-    if (days) add(title, { kind: 'calendar', days, tone });
-  };
+  /** What an amount of the entries of the period makes, by month (by day in one month). */
+  const inSpan = () => ctx.entries.filter((e) => e.date >= span.from && e.date <= span.to);
   const look = (i: number, l: TableLook) => { if (tables[i]) tables[i] = { ...tables[i], ...l }; };
   const inOut: [string, string] = [t('rep.in'), t('rep.out')];
   const byDay = span.kind === 'month' ? span : undefined;
@@ -213,7 +160,8 @@ export function lookOf(ctx: RCtx, doc: ReportDoc, span: Span, ref?: string): Loo
     case 'expense-by-month':
     case 'income-by-month': {
       const months = monthsOf(span, ctx);
-      add(t('viz.matrix'), matrixOf(ctx, doc.tables[0], months, doc.slug === 'expense-by-month' ? 'out' : 'in', (r, i) => Number(r.cells['m' + i] ?? 0)));
+      const [kind, tone] = doc.slug === 'expense-by-month' ? (['expense', 'out'] as const) : (['income', 'in'] as const);
+      add(t(kind === 'expense' ? 'viz.spentTime' : 'viz.earnedTime'), columnsOf(ctx, ctx.entries.filter((e) => e.date >= months[0].from && e.date <= months[months.length - 1].to).map((e) => ({ date: e.date, amount: kindAmount(ctx, e, kind) })), t(`rep.${kind}`), tone)); // the months of the table, also when one month is chosen
       look(0, { fold: true, phone: { title: 'name', amounts: ['total'], side: 'avg', more: months.map((_, i) => 'm' + i).reverse() } });
       break;
     }
@@ -241,12 +189,14 @@ export function lookOf(ctx: RCtx, doc: ReportDoc, span: Span, ref?: string): Loo
       look(0, { phone: { title: 'name', group: 'type', amounts: ['bdr', 'bcr'], label: true, facts: ['tdr', 'tcr'] } });
       break;
     case 'journal':
-      calendar(t('viz.calendarCount'), 'count', () => 1);
       look(0, { phone: { title: 'desc', date: 'date', amounts: ['dr', 'cr'], voucher: true } });
       break;
-    case 'transactions':
-      calendar(t('viz.calendar'), 'out', shownOnly(ctx, doc, 0, (e) => kindAmount(ctx, e, 'expense')));
+    case 'transactions': {
+      const ids = new Set(doc.tables[0].rows.map((r) => r.entryId)); // its filters
+      const shown = ctx.entries.filter((e) => ids.has(e.id));
+      add(t('viz.mirror'), mirrorOf(ctx, shown.map((e) => ({ date: e.date, up: Math.max(0, kindAmount(ctx, e, 'income')), down: Math.max(0, kindAmount(ctx, e, 'expense')) })), [t('rep.income'), t('rep.expense')], byDay));
       break;
+    }
     case 'cash-flow':
       add(t('viz.mirror'), mirrorOf(ctx, cashDays(ctx, span), inOut, byDay));
       look(0, { phone: { title: 'period', amounts: ['net'], side: 'balance', facts: ['in', 'out'] }, skipEmpty: true });
@@ -255,7 +205,6 @@ export function lookOf(ctx: RCtx, doc: ReportDoc, span: Span, ref?: string): Loo
     case 'budget': {
       const months = monthsOf(span, ctx);
       const single = doc.tables[0].cols.some((c) => c.key === 'used');
-      if (!single) add(t('viz.budgetMatrix'), matrixOf(ctx, doc.tables[0], months, 'use', (r, i) => (Number(r.cells.limit) ? Number(r.cells['m' + i] ?? 0) / Number(r.cells.limit) : 0)));
       look(0, { phone: single ? { title: 'name', amounts: ['spent'], of: 'limit', bar: 'used', chip: 'status', side: 'left' } : { title: 'name', amounts: ['limit'], label: true, more: months.map((_, i) => 'm' + i).reverse() } });
       break;
     }
@@ -273,7 +222,7 @@ export function lookOf(ctx: RCtx, doc: ReportDoc, span: Span, ref?: string): Loo
     case 'project':
     case 'event':
     case 'member':
-      if (ref) calendar(t('viz.calendar'), 'out', (e) => kindAmount(ctx, e, 'expense', undefined, linesOfTag(e, ref)));
+      if (ref) add(t('viz.spentTime'), columnsOf(ctx, inSpan().map((e) => ({ date: e.date, amount: kindAmount(ctx, e, 'expense', undefined, linesOfTag(e, ref)) })), t('rep.expense'), 'out', byDay));
       doc.tables.forEach((tb, i) => { if (!tb.mobile) look(i, { phone: TREE, fold: true }); });
       break;
     case 'cheques': {
@@ -326,29 +275,18 @@ export function lookOf(ctx: RCtx, doc: ReportDoc, span: Span, ref?: string): Loo
       look(1, { phone: { title: 'name', sub: ['kind'], amounts: ['net'], label: true, facts: ['bought', 'sold', 'realized'] } });
       break;
     }
-    case 'analysis': {
-      const cells = weekOf(ctx, span);
-      if (cells) add(t('viz.week'), { kind: 'week', cells });
-      break;
-    }
     default:
       // One category's ledger.
       if (ref && ctx.catMap.has(ref)) {
         const kind = ctx.catMap.get(ref)!.kind;
         const ids = descendants(ctx.cats, ref);
-        calendar(t(kind === 'income' ? 'viz.calendarIn' : 'viz.calendar'), kind === 'income' ? 'in' : 'out', (e) => kindAmount(ctx, e, kind, ids));
+        add(t(kind === 'income' ? 'viz.earnedTime' : 'viz.spentTime'), columnsOf(ctx, inSpan().map((e) => ({ date: e.date, amount: kindAmount(ctx, e, kind, ids) })), t(`rep.${kind}`), kind === 'income' ? 'in' : 'out', byDay));
       }
   }
   // Statements written as a short list by their builder keep it.
   doc.tables.forEach((tb, i) => { if (!tables[i].phone) tables[i].phone = tb.mobile ?? phoneOf(tb); });
   const last = doc.summary.map((x) => x.type).lastIndexOf('money');
   return { visuals, tables, main: MAIN[doc.slug] ?? Math.max(0, last) };
-}
-
-/** Only the entries that are in a table of the report (its filters). */
-function shownOnly(_ctx: RCtx, doc: ReportDoc, i: number, amount: (e: Entry) => number) {
-  const ids = new Set(doc.tables[i].rows.map((r) => r.entryId));
-  return (e: Entry) => (ids.has(e.id) ? amount(e) : 0);
 }
 
 function cashDays(ctx: RCtx, span: Span) {

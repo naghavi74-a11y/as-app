@@ -3,6 +3,7 @@
  * - /api/…  login (phone code, Google) and sync (api.ts), data in SQLite (store.ts)
  * - /x/…    prices: asked once for everybody and kept (prices.ts); blockchain calls: forwarded to the allowed services
  *           (the same allow-list as the app)
+ * - the notifications of the web version, handed to Apple / Google when their time comes (push.ts)
  * - every other path: the web app itself (the "test website"), from PUBLIC_DIR
  *
  * Settings (environment variables; on Liara: the app → Settings → Environment variables):
@@ -26,6 +27,7 @@ import { forward } from '../../app/src/lib/crypto/forward';
 import { makeApi } from './api';
 import { Backups } from './backup';
 import { makePrices } from './prices';
+import { Push } from './push';
 import { smsFromEnv } from './sms';
 import { aiFromEnv } from './ai';
 import { STATS_PAGE } from './stats-page';
@@ -85,6 +87,7 @@ export function startServer() {
   const prices = makePrices({ file: join(dataDir, 'prices.sqlite') });
   const backups = new Backups(store, dataDir);
   store.onScrub = () => void backups.renew();
+  const push = new Push(store);
   const statsKey = process.env.STATS_KEY ?? '';
   if (statsKey && statsKey.length < 24) console.warn('[as] STATS_KEY is too short: /stats is off');
   const api = makeApi({
@@ -93,9 +96,10 @@ export function startServer() {
     secret: secretFrom(dataDir),
     googleClients: (process.env.GOOGLE_CLIENT_IDS || GOOGLE_CLIENTS).split(',').map((s) => s.trim()).filter(Boolean),
     ai: aiFromEnv(),
+    push,
     statsKey: statsKey.length >= 24 ? statsKey : undefined,
     oldApps: process.env.OLD_APPS === '1',
-    health: () => ({ backup: backups.days().pop() ?? null, prices: prices.ages() }),
+    health: () => ({ backup: backups.days().pop() ?? null, prices: prices.ages(), push: push.reach }),
   });
   console.log(`[as] accounts with readable data from before 0.17.0: ${store.readableAccounts()}`);
   const pub = process.env.PUBLIC_DIR || './public';
@@ -124,8 +128,9 @@ export function startServer() {
     console.log(`[as] listening on ${port}; data in ${dataDir}`);
     backups.start();
     prices.start();
+    push.start();
   });
-  const stop = () => server.close(() => (backups.stop(), prices.close(), store.close(), process.exit(0)));
+  const stop = () => server.close(() => (backups.stop(), push.stop(), prices.close(), store.close(), process.exit(0)));
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
   return server;

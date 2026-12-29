@@ -10,8 +10,9 @@
  *   a few seconds after a change, every minute while open, and when the phone gets back online.
  * - The same record changed on two devices: the newer change wins (by the time it was made). A change still waiting
  *   to be sent here is never replaced by an older one from the server.
- * - Synced: wallets, categories, entries, people, budgets, tags, recurring, plans, cheques. Not synced: price cache,
- *   and per-device settings (language, PIN, lock).
+ * - Synced: wallets, categories, entries, people, budgets, tags, recurring, plans, cheques, and every setting of the user
+ *   (0.33.0, `SETTINGS`: records that live in user-settings.ts, not in a table). Not synced: price cache, and what belongs to one
+ *   device only (the app lock and its PIN).
  * - First login on a phone that already has data: an account that is still empty simply gets it. When the account has data
  *   too, or the phone's data was synced with ANOTHER account, the user is asked first (0.22.0, Shahab): join both (join.ts)
  *   or take only the account's (`waitingMerge()`, `finishMerge()`; screen: components/MergeData.tsx). Until the answer nothing
@@ -30,11 +31,14 @@ import { countOf, hasData, join, recTime, rowKey, type Answer, type Joined, type
 import { dropBefore, keepBefore } from './before-merge';
 import { dropOldPassword, hasOldPassword, isOldPassword } from './old-backup-pw';
 import { unifyAssets } from './same-asset';
+import { forgetPushDevices, leavePushDevices, onSettingChanged, settingRow, settingsBeforeAccount, settingsNew, settingTimes, takeSettings } from './user-settings';
 import { accountState, ApiError, call, loggedIn, saveSession, session, type AccountUser } from './server';
 import { locker, makeVault, openWithCode, openWithPassword, weakPassword, withNewCode, withPassword, type DataKey, type Locker, type LockedRow, type Rec, type Vault } from './vault';
 
 export const SYNCED = ['wallets', 'categories', 'entries', 'people', 'budgets', 'tags', 'recurring', 'plans', 'cheques'] as const;
 type T = (typeof SYNCED)[number];
+/** Not a table of the database: the user's settings (user-settings.ts). An app from before 0.33.0 leaves these records alone. */
+const SETTINGS = 'settings';
 
 const DIRTY = 'as.sync.dirty.v1';
 const OWNER = 'as.sync.owner.v1';
@@ -93,6 +97,7 @@ let hooked = false;
 export function installSyncHooks() {
   if (hooked) return;
   hooked = true;
+  onSettingChanged((id, at) => void (loggedIn() && mark(SETTINGS, id, at)));
   for (const t of SYNCED) {
     const table = db.table(t) as Table<{ id: string }, string>;
     table.hook('creating', function (pk, obj, tx) {
@@ -114,7 +119,11 @@ export function installSyncHooks() {
 
 async function markAll() {
   for (const t of SYNCED) for (const r of (await db.table(t).toArray()) as Record<string, unknown>[]) dirty[t + SEP + String(r.id)] = Math.max(dirty[t + SEP + String(r.id)] ?? 0, recTime(t, r as Row));
+  markSettings();
   saveDirty(true);
+}
+function markSettings() {
+  for (const [id, at] of Object.entries(settingTimes())) dirty[SETTINGS + SEP + id] = Math.max(dirty[SETTINGS + SEP + id] ?? 0, at);
 }
 
 /** After a backup was restored (tables replaced without hooks): what disappeared is sent as deleted. */
@@ -186,12 +195,13 @@ async function syncOnce() {
     const changes: LockedRow[] = [];
     for (const k of keys) {
       const [t, id] = k.split(SEP) as [T, string];
-      if (!(SYNCED as readonly string[]).includes(t)) {
+      const setting = (t as string) === SETTINGS;
+      if (!setting && !(SYNCED as readonly string[]).includes(t)) {
         delete dirty[k];
         continue;
       }
       sentAt[k] = dirty[k];
-      const v = (await db.table(t).get(id)) as Record<string, unknown> | undefined;
+      const v = (setting ? settingRow(id) : await db.table(t).get(id)) as Record<string, unknown> | undefined;
       changes.push(lk.lock({ t, id, at: dirty[k], v: v ? { ...v, _v: db.verno } : null }));
     }
     const r = await call<{ seq: number; more: boolean; changes: LockedRow[]; old: boolean }>('POST', '/api/sync', { proof: lk.proof, since: s.since, changes });
@@ -243,6 +253,7 @@ const newer = (list: Rec[]) => list.some((c) => c.v && Number(c.v._v ?? 0) > db.
 async function apply(list: Rec[]) {
   if (!list.length) return;
   if (newer(list)) throw new Error('update');
+  takeSettings(list.filter((c) => c.t === SETTINGS && !((dirty[c.t + SEP + c.id] ?? 0) >= c.at)));
   await db.transaction('rw', SYNCED.map((t) => db.table(t)), async (tx) => {
     (tx as Tagged).asRemote = true;
     for (const c of list) {
@@ -259,6 +270,8 @@ async function apply(list: Rec[]) {
 }
 
 // ---------------- login / logout ----------------
+/** This device isn't the account's any more: its address for notifications changes (push.ts). */
+const accountLeft = () => window.dispatchEvent(new Event('as-account-left'));
 /** What logging in as `user` means for this phone's data. 'joined' = its account became part of this one on another device. */
 export function loginKind(user: AccountUser): 'same' | 'fresh' | 'other' | 'joined' {
   const owner = localStorage.getItem(OWNER);
@@ -279,7 +292,11 @@ async function keyOpen(key: DataKey, strong: boolean, codeOpen = false) {
   const kind = loginKind(s.user);
   const opened = { key, strong, codeOpen: codeOpen || s.codeOpen || undefined };
   merge = null;
+  settingsNew();
+  forgetPushDevices(); // the account's come with the first sync
+  if (kind === 'other') accountLeft();
   if (kind !== 'same') {
+    settingsBeforeAccount();
     if (hasData(await tablesNow())) {
       const account = await fetchAccount(s.token, key);
       if (kind !== 'fresh' || hasData(account.tables)) {
@@ -305,6 +322,7 @@ interface Account {
   /** When each record was last changed, deleted ones too. */
   at: Map<string, number>;
   seq: number;
+  settings: Rec[];
 }
 /** Everything an account has on the server, opened here. */
 async function fetchAccount(token: string, key: DataKey): Promise<Account> {
@@ -326,7 +344,7 @@ async function fetchAccount(token: string, key: DataKey): Promise<Account> {
   if (newer(list)) throw new ApiError(426, 'update');
   const tables: Tables = Object.fromEntries(SYNCED.map((t) => [t, []]));
   for (const c of list) if (c.v) tables[c.t].push(today(c));
-  return { tables, at: new Map(list.map((c) => [rowKey(c.t, c.id), c.at])), seq: since };
+  return { tables, at: new Map(list.map((c) => [rowKey(c.t, c.id), c.at])), seq: since, settings: [...rows.values()].filter((c) => c.t === SETTINGS) };
 }
 async function tablesNow(): Promise<Tables> {
   const out: Tables = {};
@@ -382,6 +400,10 @@ export async function finishMerge(how: 'both' | 'account', answers: Record<strin
       await smsFollow(r);
     });
     dirty = changed;
+    // The account's settings stay; only what it has never chosen comes from this device.
+    const theirs = settingTimes();
+    takeSettings(g.account.settings);
+    for (const id of Object.keys(theirs)) if (!g.account.settings.some((c) => c.id === id && c.v)) dirty[SETTINGS + SEP + id] = theirs[id];
     saveDirty(true);
   }
   localStorage.setItem(OWNER, g.user.id);
@@ -455,6 +477,13 @@ export async function joinAccount(o: OtherAccount, key: DataKey | null, answers:
           }
         });
         await unifyAssets();
+        await allSent();
+      }
+      const chosen = settingTimes();
+      const more = there.settings.filter((c) => c.v && !c.id.startsWith('push:') && !chosen[c.id]);
+      if (more.length) {
+        takeSettings(more);
+        markSettings();
         await allSent();
       }
     }
@@ -597,6 +626,9 @@ export async function eraseLocal() {
   });
   dirty = {};
   saveDirty(true);
+  // The language and the look stay as they are here, but they are not a choice of the next account.
+  settingsBeforeAccount();
+  forgetPushDevices();
   localStorage.removeItem(OWNER);
 }
 
@@ -607,6 +639,7 @@ export async function eraseLocal() {
 export async function logout(erase = false) {
   const s = session();
   if (s) {
+    leavePushDevices();
     await syncNow().catch(() => undefined);
     await call('POST', '/api/logout', {}, s.token).catch(() => undefined);
   }
@@ -618,6 +651,7 @@ export async function logout(erase = false) {
     await eraseLocal();
     await dropBefore();
   }
+  accountLeft();
 }
 
 // ---------------- when to sync ----------------
@@ -630,12 +664,25 @@ function soon() {
   }, 3000);
 }
 
+/**
+ * Logged in with an app from before 0.33.0: this device's settings go to the account, and everything is read once more, because that
+ * app passed over the settings that another device had already sent.
+ */
+export function settingsOnce() {
+  const s = session();
+  if (!s || !settingsNew()) return;
+  markSettings();
+  saveDirty(true);
+  saveSession({ ...s, since: 0 });
+}
+
 let started = false;
 /** Started once by the app. */
 export function startSync() {
   installSyncHooks();
   if (started) return;
   started = true;
+  settingsOnce();
   // The same asset in two records, from before 0.24.0: one from now on, on every device.
   unifyAssets().catch((e) => console.error('[assets]', e)).finally(syncNow);
   setInterval(() => {

@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Ban, Check, Link2, MessageSquareText, Search, Unlink, UserRound } from 'lucide-react';
+import { Ban, Link2, MessageSquareText, Search, Unlink, UserRound } from 'lucide-react';
 import { BankBadge, WalletMark } from '../components/Bank';
 import { FieldError, need, useForm } from '../components/Form';
 import { formatJalali } from '../components/Inputs';
@@ -217,10 +217,10 @@ function LinkSheet({ open, id, from, wallets, now, start, onClose, onAccounts }:
             const on = picked.includes(w.id);
             const bank = bankByCode(w.bankCode);
             return (
-              <button key={w.id} type="button" className={'link-account' + (on ? ' is-on' : '')} aria-pressed={on} onClick={() => flip(w.id)}>
+              <button key={w.id} type="button" className={'link-account' + (on ? ' is-on' : '')} role="checkbox" aria-checked={on} onClick={() => flip(w.id)}>
+                <span className="tick" aria-hidden="true" />
                 <WalletMark w={w} size={36} />
                 <span className="list-main"><b>{walletName(w, lang)}</b>{w.cardNumber ? <small dir="ltr" className="num">{'•••• ' + localDigits(w.cardNumber.slice(-4), lang)}</small> : bank && <small>{defaultBankName(bank, lang)}</small>}</span>
-                {on && <Check size={18} />}
               </button>
             );
           })}

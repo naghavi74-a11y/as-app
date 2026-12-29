@@ -102,3 +102,10 @@ A private page with only numbers. It is off until a key is set:
   that still hold the old rows: delete them in Liara when the number is 0.
 - `OLD_APPS=1` lets accounts without a main password still sync from older apps (readable). Only while people update.
 - The web version is delivered by the same server, so its users trust us to deliver the real app; the Android app doesn't have this limit.
+
+## Notifications of the web version (0.33.0)
+- `server/src/push.ts` keeps, per device: the address of its browser's notification service, and for each coming notification a time and a text locked on the user's device. It hands them over at their time and
+  deletes them. Not linked to an account on the server.
+- The key that signs them is made at the first start and stays in the database (`push_key`). Nothing to set on Liara. If the database is ever lost, devices make a new address by themselves when the app is opened.
+- The server must reach `web.push.apple.com`, `fcm.googleapis.com`, `updates.push.services.mozilla.com` and `*.notify.windows.com`. `/api/health` → `push` says which answered (asked at the start and every 6 hours). If Apple says false,
+  iPhones get no notifications and the app says so when they are turned on.

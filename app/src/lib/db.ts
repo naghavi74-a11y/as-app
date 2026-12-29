@@ -460,8 +460,15 @@ export interface Plan {
   down?: number;
   /** Annual rate in % (if the schedule was calculated from it). */
   rate?: number;
-  /** Loans (0.8.2): fees, commission or down payment paid when the loan is received (an expense). */
+  /** Loans (0.8.2): fees, commission or down payment paid when the loan is received (an expense). Purchases (0.31.0): the subscription of a credit. */
   fee?: number;
+  /** 0.31.0 (data/bnpl.ts): bought with Snapp Pay or DigiPay, in which way, on which day; DigiPay's fee in %. */
+  provider?: string;
+  way?: string;
+  boughtOn?: string;
+  feePct?: number;
+  /** 0.31.0: only the instalment amount and how many are left are known: no loan amount, no interest (every row is all `principal`). */
+  noTotal?: boolean;
   /**
    * 0.8.3: a loan to be received (or a purchase made) on a later date. Nothing touches any balance until that day;
    * then startPlans() records the opening entries and removes this.

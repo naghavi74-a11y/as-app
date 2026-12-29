@@ -70,7 +70,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   (`loan_in`), instalments / fees / down payments = expenses; no person debt for plans. `e:opening` = opening-balance account.
 - 0.9.1 SMS steps: `lib/sms-pipeline.ts` (save first in `smsInbox` → `sms-filter.ts` codes/ads/logins → rules → AI via
   server `/api/ai/sms` (`sms-ai.ts` mask, prompt, `validateAi`) → record or review list). Test: `npx tsx tests/sms-pipeline.test.mts`.
-  Numbers first (0.16.0, Ali; replaces the bank keywords of 0.9.7): see the 0.16.0 line below. The APK is built with `VITE_SMS_AI=off`. `SmsReceiver.java` keeps nothing and has no code/password word lists; no installer check or "restricted settings" guide in the APK (Play Protect, Shahab 18 Dec). Android builds also make an `-check` APK (other app id + key) for Play Protect tests. Test: `npx tsx tests/sms-senders.test.mts`. AI provider set on the server only (`server/src/ai.ts`).
+  Numbers first (0.16.0, Ali; replaces the bank keywords of 0.9.7): see the 0.16.0 line below. The APK is built with `VITE_SMS_AI=off`. `SmsReceiver.java` keeps nothing and has no code/password word lists; no installer check or "restricted settings" guide in the APK (Play Protect, Shahab 18 Dec). Android builds also make an `-check` APK (other app id + key) and a `-nosms` one (as check, without the SMS permissions) for Play Protect tests; every APK is a release build and must pass `android/check-apk.sh` (0.30.2: never debuggable, exact permission list). The app never downloads or installs an APK itself (no `REQUEST_INSTALL_PACKAGES`); "Update" only opens the store (`storeLink()`). Test: `npx tsx tests/sms-senders.test.mts`. AI provider set on the server only (`server/src/ai.ts`).
 - 0.16.0 (Ali): **SMS only from linked numbers.** `Wallet.smsFrom` = the bank's numbers of an account (`senderKey()`; the same rule in
   `SenderKey.java`: change both), `lib/sms-senders.ts` (link / unlink / suggest / dismiss), `sms-pipeline.ts` `sortIncoming()` (linked → saved
   and recorded on `accountFor()`; others judged, never saved), `strays()` (what the old check let in). `lib/sms-judge.ts` = the engine: points
@@ -182,6 +182,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   user there. Tests `npx tsx tests/same-asset.test.mts`, `vault`, `backup`, `cd server && npm test`.
 - 0.24.2 (Shahab): **logos stay on the device** (web version): `app/logo-worker.js` → `sw.js` (built by `app/logo-keeper.ts` with the list of files in `public/brand|banks|venues|coins`), started by `lib/logos.ts`.
   It answers only for logo files: never add pages, code, data or prices to it, or people stay on an old version. A logo that fails leaves its place empty, never the bank's short name (`LogoImg` in `Bank.tsx`).
+  A logo that is a tile in its brand's colour (`tile`: WePod, Wallex; 0.30.1) fills its box: an SVG painted edge to edge, no white box or border (`.logo-tile`). A changed logo gets a new file name when it must be seen at the first opening.
   Test `npx tsx tests/logos.test.mts`.
 - 0.25.1 (Shahab): **start-up** = the first screen gets ready behind the waiting logo, then the motion plays: `playIntro()` (`lib/intro.ts`); anything to be seen or asked at the start waits for `introOver()`.
   Home's due card shows today, late items and `HOME_DAYS` (7) days only (`comingUp()` in `due.ts`). A new plan's first due date starts empty (its calendar opens on today).
@@ -192,10 +193,17 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   once on top. **Settle** = `lib/settle.ts` (`settleAll()`, `settleRow()`), only fills in `PersonOpSheet` (`settle`, rials); a tap on a line = window with Edit / Settle; long press = `lib/long-press.ts`. Every line has a
   title (`cmb.title` when `personShare()` has none). `isOpening(e)` entries stay out of Home's recent list. `SumCard` = two totals and the rest (also Transactions). Test `npx tsx tests/settle.test.mts`.
 - 0.29.0 (Shahab): **Home shows the values of the Assets page**: everything through `useAssetData()` (`screens/Assets.tsx`), never worked out again on Home; the box under the total = `as.total`, cash and banks included.
-  The dock's curve = `.nav-shape` (a mask, `--nav-cut`). **A transaction row is two lines, never three** (`TxRow`, `.tx-two`). The heat map of spending = `--hot-1`…`--hot-5`, no list under it. Coin = `Mascot.tsx`.
+  The dock's curve = `.nav-shape` (a mask, `--nav-cut`). **A transaction row is two lines, never three** (`TxRow`, `.tx-two`). The heat map of spending = `--hot-1`…`--hot-5` (one set for both themes, 0.32.0), no list under it. Coin = `Mascot.tsx`.
   Test `npx tsx tests/look-29.test.mts`.
 - 0.30.0 (Shahab): **Getting started** = `components/Guide.tsx` (9 slides), texts `lib/i18n-guide.ts`: name a button or page as `{its.key}`, never typed out; a new main feature gets a slide or a step. **Update**
   = `UpdateCard` (Security) + `lib/update.ts`: `MYKET_PAGE` empty = "Coming soon", never a link to a page that isn't there; direct download comes later. Test `npx tsx tests/guide.test.mts`.
+- 0.33.0 (Shahab): **every setting of the user goes with the account and the backup**: `lib/user-settings.ts` (`Settings`, `DEFAULTS`, `VALID`; `readSettings()` / `saveSettings()`; newest choice wins, on login the account wins). A
+  new setting goes there, never in a localStorage key of its own; only what belongs to one device stays out (lock, permissions, tokens). **Notifications of the web version**: `lib/push.ts` (on / off, plans for every device of
+  the account), `push-plan.ts` (pure: what and when), `push-lock.ts` (locks a text for one device), `components/Push.tsx`, `server/src/push.ts` (sends at the time; never a readable text there). `sw.js` shows them: every push
+  must show something, or an iPhone takes the permission away. Tests `npx tsx tests/settings-sync.test.mts`, `npx tsx tests/push.test.mts`.
+- 0.31.0 (Shahab): **a plan's rows are changed only by `editRows()`** (`lib/plan-edit.ts`): the next due date stays, what is paid = the months before it, never a future one; recorded instalments keep their entry
+  (`updatePlan(…, moved)` renumbers). `straightRows()` repairs plans damaged before. **Snapp Pay / DigiPay** = `data/bnpl.ts` (`PROVIDERS`, `wayDates()`, `wayParts()`; a changed rule is changed there), picked only inside Instalment purchase, never next to Loan, `Plan.provider` / `way` / `boughtOn` /
+  `feePct`; `Plan.noTotal` = only instalment and number left: never show or add up its principal or interest. Form `components/PlanForm.tsx`, pages `screens/Plans.tsx`. Tests `plan-edit`, `bnpl`, `exact-instalments`, `due`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed
@@ -255,7 +263,11 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **A computer shows exactly the phone's app** (Shahab, 0.28.0; like Snapp): a 430px column in the middle. Never a `(min-width)` layout; `position: fixed` starts from `var(--side)`; `--vw` instead of `vw`.
 - **An exchange or broker on Home shows only its cash** (Shahab, 0.28.0): what it holds is in the assets already.
 - **"Wallet" is «ولت» in Persian** (Shahab, 0.28.0), never the old word; only the exchange KifPoolMe keeps its own name.
-- **Home shows the last 4 bank SMS** (`lastSms()`), and never says that numbers look like a bank's (Shahab, 0.28.0); that stays on the SMS screen.
+- **Home shows only new bank SMS without their details** (`newSms()`, at most 4; Shahab, 0.32.0) and no SMS card at all when there are none; it never says that numbers look like a bank's (0.28.0). Both belong to the SMS screen.
+- **The heat map is only in Reports → Summary, in the same colours in light and dark** (Shahab, 0.32.0): `--hot-*` stands once in tokens.css; never a heat map in another report, no Analysis tab.
+- **One checkbox look** (Shahab, 0.32.0): a plain `<input type="checkbox">` in a `<label className="check-row">`; inside a button with `role="checkbox"` a `<span className="tick">`. Never another box.
+- **Income against expense, or owed against owing, is always the same card** (Shahab, 0.32.0): `SumCard` / `SumLines`, never small boxes side by side; no negative savings rate, `rep.spentOf` instead.
+- **Every person in Debts and credits has the same page** (Shahab, 0.32.0): no block or button that only some people see; no balance under a line.
 - **No explaining text under cards** (Shahab, 0.12.0): only data, errors, states, and warnings about money or safety.
 - **Money is stored as integer rials.** Convert only for display/input (`money.ts`).
 - **Dates are stored as Gregorian `YYYY-MM-DD` and shown as Jalali** (`jalali.ts`, tested 2015–2045).

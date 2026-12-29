@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { seedName } from '../src/data/categories.ts';
 import type { Category, Entry, SmsRecord } from '../src/lib/db.ts';
 import { linesFor } from '../src/lib/ledger.ts';
-import { lastSms } from '../src/lib/sms-group.ts';
+import { newSms } from '../src/lib/sms-group.ts';
 import { catName, childrenOf } from '../src/lib/store.ts';
 import { cats } from './fixture.mts';
 
@@ -43,7 +43,7 @@ ok(catName(old, 'en') === 'Purchase cancellation' && catName(old, 'fa') === 'ل�
 ok(catName({ ...old, name: 'My refunds' }, 'fa') === 'My refunds', "the user's own name stays");
 ok(cats.every((c) => seedName(c.id, 'fa') === c.fa && seedName(c.id, 'en') === c.en), 'every ready-made category has its name');
 
-// ---------------- the last SMS
+// ---------------- the new SMS on Home (0.32.0: only those without details)
 const entry = (id: string, date: string, time: string, more: Partial<Entry> = {}): Entry => {
   const meta = { form: 'simple', amount: 1000, walletId: 'b1', categoryId: 'dining' } as const;
   return { id, kind: 'expense', date, time, meta, lines: linesFor('expense', meta), accts: [], createdAt: 1, updatedAt: 1, src: { kind: 'sms', id: 's' + id, act: 'todo' }, ...more } as Entry;
@@ -55,10 +55,18 @@ const list = [
   entry('group', '2026-12-20', '12:00', { src: { kind: 'sms', id: 'g1', parts: [part('g1', '12:00'), part('g2', '12:05')] } }),
 ];
 const review = { id: 'r', from: 'x', body: '', at: new Date(2026, 11, 21, 11, 30).getTime(), status: 'review', updatedAt: 1 } as SmsRecord;
-const last = lastSms(list, [review], 4);
-ok(last.map((x) => x.key).join() === 'r,b sb,group g2,group g1', 'the newest four, each SMS of a group on its own, nothing typed by hand', last.map((x) => x.key));
-ok(last[0].review === review && last[0].when === '2026-12-21 11:30' && !last[0].amount, 'an SMS under review has the time it came');
-ok(lastSms(list, [], 9).some((x) => x.key === 'plan') && !lastSms(list, [], 9).some((x) => x.key === 'due'), 'an instalment only when its bank SMS came');
+const fresh = newSms(list, [review], 4);
+ok(fresh.map((x) => x.key).join() === 'r,b sb,a sa', 'only SMS without details and those to check, the newest first', fresh.map((x) => x.key));
+ok(fresh[0].review === review && fresh[0].when === '2026-12-21 11:30' && !fresh[0].amount, 'an SMS under review has the time it came');
+ok(newSms(list, [review], 2).length === 2, 'never more than asked for');
+const said = { ...list[0], src: { kind: 'sms', id: 'sa' } } as Entry;
+ok(newSms([said, list[2], list[3], list[5]], [], 4).length === 0, 'its details recorded: gone from Home, and with nothing waiting there is nothing to show');
+ok(/if \(!fresh\.length\) return null;/.test(read('../src/screens/Sms.tsx')), 'no card at all then');
+
+// ---------------- Reports → Summary (0.32.0): the same card for in and out, never small boxes or a negative rate
+const rep = read('../src/screens/Reports.tsx');
+ok(!/className="tiles?"|balance-split|<Ring/.test(rep) && (rep.match(/<SumLines/g) ?? []).length === 2, 'the period and the debts are the lines of SumCard');
+ok(/saved >= 0\s*\?[^\n]*rep\.savingsRate/.test(rep), 'a savings rate only when something was saved');
 
 console.log(bad ? `\n${bad} FAILED` : '\nall passed');
 process.exit(bad ? 1 : 0);

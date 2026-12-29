@@ -9,7 +9,7 @@
  */
 import { db, newId, type Entry, type Leg, type SmsPart, type SmsRecord } from './db';
 import { smsKey } from './sms';
-import { fromSms, kindOf, smsCore } from './sms-kind';
+import { fromSms, kindOf, smsCore, smsWaiting } from './sms-kind';
 import { ensureUnsorted, UNSORTED } from './sms-record';
 import { deleteEntry, restoreEntry, saveEntry } from './store';
 
@@ -28,17 +28,13 @@ export function partsOf(e?: Entry): SmsPart[] {
 /** Sorts SMS by their moment. */
 export const whenOf = (p: SmsPart) => `${p.date} ${p.time ?? '99:99'}`;
 
-/** A bank SMS as Home shows it: read and recorded (`entry`), or waiting in the review list (`review`). */
-export type LastSms = { key: string; when: string; dir?: 'in' | 'out'; walletId?: string; amount?: number } & ({ entry: Entry; review?: undefined } | { review: SmsRecord; entry?: undefined });
+/** A bank SMS as Home shows it: recorded but without its details (`entry`), or waiting in the review list (`review`). */
+export type NewSms = { key: string; when: string; dir?: 'in' | 'out'; walletId?: string; amount?: number } & ({ entry: Entry; review?: undefined } | { review: SmsRecord; entry?: undefined });
 
-/** The newest bank SMS, recorded or under review (0.28.0, Shahab: Home shows only the last few). */
-export function lastSms(entries: Entry[], reviews: SmsRecord[], n: number): LastSms[] {
-  const out: LastSms[] = [];
-  for (const e of entries) {
-    for (const p of partsOf(e)) out.push({ key: `${e.id} ${p.id}`, when: whenOf(p), dir: p.dir, walletId: p.walletId, amount: p.amount, entry: e });
-    // An instalment or cheque whose bank SMS came: that SMS has no entry of its own.
-    if (e.src?.sms && e.meta.form === 'simple') out.push({ key: e.id, when: `${e.date} ${e.time ?? '99:99'}`, dir: e.kind === 'income' ? 'in' : 'out', walletId: e.meta.walletId, amount: e.meta.amount, entry: e });
-  }
+/** The bank SMS the user hasn't said anything about yet, newest first (0.32.0, Shahab: Home shows only these; one with its details recorded is gone from there). */
+export function newSms(entries: Entry[], reviews: SmsRecord[], n: number): NewSms[] {
+  const out: NewSms[] = [];
+  for (const e of entries) if (smsWaiting(e)) for (const p of partsOf(e)) out.push({ key: `${e.id} ${p.id}`, when: whenOf(p), dir: p.dir, walletId: p.walletId, amount: p.amount, entry: e });
   for (const r of reviews) {
     const got = new Date(r.at);
     const two = (x: number) => String(x).padStart(2, '0');

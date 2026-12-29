@@ -50,7 +50,7 @@ function slides(t: (k: Key) => string, lang: Lang): Slide[] {
       ),
     },
     {
-      id: 'due', steps: abc('due'),
+      id: 'due', steps: isAndroidApp() ? abc('due') : ['guide.due.webA', 'guide.due.c', 'guide.due.webC'],
       art: (
         <div className="guide-rows">
           <span className="guide-row"><Landmark size={22} color="var(--brand)" /> {t('due.kindLoan')}<span>{relDays(0, t, lang)}</span></span>

@@ -2,7 +2,7 @@
  * Exchanges and stockbrokers (0.18.0, Shahab): where cash and coins / stocks are kept together.
  * Brokers: every member on the Brokers' Association list (seba.ir, Aban 1405). Exchanges: the Iranian ones and the
  * large global ones listed on arzdigital.com (Dey 1405). `fee` = the exchange's highest normal fee for a coin trade,
- * in percent; only a starting value, the user can change it for their own account. Logos: public/venues/<code>.webp.
+ * in percent; only a starting value, the user can change it for their own account. Logos: public/venues/, `venueLogo()`.
  */
 export type VenueKind = 'exchange' | 'broker';
 
@@ -12,16 +12,21 @@ export interface Venue {
   fa: string;
   en: string;
   logo?: boolean;
+  /** The logo is a tile in the brand's own colour (SVG): it fills the whole box, no white around it (0.30.1, Shahab). */
+  tile?: boolean;
   /** Outside Iran. */
   world?: boolean;
   /** Percent of the trade's value. */
   fee?: number;
 }
 
+/** The venue's logo file in public/venues. */
+export const venueLogo = (v: Venue) => `${v.code}.${v.tile ? 'svg' : 'webp'}`;
+
 export const VENUES: Venue[] = [
   // ---- Iranian exchanges ----
   { code: 'nobitex', kind: 'exchange', fa: 'نوبیتکس', en: 'Nobitex', logo: true, fee: 0.25 },
-  { code: 'wallex', kind: 'exchange', fa: 'والکس', en: 'Wallex', logo: true, fee: 0.3 },
+  { code: 'wallex', kind: 'exchange', fa: 'والکس', en: 'Wallex', logo: true, tile: true, fee: 0.3 },
   { code: 'bitpin', kind: 'exchange', fa: 'بیت‌پین', en: 'Bitpin', logo: true, fee: 0.35 },
   { code: 'ramzinex', kind: 'exchange', fa: 'رمزینکس', en: 'Ramzinex', logo: true, fee: 0.25 },
   { code: 'abantether', kind: 'exchange', fa: 'آبان‌تتر', en: 'Aban Tether', logo: true, fee: 0.3 },

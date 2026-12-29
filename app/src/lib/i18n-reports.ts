@@ -3,7 +3,6 @@ export const REPORTS_FA = {
   // ---------- tabs, periods, list ----------
   'rp.tabOverview': 'خلاصه',
   'rp.tabReports': 'گزارش‌ها',
-  'rp.tabAnalysis': 'تحلیل',
   'rp.period': 'دوره',
   'rp.all': 'همه',
   'rp.allTime': 'از ابتدا تا امروز',
@@ -213,7 +212,6 @@ export const REPORTS_FA = {
   'rp.moreRows': '… و {n} ردیف دیگر. برای گزارش کامل، PDF یا اکسل بگیر.',
   'exp.button': 'خروجی گرفتن',
   'exp.summary': 'خروجی خلاصه',
-  'exp.analysis': 'خروجی تحلیل',
   'exp.title': 'خروجی گزارش',
   'exp.format': 'نوع فایل',
   'exp.pdf': 'PDF',
@@ -340,7 +338,6 @@ export const REPORTS_FA = {
 export const REPORTS_EN: Record<keyof typeof REPORTS_FA, string> = {
   'rp.tabOverview': 'Overview',
   'rp.tabReports': 'Reports',
-  'rp.tabAnalysis': 'Analysis',
   'rp.period': 'Period',
   'rp.all': 'All',
   'rp.allTime': 'From the start to today',
@@ -538,7 +535,6 @@ export const REPORTS_EN: Record<keyof typeof REPORTS_FA, string> = {
   'rp.moreRows': '… and {n} more rows. For the full report, export PDF or Excel.',
   'exp.button': 'Export',
   'exp.summary': 'Export summary',
-  'exp.analysis': 'Export analysis',
   'exp.title': 'Export report',
   'exp.format': 'File type',
   'exp.pdf': 'PDF',

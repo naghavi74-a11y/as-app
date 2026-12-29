@@ -16,10 +16,10 @@ const ok = (cond: boolean, msg: string, got?: unknown) => {
 };
 
 // ---------------- the list ----------------
-const { VENUES, searchVenues, venueByName } = await import('../src/data/venues.ts');
+const { VENUES, searchVenues, venueByName, venueLogo } = await import('../src/data/venues.ts');
 ok(new Set(VENUES.map((v) => v.code)).size === VENUES.length && VENUES.every((v) => v.fa && v.en), 'every one has its own code and both names');
 ok(VENUES.filter((v) => v.kind === 'broker').length > 100 && VENUES.some((v) => v.kind === 'exchange' && v.world) && VENUES.some((v) => v.kind === 'exchange' && !v.world), 'brokers, Iranian and global exchanges');
-const missing = VENUES.filter((v) => v.logo && !existsSync(new URL(`../public/venues/${v.code}.webp`, import.meta.url)));
+const missing = VENUES.filter((v) => v.logo && !existsSync(new URL(`../public/venues/${venueLogo(v)}`, import.meta.url)));
 ok(!missing.length, 'every logo file is there', missing.map((v) => v.code));
 ok(searchVenues('nobi', 'exchange')[0]?.code === 'nobitex' && searchVenues('نوبیتکس', 'exchange')[0]?.code === 'nobitex' && !searchVenues('nobitex', 'broker').length, 'search in both languages, only in its own kind');
 ok(searchVenues('مفید', 'broker').length > 0 && venueByName('کارگزاری مفید', 'broker')?.kind === 'broker', 'a broker by its name');

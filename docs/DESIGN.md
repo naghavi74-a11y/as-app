@@ -117,12 +117,14 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 ## Reports (0.14.1)
 - A report on the phone is: one big number, its picture, then rows (`components/ReportRows.tsx`: name, a small line under it, the amount at the end).
   Never a table with columns to scroll. What a report shows is decided in `lib/report/screen.ts` (`lookOf()`).
-- The picture follows the question (`components/Visuals.tsx`): when = heat map; how a total came to be = waterfall; parts of many = map of boxes;
+- The picture follows the question (`components/Visuals.tsx`): amounts over time = columns; how a total came to be = waterfall; parts of many = map of boxes;
   better or worse = two-way bars; a balance over time = step line; what is coming = timeline.
-- Heat maps have five steps. Spending goes through five colours (`--hot-1` … `--hot-5`: mint, turquoise, violet, magenta, wine; 0.29.0, Shahab), each also clearly darker than the last
-  (lighter on dark), so it reads without seeing colours. Income, entries and budgets keep one hue (`--heat-1` … `--heat-5`). A month is a calendar of round spots that grow with the amount; no list of transactions under it.
+- One heat map, the days of spending in Reports → Summary (0.32.0, Shahab), in five colours (`--hot-1` … `--hot-5`: mint, turquoise, violet, magenta, wine), the same in the light and the dark theme, each clearly
+  darker than the last, so it reads without seeing colours. A month is a calendar of round spots that grow with the amount; no list of transactions under it.
   Empty cells are neutral grey, and always "less … more" under them. Touch, slide or
   the arrow keys pick a part; its number stands above the picture.
+- Summary (0.32.0, Shahab's screenshots): in against out is always the lines of `SumCard`, with the change next to the label and small facts under the total. An account = its closing balance beside its name, then in and out on
+  their own lines whose bars compare the two; accounts nothing happened to are folded away. Every row can be tapped (the account's statement, the person).
 - A report's page is `--bg` with white cards. Filters live in one sheet and show as chips that can be removed.
 
 ## Boxes and small windows (0.14.1)
@@ -143,6 +145,13 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
   is the first thing on the other side; then price per unit and fee (quiet), total (bold), and for a sale a strip with profit or loss.
 - **Moving parts stay light**: fixed bars are solid (no blur), swipe rows don't snap, and nothing on the page listens to touches with `passive: false`.
 - In Persian, a cell or flex item with `.num` runs left to right: put `.num` on a span inside, and margins on its neighbour.
+
+## Loans and instalment purchases (0.31.0, Shahab)
+- **List**: one hero (left to pay, then this month), then a card per plan: logo, name, next date, instalment, a bar with one piece per instalment (green paid, red late), what is left. Finished ones are folded.
+- **Two tiles** (`.plan-types`): Loan, Instalment purchase; the same tiles start a new one and stand on top of the form. A purchase then asks where (`.plan-shops`): Snapp Pay, DigiPay, another shop.
+  Never put the two companies next to Loan. A company's ways of paying = `.way-card`, name and one line of dates and fee.
+- **Upcoming** only lists: its three add buttons show while nothing is in it.
+- **Page of a plan**: hero, the next instalment (tap = pay), facts, schedule. What isn't known (total, interest) isn't shown.
 
 ## Amounts, reminders and cheques (0.19.0, Shahab)
 - **Amount field** (`AmountInput`, small ones `.money-box`): the number, its unit, and one "000" button (`ZerosButton`) at the far end. No other buttons; the words below.
@@ -174,10 +183,15 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 
 ## Debts and credits (0.27.0, Shahab)
 - The list: one `SumCard` (they owe you, you owe, which side you are on), tabs, then a card per group with the same rows as Transactions (`.tx-row`); the letter's disc has the group's colour.
-- A person: hero with the side in words + colour, the balance once, then paid and received; Pay / Receive tiles with Settle under them; statement rows = arrow, "Paid · what", amount, running balance.
+- A person: hero with the side in words + colour, the balance once, then paid and received; Pay / Receive tiles with Settle under them, filled in the main button colour because it closes the account (0.32.0, Shahab; a quiet row when nothing is left); statement rows = arrow, "Paid · what", amount, running balance.
 - A tap on a line = a small window in the middle with `ActRow`s. A long press always has a visible button that does the same.
 
 ## Coin and the transaction rows (0.29.0, Shahab)
 - **Coin** (`Mascot.tsx`): one soft turquoise shape, two eyes, a small smile; no rim, cheeks or outline. It breathes, blinks and looks aside, and winks while its message is open.
 - **A transaction is two lines, never three** (`TxRow.tsx`): what it was and the amount; then account, time, instalment, tags and the fee. Both use the whole row. A long account name is cut first; a tag
   without room is left out.
+
+## Checkboxes (0.32.0, Shahab)
+- One look for all: a 24px box with `--r-tick` corners and a 2px `--muted` line, at the start of a full-width row of at least 52px with a hairline frame. The whole row is the target.
+- On = filled `--brand` with the mark, and the row gets `--brand-soft` and a `--brand` frame: three signs, never colour alone. Works by itself for every `<input type="checkbox">` in a `.check-row`.
+- An on/off setting that is saved at once is a `Switch`, one of several is a `Segmented` or a list, never a checkbox.

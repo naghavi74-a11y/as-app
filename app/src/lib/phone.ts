@@ -1,18 +1,19 @@
 /**
  * The app outside its own screen (0.14.0, Shahab): the menu on a long press of the icon (add a transaction, an investment,
  * a budget), the notification for a bank SMS and the reminder every evening at ten. Android: PhonePlugin.java,
- * Reminder.java, Notes.java. The installed web app has the same menu (manifest.webmanifest, `?go=`); a web page can't
- * wake up by itself, so the notifications are in the Android app only.
+ * Reminder.java, Notes.java. The installed web app has the same menu (manifest.webmanifest, `?go=`); its notifications come through
+ * our server (0.33.0, push.ts).
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { webNote } from './due';
 import type { Key, Lang } from './i18n';
 import { isAndroidApp } from './sms-native';
 import { smsTodo } from './sms-record';
+import { readSettings, saveSettings } from './user-settings';
 
 /** What a notification or a menu item opens. */
-export type OpenTarget = 'sms' | 'add:expense' | 'add:invest' | 'add:budget' | 'budgets';
-const TARGETS: OpenTarget[] = ['sms', 'add:expense', 'add:invest', 'add:budget', 'budgets'];
+export type OpenTarget = 'due' | 'sms' | 'add:expense' | 'add:invest' | 'add:budget' | 'budgets';
+const TARGETS: OpenTarget[] = ['due', 'sms', 'add:expense', 'add:invest', 'add:budget', 'budgets'];
 
 interface PhonePlugin {
   introDone(): Promise<void>;
@@ -26,10 +27,9 @@ interface PhonePlugin {
 }
 const Phone = registerPlugin<PhonePlugin>('Phone');
 
-const REMIND_KEY = 'as.eveningReminder';
 const ASKED_KEY = 'as.notifyAsked';
 /** The evening reminder is on until the user turns it off. */
-export const reminderOn = () => localStorage.getItem(REMIND_KEY) !== 'off';
+export const reminderOn = () => readSettings().evening;
 
 /** The start-up motion is over: Android's bars get the app's colour. */
 export const barsAfterIntro = () => void (isAndroidApp() && Phone.introDone().catch(() => undefined));
@@ -47,10 +47,10 @@ export async function budgetNote(channel: string, title: string, text: string): 
   return webNote({ key: 'budget', title, body: text });
 }
 
-/** Turns the evening reminder on (asks Android for notifications) or off. False when Android refuses notifications. */
+/** Turns the evening reminder on (the Android app asks for notifications) or off. False when Android refuses notifications. */
 export async function setReminder(on: boolean, lang: Lang, t: (k: Key) => string): Promise<boolean> {
-  const ok = !on || (await Phone.askNotify().catch(() => ({ on: false }))).on;
-  localStorage.setItem(REMIND_KEY, on && ok ? 'on' : 'off');
+  const ok = !on || !isAndroidApp() || (await Phone.askNotify().catch(() => ({ on: false }))).on;
+  saveSettings({ evening: on && ok });
   await tellPhone(lang, t);
   return ok;
 }
@@ -62,7 +62,7 @@ export async function askOnce() {
   await Phone.askNotify().catch(() => undefined);
 }
 
-/** Android app only: opens the first of these addresses that an app on the phone can open. False = none could. */
+/** Android app only: opens the first of these Myket addresses that an app on the phone can open (`storeLink()` in PhonePlugin.java refuses others). False = none could. */
 export const openOutside = async (links: string[]): Promise<boolean> => (await Phone.openLink({ links }).catch(() => ({ opened: false }))).opened;
 
 const isTarget = (x?: string | null): x is OpenTarget => TARGETS.includes(x as OpenTarget);
@@ -78,7 +78,12 @@ const fromAddress = (() => {
 /** Calls `open` for what the app was started with, and for every later tap on a notification or menu item. */
 export function watchTargets(open: (t: OpenTarget) => void): () => void {
   if (fromAddress) setTimeout(() => open(fromAddress), 0);
-  if (!isAndroidApp()) return () => undefined;
+  if (!isAndroidApp()) {
+    // A tap on a notification of the web version while the app is open (logo-worker.js).
+    const onTap = (e: MessageEvent) => isTarget(e.data?.go) && open(e.data.go);
+    navigator.serviceWorker?.addEventListener('message', onTap);
+    return () => navigator.serviceWorker?.removeEventListener('message', onTap);
+  }
   Phone.openedFor().then((r) => isTarget(r.target) && open(r.target)).catch(() => undefined);
   const sub = Phone.addListener('open', (e) => isTarget(e.target) && open(e.target));
   return () => { sub.then((h) => h.remove()).catch(() => undefined); };

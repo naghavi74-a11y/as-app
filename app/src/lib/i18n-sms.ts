@@ -1,6 +1,7 @@
 /** Texts of Part 4 "Bank SMS" (0.7.0). Merged into i18n.ts. */
 export const SMS_FA = {
   'sms.title': 'پیامک بانک',
+  'sms.homeNew': 'پیامک‌های تازهٔ بانک',
   'sms.pasteLabel': 'پیامک بانک را اینجا بچسبان',
   'sms.pastePh': 'مثلاً:\nبرداشت50,000,000\nمانده1,250,000\n05/09/24-10:32',
   'sms.fromClipboard': 'چسباندن',
@@ -93,8 +94,6 @@ export const SMS_FA = {
   'sms.autoTurnOn': 'روشن کردن',
   'sms.autoOn': 'روشن است: پیامک‌های شماره‌های وصل‌شده خودشان ثبت می‌شوند.',
   'sms.autoDenied': 'اجازه خواندن پیامک داده نشد. از تنظیمات گوشی › برنامه‌ها › TraWealth › مجوزها، «پیامک» را روشن کن.',
-  'sms.autoPrompt': 'خواندن خودکار پیامک‌های بانک را روشن کن',
-  'sms.homeLink': 'شماره پیامک بانکت را به حسابت وصل کن',
   'sms.nums.title': 'شماره‌های پیامک بانک',
   'sms.nums.short': 'شماره پیامک',
   'sms.nums.none': 'هنوز شماره‌ای وصل نشده و هیچ پیامکی ثبت نمی‌شود.',
@@ -163,6 +162,7 @@ export const SMS_FA = {
 
 export const SMS_EN: Record<keyof typeof SMS_FA, string> = {
   'sms.title': 'Bank SMS',
+  'sms.homeNew': 'New bank SMS',
   'sms.pasteLabel': 'Paste the bank SMS here',
   'sms.pastePh': 'For example:\nبرداشت50,000,000\nمانده1,250,000\n05/09/24-10:32',
   'sms.fromClipboard': 'Paste',
@@ -255,8 +255,6 @@ export const SMS_EN: Record<keyof typeof SMS_FA, string> = {
   'sms.autoTurnOn': 'Turn on',
   'sms.autoOn': 'On: SMS from linked numbers record themselves.',
   'sms.autoDenied': 'SMS access was not given. Turn on "SMS" in the phone\'s Settings › Apps › TraWealth › Permissions.',
-  'sms.autoPrompt': 'Turn on automatic reading of bank SMS',
-  'sms.homeLink': "Link your bank's SMS number to your account",
   'sms.nums.title': "Your banks' SMS numbers",
   'sms.nums.short': 'SMS number',
   'sms.nums.none': 'No number is linked yet, so no SMS is recorded.',
