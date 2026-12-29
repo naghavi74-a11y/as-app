@@ -8,11 +8,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { makeApi } from '../src/api.ts';
+import { makeApi, visitorOf } from '../src/api.ts';
 import { Backups } from '../src/backup.ts';
 import { makePrices, marketOpen, ruleFor } from '../src/prices.ts';
 import { defaultFile, Store } from '../src/store.ts';
-import type { SmsSender } from '../src/sms.ts';
+import { smsLimits, type SmsSender } from '../src/sms.ts';
 
 let fail = 0;
 const ok = (cond: boolean, msg: string, got?: unknown) => {
@@ -225,11 +225,51 @@ for (let i = 0; i < 100; i++) {
   if ((await post('/api/auth/code', { phone }, '5.5.5.5')) === 200 && (await post('/api/auth/phone', { phone, code: sent[sent.length - 1].code }, '5.5.5.5')) === 200) good++;
 }
 ok(good === 100, '100 people behind one address all log in', good);
-let codes = 0;
-for (let i = 0; i < 40; i++) if ((await post('/api/auth/code', { phone: '0913' + String(1000000 + i) }, '6.6.6.6')) === 200) codes++;
-ok(codes === 30, 'codes that nobody uses: 30 an hour from one address', codes);
-for (let i = 0; i < 700; i++) if ((await post('/api/auth/code', { phone: '0914' + String(1000000 + i) }, `7.7.${i >> 8}.${i & 255}`)) === 200) codes++;
-ok(codes === 600, 'and 600 an hour in all, however many addresses they come from', codes);
+// ---- nobody can use up the credit for login SMS (0.33.2, Shahab)
+{
+  const ago = (ms: number) => store.db.prepare('UPDATE codesms SET at = at - ?').run(ms);
+  const ask = async (phone: string, ip: string) => { store.db.prepare('DELETE FROM codes').run(); return (await post('/api/auth/code', { phone }, ip)) === 200; };
+  const asks = async (n: number, phone: (i: number) => string, ip: (i: number) => string) => { let c = 0; for (let i = 0; i < n; i++) if (await ask(phone(i), ip(i))) c++; return c; };
+  const clear = () => store.db.prepare('DELETE FROM codesms').run();
+  clear();
+  let n = await asks(12, () => '09130000001', (i) => `8.1.1.${i}`);
+  ok(n === 5, 'one phone: 5 SMS an hour, from any address', n);
+  ago(3_600_001);
+  n = await asks(12, () => '09130000001', (i) => `8.1.2.${i}`);
+  ago(3_600_001);
+  n += await asks(12, () => '09130000001', (i) => `8.1.3.${i}`);
+  ok(n === 5, 'and 10 a day', n);
+  clear();
+  n = 0;
+  for (let i = 0; i < 12; i++) if (await ask('09130000002', '8.2.0.1')) (n++, await post('/api/auth/phone', { phone: '09130000002', code: sent.at(-1)!.code }, '8.2.0.1'));
+  ok(n === 5, 'logging in again and again with an own phone is no way around it', n);
+  clear();
+  n = await asks(20, (i) => '0913' + (1000000 + i), () => '6.6.6.6');
+  ok(n === 15, 'wasted codes: 15 an hour from one address', n);
+  n += await asks(5, (i) => '0917' + (1000000 + i), (i) => `1.2.3.${i}, 6.6.6.6`);
+  ok(n === 15, 'made-up addresses in front of the real one change nothing', n);
+  ok(visitorOf('1.1.1.1, 5.6.7.8, 10.0.3.4') === '5.6.7.8' && visitorOf('nonsense, 5.6.7.8:4431') === '5.6.7.8' && visitorOf(undefined, '127.0.0.1') === '127.0.0.1' && visitorOf('10.0.0.7') === '10.0.0.7', 'the real address of a visitor');
+  ok(visitorOf('2a01:5ec0:1:2:aaaa::1') === visitorOf('2a01:5ec0:1:2::9') && visitorOf('2a01:5ec0:1:2::9') !== visitorOf('2a01:5ec0:1:3::9'), 'IPv6: one connection is one visitor');
+  const before = sent.length;
+  n += await asks(200, (i) => '0914' + (1000000 + i), (i) => `7.7.${i >> 8}.${i & 255}`);
+  ok(n === 30 && sent.length - before === 15, 'and 30 an hour in all, however many phones and addresses', n);
+  ok(await ask('09121000000', '9.9.9.9'), 'a user who has an account still gets a code then');
+  n = 0;
+  for (let h = 0; h < 6; h++) (ago(3_600_001), (n += await asks(40, (i) => '0915' + (1000000 + h * 100 + i), (i) => `7.8.${h}.${i}`)));
+  ok(n === 70, 'wasted codes: 100 a day in all', n + 30);
+  // the server starts again: the list is in the database
+  const again = makeApi({ store, sms, secret: 's', googleClients: [] });
+  const srv2 = createServer(async (req, res) => void (await again(req, res))).listen(0);
+  await new Promise((x) => srv2.once('listening', x));
+  const r = await fetch(`http://127.0.0.1:${(srv2.address() as { port: number }).port}/api/auth/code`, { method: 'POST', headers: { 'X-Forwarded-For': '9.9.9.8' }, body: JSON.stringify({ phone: '09160000000' }) });
+  ok(r.status === 429, 'a restart forgets nothing', r.status);
+  srv2.close();
+  ago(86_400_001);
+  ok(await ask('09160000001', '9.9.9.7') && store.smsCount(10 * 86_400_000) === 1, 'the next day it works again, and the old list is gone');
+  ok(!JSON.stringify(store.db.prepare('SELECT * FROM codesms').all()).includes('9160000001'), 'the list has no readable phone numbers');
+  ok(smsLimits({}).wasteDay === 100 && smsLimits({ SMS_WASTE_DAY: '500' }).wasteHour === 150 && smsLimits({ SMS_WASTE_DAY: 'x' }).wasteDay === 100, 'SMS_WASTE_DAY changes the limits, nonsense doesn\'t');
+  clear();
+}
 srv.close();
 store.close();
 rmSync(dir, { recursive: true, force: true });

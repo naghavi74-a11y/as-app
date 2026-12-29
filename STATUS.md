@@ -16,8 +16,9 @@ Format: `- [Name, date] task — short note`
   0.30.2 (release build, APK check) doesn't stop the warning. No way around it chosen yet.
 
 ## Waiting for test
-- [Shahab, 2026-12-29] 0.34.0 Due dates and cheques, categories in rows, bank SMS page, login code in five boxes, question for notifications (pull request, not published). To test on a real Android phone: a login by phone (Google's question
+- [Shahab, 2026-12-29] 0.34.0 Due dates and cheques, categories in rows, bank SMS page, login code in five boxes, question for notifications. To test on a real Android phone: a login by phone (Google's question
   for the code), and the window for notifications.
+- [Shahab, 2026-12-29] 0.33.2 Limits for login SMS, so nobody can use up the credit. To test: a normal login by phone still works.
 - [Shahab, 2026-12-29] 0.33.1 Login codes through Faraz SMS instead of SMS.ir: live on Liara since 29 Dec, 12:28 UTC; Faraz SMS accepted a real code. To test: a real login by phone at trawealth.ir and in the Android app.
 - [Shahab, 2026-12-29] 0.33.0 Settings saved with the account and in backups; notifications in the web version, also on iPhone. To check after the server update: `/api/health` → `push.apple` is true. To test on a real
   iPhone: More → "Notifications on this device", follow the steps, log in from the Home Screen, turn it on (one arrives at once); then a cheque due tomorrow with the app closed.

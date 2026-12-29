@@ -148,7 +148,7 @@ const use = async (d: Device) => {
   });
 };
 const device = (): Device => ({ mem: new Map() });
-const code = async (p: string) => { store.db.exec('DELETE FROM codes'); await call('POST', '/api/auth/code', { phone: p }); return call<Any>('POST', '/api/auth/phone', { phone: p, code: sent.at(-1), device: 'x', merge: true }); };
+const code = async (p: string) => { store.db.exec('DELETE FROM codes; DELETE FROM codesms'); await call('POST', '/api/auth/code', { phone: p }); return call<Any>('POST', '/api/auth/phone', { phone: p, code: sent.at(-1), device: 'x', merge: true }); };
 const google = (m: string) => call<Any>('POST', '/api/auth/google', { accessToken: m, device: 'x', merge: true });
 const login = (r: Any) => S.finishLogin(r.token, r.user);
 const linked = (r: Any) => saveSession({ ...session()!, token: r.token, user: r.user });
