@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
-  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CheckCircle2, Bell, BellOff, BellRing, CalendarClock, CalendarPlus, Check, CircleDot, FileText, Landmark, Pencil, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, Trash2, TriangleAlert, Undo2, X,
+  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CheckCircle2, CalendarClock, CalendarPlus, Check, CircleDot, FileText, Landmark, Pencil, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, Trash2, TriangleAlert, Undo2, X,
 } from 'lucide-react';
 import { BankBadge, WalletMark } from '../components/Bank';
 import { CatIcon } from '../components/CatIcon';
@@ -17,7 +17,7 @@ import { BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, use
 import { bankByCode, defaultBankName } from '../data/banks';
 import { db, isMoney, type Cheque, type ChequeStatus, type Entry, type Plan, type PlanRow, type Recurring } from '../lib/db';
 import {
-  advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, comingUp, daysBetween, deletePlan, doneToday, dueItems, HOME_DAYS, needsAttention, notifyDue, notifyOn, notifySupported, NOTIFY_ON_KEY,
+  advanceRecurring, buildIcs, cashCheque, chequeEntries, chequeStatus, comingUp, daysBetween, deletePlan, doneToday, dueItems, HOME_DAYS, needsAttention, notifyDue,
   passCheque, payInstalment, planStatus, recordRecurring, returnedCheques, rowAmount, setChequeState, startPlans, type DueItem,
 } from '../lib/due';
 import { syncNow } from '../lib/sync';
@@ -27,6 +27,7 @@ import { formatMoney, unitLabel } from '../lib/format';
 import { todayISO } from '../lib/jalali';
 import { amountInWords, formatNumber, fromRials, localDigits, toRials } from '../lib/money';
 import { useKept } from '../lib/back';
+import { NotifyCard } from '../components/Push';
 import { useSettings } from '../lib/settings';
 import { categoryPath, catName, deleteEntry, restoreEntry, useCategories, useCheques, useEntries, usePeople, usePlans, useRecurring, useWallets, walletName } from '../lib/store';
 
@@ -648,38 +649,6 @@ function AddRow({ act }: { act: Act }) {
       <button type="button" className="chip" onClick={act.newRecurring}><RepeatIcon size={16} /> {t('due.addRecurring')}</button>
       <button type="button" className="chip" onClick={act.newPlan}><Landmark size={16} /> {t('due.addPlan')}</button>
       <button type="button" className="chip" onClick={() => act.newCheque()}><FileText size={16} /> {t('due.addCheque')}</button>
-    </div>
-  );
-}
-
-function NotifyCard() {
-  const { t } = useSettings();
-  const toast = useToast();
-  const [, force] = useState(0);
-  if (!notifySupported()) return <p className="hint">{t('due.notifyUnsupported')}</p>;
-  const perm = Notification.permission;
-  const on = notifyOn();
-  const turnOn = async () => {
-    const p = perm === 'granted' ? 'granted' : await Notification.requestPermission();
-    if (p === 'granted') {
-      localStorage.setItem(NOTIFY_ON_KEY, '1');
-      toast({ text: t('due.notifyOnToast') });
-    } else toast({ text: t('due.notifyBlocked') });
-    force((n) => n + 1);
-  };
-  const turnOff = () => {
-    localStorage.removeItem(NOTIFY_ON_KEY);
-    force((n) => n + 1);
-  };
-  return (
-    <div className="notify-row">
-      {on ? <BellRing size={18} className="is-in" /> : perm === 'denied' ? <BellOff size={18} className="muted" /> : <Bell size={18} className="muted" />}
-      <span className="small">{on ? t('due.notifyOn') : perm === 'denied' ? t('due.notifyBlocked') : t('due.notifyAsk')}</span>
-      {on ? (
-        <button type="button" className="link-btn" onClick={turnOff}>{t('due.notifyTurnOff')}</button>
-      ) : perm !== 'denied' ? (
-        <button type="button" className="chip" onClick={turnOn}>{t('due.notifyTurnOn')}</button>
-      ) : null}
     </div>
   );
 }

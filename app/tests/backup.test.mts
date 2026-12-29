@@ -3,7 +3,11 @@
  * Run: npx tsx tests/backup.test.mts
  */
 import 'fake-indexeddb/auto';
-Object.assign(globalThis, { window: { isSecureContext: true }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
+const mem = new Map<string, string>();
+Object.assign(globalThis, {
+  window: Object.assign(new EventTarget(), { isSecureContext: true }),
+  localStorage: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, String(v)), removeItem: (k: string) => void mem.delete(k) },
+});
 
 let fail = 0;
 const ok = (cond: boolean, msg: string, got?: unknown) => {
@@ -41,6 +45,22 @@ if (!('error' in r)) await restoreTables(r.tables);
 const after = await collect();
 ok(JSON.stringify(after) === JSON.stringify(before), 'restore brings back exactly the backed-up data', { w: after.wallets.length, p: after.people.length });
 
+// 0.33.0: the user's settings are in the file and come back; an older file leaves this device's own.
+{
+  const U = await import('../src/lib/user-settings.ts');
+  U.saveSettings({ monthStart: 25, lang: 'en', unit: 'rial', theme: 'dark', hideBalances: true, evening: false, autoBackup: true });
+  const mine = JSON.stringify(U.readSettings());
+  const file = JSON.stringify(seal(await collect(), key, { salt, iter: 2000 }, 'test'));
+  U.saveSettings({ monthStart: 1, lang: 'fa', unit: 'toman', theme: 'auto', hideBalances: false, evening: true, autoBackup: false });
+  const back = await open(file, 'رمز خوب ۱۲۳');
+  if (!('error' in back)) await restoreTables(back.tables);
+  ok(JSON.stringify(U.readSettings()) === mine && U.readSettings().monthStart === 25, 'every setting comes back with a backup', U.readSettings());
+  const { settings: _none, ...old } = await collect();
+  await restoreTables(old);
+  ok(JSON.stringify(U.readSettings()) === mine, 'a backup from before 0.33.0 leaves the settings alone');
+  await restoreTables({ ...old, settings: [{ id: 'monthStart', value: 99 }, { id: 'lang', value: 'xx' }, { id: 'fromTheFuture', value: 1 }] });
+  ok(JSON.stringify(U.readSettings()) === mine, 'values this app does not know are not taken');
+}
 
 // 0.8.1: the Google account a backup belongs to travels inside the encryption.
 {

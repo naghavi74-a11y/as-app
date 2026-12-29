@@ -13,6 +13,8 @@ Format: `- [Name, date] task — short note`
   (docs/GOOGLE-SETUP.md): registered by Shahab on 24 Dec, on since 0.19.1; still in Google's "Testing" (only listed Gmail addresses).
 
 ## Waiting for test
+- [Shahab, 2026-12-29] 0.33.0 Settings saved with the account and in backups; notifications in the web version, also on iPhone. To check after the server update: `/api/health` → `push.apple` is true. To test on a real
+  iPhone: More → "Notifications on this device", follow the steps, log in from the Home Screen, turn it on (one arrives at once); then a cheque due tomorrow with the app closed.
 - [Shahab, 2026-12-28] 0.30.0 "App update" in Security and backup (Myket, Direct download later) and a Getting started guide with 9 slides. Left: the app's page on Myket (`MYKET_PAGE`). To test on a real Android phone: Update → Myket.
 - [Shahab, 2026-12-28] 0.29.0 Same values on Home and Assets, curved menu, new Coin, transactions in two lines, new heat map. To test on a real phone: the curve of the menu, and scrolling behind it.
 - [Shahab, 2026-12-28] 0.28.0 One font, the phone's app on computers, last 4 SMS on Home, cash only for exchanges and brokers, every category in the forms, «ولت». To test: the web version on a

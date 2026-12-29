@@ -10,6 +10,7 @@ import { Onboarding } from './components/Onboarding';
 import { ToastProvider } from './components/ui';
 import { SettingsProvider } from './lib/settings';
 import { startCount } from './lib/count';
+import { startPush } from './lib/push';
 import { startSync } from './lib/sync';
 import { keepLogos } from './lib/logos';
 import { startBack } from './lib/back';
@@ -28,6 +29,8 @@ document.addEventListener('gesturechange', noZoom, { passive: false });
 navigator.storage?.persist?.().catch(() => {});
 // Part 6: note every change from now on and sync with the account when logged in.
 startSync();
+// Notifications of the web version: planned here, brought by our server (0.33.0).
+startPush();
 // How many devices use the app, a number and nothing more (0.24.0).
 startCount();
 // Back closes the newest open window first, then goes to the screen before (0.14.1).

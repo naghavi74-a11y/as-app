@@ -4,6 +4,7 @@
  * Everything that moves money is recorded as a normal entry (with `src`), so reports, balances and
  * people's debts stay right; a plan instalment counts as paid when its entry exists.
  */
+import { OWN_PUSH } from './user-settings';
 import {
   db, type Cheque, type ChequeStatus, type Entry, type EntrySource, type Leg, type Plan, type PlanRow, type Recurring, type Repeat,
 } from './db';
@@ -598,6 +599,7 @@ export async function webNote(i: { key: string; title: string; body: string }): 
 
 /** Shows a notification for each item that needs attention and wasn't shown today. */
 export async function notifyDue(list: { key: string; title: string; body: string }[]) {
+  if (localStorage.getItem(OWN_PUSH)) return; // they come through our server at their time (push.ts)
   if (!notifyOn() || !list.length) return;
   const today = todayISO();
   let seen: Record<string, string> = {};

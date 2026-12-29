@@ -6,6 +6,9 @@
  * phone's share sheet (Google Drive, Telegram, e-mail, Files…) or, with automatic backup, uploaded to the user's own
  * Google Drive (hidden app folder, google-drive.ts).
  *
+ * The user's settings are in it too (0.33.0, Shahab; table `settings`, user-settings.ts): language, unit, colours, the first day of
+ * the financial month… Not the app lock: it belongs to one device.
+ *
  * One password for sync and backups (0.24.0, Shahab; until then backups had their own and the automatic one waited for it):
  * - Format 2: locked with a key made from the account's data key (vault.ts), with the account's vault inside the file. The main
  *   password or the recovery code opens it, on any device, without our server; a device of the same account asks nothing.
@@ -15,6 +18,7 @@
 import { unifyAssets } from './same-asset';
 import { deriveKey, hasOldPassword, ITER, oldKey } from './old-backup-pw';
 import { session } from './server';
+import { readSettings, saveSettings, settingsForBackup, settingsFromBackup } from './user-settings';
 import { afterRestore, backupVault } from './sync';
 import { backupKey, openWithCode, openWithPassword, type Vault } from './vault';
 import { exactPlan, paidByPlan } from './plan-exact';
@@ -75,6 +79,7 @@ const TABLES = ['wallets', 'categories', 'entries', 'people', 'budgets', 'prices
 export async function collect(): Promise<Record<string, unknown[]>> {
   const out: Record<string, unknown[]> = {};
   for (const t of TABLES) out[t] = await db.table(t).toArray();
+  out.settings = settingsForBackup();
   return out;
 }
 
@@ -194,6 +199,7 @@ export async function restoreTables(tables: Record<string, unknown[]>) {
       if (Array.isArray(rows) && rows.length) await db.table(t).bulkAdd(rows);
     }
   });
+  settingsFromBackup(tables.settings);
   await unifyAssets(); // a backup from before 0.24.0 may hold one asset twice
   afterRestore(before, await keys()); // logged in: the restored data replaces the account's too (Part 6)
 }
@@ -203,12 +209,13 @@ export const fileName = (d = new Date()) => `TraWealth-backup-${d.toISOString().
 // ---------------- settings and making one (this device only) ----------------
 export function info(): BackupInfo {
   try {
-    return { auto: false, ...JSON.parse(localStorage.getItem(INFO_STORE) || '{}') };
+    return { ...JSON.parse(localStorage.getItem(INFO_STORE) || '{}'), auto: readSettings().autoBackup };
   } catch {
-    return { auto: false };
+    return { auto: readSettings().autoBackup };
   }
 }
 export function setInfo(patch: Partial<BackupInfo>) {
+  if (patch.auto !== undefined) saveSettings({ autoBackup: patch.auto });
   localStorage.setItem(INFO_STORE, JSON.stringify({ ...info(), ...patch }));
   window.dispatchEvent(new Event('as-backup-changed'));
 }

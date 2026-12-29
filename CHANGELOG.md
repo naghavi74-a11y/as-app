@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-29 · Shahab · 0.33.0 — Settings saved with the account, notifications for iPhone and the web
+- **Settings are part of the account and of every backup:** language, Toman or Rial, first day of the financial month, appearance, hidden amounts, evening reminder and automatic backup. A change on one device
+  shows on the others. On a new device the account's settings come after login; restoring a backup brings them back too. Backups from before 0.33.0 still open; they have no settings in them, so the device's stay.
+  The app lock (PIN, fingerprint) and the permission for notifications stay on each device on purpose.
+- **Notifications in the web version, also when the app is closed:** More → "Notifications on this device", or the line in "What's due". Due items at 10:00 on their day and on the days before that the user picked;
+  the evening reminder at 22:00. An instalment paid on one device isn't reminded of on the other.
+- **iPhone:** Apple allows this only for iOS 16.4 and newer, and only when the app is on the Home Screen. The app shows the steps. The app on the Home Screen starts empty: log in there and the data comes.
+- **Privacy:** each text is locked on the user's device for the device that shows it. The server keeps an address, a time and a locked text; Apple and Google can't read it either. privacy.html says so.
+- **For Ali:** a new setting goes in `lib/user-settings.ts` (`Settings`, `DEFAULTS`, `VALID`) and is then synced and backed up by itself; it is a row of kind `settings` among the locked data, no Dexie version.
+  Notifications: `lib/push.ts`, `push-plan.ts` (what and when), `push-lock.ts` (RFC 8291), `components/Push.tsx`, `server/src/push.ts`; `sw.js` now also shows notifications. The key that signs them is made once in the
+  server's database, nothing to set. **Needs the new server on Liara;** `/api/health` → `push` shows whether Apple, Google, Mozilla and Microsoft can be reached from there. Tests `settings-sync`, `push`.
+
 ## 2026-12-28 · Shahab · 0.30.0 — Update option, and a longer Getting started guide
 - **Security and backup → App update:** shows the version; "Update" opens the places to get the newest app: Myket and Direct download. Direct download says "Coming soon" until it is connected.
   **Myket also says "Coming soon" until the app's page on Myket is filled in** (`MYKET_PAGE` in `lib/update.ts`, one line). Then the Android app opens the page inside Myket, or Myket's website when Myket isn't installed.

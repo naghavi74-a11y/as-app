@@ -127,7 +127,7 @@ export function App() {
   const [guide, setGuide] = useState(false);
   useEffect(() => { if (welcomed && !guideDone()) setGuide(true); }, [welcomed]);
   const current = useRef(route);
-  const { t, lang } = useSettings();
+  const { t, lang, evening } = useSettings();
   const toast = useToast();
   /** The budgets screen opened to add one. */
   const [newBudget, setNewBudget] = useState(false);
@@ -239,7 +239,7 @@ export function App() {
       go('budgets');
       return setNewBudget(true);
     }
-    if (x === 'budgets') return go('budgets');
+    if (x === 'budgets' || x === 'due') return go(x);
     if (x !== 'sms') return addKind(x === 'add:invest' ? 'invest' : 'expense');
     go('sms');
     if (isAndroidApp()) await checkInbox().catch(() => 0);
@@ -254,7 +254,7 @@ export function App() {
 
   // Android keeps the menu's names, the user's language and the number still waiting for the evening reminder.
   const waiting = useSmsTodo().length;
-  useEffect(() => { tellPhone(lang, t); }, [lang, waiting]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { tellPhone(lang, t); }, [lang, waiting, evening]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (welcomed && !guide && guideDone()) askOnce(); }, [welcomed, guide]);
 
   const closeTx = useCallback(() => setTxSheet((s) => ({ ...s, open: false, edit: undefined })), []);
