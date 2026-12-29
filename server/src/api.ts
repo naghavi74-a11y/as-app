@@ -29,7 +29,8 @@
  */
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { SmsSender } from './sms';
+import { isIP } from 'node:net';
+import { smsLimits, type SmsLimits, type SmsSender } from './sms';
 import { openAiChat, readSms, type AiConfig, type ChatFn } from './ai';
 import { Push, pushAddress } from './push';
 import { Counter } from './stats';
@@ -51,6 +52,8 @@ const MAX_LOCKED = 1 << 20;
 export interface ApiOptions {
   store: Store;
   sms: SmsSender | null;
+  /** How many login SMS may go out (sms.ts); without it the usual ones. */
+  smsLimits?: SmsLimits;
   /** Server secret: signs codes (and opens card numbers stored before 0.17.0). */
   secret: string;
   /** OAuth client IDs whose Google tokens are accepted (the Web client and the Android client). */
@@ -87,6 +90,24 @@ export function normPhone(raw: unknown): string | null {
   const d = raw.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/\D/g, '');
   const m = /^(?:0098|98|0)?(9\d{9})$/.exec(d);
   return m ? '98' + m[1] : null;
+}
+
+/** Addresses inside a data centre or a home, never a visitor's. */
+const INSIDE = /^(?:10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1$|f[cd]|fe80:)/i;
+/**
+ * The internet address a request comes from. X-Forwarded-For is a list: everybody can write anything in front, only what Liara's own
+ * proxy adds at the END is true (checked live on 29 Dec: a made-up first address got around every limit). So: the last one that isn't
+ * inside a data centre. Of an IPv6 address only the first half counts, a visitor has the other half for free.
+ */
+export function visitorOf(forwarded: unknown, direct = ''): string {
+  const list = String(forwarded ?? '').split(',').map((x) => x.trim().replace(/^\[|\](?::\d+)?$/g, '').replace(/^::ffff:(?=\d+\.)/i, '').replace(/^(\d+\.\d+\.\d+\.\d+):\d+$/, '$1')).filter((x) => isIP(x));
+  const ip = list.reverse().find((x) => !INSIDE.test(x)) ?? list[0] ?? direct;
+  if (isIP(ip) !== 6) return ip || '?';
+  const [head, tail = ''] = ip.toLowerCase().split('::');
+  const h = head ? head.split(':') : [];
+  const t = tail ? tail.split(':') : [];
+  const all = ip.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;
+  return all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':') + '::';
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('base64url');
@@ -185,9 +206,13 @@ async function googleTokenInfo(token: string) {
 
 // ---------------- the handler ----------------
 export function makeApi(o: ApiOptions) {
-  /** Codes not used yet, per address and in all: the last one keeps the SMS credit safe when someone sends from many addresses. */
-  const codesPerIp = new Limit(30, 3_600_000);
-  const codesInAll = new Limit(600, 3_600_000);
+  /** Login SMS cost money (sms.ts): what one phone gets and what goes out in all is counted in the database, so a restart forgets nothing. */
+  const caps = o.smsLimits ?? smsLimits();
+  const HOUR = 3_600_000;
+  const DAY = 86_400_000;
+  /** Codes not used yet, per address. */
+  const codesPerIp = new Limit(caps.ipHour, HOUR);
+  const codesPerIpDay = new Limit(caps.ipDay, DAY);
   let saidPaused = 0;
   /** Who asked for the code of a phone, to forgive it when the code is used. */
   const askedFrom = new Map<string, string[]>();
@@ -213,7 +238,7 @@ export function makeApi(o: ApiOptions) {
     const was = o.store.mergedInto(u.id);
     return { id: u.id, phone: u.phone ? '0' + u.phone.slice(2) : null, email: u.email, ...(was.length ? { was } : {}) };
   };
-  const ipOf = (req: IncomingMessage) => String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress || '?';
+  const ipOf = (req: IncomingMessage) => visitorOf(req.headers['x-forwarded-for'], req.socket.remoteAddress);
   const tokenOf = (req: IncomingMessage) => /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? ''))?.[1];
   const who = (req: IncomingMessage): User | undefined => {
     const t = tokenOf(req);
@@ -266,6 +291,8 @@ export function makeApi(o: ApiOptions) {
       changes: page.map((r) => ({ t: r.t, id: r.id, at: r.at, v: r.data === null ? null : deviceForm(r.t, r.data, key) })),
     };
   };
+  /** A phone as it stands in the list of login SMS: the same phone is the same text, the number can't be read. */
+  const phoneKey = (phone: string) => createHmac('sha256', o.secret).update(`sms:${phone}`).digest('base64url').slice(0, 24);
   const codeHash = (phone: string, code: string) => createHmac('sha256', o.secret).update(`code:${phone}:${code}`).digest();
 
   const routes: Record<string, (req: IncomingMessage) => Promise<[number, Json]>> = {
@@ -311,7 +338,8 @@ export function makeApi(o: ApiOptions) {
         triesPerIp.take(ipOf(req));
         throw new Fail(401, 'wrong-key');
       }
-      return [200, { ...counter.read() }];
+      // `you`: the asker's own address as the limits see it, to check that they count visitors and not Liara's proxy.
+      return [200, { ...counter.read(), you: ipOf(req) }];
     },
 
     'POST /api/ai/sms': async (req) => {
@@ -339,19 +367,31 @@ export function makeApi(o: ApiOptions) {
       const last = o.store.code(phone);
       if (last && Date.now() - last.sent < RESEND_GAP) return [429, { error: 'wait', wait: Math.ceil((RESEND_GAP - (Date.now() - last.sent)) / 1000) }];
       const ip = ipOf(req);
-      if (codesInAll.full('*')) {
-        if (Date.now() - saidPaused > 600_000) console.error('[sms] too many codes that nobody uses: paused');
-        saidPaused = Date.now();
-        throw new Fail(429, 'too-many');
+      const me = phoneKey(phone);
+      const known = !!o.store.userBy('phone', phone);
+      // On the test server no SMS goes out: nothing to protect.
+      if (!o.showCodes) {
+        const group = known ? 'known' : 'new';
+        if (o.store.smsCount(HOUR, { who: me }) >= caps.phoneHour || o.store.smsCount(DAY, { who: me }) >= caps.phoneDay) throw new Fail(429, 'too-many');
+        if (o.store.smsCount(HOUR, { unused: group }) >= caps.wasteHour || o.store.smsCount(DAY, { unused: group }) >= caps.wasteDay || o.store.smsCount(DAY) >= caps.allDay) {
+          if (Date.now() - saidPaused > 600_000) {
+            console.error(`[sms] too many codes that nobody uses: paused for phones ${known ? 'with' : 'without'} an account (last 24 hours: ${o.store.smsCount(DAY)} SMS)`);
+            saidPaused = Date.now();
+          }
+          throw new Fail(429, 'too-many');
+        }
+        if (codesPerIp.full(ip) || codesPerIpDay.full(ip)) throw new Fail(429, 'too-many');
+        codesPerIp.take(ip);
+        codesPerIpDay.take(ip);
       }
-      if (!codesPerIp.take(ip)) throw new Fail(429, 'too-many');
-      codesInAll.take('*');
       if (askedFrom.size > 50_000) askedFrom.clear();
       askedFrom.set(phone, [...(askedFrom.get(phone) ?? []), ip].slice(-30));
       const code = String(randomInt(10000, 100000));
       o.store.setCode(phone, codeHash(phone, code).toString('base64'), Date.now() + CODE_LIFE);
+      const out = o.store.smsOut(me, known);
       const r = await o.sms.send(phone, code);
       if (!r.ok) {
+        o.store.smsUndo(out);
         o.store.dropCode(phone);
         console.error('[sms] failed:', r.why);
         throw new Fail(502, 'sms-failed');
@@ -377,8 +417,9 @@ export function makeApi(o: ApiOptions) {
       triesPerIp.forgive(ipOf(req));
       for (const from of askedFrom.get(phone) ?? []) {
         codesPerIp.forgive(from);
-        codesInAll.forgive('*');
+        codesPerIpDay.forgive(from);
       }
+      o.store.smsUsed(phoneKey(phone));
       askedFrom.delete(phone);
       return [200, loginAs(req, 'phone', phone, b)];
     },

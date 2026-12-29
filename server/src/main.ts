@@ -14,6 +14,7 @@
  *   OLD_APPS        1 = accounts without a sync password may still sync from apps before 0.17.0 (readable data).
  *                   Only for the days in which people update; take it away afterwards.
  *   SMS_PROVIDER, SMS_API_KEY, SMS_TEMPLATE   the SMS service for login codes (sms.ts)
+ *   SMS_WASTE_DAY   how many login SMS a day may go out without a login coming of them (default 100; sms.ts)
  *   GOOGLE_CLIENT_IDS  comma-separated OAuth client IDs, only to use others than GOOGLE_CLIENTS below
  *   AI_API_KEY, AI_BASE_URL, AI_MODEL          the AI that reads unclear bank SMS (ai.ts)
  *   STATS_KEY       the secret in the link of the page with the number of users (/stats#KEY, stats.ts); at least 24 characters

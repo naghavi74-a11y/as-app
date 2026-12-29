@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-29 · Shahab · 0.33.2 — Nobody can use up the SMS credit
+- **Login codes have strict limits**, because each one costs money: 5 an hour and 10 a day for one phone (also when it logs in with them); codes that nobody uses: 15 an hour and 40 a day from one internet connection,
+  30 an hour and 100 a day in all. People who already have an account are counted apart, so an attack with made-up numbers doesn't keep them out. Before: one a minute for a phone and 600 an hour in all.
+- **A hole closed:** by writing made-up addresses into a request, the limits per connection could be got around (also those for wrong codes). The server now takes the address that Liara itself adds.
+- **For Ali:** `smsLimits()` in `server/src/sms.ts`, `visitorOf()` in `api.ts`, table `codesms`. When there are many new users a day, set `SMS_WASTE_DAY` on Liara (default 100). **Needs the new server on Liara.**
+
 ## 2026-12-29 · Shahab · 0.33.1 — Login codes through Faraz SMS
 - **Login by phone:** the server sends the codes through Faraz SMS (live on Liara since 29 Dec). SMS.ir sends nothing before eNAMAD is approved; Faraz SMS doesn't ask for it. The privacy page names the new service.
 - **For Ali:** `farazsms()` in `server/src/sms.ts`; settings `SMS_PROVIDER=farazsms`, `SMS_API_KEY`, `SMS_TEMPLATE` (the pattern's code), `SMS_LINE` (a service line), see `docs/SERVER-SETUP.md`; they are set

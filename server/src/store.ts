@@ -5,6 +5,7 @@
  * Tables
  * - users     one row per account; logging in with a phone number or a Google email finds or makes the user.
  * - codes     the login code last sent to a phone (only a hash), its expiry and tries.
+ * - codesms   the login SMS of the last 24 hours (the phone only scrambled), so that nobody can use up the SMS credit.
  * - sessions  one row per logged-in device (only a hash of its token).
  * - vaults    one row per account (0.17.0): the account's data key, itself locked with the user's sync password and
  *             with the recovery code (app/src/lib/vault.ts). The server can't open it. `proof` is the hash of a value only a
@@ -56,6 +57,8 @@ export class Store {
       PRAGMA secure_delete = ON;
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, phone TEXT UNIQUE, email TEXT UNIQUE, created INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS codes (phone TEXT PRIMARY KEY, hash TEXT NOT NULL, exp INTEGER NOT NULL, tries INTEGER NOT NULL, sent INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS codesms (at INTEGER NOT NULL, who TEXT NOT NULL, known INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS codesms_at ON codesms (at);
       CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user TEXT NOT NULL, created INTEGER NOT NULL, last INTEGER NOT NULL, device TEXT);
       CREATE TABLE IF NOT EXISTS rows (user TEXT NOT NULL, t TEXT NOT NULL, id TEXT NOT NULL, data TEXT, at INTEGER NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (user, t, id));
       CREATE INDEX IF NOT EXISTS rows_seq ON rows (user, seq);
@@ -137,6 +140,28 @@ export class Store {
   }
   dropCode(phone: string) {
     this.db.prepare('DELETE FROM codes WHERE phone = ?').run(phone);
+  }
+
+  // ---------------- login SMS of the last day: what they cost ----------------
+  /** One SMS goes out. known = the phone already has an account. */
+  smsOut(who: string, known: boolean): number {
+    this.db.prepare('DELETE FROM codesms WHERE at < ?').run(Date.now() - 86_400_000);
+    return Number(this.db.prepare('INSERT INTO codesms (at, who, known) VALUES (?, ?, ?)').run(Date.now(), who, known ? 1 : 0).lastInsertRowid);
+  }
+  /** It wasn't sent after all. */
+  smsUndo(id: number) {
+    this.db.prepare('DELETE FROM codesms WHERE rowid = ?').run(id);
+  }
+  /** Somebody logged in with it: a real person. */
+  smsUsed(who: string) {
+    this.db.prepare('UPDATE codesms SET used = 1 WHERE who = ?').run(who);
+  }
+  /** SMS of the last `ms`: all of them, those of one phone, or the unused ones of phones with / without an account. */
+  smsCount(ms: number, of: { who?: string; unused?: 'known' | 'new' } = {}): number {
+    const since = Date.now() - ms;
+    if (of.who) return (this.db.prepare('SELECT count(*) n FROM codesms WHERE at > ? AND who = ?').get(since, of.who) as { n: number }).n;
+    if (of.unused) return (this.db.prepare('SELECT count(*) n FROM codesms WHERE at > ? AND used = 0 AND known = ?').get(since, of.unused === 'known' ? 1 : 0) as { n: number }).n;
+    return (this.db.prepare('SELECT count(*) n FROM codesms WHERE at > ?').get(since) as { n: number }).n;
   }
 
   // ---------------- sessions ----------------
