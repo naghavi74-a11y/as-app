@@ -16,6 +16,8 @@ Format: `- [Name, date] task — short note`
   0.30.2 (release build, APK check) doesn't stop the warning. No way around it chosen yet.
 
 ## Waiting for test
+- [Shahab, 2026-12-29] 0.33.3 Private signing key for the Android app. **Waiting for Ali:** the two secrets on GitHub (`docs/ANDROID-KEY.md`), then it goes to `main`. To test: the update installs over the app that is
+  already on the phone, the data is still there, and Google login works in it.
 - [Shahab, 2026-12-29] 0.33.1 Login codes through Faraz SMS instead of SMS.ir: live on Liara since 29 Dec, 12:28 UTC; Faraz SMS accepted a real code. To test: a real login by phone at trawealth.ir and in the Android app.
 - [Shahab, 2026-12-29] 0.33.0 Settings saved with the account and in backups; notifications in the web version, also on iPhone. To check after the server update: `/api/health` → `push.apple` is true. To test on a real
   iPhone: More → "Notifications on this device", follow the steps, log in from the Home Screen, turn it on (one arrives at once); then a cheque due tomorrow with the app closed.

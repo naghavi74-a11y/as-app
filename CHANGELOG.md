@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-29 · Shahab · 0.33.3 — The Android app gets a private signing key
+- **Nobody else can make an update of our app any more.** The key that proves an update comes from us was public in this repo, with its password. New versions are signed with a private key.
+- **Nothing to do for users:** Android 9 and newer moves to the new key with the next normal update and keeps all data. Android 7 and 8 can't change keys: they still update, but keep trusting the old one.
+- **For Ali:** before this can go to `main` you save two secrets on GitHub, four steps in `docs/ANDROID-KEY.md`. Without them the Android build on `main` stops on purpose. Keep the two files: you hold the second copy.
+  `app/android/sign-apk.sh` signs and checks, `release-key.txt` is the key's public fingerprint. Don't delete `test-signing.keystore`: the hand-over is proven with it. No data changes.
+
 ## 2026-12-29 · Shahab · 0.33.1 — Login codes through Faraz SMS
 - **Login by phone:** the server sends the codes through Faraz SMS (live on Liara since 29 Dec). SMS.ir sends nothing before eNAMAD is approved; Faraz SMS doesn't ask for it. The privacy page names the new service.
 - **For Ali:** `farazsms()` in `server/src/sms.ts`; settings `SMS_PROVIDER=farazsms`, `SMS_API_KEY`, `SMS_TEMPLATE` (the pattern's code), `SMS_LINE` (a service line), see `docs/SERVER-SETUP.md`; they are set

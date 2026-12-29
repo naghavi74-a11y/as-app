@@ -73,7 +73,7 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 - Claude builds and tests (type-check, build, Playwright incl. old-data upgrades), then pushes to GitHub.
 
 ## Ali's own tasks later (legal/accounts)
-Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad, trademark, lawyer review, keep Android signing key in 2 safe places.
+Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad, trademark, lawyer review, keep Android signing key in 2 safe places (made 29 Dec 2026, `ANDROID-KEY.md`).
 
 ## Reports centre and projects/events/members (0.5.0, 2026-12-13)
 - Ali asked for a comprehensive reports section like Iranian accounting apps (Parmis Hamrah etc.): balances with

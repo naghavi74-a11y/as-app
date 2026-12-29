@@ -35,7 +35,8 @@ Liara setting in steps 4 and 6 are only needed to use other ones. Registered web
    - Package name: `ir.asapp.money`
    - SHA-1 certificate fingerprint of the test key: `1D:40:C6:37:01:36:46:B1:FB:8E:8A:4A:36:2A:5D:26:54:66:9F:36`
    - Create, and copy this client's **Client ID** too.
-   - When the real release key is made (Part 8), add a second Android client with its SHA-1.
+   - A second Android client for the private key (0.33.3, `ANDROID-KEY.md`): same package name, SHA-1 `40:F8:D4:96:54:BC:AB:E2:52:BD:F3:0D:84:ED:E3:0B:0D:D2:D8:3F`.
+     Its client ID also goes into `GOOGLE_CLIENTS` in `server/src/main.ts`. Keep the first one: Android 7 and 8 stay on the old key.
 
 6. **Google login on our server (Part 6):** Liara → the app → Settings → environment variables →
    `GOOGLE_CLIENT_IDS` = both client IDs (Web, Android), separated by a comma. The server then accepts Google logins.
