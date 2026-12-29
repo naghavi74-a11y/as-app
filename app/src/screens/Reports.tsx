@@ -233,7 +233,7 @@ export function Reports({ onOpen, onPeople, onPerson }: { onOpen: (e: Entry) => 
 
       {flows.length > 0 && (
         <section className="card">
-          <div className="card-head flow-head"><h2>{t('rep.accounts')}</h2><small className="muted">{t('rep.end')} · {unitLabel(unit, lang)}</small></div>
+          <div className="card-head flow-head"><h2>{t('rep.accounts')}</h2><small className="muted">{t('rep.end')}</small></div>
           {moved.length > 0 && <ul className="flow-list">{moved.map((f) => <FlowRow key={f.wallet.id} f={f} onOpen={() => setReport({ id: 'account', params: { walletId: f.wallet.id } })} />)}</ul>}
           {still.length > 0 && (
             <details className="flow-still">
