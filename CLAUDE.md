@@ -91,7 +91,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `components/GoogleSignIn.tsx` + `components/Onboarding.tsx` (login page after 45 seconds in the app, "Not now"; 0.17.0, Shahab: a new visitor must see the app first, never a login wall), `lib/google-drive.ts` + `google-config.ts` (Drive backup; setup in
   `docs/GOOGLE-SETUP.md`), `lib/auto-backup.ts`, `screens/Security.tsx`, `lib/i18n-sec.ts`. A new Dexie version must
   keep old backups restorable (`backup.ts` `open()`).
-- Part 6: `server/` (our server for Liara: `api.ts` login + sync, `store.ts` SQLite, `sms.ts` Kavenegar / SMS.ir,
+- Part 6: `server/` (our server for Liara: `api.ts` login + sync, `store.ts` SQLite, `sms.ts` Faraz SMS / Kavenegar / SMS.ir,
   `main.ts` also serves the web app and `/x/`; tests `cd server && npm test`; setup `docs/SERVER-SETUP.md`; deployed by
   `.github/workflows/server.yml`). App side: `lib/server.ts` (address, login token), `lib/sync.ts` (change notes via Dexie
   hooks, push/pull, newest wins, account switch), `components/Login.tsx`. A new synced table goes in `SYNCED` in both

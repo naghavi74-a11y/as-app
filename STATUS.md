@@ -4,6 +4,7 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
+- [Shahab, 2026-12-29] **Login codes through Faraz SMS** instead of SMS.ir (0.33.1): the server part is built. Left: Shahab's Faraz SMS account (Silver panel), the approved pattern, the four settings on Liara, a real login.
 - [Shahab, 2026-12-27] **trawealth.ir**: the domain and https work, the server runs 0.25.0 there. Left: Google Cloud (web address `https://trawealth.ir`, name TraWealth), so Google login works at the new address.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.

@@ -1,11 +1,11 @@
 /**
  * Sending the login code by SMS (Part 6). Set on the server (Liara → app → Settings → environment variables):
- *   SMS_PROVIDER = kavenegar | smsir
+ *   SMS_PROVIDER = farazsms | kavenegar | smsir
  *   SMS_API_KEY  = the API key from the SMS service's panel
- *   SMS_TEMPLATE = the name (Kavenegar) or number (SMS.ir) of the approved "verify" template; its one parameter is the
- *                  code (Kavenegar: %token%, SMS.ir: #CODE#)
- *   SMS_LINE     (SMS.ir only, instead of SMS_TEMPLATE) the account's sending line, with or without 98, for a
- *                plain message until a template is approved
+ *   SMS_TEMPLATE = the code (Faraz SMS "pattern"), name (Kavenegar) or number (SMS.ir) of the approved template; its one
+ *                  parameter is the code (Faraz SMS: %code%, Kavenegar: %token%, SMS.ir: #CODE#)
+ *   SMS_LINE     Faraz SMS: the service line the pattern is sent from (needed). SMS.ir: the account's sending line, with
+ *                or without 98, instead of SMS_TEMPLATE, for a plain message until a template is approved
  * Template-based "verify" messages are delivered even to numbers that block advertising SMS, and are the cheapest
  * kind. Without SMS_PROVIDER the server can't send codes (phone login answers "not set up"), except in the test
  * server on a computer (`console`), which only prints the code.
@@ -106,6 +106,33 @@ const smsir = (key: string, template: string): SmsSender => ({
   },
 });
 
+/**
+ * Faraz SMS (its web service is api.iranpayamak.com; docs.farazsms.com). Always an approved pattern from a service line:
+ * from another line it is accepted too, but never reaches people who blocked adverts (it then answers with a warning).
+ */
+export const farazsms = (key: string, pattern: string, line: string, fetcher: typeof fetch = fetch): SmsSender => ({
+  name: 'farazsms',
+  async send(phone, code) {
+    try {
+      const r = await fetcher('https://api.iranpayamak.com/ws/v1/sms/pattern', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'Api-Key': key },
+        // every value is text, also the line (it is too long for some number types)
+        body: JSON.stringify({ code: pattern, attributes: { code }, recipient: local(phone), line_number: line.replace(/\D/g, ''), number_format: 'english' }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const j = (await r.json().catch(() => ({}))) as { status?: string; message?: unknown; warnings?: unknown };
+      if (!r.ok || j.status !== 'success') return { ok: false, why: `farazsms ${r.status} ${j.status ?? ''}: ${typeof j.message === 'string' ? j.message : JSON.stringify(j.message ?? '')}` };
+      if (JSON.stringify(j.warnings ?? '').includes('service_pattern_on_non_service_line')) {
+        console.error('[sms] farazsms: SMS_LINE is not a service line; people who blocked adverts do not get the code');
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, why: `farazsms: ${String(e)}` };
+    }
+  },
+});
+
 /** Test server only: prints the code instead of sending it. */
 export const consoleSms = (): SmsSender => ({
   name: 'console',
@@ -124,6 +151,7 @@ export function smsFromEnv(env: Record<string, string | undefined> = process.env
   // account's own line (SMS_LINE) sends a plain message.
   if ((p === 'smsir' || p === 'sms.ir') && key && !tpl && env.SMS_LINE) return smsirLine(key, env.SMS_LINE);
   if (!key || !tpl) return null;
+  if (p === 'farazsms') return env.SMS_LINE ? farazsms(key, tpl, env.SMS_LINE) : null;
   if (p === 'kavenegar') return kavenegar(key, tpl);
   if (p === 'smsir' || p === 'sms.ir') return smsir(key, tpl);
   return null;

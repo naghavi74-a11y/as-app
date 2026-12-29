@@ -22,7 +22,14 @@ add secrets and variables.
 
 ## 2. SMS service for login codes
 Every login code is one SMS and costs a small fee; there is no free option. Pick one service (Claude's code supports
-both), sign up (national ID needed), top up a small amount:
+all three), sign up (national ID needed), top up a small amount:
+- **Faraz SMS** (farazsms.com, Shahab's pick of 29 Dec: SMS.ir sends nothing before eNAMAD is approved, Faraz SMS doesn't ask for it):
+  1. Sign up (mobile number in one's own name, national ID, date of birth, postal code), buy at least the Silver panel (the free one has no service
+     line and no web service) and add credit.
+  2. New pattern (ارسال بر اساس پترن), website `https://trawealth.ir`, one variable `code`, the app's name in the text (they ask for it):
+     `کد ورود شما: %code%` / `این کد را به کسی ندهید.` / `TraWealth` → approval usually takes up to 24 hours → note the pattern's code.
+  3. On the server: `SMS_PROVIDER` = `farazsms`, `SMS_API_KEY` = the panel's API key, `SMS_TEMPLATE` = the pattern's code, `SMS_LINE` = a **service** line
+     (their site names the shared ones `90008361` and `5000125475`; check in the panel). From a line that isn't one, people who blocked adverts get no code.
 - **Kavenegar** (kavenegar.com): Panel → *Verify / lookup* → new template, text e.g.
   `کد ورود TraWealth: %token%` → wait for approval. Then on Liara: `SMS_PROVIDER` = `kavenegar`, `SMS_API_KEY` = the API key
   from the panel, `SMS_TEMPLATE` = the template's name.
