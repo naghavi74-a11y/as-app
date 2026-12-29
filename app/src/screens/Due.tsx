@@ -631,7 +631,8 @@ function Upcoming({ items, returned, look, act, onCalendar, empty }: { items: Du
           <ul className="tx-list">{g.list.map((i) => <DueRow key={i.key} i={i} look={look} onOpen={act.open} />)}</ul>
         </section>
       ))}
-      <AddRow act={act} />
+      {/* Only while the list is empty (Shahab): every kind is added in its own tab. */}
+      {!items.length && !returned.length && <AddRow act={act} />}
     </>
   );
 }
