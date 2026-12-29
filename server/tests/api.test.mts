@@ -5,7 +5,7 @@
 import { createServer } from 'node:http';
 import { makeApi, normPhone } from '../src/api.ts';
 import { Store } from '../src/store.ts';
-import { smsirLine, smsirLineNumber, type SmsSender } from '../src/sms.ts';
+import { farazsms, smsFromEnv, smsirLine, smsirLineNumber, type SmsSender } from '../src/sms.ts';
 
 let fail = 0;
 const ok = (cond: boolean, msg: string, got?: unknown) => {
@@ -188,6 +188,32 @@ ok(smsirLineNumber('3000 1234') === '30001234', 'SMS.ir line: short line kept');
   bodies.length = 0;
   res = await smsirLine('k', '999', fake).send('989121234567', '12345');
   ok(res.ok && bodies.length === 2, "SMS.ir line: a refused line falls back to the account's own line", bodies);
+}
+
+// Faraz SMS: the pattern call as its docs describe it, and every way it can say no
+{
+  let sent: { url: string; headers: Record<string, string>; body: any } | null = null;
+  let answer = () => new Response(JSON.stringify({ status: 'success', message: '', data: { id: 1, type: 'pattern', status: 'in-queue' } }));
+  const fake = (async (url: string, init: { headers: Record<string, string>; body: string }) => {
+    sent = { url, headers: init.headers, body: JSON.parse(init.body) };
+    return answer();
+  }) as unknown as typeof fetch;
+  const f = farazsms('k', 'PaTtErN', '9000 8361', fake);
+  let res = await f.send('989121234567', '12345');
+  ok(res.ok && sent!.url === 'https://api.iranpayamak.com/ws/v1/sms/pattern' && sent!.headers['Api-Key'] === 'k', 'Faraz SMS: address and key', sent);
+  ok(JSON.stringify(sent!.body) === JSON.stringify({ code: 'PaTtErN', attributes: { code: '12345' }, recipient: '09121234567', line_number: '90008361', number_format: 'english' }), 'Faraz SMS: body', sent!.body);
+  answer = () => new Response(JSON.stringify({ status: 'error', message: 'no credit', data: null }));
+  res = await f.send('989121234567', '12345');
+  ok(!res.ok && res.why.includes('no credit'), 'Faraz SMS: status error in a 200 answer is a failure', res);
+  answer = () => new Response(JSON.stringify({ status: 'error', message: 'bad key', data: null }), { status: 401 });
+  res = await f.send('989121234567', '12345');
+  ok(!res.ok && res.why.includes('401') && !res.why.includes('12345'), 'Faraz SMS: wrong key is a failure, the login code is not in the log', res);
+  answer = () => new Response('<html>gateway timeout</html>', { status: 504 });
+  ok(!(await f.send('989121234567', '12345')).ok, 'Faraz SMS: a page instead of an answer is a failure');
+  answer = () => { throw new Error('offline'); };
+  ok(!(await f.send('989121234567', '12345')).ok, 'Faraz SMS: no connection is a failure');
+  const env = { SMS_PROVIDER: 'farazsms', SMS_API_KEY: 'k', SMS_TEMPLATE: 't', SMS_LINE: '90008361' };
+  ok(smsFromEnv(env)?.name === 'farazsms' && smsFromEnv({ ...env, SMS_LINE: '' }) === null, 'Faraz SMS: needs key, pattern and line');
 }
 
 // ---- 0.24.0: how many users, only numbers

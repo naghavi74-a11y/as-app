@@ -157,7 +157,7 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
   and stocks / funds; one "Stocks" button for both (0.18.3).
 - 23 Dec (Shahab): a new visitor sees the app first; the login page comes after 45 seconds (30 to 60 asked), because the SMS company saw only a login page and refused the service.
 - Host: **Liara free plan** (Iran; keeps working when Iran cuts global internet). Supabase / Firebase block Iran.
-- Login: phone number (SMS code; Kavenegar or SMS.ir, paid per SMS, no free option) or Google; either opens the same
+- Login: phone number (SMS code; Faraz SMS from 0.33.1 (Shahab, 29 Dec), Kavenegar or SMS.ir also possible; paid per SMS, no free option) or Google; either opens the same
   account once both are added. Logging in is needed for any backup (file, Drive or server).
 - Sync: the same account on any device shows the latest changes; newest change wins per record; card numbers
   encrypted on the server. Steps: docs/SERVER-SETUP.md. **Last step: Google Cloud setup (docs/GOOGLE-SETUP.md)**,

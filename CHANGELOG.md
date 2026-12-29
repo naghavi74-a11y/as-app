@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-29 · Shahab · 0.33.1 — Login codes through Faraz SMS
+- **Login by phone:** the server sends the codes through Faraz SMS (live on Liara since 29 Dec). SMS.ir sends nothing before eNAMAD is approved; Faraz SMS doesn't ask for it. The privacy page names the new service.
+- **For Ali:** `farazsms()` in `server/src/sms.ts`; settings `SMS_PROVIDER=farazsms`, `SMS_API_KEY`, `SMS_TEMPLATE` (the pattern's code), `SMS_LINE` (a service line), see `docs/SERVER-SETUP.md`; they are set
+  on Liara. SMS.ir and Kavenegar still work. No data changes. Test `cd server && npm test`.
+
 ## 2026-12-29 · Shahab · 0.33.0 — Settings saved with the account, notifications for iPhone and the web
 - **Settings are part of the account and of every backup:** language, Toman or Rial, first day of the financial month, appearance, hidden amounts, evening reminder and automatic backup. A change on one device
   shows on the others. On a new device the account's settings come after login; restoring a backup brings them back too. Backups from before 0.33.0 still open; they have no settings in them, so the device's stay.
