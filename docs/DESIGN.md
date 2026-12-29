@@ -144,6 +144,11 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 - **Moving parts stay light**: fixed bars are solid (no blur), swipe rows don't snap, and nothing on the page listens to touches with `passive: false`.
 - In Persian, a cell or flex item with `.num` runs left to right: put `.num` on a span inside, and margins on its neighbour.
 
+## Loans and instalment purchases (0.31.0, Shahab)
+- **List**: one hero (left to pay, then this month), then a card per plan: logo, name, next date, instalment, a bar with one piece per instalment (green paid, red late), what is left. Finished ones are folded.
+- **Four tiles** (`.plan-types`): Loan, Instalment purchase, Snapp Pay, DigiPay; the same tiles start a new one and stand on top of the form. A company's ways of paying = `.way-card`, name and one line of dates and fee.
+- **Page of a plan**: hero, the next instalment (tap = pay), facts, schedule. What isn't known (total, interest) isn't shown.
+
 ## Amounts, reminders and cheques (0.19.0, Shahab)
 - **Amount field** (`AmountInput`, small ones `.money-box`): the number, its unit, and one "000" button (`ZerosButton`) at the far end. No other buttons; the words below.
 - **Reminder** (`RemindField`): four equal tiles in one row, a number (or a bell) over two words.

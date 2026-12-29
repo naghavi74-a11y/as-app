@@ -196,6 +196,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   Test `npx tsx tests/look-29.test.mts`.
 - 0.30.0 (Shahab): **Getting started** = `components/Guide.tsx` (9 slides), texts `lib/i18n-guide.ts`: name a button or page as `{its.key}`, never typed out; a new main feature gets a slide or a step. **Update**
   = `UpdateCard` (Security) + `lib/update.ts`: `MYKET_PAGE` empty = "Coming soon", never a link to a page that isn't there; direct download comes later. Test `npx tsx tests/guide.test.mts`.
+- 0.31.0 (Shahab): **a plan's rows are changed only by `editRows()`** (`lib/plan-edit.ts`): the next due date stays, what is paid = the months before it, never a future one; recorded instalments keep their entry
+  (`updatePlan(…, moved)` renumbers). `straightRows()` repairs plans damaged before. **Snapp Pay / DigiPay** = `data/bnpl.ts` (`PROVIDERS`, `wayDates()`, `wayParts()`; a changed rule is changed there), `Plan.provider` / `way` / `boughtOn` /
+  `feePct`; `Plan.noTotal` = only instalment and number left: never show or add up its principal or interest. Form `components/PlanForm.tsx`, pages `screens/Plans.tsx`. Tests `plan-edit`, `bnpl`, `exact-instalments`, `due`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed

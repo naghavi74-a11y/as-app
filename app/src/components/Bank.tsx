@@ -62,6 +62,15 @@ export function VenueBadge({ code, name, size = 36 }: { code?: string; name?: st
   return <span className="coin-mark venue-letter" style={{ width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">{letter}</span>;
 }
 
+/** Snapp Pay's or DigiPay's logo (public/venues). */
+export function ProviderBadge({ code, size = 36 }: { code: string; size?: number }) {
+  return (
+    <span className="bank-logo venue-logo" style={{ width: size, height: size }} aria-hidden="true">
+      <LogoImg key={code} file={`venues/${code}.svg`} size={size} />
+    </span>
+  );
+}
+
 /** A crypto coin: its logo (public/coins), or its symbol on a quiet badge when there is none. */
 export function CoinBadge({ coin, sym, size = 36 }: { coin?: string; sym: string; size?: number }) {
   const logo = coinLogo(coin);

@@ -79,7 +79,7 @@ export function plansReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
   const rows: Row[] = d.plans.map((p) => {
     const st = planStatus(p, ctx.entries);
     left += st.leftTotal;
-    leftPrincipal += st.leftPrincipal;
+    if (!p.noTotal) leftPrincipal += st.leftPrincipal;
     interest += st.totalInterest;
     return {
       cells: {
@@ -88,8 +88,9 @@ export function plansReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
         kind: t(p.kind === 'loan' ? 'due.kindLoan' : 'due.kindPurchase'),
         paid: `${st.done}/${p.rows.length}`,
         next: st.next?.due,
-        principal: p.principal,
-        interest: st.totalInterest,
+        // Only its instalments are known (0.31.0): nothing to say about the debt or the interest.
+        principal: p.noTotal ? undefined : p.principal,
+        interest: p.noTotal ? undefined : st.totalInterest,
         left: st.leftTotal,
       },
       tones: { left: st.leftTotal ? 'out' : undefined },
@@ -103,7 +104,7 @@ export function plansReport(ctx: RCtx, span: Span, d: DueData): ReportDoc {
       if (r.due < span.from || r.due > span.to) continue;
       const paid = r.pre || st.paid.has(r.n);
       inPeriod.push({
-        cells: { date: r.due, name: `${p.name} · ${t('due.instN').replace('{n}', localDigits(String(r.n), ctx.lang)).replace('{of}', localDigits(String(p.rows.length), ctx.lang))}`, principal: r.principal, interest: r.interest, amount: rowAmount(r), status: paid ? t('due.paid') : r.due < ctx.today ? t('due.overdue') : '' },
+        cells: { date: r.due, name: `${p.name} · ${t('due.instN').replace('{n}', localDigits(String(r.n), ctx.lang)).replace('{of}', localDigits(String(p.rows.length), ctx.lang))}`, principal: p.noTotal ? undefined : r.principal, interest: p.noTotal ? undefined : r.interest, amount: rowAmount(r), status: paid ? t('due.paid') : r.due < ctx.today ? t('due.overdue') : '' },
         tones: { amount: 'out', status: !paid && r.due < ctx.today ? 'out' : undefined },
         entryId: st.paid.get(r.n)?.id,
       });

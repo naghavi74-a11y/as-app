@@ -36,7 +36,7 @@ export const GUIDE_FA = {
 
   'guide.due.title': 'قسط‌ها و چک‌ها را فراموش نکن',
   'guide.due.a': 'از «{nav.more}» به «{due.title}» برو.',
-  'guide.due.b': 'وام، خرید قسطی، چک یا تراکنش تکراری را اضافه کن.',
+  'guide.due.b': 'وام، خرید قسطی (اسنپ‌پی و دیجی‌پی هم)، چک یا تراکنش تکراری را اضافه کن.',
   'guide.due.c': 'سررسیدهای هفت روز آینده در «{nav.home}» می‌آیند. وقتی پرداخت کردی، روی آن بزن و ثبتش کن.',
 
   'guide.people.title': 'طلب و بدهی‌ات را نگه دار',
@@ -100,7 +100,7 @@ export const GUIDE_EN: Record<keyof typeof GUIDE_FA, string> = {
 
   'guide.due.title': 'Never miss a due date',
   'guide.due.a': 'Go to “{nav.more}”, then “{due.title}”.',
-  'guide.due.b': 'Add a loan, an instalment purchase, a cheque or a repeating item.',
+  'guide.due.b': 'Add a loan, an instalment purchase (also Snapp Pay and DigiPay), a cheque or a repeating item.',
   'guide.due.c': '“{nav.home}” shows the next seven days. After you pay, tap the item and record it.',
 
   'guide.people.title': 'Keep track of debts and credits',
