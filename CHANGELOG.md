@@ -2,8 +2,9 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
-## 2026-12-29 · Shahab · 0.34.1 — No long press on a person's name
+## 2026-12-29 · Shahab · 0.34.1 — Debts and credits: simpler Settle
 - **Debts and credits:** pressing and holding a name does nothing special any more (Shahab: "just erase this feature"). A tap opens the person as before; "Settle" stays on the person's page and in the window of one line.
+- **The Settle button** on a person's page is turquoise in both themes, with only the word in the middle: no amount, icon or arrow. Grey when nothing is left.
 - For the other side: `lib/long-press.ts` is deleted. No data changes.
 
 ## 2026-12-29 · Shahab · 0.34.0 — Due dates and cheques, categories in rows, bank SMS page, login code in five boxes

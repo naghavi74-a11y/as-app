@@ -290,9 +290,8 @@ export function PersonDetail({ id, onBack, onRecord, onOpenEntry }: { id: string
             </button>
           ))}
         </div>
-        <div className={'act-list' + (all ? ' is-main' : '')}>
-          <ActRow icon={<HandCoins size={20} />} label={t('people.settle')} sub={all ? settleText(all) : t('people.nothingLeft')} off={!all} onClick={() => all && settle(all)} />
-        </div>
+        {/* Only the word, in the app's turquoise (Shahab, 0.34.1): the amount stands on top of the page and in the form. */}
+        <button type="button" className="btn-primary is-block settle-btn" disabled={!all} onClick={() => all && settle(all)}>{t('people.settle')}</button>
       </div>
 
       <section className="card">

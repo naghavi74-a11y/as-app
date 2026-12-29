@@ -2205,14 +2205,8 @@ button.act-row:active, label.act-row:active { background: var(--surface-2); }
 .person-line .tx-main b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .person-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 .person-acts { display: grid; gap: var(--s-2); }
-.person-acts .act-list { background: var(--surface); }
-/* Settle closes the account, Pay and Receive only add a line: it is the filled one (Shahab, 0.32.0). Nothing left = the quiet row. */
-.person-acts .act-list.is-main { border-color: transparent; background: var(--btn); }
-.is-main .act-row { min-height: 60px; color: var(--btn-ink); font-weight: 800; }
-.is-main .act-row:active, .is-main .act-row:hover { background: color-mix(in srgb, var(--btn-ink) 10%, transparent); }
-.is-main .act-row:focus-visible { outline-color: var(--btn-ink); }
-.is-main .act-icon { background: color-mix(in srgb, var(--btn-ink) 16%, transparent); color: inherit; }
-.is-main .act-text small, .is-main .act-go { color: inherit; opacity: 0.85; }
+/* Settle closes the account, Pay and Receive only add a line: it is the filled one. Turquoise in both themes, the word in the middle and nothing else (Shahab, 0.34.1). */
+.settle-btn { min-height: 56px; background: var(--accent); color: var(--accent-ink); box-shadow: none; }
 .line-facts { margin-bottom: var(--s-3); }
 
 /* ---------- 0.32.0: one checkbox everywhere (Shahab) ----------

@@ -16,7 +16,7 @@ Format: `- [Name, date] task — short note`
   0.30.2 (release build, APK check) doesn't stop the warning. No way around it chosen yet.
 
 ## Waiting for test
-- [Shahab, 2026-12-29] 0.34.1 The long press on a name in Debts and credits is gone; Settle stays on the person's page and in a line's window.
+- [Shahab, 2026-12-29] 0.34.1 The long press on a name in Debts and credits is gone; Settle stays on the person's page and in a line's window. The Settle button is turquoise, only the word, centred.
 - [Shahab, 2026-12-29] 0.34.0 Due dates and cheques, categories in rows, bank SMS page, login code in five boxes, question for notifications. To test on a real Android phone: a login by phone (Google's question
   for the code), and the window for notifications.
 - [Shahab, 2026-12-29] 0.33.2 Limits for login SMS, so nobody can use up the credit. To test: a normal login by phone still works.
