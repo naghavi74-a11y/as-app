@@ -7,7 +7,7 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - **Cheques:** the form has Basic information (amount, due date, from / payee, purpose, bank, Sayad, reminder) and a closed Advanced options part (Sayad ID, serial, date written, note). A cheque that isn't ticked in Sayad is yellow, with
   one button to confirm it. "Purpose" is a category, or "settles what is owed".
 - **Instalments:** the card on top leads with what is left this month, then all instalments of the month.
-- **Instalment purchase:** no more Snapp Pay loan and DigiPay loan (saved ones keep working). DigiPay: "4 or 6 instalments" and "End of month". End of month is due on the 1st of the next month for both. After a payment method is picked the page goes to
+- **Instalment purchase:** no more Snapp Pay loan and DigiPay loan (saved ones keep working). DigiPay: "4 or 6 instalments" and "End of month". End of month is due on the 1st of the next month for both; its description says "end of this month" for both (Shahab). After a payment method is picked the page goes to
   the amount. Another shop: "Only instalments".
 - **Categories:** one row per category with a coloured icon (10 colours); a tap opens its sub-categories right below it. Both in the picker and in the settings.
 - **Bank SMS:** new SMS under the automatic reading card, then the box for pasting, then the numbers, grouped by bank with one number per line. The list of excluded SMS is gone.
