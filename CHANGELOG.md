@@ -3,6 +3,7 @@
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
 ## 2026-12-30 · Shahab · 0.38.0 — New logos, and a clearer Security and backup page
+- Published together with 0.35.1, 0.35.2, 0.35.3, 0.36.0 and 0.37.0 below, as one version.
 - **New logo everywhere** (Shahab's set, kept in `docs/brand/logo`): the icon on the home screen of phones (web version and Android), the browser's tab, the start-up motion (white symbol on dark blue), the lock screen, the login page,
   the small sign of notifications, and the about / privacy / terms pages. New: the picture that shows when somebody shares the link. More → About has no logo, only the name TraWealth as text above the version (Shahab). The colours of the app itself stay.
 - **Security and backup is four short groups:** Account, App lock, Backup, The app. One row says one thing, with its state right under it. The lock is a switch; fingerprint and "Change PIN" show only while it is on.
@@ -11,32 +12,6 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - Who isn't logged in sees the backup rows too; a tap asks to log in first.
 - **For Ali:** no new data fields, no new Dexie version. The server only learnt what a `.jpg` is. Logo files have new names (`tile`, `tab-icon`, `name-on-dark`, `badge`), so phones that keep the old ones show the new ones at once.
   Never redraw a logo: `docs/brand/make_brand.py` copies them from the set. Phones that already have the web version on their home screen may keep the old icon until it is added again. Test `security-logos`.
-
-## 2026-12-30 · Shahab · 0.35.1 — The Android app gets a private signing key
-- **Nobody else can make an update of our app any more.** The key that proves an update comes from us was public in this repo, with its password. New versions are signed with a private key.
-- **Nothing to do for users:** Android 9 and newer moves to the new key with the next normal update and keeps all data. Android 7 and 8 can't change keys: they still update, but keep trusting the old one.
-- **For Ali:** the two secrets you saved on GitHub (`docs/ANDROID-KEY.md`) must stay there: without them the Android build on `main` stops on purpose. Keep the two files: you hold the second copy.
-  `app/android/sign-apk.sh` signs and checks, `release-key.txt` is the key's public fingerprint. Don't delete `test-signing.keystore`: the hand-over is proven with it. No data changes.
-
-## 2026-12-30 · Shahab · 0.35.2 — Transactions without the sums card
-- **Transactions**: the card with the month's income, expense and net is gone, because Reports → Summary shows the same. The month and its arrows stay on top.
-- **For the other side:** no data changes; the text `tx.net` is gone. 0.35.1 is the Android signing key (PR 48).
-
-## 2026-12-30 · Shahab · 0.35.3 — Fully sold assets leave the lists
-- **Assets and Home:** a stock, coin, gold or any other asset that is fully sold is no longer listed. Its purchases, sales and profit stay in the reports (Buys and sales, Portfolio, Investment summary) and in Transactions.
-- **Added or bought again:** its page has everything from before: what was owned at the start, purchases and sales. The quantity, cost and profit on top count only what is there now. The form says "You had this before" instead of "You have 0".
-- **Fixed on the way:** an asset added again in the same minute as its sale changed the profit of that sale.
-- **For the other side:** nothing is deleted and no new Dexie version. `isHeld()` (assets.ts) and `coinHeld()` (holdings.ts) say what is still there; lists use `held` / `heldCoins` of `useAssetData()`. New optional field `OwnedLot.createdAt`
-  (its place in the minute, `lotKey()` in lots.ts). Test `sold-out`.
-
-## 2026-12-30 · Shahab · 0.36.0 — Snapp Pay and DigiPay: one instalment for several purchases
-- **Purchases with the same provider are added up.** Instalments of the same provider that are due on the same day are one item, on Home, in "What's due", in notifications and in the list of due items (Reports): the 4 and 6 instalments
-  together, and the month-end purchases together. When one purchase is paid off, the amount falls by itself. One purchase alone looks as before; loans and other shops are never added up.
-- **Instalments tab:** one card per provider; its page shows the amount of each month and, under it, every purchase (edit and delete as before).
-- **Paying the joined amount** asks for one account. Each purchase gets its own transaction, so categories, budgets and reports stay right. The bank's one SMS for the whole amount is recognised, also with the bank's fee, and counts once.
-- **Month-end purchases** ask only for the purchase date: the choice "Just bought / Started before" is gone there.
-- **For Ali:** no new Dexie version; new optional field `EntrySource.bill` (instalments paid as one). `billKey()` in `data/bnpl.ts`; `joinBills()`, `payBill()`, `adoptBill()`, `paidBills()` in `lib/due.ts`; `DueItem.parts`; `BillDetail` in `screens/Plans.tsx`.
-  Older purchases are added up too, nothing has to be entered again. Test `bnpl`.
 
 ## 2026-12-30 · Shahab · 0.37.0 — Categories: names, search, deleting
 - **New names, everywhere:** Social gatherings («دورهمی»), Eidi («عیدی», given and received), Funeral («ختم»). A name the user typed stays.
@@ -48,6 +23,32 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - **Edit category:** the box of icons squeezed the buttons under it. The icon is now one row that opens all icons in their own window (also for projects and events); no window can squeeze its parts any more.
 - **For Ali:** the rule "categories the app records under can't be deleted" is replaced (Shahab): they leave the lists, their record stays. New: `RETIRED` in `data/categories.ts`, `lib/retired.ts`, `lib/find-category.ts`,
   `Category.gone`; `IconField` / `IconSheet` instead of `IconChooser`; `PickField` has `search`. No new Dexie version, no server change. Test `categories`.
+
+## 2026-12-30 · Shahab · 0.36.0 — Snapp Pay and DigiPay: one instalment for several purchases
+- **Purchases with the same provider are added up.** Instalments of the same provider that are due on the same day are one item, on Home, in "What's due", in notifications and in the list of due items (Reports): the 4 and 6 instalments
+  together, and the month-end purchases together. When one purchase is paid off, the amount falls by itself. One purchase alone looks as before; loans and other shops are never added up.
+- **Instalments tab:** one card per provider; its page shows the amount of each month and, under it, every purchase (edit and delete as before).
+- **Paying the joined amount** asks for one account. Each purchase gets its own transaction, so categories, budgets and reports stay right. The bank's one SMS for the whole amount is recognised, also with the bank's fee, and counts once.
+- **Month-end purchases** ask only for the purchase date: the choice "Just bought / Started before" is gone there.
+- **For Ali:** no new Dexie version; new optional field `EntrySource.bill` (instalments paid as one). `billKey()` in `data/bnpl.ts`; `joinBills()`, `payBill()`, `adoptBill()`, `paidBills()` in `lib/due.ts`; `DueItem.parts`; `BillDetail` in `screens/Plans.tsx`.
+  Older purchases are added up too, nothing has to be entered again. Test `bnpl`.
+
+## 2026-12-30 · Shahab · 0.35.3 — Fully sold assets leave the lists
+- **Assets and Home:** a stock, coin, gold or any other asset that is fully sold is no longer listed. Its purchases, sales and profit stay in the reports (Buys and sales, Portfolio, Investment summary) and in Transactions.
+- **Added or bought again:** its page has everything from before: what was owned at the start, purchases and sales. The quantity, cost and profit on top count only what is there now. The form says "You had this before" instead of "You have 0".
+- **Fixed on the way:** an asset added again in the same minute as its sale changed the profit of that sale.
+- **For the other side:** nothing is deleted and no new Dexie version. `isHeld()` (assets.ts) and `coinHeld()` (holdings.ts) say what is still there; lists use `held` / `heldCoins` of `useAssetData()`. New optional field `OwnedLot.createdAt`
+  (its place in the minute, `lotKey()` in lots.ts). Test `sold-out`.
+
+## 2026-12-30 · Shahab · 0.35.2 — Transactions without the sums card
+- **Transactions**: the card with the month's income, expense and net is gone, because Reports → Summary shows the same. The month and its arrows stay on top.
+- **For the other side:** no data changes; the text `tx.net` is gone. 0.35.1 is the Android signing key (PR 48).
+
+## 2026-12-30 · Shahab · 0.35.1 — The Android app gets a private signing key
+- **Nobody else can make an update of our app any more.** The key that proves an update comes from us was public in this repo, with its password. New versions are signed with a private key.
+- **Nothing to do for users:** Android 9 and newer moves to the new key with the next normal update and keeps all data. Android 7 and 8 can't change keys: they still update, but keep trusting the old one.
+- **For Ali:** the two secrets you saved on GitHub (`docs/ANDROID-KEY.md`) must stay there: without them the Android build on `main` stops on purpose. Keep the two files: you hold the second copy.
+  `app/android/sign-apk.sh` signs and checks, `release-key.txt` is the key's public fingerprint. Don't delete `test-signing.keystore`: the hand-over is proven with it. No data changes.
 
 ## 2026-12-29 · Shahab · 0.35.0 — One design for the whole app
 - **Every page and window follows one design system** (docs/DESIGN.md, "One system for every page"). Colours, font, logo and all rules of before stay. Nothing was removed and nothing is calculated or saved differently.
