@@ -6,6 +6,7 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - **Every page and window follows one design system** (docs/DESIGN.md, "One system for every page"). Colours, font, logo and all rules of before stay. Nothing was removed and nothing is calculated or saved differently.
 - **What looks different:** same corners, heights and inner space for all cards, buttons and fields; flat buttons; the same soft square behind every icon (cash, gold and stocks had full-coloured circles); one size of name, small line and amount
   in every list; one size for headings; one line weight for icons. Buy / Sell and Pay / Receive are the same pair of buttons everywhere. The switch between options looks the same everywhere (it was filled red or green in some forms).
+  **What's due → Upcoming: the three add boxes show only until the first repeating item, plan or cheque is entered** (Shahab's review; the other tabs keep their buttons).
   Full-screen forms look like pages. The sums in "What's due" are the card of Transactions. The list of reports is made of the tiles of "More". "+ Add" of Budgets moved to the top of the page, as everywhere else.
 - **Fixed on the way:** Home was wider than the phone (hidden texts in the swiped rows); the currency stood before the number in some Persian rows; long names of categories were cut inside a word on small phones; amounts and percentages ran into each
   other in Reports on 320px phones in English; the English name of one kind of "+" was too long ("Debts & credits" now, as on its page).

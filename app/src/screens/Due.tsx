@@ -597,17 +597,15 @@ const PlanActs = ({ act }: { act: Act }) => {
 
 function Upcoming({ items, returned, look, act, empty }: { items: DueItem[]; returned: DueItem[]; look: DueLook; act: Act; empty: boolean }) {
   const { t } = useSettings();
-  const acts = (
-    <ActBar three>
-      <ActBtn icon={<RepeatIcon size={18} />} label={t('due.addRecurring')} onClick={act.newRecurring} />
-      <ActBtn icon={<ShoppingBag size={18} />} label={t('due.addPlan')} onClick={() => act.newPlan()} />
-      <ActBtn icon={<FileText size={18} />} label={t('due.addCheque')} onClick={() => act.newCheque()} />
-    </ActBar>
-  );
+  // The three add buttons are here only until something is entered (0.35.0, Shahab); after that each kind is added in its own tab.
   if (empty) {
     return (
       <>
-        {acts}
+        <ActBar three>
+          <ActBtn icon={<RepeatIcon size={18} />} label={t('due.addRecurring')} onClick={act.newRecurring} />
+          <ActBtn icon={<ShoppingBag size={18} />} label={t('due.addPlan')} onClick={() => act.newPlan()} />
+          <ActBtn icon={<FileText size={18} />} label={t('due.addCheque')} onClick={() => act.newCheque()} />
+        </ActBar>
         <div className="empty">
           <CalendarClock size={28} className="muted" />
           <h2>{t('due.emptyTitle')}</h2>
@@ -632,7 +630,6 @@ function Upcoming({ items, returned, look, act, empty }: { items: DueItem[]; ret
         <SumLines into={{ label: t('rp.due.list.get'), value: sum('in') }} out={{ label: t('rp.due.list.pay'), value: sum('out') }} />
         <NotifyCard />
       </section>
-      {acts}
       {items.length === 0 && <p className="muted center">{t('due.nothing60')}</p>}
       {groups.filter((g) => g.list.length).map((g) => (
         <section key={g.key} className="card">

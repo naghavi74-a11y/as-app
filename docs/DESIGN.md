@@ -78,7 +78,7 @@ or something about money or safety that the user can't see from the screen.
 - **Card** (`.card`): white surface, hairline border, for content lists.
 - **Tile** (`.quick-btn`, `.more-tile`, `.wallet-tile`): a small, tappable square with an icon on a tinted disc.
 - **Alert** (`.budget-alert`): a red line around a soft red card.
-- **Action bar** (`.act-bar`, 0.34.0): the add buttons of a page, under its sums; it stays at the top while the page scrolls.
+- **Action bar** (`.act-bar`, 0.34.0): the add buttons of a page, under its sums; it stays at the top while the page scrolls. The Upcoming tab has it only while nothing is entered yet (0.35.0).
 - **Category rows** (`.cat-row`, 0.34.0): one category per line, its icon on a disc in one of ten colours (`--cat-1`…`--cat-10`), an arrow when it has sub-categories, which open below it.
 - **Code boxes** (`.code-boxes`, 0.34.0): the login code; the boxes light up, join and become a check mark once it is accepted.
 - **Empty** (`.empty`): a dashed border and the icon on a turquoise disc. It says what to do next.
