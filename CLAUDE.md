@@ -218,6 +218,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.35.0 (Shahab): **one design system for every page** (`docs/DESIGN.md`, "One system for every page"): sizes = "The parts of the app" in `tokens.css`, rules = Part 8 of `styles.css`. A new screen or part uses the classes that exist and brings no radius,
   height, shadow, heading size or `strokeWidth` of its own. Things to start = `Acts` / `ActBtn` (`ui.tsx`), never two loose buttons; "+ Add" stands in the page's head; one filled button finishes. A new theme token goes in light and in both dark sets.
   Test `npx tsx tests/design-system.test.mts`; run it after touching the styles.
+- 0.35.3 (Shahab): **a fully sold asset is in no list** (Assets, Home): lists use `held` / `heldCoins` of `useAssetData()` (`isHeld()`, `coinHeld()`); `assets` / `coins` have all of them, so its page still opens. Its record is never deleted or archived: reports need it, and
+  adding or buying it again finds the same record with its history. A lot's place among trades = `lotKey()` (`lots.ts`). Test `npx tsx tests/sold-out.test.mts`.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
