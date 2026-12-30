@@ -4,6 +4,7 @@
  * Everything that moves money is recorded as a normal entry (with `src`), so reports, balances and
  * people's debts stay right; a plan instalment counts as paid when its entry exists.
  */
+import { billKey } from '../data/bnpl';
 import { OWN_PUSH } from './user-settings';
 import {
   db, type Cheque, type ChequeStatus, type Entry, type EntrySource, type Leg, type Plan, type PlanRow, type Recurring, type Repeat,
@@ -160,7 +161,30 @@ export interface DueItem {
   entryId?: string;
   /** A returned cheque (returnedCheques). */
   returned?: boolean;
+  /** Several purchases asked for as one amount (joinBills); `id` and `n` are the first one's. */
+  parts?: { id: string; n: number; amount: number }[];
 }
+
+/**
+ * Snapp Pay and DigiPay ask for one amount, however many purchases it is for (0.36.0, Shahab): instalments of the same provider that
+ * are due on the same day are one item, the end-of-month purchases apart from the 4 and 6 instalments (`billKey()`). A purchase with
+ * fewer instalments left simply stops being part of it. One purchase alone stays as it is.
+ */
+export function joinBills(items: DueItem[], plans: Plan[]): DueItem[] {
+  const byId = new Map(plans.map((p) => [p.id, p]));
+  const out: DueItem[] = [];
+  const bills = new Map<string, DueItem[]>();
+  for (const i of items) {
+    const bill = i.type === 'plan' && i.n ? billKey(byId.get(i.id)) : undefined;
+    if (!bill) out.push(i);
+    else bills.set(`bill:${bill}:${i.date}`, [...(bills.get(`bill:${bill}:${i.date}`) ?? []), i]);
+  }
+  for (const [key, list] of bills) out.push(...(new Set(list.map((i) => i.id)).size > 1 ? [oneBill(key, list)] : list));
+  return out;
+}
+const oneBill = (key: string, list: DueItem[]): DueItem => ({
+  ...list[0], key, amount: list.reduce((s, i) => s + i.amount, 0), remind: Math.max(...list.map((i) => i.remind)), parts: list.map((i) => ({ id: i.id, n: i.n!, amount: i.amount })),
+});
 
 export function dueItems(d: { recurring: Recurring[]; plans: Plan[]; cheques: Cheque[]; entries: Entry[] }, today = todayISO(), horizon = 60): DueItem[] {
   const until = addDaysISO(today, horizon);
@@ -185,8 +209,16 @@ export function dueItems(d: { recurring: Recurring[]; plans: Plan[]; cheques: Ch
     if (chequeStatus(c, d.entries) !== 'waiting' || c.due > until) continue;
     out.push({ key: `cheque:${c.id}`, type: 'cheque', id: c.id, date: c.due, amount: c.amount, tone: c.dir === 'out' ? 'out' : 'in', remind: c.remind, walletId: c.walletId, days: daysBetween(today, c.due) });
   }
-  return out.sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
+  return joinBills(out, d.plans).sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
 }
+
+/** The instalments behind a joined item, or behind any single one. */
+export const billParts = (i: DueItem, plans: ReadonlyMap<string, Plan>): BillPart[] =>
+  (i.parts ?? (i.type === 'plan' && i.n ? [{ id: i.id, n: i.n }] : [])).flatMap(({ id, n }) => {
+    const plan = plans.get(id);
+    const row = plan?.rows.find((r) => r.n === n);
+    return plan && row ? [{ plan, row }] : [];
+  });
 
 /**
  * Items due today that are already recorded today, so Home can
@@ -196,18 +228,23 @@ export function doneToday(d: { recurring: Recurring[]; plans: Plan[]; cheques: C
   const out: DueItem[] = [];
   const plans = new Map(d.plans.map((p) => [p.id, p]));
   const recs = new Map(d.recurring.map((r) => [r.id, r]));
+  /** Paid as one: one tick. */
+  const bills = new Map<string, DueItem[]>();
   for (const e of d.entries) {
     const s = e.src;
     // Due today, or paid today (e.g. an overdue or early instalment paid from the Home card): shown with a tick.
     if (!s || (s.due !== today && e.date !== today)) continue;
     if (s.kind === 'plan' && s.n && plans.has(s.id)) {
       const p = plans.get(s.id)!;
-      out.push({ key: `plan:${p.id}:${s.n}`, type: 'plan', id: p.id, n: s.n, date: today, amount: entryAmount(e), tone: 'out', remind: p.remind, walletId: entryWallet(e), days: 0, done: true, entryId: e.id });
+      const item: DueItem = { key: `plan:${p.id}:${s.n}`, type: 'plan', id: p.id, n: s.n, date: today, amount: entryAmount(e), tone: 'out', remind: p.remind, walletId: entryWallet(e), days: 0, done: true, entryId: e.id };
+      if (s.bill) bills.set(s.bill, [...(bills.get(s.bill) ?? []), item]);
+      else out.push(item);
     } else if (s.kind === 'rec' && recs.has(s.id)) {
       const r = recs.get(s.id)!;
       out.push({ key: `rec:${r.id}:${today}`, type: 'rec', id: r.id, date: today, amount: entryAmount(e), tone: r.kind === 'expense' ? 'out' : r.kind === 'income' ? 'in' : 'move', remind: r.remind, walletId: entryWallet(e), days: 0, done: true, entryId: e.id });
     }
   }
+  for (const [key, list] of bills) out.push(...(list.length > 1 ? [oneBill(key, list)] : list));
   for (const c of d.cheques) {
     const s = chequeStatus(c, d.entries);
     // Only a cheque that was settled gets a tick; a returned one is a warning (returnedCheques).
@@ -282,17 +319,17 @@ export const instalmentCategory = (p: Pick<Plan, 'kind' | 'categoryId'>) => (p.k
  * Pays one instalment: an expense from the account the user picked. Its bank SMS may already be here, waiting for its kind:
  * then that entry becomes the payment, so the money is counted once.
  */
-export async function payInstalment(p: Plan, row: PlanRow, o: { amount?: number; fee?: number; date?: string; walletId: string; time?: string; noteLabel: string; sms?: string }): Promise<string | undefined> {
+export async function payInstalment(p: Plan, row: PlanRow, o: { amount?: number; fee?: number; date?: string; walletId: string; time?: string; noteLabel: string; sms?: string; bill?: string }): Promise<string | undefined> {
   const already = await db.entries.filter((e) => e.src?.kind === 'plan' && e.src.id === p.id && e.src.n === row.n).first();
   if (already) return already.id;
   const amount = o.amount ?? rowAmount(row);
   const walletId = o.walletId;
-  const sms = o.sms || amount !== rowAmount(row) ? undefined : waitingSms(row, await db.entries.where('accts').equals('w:' + walletId).toArray());
+  const sms = o.sms || amount !== rowAmount(row) ? undefined : waitingSms(row.due, rowAmount(row), await db.entries.where('accts').equals('w:' + walletId).toArray());
   if (sms) {
-    await adoptSms(p, row, sms, o.noteLabel);
+    await adoptSms(p, row, sms, o.noteLabel, o.bill);
     return sms.id;
   }
-  const src: EntrySource = { kind: 'plan', id: p.id, n: row.n, due: row.due, ...(o.sms ? { sms: o.sms } : {}) };
+  const src: EntrySource = { kind: 'plan', id: p.id, n: row.n, due: row.due, ...(o.sms ? { sms: o.sms } : {}), ...(o.bill ? { bill: o.bill } : {}) };
   return (await saveEntry({ kind: 'expense', date: o.date ?? row.due, time: o.time, note: `${p.name} — ${o.noteLabel}`, meta: { form: 'simple', amount, walletId, categoryId: instalmentCategory(p), ...(o.fee ? { fee: o.fee, feeType: 'card' as const } : {}) }, src })).id;
 }
 
@@ -309,20 +346,85 @@ export function instalmentFee(paid: number, amount: number): number | undefined 
   return Math.abs(more) < 10 ? 0 : more > 0 && more <= Math.min(1_000_000, amount * 0.01) ? more : undefined;
 }
 /** A withdrawal SMS already recorded, still waiting for its kind, that is this instalment. */
-const waitingSms = (row: PlanRow, entries: Entry[]) =>
+const waitingSms = (due: string, amount: number, entries: Entry[]) =>
   entries
-    .filter((e) => e.kind === 'expense' && e.src?.kind === 'sms' && e.src.act === 'todo' && e.meta.form === 'simple' && Math.abs(daysBetween(row.due, e.date)) <= SMS_WEEK && instalmentFee(e.meta.amount, rowAmount(row)) !== undefined)
-    .sort((a, b) => Math.abs(daysBetween(row.due, a.date)) - Math.abs(daysBetween(row.due, b.date)))[0];
+    .filter((e) => e.kind === 'expense' && e.src?.kind === 'sms' && e.src.act === 'todo' && e.meta.form === 'simple' && Math.abs(daysBetween(due, e.date)) <= SMS_WEEK && instalmentFee(e.meta.amount, amount) !== undefined)
+    .sort((a, b) => Math.abs(daysBetween(due, a.date)) - Math.abs(daysBetween(due, b.date)))[0];
 /** That SMS entry becomes the instalment's payment (same entry, so the money is counted once). */
-export async function adoptSms(p: Plan, row: PlanRow, e: Entry, noteLabel: string) {
+export async function adoptSms(p: Plan, row: PlanRow, e: Entry, noteLabel: string, bill?: string) {
   if (e.meta.form !== 'simple') return;
   const inside = instalmentFee(e.meta.amount, rowAmount(row)) ?? 0;
   const fee = inside || e.meta.fee || 0;
   await saveEntry({
     id: e.id, kind: 'expense', date: e.date, time: e.time, note: `${p.name} — ${noteLabel}`, tags: e.tags,
     meta: { form: 'simple', amount: e.meta.amount - inside, walletId: e.meta.walletId, categoryId: instalmentCategory(p), ...(fee ? { fee, feeType: e.meta.feeType ?? 'card' } : {}) },
-    src: { kind: 'plan', id: p.id, n: row.n, due: row.due, sms: e.src!.id },
+    src: { kind: 'plan', id: p.id, n: row.n, due: row.due, sms: e.src!.id, ...(bill ? { bill } : {}) },
   });
+}
+
+// ---------------- several purchases paid as one (0.36.0, Shahab) ----------------
+export interface BillPart { plan: Plan; row: PlanRow }
+export type RowLabel = (row: PlanRow, plan: Plan) => string;
+export const billTotal = (parts: BillPart[]) => parts.reduce((s, x) => s + rowAmount(x.row), 0);
+
+/** Another amount than what was asked for, divided over the purchases as they are; what can't be divided is on the last one. */
+export function splitBill(amount: number, of: number[]): number[] {
+  const sum = of.reduce((s, x) => s + x, 0);
+  if (amount === sum) return of;
+  let left = amount;
+  return of.map((x, i) => {
+    const mine = i === of.length - 1 ? left : Math.min(left, Math.floor(amount * (x / sum)));
+    left -= mine;
+    return mine;
+  });
+}
+
+/**
+ * Pays one joined item. The money leaves once, but every purchase gets its own entry with its own category, so its schedule, the
+ * budgets and the reports stay right; `src.bill` says they were one payment. All of them or none.
+ */
+export async function payBill(key: string, parts: BillPart[], o: { amount?: number; date?: string; walletId: string; label: RowLabel }) {
+  await db.transaction('rw', db.tables, async () => {
+    const paid = await db.entries.filter((e) => e.src?.kind === 'plan' && !!e.src.n).toArray();
+    const open = parts.filter((x) => !paid.some((e) => e.src!.id === x.plan.id && e.src!.n === x.row.n));
+    if (!open.length) return;
+    const total = billTotal(open);
+    const amount = o.amount ?? total;
+    // Its bank SMS is one withdrawal of the whole amount.
+    const sms = amount === total ? waitingSms(open[0].row.due, total, await db.entries.where('accts').equals('w:' + o.walletId).toArray()) : undefined;
+    if (sms) return adoptBill(key, open, sms, o.label);
+    const each = splitBill(amount, open.map((x) => rowAmount(x.row)));
+    for (const [i, { plan, row }] of open.entries()) await payInstalment(plan, row, { amount: each[i], date: o.date, walletId: o.walletId, noteLabel: o.label(row, plan), bill: key });
+  });
+}
+
+/** One withdrawal SMS that paid them all: its entry becomes the first purchase's part (with the bank's fee), the others get theirs beside it. */
+export async function adoptBill(key: string, parts: BillPart[], e: Entry, label: RowLabel) {
+  if (e.meta.form !== 'simple' || !parts.length) return;
+  const { walletId, amount } = e.meta;
+  const inside = instalmentFee(amount, billTotal(parts));
+  // The bank's own rounding, less than a toman, stays on the first one.
+  const first = rowAmount(parts[0].row) + (inside ? 0 : amount - billTotal(parts));
+  const fee = inside || e.meta.fee || 0;
+  const feeType = e.meta.feeType ?? 'card';
+  await db.transaction('rw', db.tables, async () => {
+    for (const [i, { plan, row }] of parts.entries())
+      await saveEntry({
+        id: i ? undefined : e.id, kind: 'expense', date: e.date, time: e.time, note: `${plan.name} — ${label(row, plan)}`, tags: i ? undefined : e.tags,
+        meta: { form: 'simple', amount: i ? rowAmount(row) : first, walletId, categoryId: instalmentCategory(plan), ...(fee && !i ? { fee, feeType } : {}) },
+        src: { kind: 'plan', id: plan.id, n: row.n, due: row.due, sms: e.src!.id, bill: key },
+      });
+  });
+}
+
+/** Entries that were paid as one and have no bank SMS yet, by their payment. */
+export function paidBills(entries: Entry[]): Entry[][] {
+  const by = new Map<string, Entry[]>();
+  for (const e of entries) if (e.src?.kind === 'plan' && e.src.bill && !e.src.sms && e.meta.form === 'simple') {
+    const k = `${e.src.bill} ${e.date} ${e.meta.walletId}`;
+    by.set(k, [...(by.get(k) ?? []), e]);
+  }
+  return [...by.values()].filter((l) => l.length > 1);
 }
 
 /**

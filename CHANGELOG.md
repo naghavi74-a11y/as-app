@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-30 · Shahab · 0.36.0 — Snapp Pay and DigiPay: one instalment for several purchases
+- **Purchases with the same provider are added up.** Instalments of the same provider that are due on the same day are one item, on Home, in "What's due", in notifications and in the list of due items (Reports): the 4 and 6 instalments
+  together, and the month-end purchases together. When one purchase is paid off, the amount falls by itself. One purchase alone looks as before; loans and other shops are never added up.
+- **Instalments tab:** one card per provider; its page shows the amount of each month and, under it, every purchase (edit and delete as before).
+- **Paying the joined amount** asks for one account. Each purchase gets its own transaction, so categories, budgets and reports stay right. The bank's one SMS for the whole amount is recognised, also with the bank's fee, and counts once.
+- **Month-end purchases** ask only for the purchase date: the choice "Just bought / Started before" is gone there.
+- **For Ali:** no new Dexie version; new optional field `EntrySource.bill` (instalments paid as one). `billKey()` in `data/bnpl.ts`; `joinBills()`, `payBill()`, `adoptBill()`, `paidBills()` in `lib/due.ts`; `DueItem.parts`; `BillDetail` in `screens/Plans.tsx`.
+  Older purchases are added up too, nothing has to be entered again. Test `bnpl`.
+
 ## 2026-12-29 · Shahab · 0.35.0 — One design for the whole app
 - **Every page and window follows one design system** (docs/DESIGN.md, "One system for every page"). Colours, font, logo and all rules of before stay. Nothing was removed and nothing is calculated or saved differently.
 - **What looks different:** same corners, heights and inner space for all cards, buttons and fields; flat buttons; the same soft square behind every icon (cash, gold and stocks had full-coloured circles); one size of name, small line and amount

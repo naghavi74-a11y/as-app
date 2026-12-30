@@ -211,6 +211,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   still works in saved plans. **Categories** = rows, opened in place; colour of an icon = `catColor()` (10 colours, `--cat-*`) through `CatBadge`. **Login code** = `components/CodeBoxes.tsx` (one real field over five drawn boxes: never five fields, or
   autofill and paste break), straight from the SMS = `lib/otp.ts` ↔ `OtpPlugin.java` (Google's SMS User Consent, no SMS permission; only an SMS that names us). **Question for notifications** = `components/NotifyPrompt.tsx` + `lib/notify-ask.ts`
   (after 3 days, twice at most; it promises only what that device really gets). Test `npx tsx tests/look-34.test.mts`.
+- 0.36.0 (Shahab): **several purchases of Snapp Pay / DigiPay = one instalment**: `billKey()` (`data/bnpl.ts`: provider + month-end or parts), `joinBills()` in `dueItems()` (same key, same day → one `DueItem` with `parts`; `id` / `n` = the first one's).
+  Whoever uses a `DueItem` of a plan must handle `parts`. Paid only through `payBill()` / `adoptBill()`: an entry for each purchase, tied by `src.bill`, all with the same `src.sms`. Page `BillDetail` (`screens/Plans.tsx`). Test `npx tsx tests/bnpl.test.mts`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed

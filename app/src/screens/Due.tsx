@@ -17,13 +17,14 @@ import { PlanSheet, type PlanSheetState, type PlanKind } from '../components/Pla
 import { SumCard, SumLines } from '../components/SumCard';
 import { ActBtn, BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { bankByCode, defaultBankName } from '../data/banks';
+import { billKey } from '../data/bnpl';
 import { db, isMoney, type Cheque, type ChequeStatus, type Entry, type Recurring } from '../lib/db';
 import {
-  advanceRecurring, cashCheque, chequeEntries, chequeStatus, comingUp, daysBetween, doneToday, dueItems, HOME_DAYS, needsAttention, notifyDue,
-  passCheque, payInstalment, recordRecurring, returnedCheques, setChequeState, startPlans, unregistered, type DueItem,
+  advanceRecurring, billParts, cashCheque, chequeEntries, chequeStatus, comingUp, daysBetween, doneToday, dueItems, HOME_DAYS, needsAttention, notifyDue,
+  passCheque, payBill, payInstalment, recordRecurring, returnedCheques, setChequeState, startPlans, unregistered, type DueItem,
 } from '../lib/due';
 import { syncNow } from '../lib/sync';
-import { chequeName, chequeStatusKey, dueDay, instalmentLabel, itemTitle, lookMaps, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
+import { billCount, billName, chequeName, chequeStatusKey, dueDay, instalmentLabel, itemTitle, lookMaps, recurringName, relDays, repeatText, type DueLook } from '../lib/due-text';
 import { formatMoney, unitLabel } from '../lib/format';
 import { todayISO } from '../lib/jalali';
 import { amountInWords, formatNumber, fromRials, localDigits, toRials } from '../lib/money';
@@ -31,7 +32,7 @@ import { useKept } from '../lib/back';
 import { NotifyCard } from '../components/Push';
 import { useSettings } from '../lib/settings';
 import { categoryPath, catName, deleteEntry, restoreEntry, useCategories, useCheques, useEntries, usePeople, usePlans, useRecurring, useWallets, walletName } from '../lib/store';
-import { PlanDetail, PlanList, PlanMark } from './Plans';
+import { BillDetail, PlanDetail, PlanList, PlanMark, type BillState } from './Plans';
 
 // =====================================================================================
 // Data
@@ -83,6 +84,7 @@ function DueRow({ i, look, onOpen, withAccount, plain }: { i: DueItem; look: Due
   const sub = [dueDay(i.date, i.days, t, lang)];
   if (i.done) sub.push(t(i.tone === 'out' ? 'due.paidDone' : 'due.doneToday'));
   else if (i.days < 0 && !i.returned) sub.push(relDays(i.days, t, lang));
+  if (i.parts) sub.push(billCount(i.parts.length, look));
   if (withAccount && i.walletId) sub.push(walletName(look.wallets.get(i.walletId), lang));
   const cheque = i.type === 'cheque' ? look.cheques.get(i.id) : undefined;
   const yellow = !i.done && !i.returned && !!cheque && unregistered(cheque);
@@ -91,7 +93,7 @@ function DueRow({ i, look, onOpen, withAccount, plain }: { i: DueItem; look: Due
       <button type="button" className={'tx-row' + (i.done ? ' is-done' : i.returned ? ' is-returned' : yellow ? ' is-unregistered' : '')} onClick={() => onOpen(i)}>
         {bought && !i.done ? <PlanMark p={bought} /> : <span className={'tx-icon ' + kind}>{i.done ? <CheckCircle2 size={20} /> : <ToneIcon i={i} look={look} />}</span>}
         <span className="tx-main">
-          <b>{itemTitle(i, look)}</b>
+          <b>{i.parts && plan ? billName(plan, look) : itemTitle(i, look)}</b>
           <small className={i.days < 0 || i.returned ? 'is-out' : undefined}>{sub.join(' · ')}</small>
           {yellow && <NotRegistered c={cheque} />}
         </span>
@@ -122,6 +124,8 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
   const plan = i?.type === 'plan' ? look.plans.get(i.id) : undefined;
   const row = plan?.rows.find((r) => r.n === i?.n);
   const move = rec?.kind === 'transfer';
+  /** Several purchases of Snapp Pay or DigiPay in one payment (0.36.0). */
+  const parts = i?.parts ? billParts(i, look.plans) : [];
 
   useEffect(() => {
     if (!i) return;
@@ -141,10 +145,12 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
   ]);
   if (!i || (!rec && !plan)) return null;
   const tone = i.tone === 'out' ? 'expense' : i.tone === 'in' ? 'income' : 'transfer';
-  const rials = toRials(amount, unit);
+  // An amount nobody touched keeps its rials below a toman.
+  const rials = amount === fromRials(i.amount, unit) ? i.amount : toRials(amount, unit);
 
   const record = form.save(async () => {
-    if (rec) await recordRecurring(rec, i.date, { amount: rials, date, walletId, toWalletId: move ? toWalletId : undefined });
+    if (i.parts) await payBill(i.key, parts, { amount: rials, date, walletId, label: (r, p) => instalmentLabel(r.n, p.rows.length, t, lang) });
+    else if (rec) await recordRecurring(rec, i.date, { amount: rials, date, walletId, toWalletId: move ? toWalletId : undefined });
     else if (plan && row) await payInstalment(plan, row, { amount: rials, date, walletId, noteLabel: instalmentLabel(row.n, plan.rows.length, t, lang) });
     toast({ text: t('tx.saved') });
     onClose();
@@ -173,6 +179,11 @@ function ConfirmDueSheet({ state, look, onClose, onEdit }: { state: Confirm; loo
         {t('due.dueOn')} {dueDay(i.date, i.days, t, lang)}{i.days < 0 && <> · <span className="is-out">{relDays(i.days, t, lang)}</span></>}
       </p>
       <AmountInput value={amount} onChange={setAmount} tone={tone} label={t('tx.amount')} error={form.err('amount')} />
+      {parts.length > 0 && (
+        <section className="card plan-facts">
+          <dl className="facts">{parts.map(({ plan: p, row: r }, k) => <div key={p.id + r.n}><dt>{p.name}{p.rows.length > 1 && ` · ${instalmentLabel(r.n, p.rows.length, t, lang)}`}</dt><dd className="num is-out">{formatMoney(i.parts![k].amount, unit, lang)}</dd></div>)}</dl>
+        </section>
+      )}
       <div className="field">
         <span className="field-label">{t('tx.date')}</span>
         <button type="button" className="when-btn" onClick={() => setPick(true)}>{formatJalali(date, lang, true)}</button>
@@ -204,15 +215,20 @@ export function useDueActions(look: DueLook, onOpenEntry?: (e: Entry) => void) {
   const [planSheet, setPlanSheet] = useState<PlanSheetState>({ open: false });
   const [chqSheet, setChqSheet] = useState<ChequeSheetState>({ open: false });
   const [planId, setPlanId] = useState<string | null>(null);
+  const [bill, setBill] = useState<BillState | null>(null);
+  /** The page of all purchases that are paid as one. */
+  const showBill = (i: DueItem) => setBill({ key: billKey(look.plans.get(i.id))!, with: i.parts!.map((x) => x.id) });
   const [chqId, setChqId] = useState<string | null>(null);
-  const open = (i: DueItem) => (i.type === 'cheque' ? setChqId(i.id) : i.type === 'plan' && i.n === 0 ? setPlanId(i.id) : setConfirm({ item: i }));
+  const open = (i: DueItem) => (i.parts && i.done ? showBill(i) : i.type === 'cheque' ? setChqId(i.id) : i.type === 'plan' && i.n === 0 ? setPlanId(i.id) : setConfirm({ item: i }));
   const edit = (i: DueItem) => {
     setConfirm(null);
-    if (i.type === 'rec') setRecSheet({ open: true, edit: look.recurring.get(i.id) });
+    if (i.parts) showBill(i);
+    else if (i.type === 'rec') setRecSheet({ open: true, edit: look.recurring.get(i.id) });
     else if (i.type === 'plan') setPlanId(i.id);
   };
   const sheets = (
     <>
+      <BillDetail state={bill} look={look} onClose={() => setBill(null)} onPay={(item) => setConfirm({ item })} onOpenPlan={setPlanId} />
       <ConfirmDueSheet state={confirm} look={look} onClose={() => setConfirm(null)} onEdit={edit} />
       <RecurringSheet state={recSheet} onClose={() => setRecSheet({ open: false })} />
       <PlanSheet state={planSheet} onClose={() => setPlanSheet({ open: false })} />
@@ -228,6 +244,7 @@ export function useDueActions(look: DueLook, onOpenEntry?: (e: Entry) => void) {
     editRecurring: (r: Recurring) => setRecSheet({ open: true, edit: r }),
     newPlan: (type?: PlanKind) => setPlanSheet({ open: true, type }),
     openPlan: (id: string) => setPlanId(id),
+    openBill: setBill,
     newCheque: (dir: Cheque['dir'] = 'out') => setChqSheet({ open: true, dir }),
     openCheque: (id: string) => setChqId(id),
   };
@@ -501,7 +518,7 @@ export function HomeDueCard({ onSeeAll, onOpenEntry }: { onSeeAll: () => void; o
   const soon = ahead.slice(0, 4);
   const hidden = ahead.length - soon.length;
   const open = (i: DueItem) => {
-    if (i.done && i.entryId) {
+    if (i.done && i.entryId && !i.parts) {
       const e = entries.find((x) => x.id === i.entryId);
       if (e) return onOpenEntry(e);
     }
@@ -568,7 +585,7 @@ export function DueScreen({ onBack, onOpenEntry }: { onBack: () => void; onOpenE
       />
       {tab === 'upcoming' && <Upcoming items={items} returned={returned} look={look} act={act} empty={!recurring.length && !plans.length && !cheques.length} />}
       {tab === 'recurring' && <RecurringList list={recurring} look={look} act={act} />}
-      {tab === 'plans' && <PlanList list={plans} entries={entries} onOpen={act.openPlan} actions={<PlanActs act={act} />} />}
+      {tab === 'plans' && <PlanList list={plans} entries={entries} look={look} onOpen={act.openPlan} onOpenBill={act.openBill} actions={<PlanActs act={act} />} />}
       {tab === 'cheques' && <ChequeList list={cheques} entries={entries} look={look} act={act} />}
       {act.sheets}
     </SubScreen>

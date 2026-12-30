@@ -254,7 +254,7 @@ export type InstalmentState = 'paid' | 'late' | 'next' | 'open';
  * The instalments (form and plan details), year by year: number, date, amount, state. A paid one is green all over and says
  * only "Paid", whether it was paid in the app or before it (Shahab, 0.18.5). `editing`: a pencil on those that can be changed.
  */
-export function ScheduleTable({ rows, state, onRow, canOpen = () => true, editing }: { rows: PlanRow[]; state: (r: PlanRow) => InstalmentState; onRow?: (r: PlanRow) => void; canOpen?: (r: PlanRow) => boolean; editing?: boolean }) {
+export function ScheduleTable({ rows, state, onRow, canOpen = () => true, editing, sub }: { rows: PlanRow[]; state: (r: PlanRow) => InstalmentState; onRow?: (r: PlanRow) => void; canOpen?: (r: PlanRow) => boolean; editing?: boolean; /** A word more about a row. */ sub?: (r: PlanRow) => string }) {
   const { t, lang, unit } = useSettings();
   const years: { y: number; rows: PlanRow[] }[] = [];
   for (const r of rows) {
@@ -273,11 +273,12 @@ export function ScheduleTable({ rows, state, onRow, canOpen = () => true, editin
             <tr className="sched-year"><th colSpan={editing ? 4 : 3} scope="rowgroup">{localDigits(String(y), lang)}</th></tr>
             {list.map((r) => {
               const s = state(r);
+              const words = [s === 'open' ? '' : t(s === 'paid' ? 'due.paid' : s === 'late' ? 'due.overdue' : 'due.nextOne'), sub?.(r)].filter(Boolean).join(' · ');
               const open = onRow && canOpen(r) ? () => onRow(r) : undefined;
               return (
                 <tr key={r.n} className={`is-${s}` + (open ? ' is-link' : '')} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={open ? (e) => e.key === 'Enter' && open() : undefined}>
                   <td className="sched-n"><span>{formatNumber(r.n, lang)}</span></td>
-                  <td className="sched-date"><b>{formatJalali(r.due, lang, false, false)}</b>{s !== 'open' && <small>{t(s === 'paid' ? 'due.paid' : s === 'late' ? 'due.overdue' : 'due.nextOne')}</small>}</td>
+                  <td className="sched-date"><b>{formatJalali(r.due, lang, false, false)}</b>{words && <small>{words}</small>}</td>
                   <td className="sched-amount"><span className="num">{formatMoney(rowAmount(r), unit, lang)}</span></td>
                   {editing && <td className="sched-edit">{open && <Pencil size={16} aria-label={t('edit')} />}</td>}
                 </tr>

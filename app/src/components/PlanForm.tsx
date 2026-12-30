@@ -226,6 +226,12 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
     setCount(w?.counts[0] ?? 0);
     setDown(null);
     setChanged(new Map());
+    // Paid once, at the end of the month (0.36.0, Shahab): only the day it was bought matters, never "started before".
+    if (id === 'month' && !edit) {
+      setStart('new');
+      setPaid(null);
+      setStartDate((d) => d || today);
+    }
   };
 
   // ---- numbers ----
@@ -529,7 +535,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
             {nameField}
           </FormPart>
           <FormPart icon={<CalendarDays size={18} />} title={t('due.secWhen')}>
-            {!edit && (
+            {!edit && way?.id !== 'month' && (
               <Segmented<'new' | 'old'>
                 label={t('due.startWhen')} value={start}
                 onChange={(s) => { setStart(s); setPaid(null); setStartDate(s === 'new' ? today : ''); }}
@@ -544,7 +550,7 @@ export function PlanSheet({ state, onClose }: { state: PlanSheetState; onClose: 
               </div>
             )}
             {asksWallet && walletField(payNow ? 'due.payFrom' : 'due.subFrom')}
-            {way && (edit || (start === 'old' && total > 1)) && paidField}
+            {way && way.id !== 'month' && (edit || (start === 'old' && total > 1)) && paidField}
           </FormPart>
         </>
       )}

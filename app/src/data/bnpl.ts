@@ -66,6 +66,15 @@ export const PROVIDERS: Provider[] = [
 export const providerByCode = (code?: string) => PROVIDERS.find((p) => p.code === code);
 export const wayOf = (p: Pick<Plan, 'provider' | 'way'>) => providerByCode(p.provider)?.ways.find((w) => w.id === p.way);
 
+/**
+ * What is asked for as one amount (0.36.0, Shahab): everything bought with the same provider to be paid at the end of the month, and
+ * apart from it everything in 4 or 6 instalments. `${provider}:month` or `${provider}:parts`; undefined for any other plan (also a credit).
+ */
+export function billKey(p?: Pick<Plan, 'provider' | 'way'>): string | undefined {
+  const w = p && wayOf(p);
+  return w && w.id !== 'credit' ? `${p.provider}:${w.id === 'month' ? 'month' : 'parts'}` : undefined;
+}
+
 /** The days of `n` instalments of something bought on `boughtOn`. */
 export function wayDates(w: Way, boughtOn: string, n: number): string[] {
   const out = w.now ? [boughtOn] : [];
