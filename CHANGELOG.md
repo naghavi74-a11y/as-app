@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-30 · Shahab · 0.35.2 — Transactions without the sums card
+- **Transactions**: the card with the month's income, expense and net is gone, because Reports → Summary shows the same. The month and its arrows stay on top.
+- **For the other side:** no data changes; the text `tx.net` is gone. 0.35.1 is the Android signing key (PR 48).
+
 ## 2026-12-29 · Shahab · 0.35.0 — One design for the whole app
 - **Every page and window follows one design system** (docs/DESIGN.md, "One system for every page"). Colours, font, logo and all rules of before stay. Nothing was removed and nothing is calculated or saved differently.
 - **What looks different:** same corners, heights and inner space for all cards, buttons and fields; flat buttons; the same soft square behind every icon (cash, gold and stocks had full-coloured circles); one size of name, small line and amount

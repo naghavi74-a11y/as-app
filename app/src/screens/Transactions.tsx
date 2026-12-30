@@ -4,11 +4,10 @@ import { formatJalali } from '../components/Inputs';
 import { Mascot } from '../components/Mascot';
 import { MonthName } from '../components/MonthName';
 import { TxRow, type Lookups } from '../components/TxRow';
-import { SumCard } from '../components/SumCard';
 import { Segmented } from '../components/ui';
 import type { Entry, EntryKind } from '../lib/db';
 import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
-import { periodTotals, sortKey } from '../lib/ledger';
+import { sortKey } from '../lib/ledger';
 import { useKept } from '../lib/back';
 import { useSettings } from '../lib/settings';
 import { categoryPath, useCategories, useEntriesBetween, usePeople, usePlans, useWallets, walletName, useTags } from '../lib/store';
@@ -53,7 +52,6 @@ export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e:
     return [...m.entries()];
   }, [filtered]);
 
-  const totals = periodTotals(txs, look.cats, from, to);
   const step = (n: number) => {
     let [y, mm] = ym;
     mm += n;
@@ -69,13 +67,12 @@ export function Transactions({ onAdd, onOpen }: { onAdd: () => void; onOpen: (e:
     <div className="screen">
       <h1 className="screen-title">{t('tx.title')}</h1>
 
+      {/* Only the month here; its income and expense are in Reports (0.35.2, Shahab). */}
       <div className="month-bar">
         <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label="previous month"><Prev size={20} /></button>
         <MonthName y={ym[0]} m={ym[1]} />
         <button type="button" className="icon-btn" onClick={() => step(1)} disabled={isCurrent} aria-label="next month"><Next size={20} /></button>
       </div>
-
-      <SumCard into={{ label: t('kind.income'), value: totals.income }} out={{ label: t('kind.expense'), value: totals.expense }} net={t('tx.net')} />
 
       <label className="search">
         <Search size={18} aria-hidden="true" />

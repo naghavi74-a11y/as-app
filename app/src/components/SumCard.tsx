@@ -9,7 +9,7 @@ interface Side { label: string; value: number; change?: { node: ReactNode; len: 
 /**
  * Two amounts and what is left between them (0.21.0, Shahab: long amounts broke out of the three small boxes): one card, one
  * amount per line over the full width. All three share one text size, made smaller only when the longest one needs it (`--n`).
- * The bars compare the two. Used by the month in Transactions and by Debts and credits (0.27.0).
+ * The bars compare the two. Used by Debts and credits (0.27.0), cheques, What's due and Reports; not by Transactions any more (0.35.2).
  * `signed`: the last line shows a minus; off when its words already say which way it is.
  */
 export function SumCard(props: SumProps) {

@@ -125,7 +125,6 @@ const fa = {
   'tx.emptyTitle': 'هنوز تراکنشی نداری',
   'tx.emptyBody': 'اولین درآمد یا هزینه‌ات را ثبت کن تا سکه خوشحال شود.',
   'tx.emptyCta': 'افزودن اولین تراکنش',
-  'tx.net': 'خالص',
 
   'reports.title': 'گزارش‌ها',
   'reports.soonTitle': 'نمودارها در راه‌اند',
@@ -222,7 +221,7 @@ const fa = {
   'more.themeLight': 'روشن',
   'more.themeDark': 'تیره',
   'more.about': 'درباره',
-  'more.version': 'نسخه ۰.۳۵.۰',
+  'more.version': 'نسخه ۰.۳۵.۲',
   'unit.toman': 'تومان',
   'unit.rial': 'ریال',
   'tx.time': 'ساعت',
@@ -531,7 +530,6 @@ const en: Record<Key, string> = {
   'tx.emptyTitle': 'No transactions yet',
   'tx.emptyBody': 'Add your first income or expense to make Coin happy.',
   'tx.emptyCta': 'Add your first transaction',
-  'tx.net': 'Net',
 
   'reports.title': 'Reports',
   'reports.soonTitle': 'Charts are on the way',
@@ -628,7 +626,7 @@ const en: Record<Key, string> = {
   'more.themeLight': 'Light',
   'more.themeDark': 'Dark',
   'more.about': 'About',
-  'more.version': 'Version 0.35.0',
+  'more.version': 'Version 0.35.2',
   'unit.toman': 'Toman',
   'unit.rial': 'Rial',
   'tx.time': 'Time',
