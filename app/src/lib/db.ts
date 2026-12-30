@@ -368,6 +368,8 @@ export interface EntrySource {
   auto?: boolean;
   /** 0.8.3: fingerprint of the bank SMS that confirmed this entry (e.g. an instalment), so the SMS isn't recorded again. */
   sms?: string;
+  /** 0.36.0: instalments of several Snapp Pay or DigiPay purchases paid as one (`DueItem.key` in due.ts): each purchase keeps an entry of its own. */
+  bill?: string;
   /** 0.21.0: every bank SMS grouped in this combined entry, when there is more than one (sms-group.ts). `id` / `text` are the first one's. */
   parts?: SmsPart[];
 }

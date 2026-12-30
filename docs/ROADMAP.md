@@ -279,6 +279,10 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Home's box under the total shows everything the user owns, exactly the amount on top of the Assets page (before: without cash and bank accounts, so the two differed).
 - The dock dips around the add button, a new Coin, transactions in two lines, a heat map in five colours without a list under it.
 
+## Snapp Pay and DigiPay as one instalment (0.36.0, 2026-12-30, Shahab)
+- Several purchases of one provider = one amount for each due day; the month-end purchases apart from the 4 and 6 instalments, each provider apart.
+- The provider's own due dates decide what is added up, not the number of instalments left. A month-end purchase asks only for its purchase date.
+
 ## One design for the whole app (0.35.0, 2026-12-29, Shahab)
 - One design system for every page and window; only the look, no feature or calculation. The system: `docs/DESIGN.md`, "One system for every page". On `main` since 30 Dec, after Shahab's review.
 

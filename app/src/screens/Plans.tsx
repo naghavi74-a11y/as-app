@@ -5,10 +5,10 @@ import { BankBadge, ProviderBadge } from '../components/Bank';
 import { ScheduleTable, type InstalmentState } from '../components/DueForms';
 import { formatJalali } from '../components/Inputs';
 import { BigAmount, ConfirmPopup, Sheet, useToast } from '../components/ui';
-import { wayOf } from '../data/bnpl';
+import { billKey, wayOf } from '../data/bnpl';
 import { db, type Entry, type Plan, type PlanRow } from '../lib/db';
-import { daysBetween, deletePlan, isStartEntry, planStatus, rowAmount, type DueItem } from '../lib/due';
-import { dueDay, lenderName, namedByLender, type DueLook } from '../lib/due-text';
+import { daysBetween, deletePlan, dueItems, isStartEntry, planStatus, rowAmount, type DueItem } from '../lib/due';
+import { billCount, billName, dueDay, lenderName, namedByLender, type DueLook } from '../lib/due-text';
 import { formatMoney, unitLabel } from '../lib/format';
 import type { Key } from '../lib/i18n';
 import { finMonthOf, finMonthRange, todayISO } from '../lib/jalali';
@@ -37,10 +37,60 @@ function PlanBar({ p, st, today }: { p: Plan; st: Status; today: string }) {
 
 const lateOnes = (st: Status, today: string) => st.left.filter((r) => r.due < today).length;
 
+/** One loan or purchase in a list. */
+function PlanCard({ p, st, onOpen }: { p: Plan; st: Status; onOpen: (id: string) => void }) {
+  const { t, lang, unit } = useSettings();
+  const today = todayISO();
+  const fmt = (r: number) => formatMoney(r, unit, lang);
+  const late = lateOnes(st, today);
+  return (
+    <button type="button" className={'card plan-card' + (st.finished ? ' is-done' : '')} onClick={() => onOpen(p.id)}>
+      <PlanMark p={p} size={44} />
+      <span className="plan-card-main">
+        <b>{p.name}</b>
+        <small className={late ? 'is-out' : undefined}>
+          {st.next ? <>{late ? <TriangleAlert size={14} /> : <CalendarClock size={14} />} {dueDay(st.next.due, daysBetween(today, st.next.due), t, lang)}</> : <><CheckCircle2 size={14} /> {t('due.paid')}</>}
+        </small>
+      </span>
+      {st.next && <span className="plan-card-each num">{fmt(rowAmount(st.next))}</span>}
+      <span className="plan-card-foot">
+        <PlanBar p={p} st={st} today={today} />
+        <small>{t('due.paidOf').replace('{n}', formatNumber(st.done, lang)).replace('{of}', formatNumber(p.rows.length, lang))}</small>
+      </span>
+      {!st.finished && <span className="plan-card-left"><small>{t('due.leftToPay')}</small><b className="num">{fmt(st.leftTotal)} <small>{unitLabel(unit, lang)}</small></b></span>}
+    </button>
+  );
+}
+
+/** What is still to pay for these purchases, one item for each day: the amounts of a day are one instalment (0.36.0). */
+const billItems = (plans: Plan[], entries: Entry[], today: string) => dueItems({ recurring: [], cheques: [], plans, entries }, today, 20_000);
+
+/** The purchases of one provider as one card: the next amount, how many are left, and all of it together (0.36.0, Shahab). */
+function BillCard({ plans, look, entries, onOpen }: { plans: Plan[]; look: DueLook; entries: Entry[]; onOpen: () => void }) {
+  const { t, lang, unit } = useSettings();
+  const today = todayISO();
+  const fmt = (r: number) => formatMoney(r, unit, lang);
+  const items = billItems(plans, entries, today);
+  const [next] = items;
+  const late = next.days < 0;
+  return (
+    <button type="button" className="card plan-card" onClick={onOpen}>
+      <PlanMark p={plans[0]} size={44} />
+      <span className="plan-card-main">
+        <b>{billName(plans[0], look)}</b>
+        <small className={late ? 'is-out' : undefined}>{late ? <TriangleAlert size={14} /> : <CalendarClock size={14} />} {dueDay(next.date, next.days, t, lang)}</small>
+      </span>
+      <span className="plan-card-each num">{fmt(next.amount)}</span>
+      <span className="plan-card-foot"><small>{billCount(plans.length, look)} · {items.length === 1 ? t('due.billLeftOne') : t('due.billLeft').replace('{n}', formatNumber(items.length, lang))}</small></span>
+      <span className="plan-card-left"><small>{t('due.leftToPay')}</small><b className="num">{fmt(items.reduce((s, i) => s + i.amount, 0))} <small>{unitLabel(unit, lang)}</small></b></span>
+    </button>
+  );
+}
+
 // =====================================================================================
 // The list
 // =====================================================================================
-export function PlanList({ list, entries, onOpen, actions }: { list: Plan[]; entries: Entry[]; onOpen: (id: string) => void; /** The add buttons, under the card. */ actions: ReactNode }) {
+export function PlanList({ list, entries, look, onOpen, onOpenBill, actions }: { list: Plan[]; entries: Entry[]; look: DueLook; onOpen: (id: string) => void; onOpenBill: (b: BillState) => void; /** The add buttons, under the card. */ actions: ReactNode }) {
   const { t, lang, unit } = useSettings();
   const [old, setOld] = useState(false);
   const today = todayISO();
@@ -55,32 +105,22 @@ export function PlanList({ list, entries, onOpen, actions }: { list: Plan[]; ent
   const left = sum(open.flatMap((x) => x.st.left).filter((r) => r.due <= monthEnd));
   const paid = sum(all.flatMap((x) => x.p.rows.filter((r) => r.due >= monthStart && r.due <= monthEnd && !x.st.left.includes(r))));
 
-  const card = ({ p, st }: (typeof all)[number]) => {
-    const late = lateOnes(st, today);
-    return (
-      <li key={p.id}>
-        <button type="button" className={'card plan-card' + (st.finished ? ' is-done' : '')} onClick={() => onOpen(p.id)}>
-          <PlanMark p={p} size={44} />
-          <span className="plan-card-main">
-            <b>{p.name}</b>
-            <small className={late ? 'is-out' : undefined}>
-              {st.next ? <>{late ? <TriangleAlert size={14} /> : <CalendarClock size={14} />} {dueDay(st.next.due, daysBetween(today, st.next.due), t, lang)}</> : <><CheckCircle2 size={14} /> {t('due.paid')}</>}
-            </small>
-          </span>
-          {st.next && <span className="plan-card-each num">{fmt(rowAmount(st.next))}</span>}
-          <span className="plan-card-foot">
-            <PlanBar p={p} st={st} today={today} />
-            <small>{t('due.paidOf').replace('{n}', formatNumber(st.done, lang)).replace('{of}', formatNumber(p.rows.length, lang))}</small>
-          </span>
-          {!st.finished && <span className="plan-card-left"><small>{t('due.leftToPay')}</small><b className="num">{fmt(st.leftTotal)} <small>{u}</small></b></span>}
-        </button>
-      </li>
-    );
+  const card = ({ p, st }: (typeof all)[number]) => <li key={p.id}><PlanCard p={p} st={st} onOpen={onOpen} /></li>;
+  /** Purchases that are paid together are one card, where the first of them stands. */
+  const cards = (rows: typeof all) => {
+    const bills = new Map<string, Plan[]>();
+    for (const { p } of rows) if (billKey(p)) bills.set(billKey(p)!, [...(bills.get(billKey(p)!) ?? []), p]);
+    return rows.map((x) => {
+      const key = billKey(x.p);
+      const together = key ? bills.get(key)! : [];
+      if (together.length < 2) return card(x);
+      return together[0] === x.p && <li key={key}><BillCard plans={together} look={look} entries={entries} onOpen={() => onOpenBill({ key: key!, with: together.map((p) => p.id) })} /></li>;
+    });
   };
   const group = (key: Key, rows: typeof all) => rows.length > 0 && (
     <section key={key}>
       <div className="section-head"><h2>{t(key)}</h2></div>
-      <ul className="plan-cards">{rows.map(card)}</ul>
+      <ul className="plan-cards">{cards(rows)}</ul>
     </section>
   );
 
@@ -103,6 +143,63 @@ export function PlanList({ list, entries, onOpen, actions }: { list: Plan[]; ent
         </section>
       )}
     </>
+  );
+}
+
+// =====================================================================================
+// Several purchases of Snapp Pay or DigiPay, paid as one
+// =====================================================================================
+/** `with`: the purchases it was opened for; they stay on the page when their last instalment is paid there. */
+export interface BillState { key: string; with: string[] }
+
+/** One amount for each month, as long as at least one purchase has an instalment in it; under it the purchases themselves (0.36.0, Shahab). */
+export function BillDetail({ state, look, onClose, onPay, onOpenPlan }: { state: BillState | null; look: DueLook; onClose: () => void; onPay: (i: DueItem) => void; onOpenPlan: (id: string) => void }) {
+  const { t, lang, unit } = useSettings();
+  const entries = useEntries();
+  const all = [...look.plans.values()].filter((p) => billKey(p) === state?.key).map((p) => ({ p, st: planStatus(p, entries) }));
+  const shown = all.filter((x) => state && (!x.st.finished || state.with.includes(x.p.id))).sort((a, b) => (a.st.next?.due ?? '9').localeCompare(b.st.next?.due ?? '9'));
+  // Every purchase deleted from here: nothing to show any more.
+  const gone = !!state && !shown.length;
+  useEffect(() => {
+    if (gone) onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone]);
+  if (!state || gone) return null;
+  const today = todayISO();
+  const u = unitLabel(unit, lang);
+  const items = billItems(shown.map((x) => x.p), entries, today);
+  const [next] = items;
+  const late = items.filter((i) => i.days < 0).length;
+  const rows: PlanRow[] = items.map((i, k) => ({ n: k + 1, due: i.date, principal: i.amount, interest: 0 }));
+  const of = (key: Key, n: number) => t(key).replace('{n}', formatNumber(n, lang));
+  const first = shown[0].p;
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={lenderName(first, look)}
+      full
+      footer={next && <button type="button" className="btn-primary is-block tone-expense" onClick={() => onPay(next)}>{t('due.payNext')}</button>}
+    >
+      <section className="card hero plan-hero">
+        <div className="plan-hero-top">
+          <PlanMark p={first} size={44} />
+          <p><b>{of(state.key.endsWith(':month') ? 'due.billMonths' : 'due.billParts', shown.length)}</b></p>
+          {late > 0 && <span className="plan-late"><TriangleAlert size={14} /> {of('due.lateN', late)}</span>}
+        </div>
+        {next ? <><p className="muted small">{t('due.leftToPay')}</p><BigAmount value={formatMoney(items.reduce((s, i) => s + i.amount, 0), unit, lang)} unit={u} tone="is-out" /></> : <p className="plan-over"><CheckCircle2 size={20} /> {t('due.planDone')}</p>}
+      </section>
+      {next && (
+        <ScheduleTable
+          rows={rows} onRow={(r) => onPay(items[r.n - 1])} sub={(r) => { const { id, parts } = items[r.n - 1]; return parts ? billCount(parts.length, look) : look.plans.get(id)?.name ?? ''; }}
+          state={(r) => (items[r.n - 1].days < 0 ? 'late' : r.n === 1 ? 'next' : 'open')}
+        />
+      )}
+      <section>
+        <div className="section-head"><h2>{t('due.billBuys')}</h2></div>
+        <ul className="plan-cards">{shown.map(({ p, st }) => <li key={p.id}><PlanCard p={p} st={st} onOpen={onOpenPlan} /></li>)}</ul>
+      </section>
+    </Sheet>
   );
 }
 
