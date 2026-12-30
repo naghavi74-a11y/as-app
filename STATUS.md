@@ -16,7 +16,7 @@ Format: `- [Name, date] task — short note`
   0.30.2 (release build, APK check) doesn't stop the warning. No way around it chosen yet.
 
 ## Waiting for test
-- [Shahab, 2026-12-29] 0.35.1 Private signing key for the Android app. **Waiting for Ali:** the two secrets on GitHub (`docs/ANDROID-KEY.md`), then it goes to `main`. To test: the update installs over the app that is
+- [Shahab, 2026-12-29] 0.35.1 Private signing key for the Android app. Ali saved the two secrets on 30 Dec and GitHub signs with the new key; published the same day. To test: the update installs over the app that is
   already on the phone, the data is still there, and Google login works in it.
 - [Shahab, 2026-12-29] 0.35.0 One design for the whole app (look only). Reviewed by Shahab from pictures and published on 30 Dec, together with 0.34.1. To test: every page on a real phone, light and dark.
 - [Shahab, 2026-12-29] 0.34.1 The long press on a name in Debts and credits is gone; Settle stays on the person's page and in a line's window. The Settle button is turquoise, only the word, centred.
