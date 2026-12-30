@@ -42,6 +42,7 @@ import {
   overviewReport, personStatement, spanLabel, tagReport, tagsReport, transactionsReport, trialBalance, type RCtx, type Span, type TxFilter,
 } from '../lib/report/build';
 import { cellText, cellTone, fileName, jalaliText, type Col, type Insight, type ReportDoc, type Row, type SummaryItem, type Table } from '../lib/report/doc';
+import { foldEntries } from '../lib/retired';
 import { useSettings } from '../lib/settings';
 import { catName, categoryPath, childrenOf, useBudgets, useCategories, useEntries, usePeople, usePrices, useTags, useWallets, walletName, digitalValue, useRecurring, usePlans, useCheques } from '../lib/store';
 
@@ -131,12 +132,15 @@ export function PeriodPicker({ value, onChange, allowAll = true }: { value: Peri
 // =====================================================================================
 export function useReportCtx(): RCtx {
   const { t, lang, unit } = useSettings();
-  const entries = useEntries();
+  const saved = useEntries();
   const cats = useCategories();
+  // A report only reads: what is on a category the app no longer has counts for the one that stands for it (0.37.0).
+  const entries = useMemo(() => foldEntries(saved, cats), [saved, cats]);
   const wallets = useWallets(true);
   const people = usePeople(true);
   const tags = useTags();
-  const budgets = useBudgets();
+  const limits = useBudgets();
+  const budgets = useMemo(() => limits.filter((b) => !cats.find((c) => c.id === b.id.slice(2))?.into), [limits, cats]);
   const prices = usePrices();
   const recurring = useRecurring();
   const plans = usePlans();
@@ -663,13 +667,13 @@ export function ReportScreen({
         <div className="field">
           <span className="field-label">{t('rep.category')}</span>
           <PickField
-            label={t('rep.category')} placeholder={t('rp.allCategories')} value={f.categoryId ?? ''} onChange={(v) => setFilter({ categoryId: v || undefined })}
+            label={t('rep.category')} placeholder={t('rp.allCategories')} search={t('cats.search')} value={f.categoryId ?? ''} onChange={(v) => setFilter({ categoryId: v || undefined })}
             options={[
               { id: '', name: t('rp.allCategories') },
               // In the user's own order (0.14.1).
               ...(['expense', 'income'] as const).flatMap((k) => childrenOf(ctx.cats, null, k).flatMap((c) => [
                 { id: c.id, name: catName(c, lang), group: t(`kind.${k}` as Key), mark: <CatIcon name={c.icon} size={20} /> },
-                ...childrenOf(ctx.cats, c.id).map((x) => ({ id: x.id, name: catName(x, lang), group: t(`kind.${k}` as Key), sub: true })),
+                ...childrenOf(ctx.cats, c.id).map((x) => ({ id: x.id, name: catName(x, lang), group: t(`kind.${k}` as Key), sub: true, under: catName(c, lang) })),
               ])),
             ]}
           />

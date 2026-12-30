@@ -15,6 +15,7 @@
  *   (due.ts `notifyDue`).
  * - On logout, or when another account's data comes to this device, it gets a new address: the old account can't reach it any more.
  */
+import { foldCats } from './retired';
 import { liveQuery, type Subscription } from 'dexie';
 import { db, newId } from './db';
 import { lookMaps, type DueLook } from './due-text';
@@ -172,7 +173,7 @@ const startedAt = Date.now();
 async function makePlan(): Promise<Planned[]> {
   const s = readSettings();
   const [recurring, plans, cheques, entries, cats, wallets, people] = await Promise.all([db.recurring.toArray(), db.plans.toArray(), db.cheques.toArray(), db.entries.toArray(), db.categories.toArray(), db.wallets.toArray(), db.people.toArray()]);
-  const look: DueLook = { t: (k) => translate(s.lang, k), lang: s.lang, cats: lookMaps(cats), wallets: lookMaps(wallets), people: lookMaps(people), recurring: lookMaps(recurring), plans: lookMaps(plans), cheques: lookMaps(cheques) };
+  const look: DueLook = { t: (k) => translate(s.lang, k), lang: s.lang, cats: lookMaps(foldCats(cats)), wallets: lookMaps(wallets), people: lookMaps(people), recurring: lookMaps(recurring), plans: lookMaps(plans), cheques: lookMaps(cheques) };
   planDay = todayISO();
   return planNotes({ recurring, plans, cheques, entries }, look, s);
 }

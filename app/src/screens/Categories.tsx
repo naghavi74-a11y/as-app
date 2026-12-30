@@ -1,15 +1,15 @@
 import { useRef, useState } from 'react';
 import { ChevronDown, Eye, EyeOff, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { CatBadge } from '../components/CatIcon';
-import { IconChooser } from '../components/Inputs';
+import { IconField } from '../components/Inputs';
 import { ActRow, ConfirmPopup, PromptSheet, Segmented, SubScreen, useToast } from '../components/ui';
-import { isAppCategory, TRANSFER_FEE_CATEGORY } from '../data/categories';
+import { isAppCategory } from '../data/categories';
 import { catColor } from '../lib/cat-color';
 import type { Category } from '../lib/db';
 import { formatNumber } from '../lib/money';
 import { useKept } from '../lib/back';
 import { useSettings } from '../lib/settings';
-import { addCategory, catName, childrenOf, deleteCategory, orderCategories, renameCategory, restoreCategories, setCategoryHidden, setCategoryIcon, subtreeIds, useCategories, useUsedCategoryIds } from '../lib/store';
+import { addCategory, categoryUses, catName, childrenOf, deleteCategory, orderCategories, renameCategory, restoreCategories, setCategoryHidden, setCategoryIcon, subtreeIds, useCategories } from '../lib/store';
 
 /** A category being dragged: its level's ids as shown, where it started and where it would land. */
 interface Drag { id: string; ids: string[]; from: number; to: number; dy: number; heights: number[] }
@@ -28,14 +28,14 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
   /** The category the user is asked about before it is deleted. */
   const [ask, setAsk] = useState<Category | null>(null);
   const askSubs = ask ? subtreeIds(cats, ask.id).length - 1 : 0;
-  const used = useUsedCategoryIds();
-  /** Why a category can't be deleted (it, or a sub-category, has entries; or the app needs it), or null. */
-  const blockReason = (c: Category) => {
-    const ids = subtreeIds(cats, c.id);
-    if (ids.some((id) => id === TRANSFER_FEE_CATEGORY || isAppCategory(id))) return t('cats.cantDeleteSystem');
-    if (ids.some((id) => used.has(id))) return t('cats.cantDeleteUsed');
-    return null;
-  };
+  const [uses, setUses] = useState(0);
+  const askDelete = async (c: Category) => { setUses(await categoryUses(subtreeIds(cats, c.id))); setAsk(c); };
+  /** What the question says: its sub-categories go too, what stays, and that the app goes on recording under it. */
+  const askText = ask && [
+    askSubs > 0 && t('cats.delSubs').replace('{n}', formatNumber(askSubs, lang)),
+    uses > 0 && t('cats.delKeep').replace('{n}', formatNumber(uses, lang)),
+    subtreeIds(cats, ask.id).some(isAppCategory) && t('cats.delApp'),
+  ].filter(Boolean).join(' ');
   const remove = async (c: Category) => {
     const subs = subtreeIds(cats, c.id).length - 1;
     const removed = await deleteCategory(c.id);
@@ -191,7 +191,7 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
         title={dialog?.mode === 'add' ? (dialog.parent ? `${t('cats.addSub')} · ${catName(dialog.parent, lang)}` : t('cats.addMain')) : ''}
         label={t('cats.newName')}
         onClose={() => setDialog(null)}
-        extra={dialog?.mode === 'add' ? <IconChooser value={icon} onChange={setIcon} /> : null}
+        extra={dialog?.mode === 'add' ? <IconField value={icon} onChange={setIcon} /> : null}
         onSubmit={async (name) => {
           if (dialog?.mode !== 'add') return;
           await addCategory(dialog.parent?.id ?? null, kind, name, icon);
@@ -209,10 +209,10 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
         extra={
           dialog?.mode === 'edit' ? (
             <>
-              <IconChooser value={icon} onChange={setIcon} />
+              <IconField value={icon} onChange={setIcon} color={catColor(cats, dialog.cat.id)} />
               <div className="act-list">
                 <ActRow icon={dialog.cat.archived ? <Eye size={20} /> : <EyeOff size={20} />} label={t(dialog.cat.archived ? 'cats.unhide' : 'cats.hide')} plain onClick={async () => { await hide(dialog.cat); setDialog(null); }} />
-                <ActRow icon={<Trash2 size={20} />} label={t('cats.del')} danger off={!!blockReason(dialog.cat)} sub={blockReason(dialog.cat) ?? undefined} onClick={() => setAsk(dialog.cat)} />
+                <ActRow icon={<Trash2 size={20} />} label={t('cats.del')} danger onClick={() => askDelete(dialog.cat)} />
               </div>
             </>
           ) : null
@@ -228,7 +228,7 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
       <ConfirmPopup
         open={!!ask}
         title={ask ? t('cats.delQ').replace('{name}', catName(ask, lang)) : ''}
-        text={askSubs ? t('cats.delSubs').replace('{n}', formatNumber(askSubs, lang)) : undefined}
+        text={askText || undefined}
         yes={[{ label: t('delete'), run: () => ask && remove(ask) }]}
         onClose={() => setAsk(null)}
       />

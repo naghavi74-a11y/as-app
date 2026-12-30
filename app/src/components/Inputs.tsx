@@ -6,11 +6,13 @@ import {
   addDaysISO, isoToJalali, jalaliMonthLength, jalaliToISO, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO, weekdayOf,
 } from '../lib/jalali';
 import { amountInWords, digitsOnly, formatNumber, localDigits, whole } from '../lib/money';
+import { findCategories } from '../lib/find-category';
 import { useSettings } from '../lib/settings';
 import { addCategory, catName, childrenOf, savePerson } from '../lib/store';
 import { CatBadge, CatIcon, PICKABLE_ICONS } from './CatIcon';
 import { FieldError } from './Form';
 import { PickField } from './PickField';
+import { SearchBox } from './Picked';
 import { PromptSheet, Sheet, useToast } from './ui';
 
 // ---------------- Amount ----------------
@@ -221,7 +223,8 @@ export function CategoryField({
 
 /**
  * The categories in rows (0.34.0, Shahab): only the main ones at first; one with sub-categories has an arrow, and a tap shows them in rows right
- * under it. A main category itself is the first of those rows. New ones can be added at every level.
+ * under it. A main category itself is the first of those rows. New ones can be added at every level. The search box on top (0.37.0, Shahab)
+ * answers with a flat list: main and sub-categories, each picked with one tap.
  */
 export function CategoryPicker({ open, onClose, cats, kind, onPick }: { open: boolean; onClose: () => void; cats: Category[]; kind: 'expense' | 'income'; onPick: (id: string) => void }) {
   const { t, lang } = useSettings();
@@ -230,8 +233,11 @@ export function CategoryPicker({ open, onClose, cats, kind, onPick }: { open: bo
   /** Where a new one goes: under this one, or (null) among the main ones. */
   const [adding, setAdding] = useState<Category | null | undefined>();
   const [icon, setIcon] = useState('Tag');
+  const [q, setQ] = useState('');
+  const typed = q.trim();
+  const found = useMemo(() => (typed ? findCategories(cats, kind, typed, lang) : []), [cats, kind, typed, lang]);
   useEffect(() => {
-    if (open) setShown([]);
+    if (open) { setShown([]); setQ(''); }
   }, [open]);
   const add = (parent: Category | null) => { setIcon(parent?.icon ?? 'Tag'); setAdding(parent); };
   // What was just opened is brought into view, its sub-categories too.
@@ -266,17 +272,27 @@ export function CategoryPicker({ open, onClose, cats, kind, onPick }: { open: bo
   return (
     <>
       <Sheet open={open} onClose={onClose} title={t('tx.pickCategory')} full>
+        <div className="search-top"><SearchBox value={q} onChange={setQ} placeholder={t('cats.search')} /></div>
+        {typed && !found.length && <p className="muted" role="status">{t('cats.noHit')}</p>}
         <ul className="cat-rows" ref={list}>
-          {rows(null)}
-          <li><button type="button" className="cat-row is-add" onClick={() => add(null)}><span className="cat-icon"><Plus size={20} aria-hidden="true" /></span><span className="cat-name">{t('cats.addMain')}</span></button></li>
+          {typed ? found.map(({ cat, above }) => (
+            <li key={cat.id}>
+              <button type="button" className="cat-row" onClick={() => onPick(cat.id)}>
+                <CatBadge name={cat.icon} color={catColor(cats, cat.id)} />
+                <span className="cat-name">{catName(cat, lang)}{above.length > 0 && <small>{above.map((c) => catName(c, lang)).join(' › ')}</small>}</span>
+              </button>
+            </li>
+          )) : rows(null)}
+          {!found.length && <li><button type="button" className="cat-row is-add" onClick={() => add(null)}><span className="cat-icon"><Plus size={20} aria-hidden="true" /></span><span className="cat-name">{typed ? t('cats.addNamed').replace('{name}', typed) : t('cats.addMain')}</span></button></li>}
         </ul>
       </Sheet>
       <PromptSheet
         open={adding !== undefined}
         title={adding ? `${t('cats.addSub')} · ${catName(adding, lang)}` : t('cats.addMain')}
         label={t('cats.newName')}
+        initial={adding ? '' : typed}
         onClose={() => setAdding(undefined)}
-        extra={<IconChooser value={icon} onChange={setIcon} />}
+        extra={<IconField value={icon} onChange={setIcon} />}
         onSubmit={async (name) => {
           const id = await addCategory(adding?.id ?? null, kind, name, icon);
           setAdding(undefined);
@@ -288,33 +304,38 @@ export function CategoryPicker({ open, onClose, cats, kind, onPick }: { open: bo
   );
 }
 
-export function IconChooser({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** The icon in one row; a tap opens all of them in a window of their own. No scrolling box inside a form: it hid the rows under it (0.37.0). */
+export function IconField({ value, onChange, color = 'var(--brand)' }: { value: string; onChange: (v: string) => void; color?: string }) {
   const { t } = useSettings();
-  const grid = useRef<HTMLDivElement>(null);
-  // The list is long: show the chosen icon when the chooser opens.
-  useEffect(() => {
-    const on = grid.current?.querySelector<HTMLElement>('.icon-choice.is-on');
-    if (on && grid.current) grid.current.scrollTop = on.offsetTop - grid.current.offsetTop - 60;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const [open, setOpen] = useState(false);
   return (
     <div className="field">
       <span className="field-label">{t('cats.icon')}</span>
+      <button type="button" className="picker-btn" aria-haspopup="dialog" aria-label={t('cats.icon')} onClick={() => setOpen(true)}>
+        <CatBadge name={value} color={color} small />
+        <span className="pick-name">{t('cats.changeIcon')}</span>
+        <ChevronDown size={18} className="pick-arrow" aria-hidden="true" />
+      </button>
+      <IconSheet open={open} value={value} onPick={onChange} onClose={() => setOpen(false)} />
+    </div>
+  );
+}
+
+export function IconSheet({ open, value, onPick, onClose }: { open: boolean; value: string; onPick: (v: string) => void; onClose: () => void }) {
+  const { t } = useSettings();
+  const grid = useRef<HTMLDivElement>(null);
+  // The list is long: the chosen icon is in view when it opens.
+  useEffect(() => { if (open) grid.current?.querySelector('.is-on')?.scrollIntoView({ block: 'center' }); }, [open]);
+  return (
+    <Sheet open={open} onClose={onClose} title={t('cats.icon')} full>
       <div className="icon-grid" ref={grid}>
         {PICKABLE_ICONS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            className={'icon-choice' + (value === name ? ' is-on' : '')}
-            onClick={() => onChange(name)}
-            aria-label={name}
-            aria-pressed={value === name}
-          >
+          <button key={name} type="button" className={'icon-choice' + (value === name ? ' is-on' : '')} onClick={() => { onPick(name); onClose(); }} aria-label={name} aria-pressed={value === name}>
             <CatIcon name={name} />
           </button>
         ))}
       </div>
-    </div>
+    </Sheet>
   );
 }
 

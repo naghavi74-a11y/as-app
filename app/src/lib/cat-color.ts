@@ -14,6 +14,6 @@ export function catColor(cats: Category[], id?: string): string {
   let root = byId(id);
   if (!root) return 'var(--cat-10)';
   for (let up = byId(root.parentId); up; up = byId(up.parentId)) root = up;
-  const n = place.get(root.id) ?? [...root.id].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const n = place.get(root.into ?? root.id) ?? [...root.id].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7);
   return `var(--cat-${(n % CAT_COLORS) + 1})`;
 }

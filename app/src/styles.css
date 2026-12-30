@@ -256,6 +256,11 @@ ul.list { padding: var(--s-1h) var(--s-4); }
 .cat-rows { list-style: none; margin: 0; padding: 0; }
 .cat-row { display: flex; align-items: center; width: 100%; padding: var(--s-1h) 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: start; }
 .cat-rows > li:last-child > .cat-row { border-bottom: 0; }
+.cat-name small { display: block; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; line-height: 1.7; }
+/* The search of a long list stays in view while the list scrolls (0.37.0). */
+.search-top { position: sticky; top: 0; z-index: 2; margin: 0 calc(-1 * var(--gutter)) calc(-1 * var(--s-2)); padding: var(--s-4) var(--gutter) var(--s-2); background: var(--bg); }
+.sheet-body:has(> .search-top) { padding-top: 0; }
+.search-top ~ .cat-rows .is-sub { scroll-margin-top: calc(var(--ctl-h) + var(--row-h) + var(--s-6)); }
 .cat-row:active { background: var(--surface-2); }
 .cat-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-md); }
 .cat-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -267,7 +272,7 @@ ul.list { padding: var(--s-1h) var(--s-4); }
 .cat-rows.is-sub .cat-name { font-size: var(--fs-sm); }
 .cat-row.is-add { color: var(--brand); }
 .cat-row.is-add .cat-icon { background: var(--brand-soft); color: var(--brand); }
-.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: var(--s-1h); max-height: 236px; overflow-y: auto; padding: var(--s-0h); }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: var(--s-1h); }
 .icon-choice { display: grid; place-items: center; height: 44px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 .icon-choice.is-on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
 
@@ -320,7 +325,8 @@ ul.list { padding: var(--s-1h) var(--s-4); }
 }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
-.sheet-body { flex: 1; overflow-y: auto; display: grid; align-content: start; overscroll-behavior: contain; }
+/* Rows as tall as what they hold (0.37.0): with `auto` a part with a cut edge (.act-list) was squeezed instead of the window scrolling. */
+.sheet-body { flex: 1; overflow-y: auto; display: grid; grid-auto-rows: max-content; align-content: start; overscroll-behavior: contain; }
 /* Without a foot the last row must stay clear of the phone's own bar (0.34.0). */
 .sheet:not(:has(> .sheet-foot)) > .sheet-body { padding-bottom: calc(var(--s-4) + var(--sa-b)); }
 .sheet:not(:has(> .sheet-foot)) > .sheet-body:has(> .tag-picks) { padding-bottom: calc(14dvh + var(--sa-b)); }

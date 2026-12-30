@@ -306,3 +306,7 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - One look for every checkbox; every person in Debts and credits has the same page, without the balance under each line; Home shows only bank SMS that still need their details, and no SMS card otherwise.
 - The heat map has the same colours everywhere and is only in Reports → Summary; the Analysis tab is gone (its findings stay in the list of reports as "Smart analysis").
 - Reports → Summary: the four boxes on top, the accounts and the debts were redesigned from Shahab's screenshots.
+
+## Shahab's changes of 30 December: categories (0.37.0)
+- "Loss on selling assets" and "Repaying a personal loan" are no categories any more. Assumption, told to Shahab: what is recorded there counts under "Other expenses" and "Loans & installments".
+- Every category can be deleted, also one with transactions or one the app records under; the past stays as it was.

@@ -16,6 +16,7 @@ Format: `- [Name, date] task — short note`
   0.30.2 (release build, APK check) doesn't stop the warning. No way around it chosen yet.
 
 ## Waiting for test
+- [Shahab, 2026-12-30] 0.37.0 Categories: new names, two removed, search above every list, Delete works for every category, Edit category window. Not published: waits for Shahab's review.
 - [Shahab, 2026-12-29] 0.35.0 One design for the whole app (look only). Reviewed by Shahab from pictures and published on 30 Dec, together with 0.34.1. To test: every page on a real phone, light and dark.
 - [Shahab, 2026-12-29] 0.34.1 The long press on a name in Debts and credits is gone; Settle stays on the person's page and in a line's window. The Settle button is turquoise, only the word, centred.
 - [Shahab, 2026-12-29] 0.34.0 Due dates and cheques, categories in rows, bank SMS page, login code in five boxes, question for notifications. To test on a real Android phone: a login by phone (Google's question

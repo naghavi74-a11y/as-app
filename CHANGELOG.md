@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-30 · Shahab · 0.37.0 — Categories: names, search, deleting
+- **New names, everywhere:** Social gatherings («دورهمی»), Eidi («عیدی», given and received), Funeral («ختم»). A name the user typed stays.
+- **Two categories are gone:** "Loss on selling assets" and "Repaying a personal loan". Past transactions stay; in lists and reports they now count under "Other expenses" and "Loans & installments". A new loss on a sale
+  goes to "Other expenses" too, so the totals stay right.
+- **A search box above every list of categories** (all forms, budgets, cheques, reports and their filter): Persian or English name, with or without spaces; the answers are main and sub-categories together. Nothing found = "Add …" with that name.
+- **Delete category always works.** It was grey for a category with transactions or one the app records under (Investments, for example), and the line that said why was cut off. Now it leaves every list; its past transactions
+  keep its name, and the question says how many there are. Undo puts it back.
+- **Edit category:** the box of icons squeezed the buttons under it. The icon is now one row that opens all icons in their own window (also for projects and events); no window can squeeze its parts any more.
+- **For Ali:** the rule "categories the app records under can't be deleted" is replaced (Shahab): they leave the lists, their record stays. New: `RETIRED` in `data/categories.ts`, `lib/retired.ts`, `lib/find-category.ts`,
+  `Category.gone`; `IconField` / `IconSheet` instead of `IconChooser`; `PickField` has `search`. No new Dexie version, no server change. Test `categories`.
+
 ## 2026-12-29 · Shahab · 0.35.0 — One design for the whole app
 - **Every page and window follows one design system** (docs/DESIGN.md, "One system for every page"). Colours, font, logo and all rules of before stay. Nothing was removed and nothing is calculated or saved differently.
 - **What looks different:** same corners, heights and inner space for all cards, buttons and fields; flat buttons; the same soft square behind every icon (cash, gold and stocks had full-coloured circles); one size of name, small line and amount

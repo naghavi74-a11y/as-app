@@ -9,7 +9,9 @@ import { isMoney, isVenue, type Wallet } from '../lib/db';
 import { useBackClose } from '../lib/back';
 import { formatMoney } from '../lib/format';
 import { HIDDEN, useSettings } from '../lib/settings';
+import { nameRank } from '../lib/find-category';
 import { walletName } from '../lib/store';
+import { SearchBox } from './Picked';
 import { BankBadge, CardTail, WalletMark } from './Bank';
 import { BANKS, bankByCode, defaultBankName } from '../data/banks';
 
@@ -23,9 +25,11 @@ export interface PickOption {
   group?: string;
   /** A step to the inside (a sub-category). */
   sub?: boolean;
+  /** With `search`: the row it stands under; said beside it in the answers, and found by its name too. */
+  under?: string;
 }
 
-export function PickField({ options, value, onChange, label, placeholder, action }: {
+export function PickField({ options: all, value, onChange, label, placeholder, action, search }: {
   options: PickOption[];
   value: string;
   onChange: (id: string) => void;
@@ -33,13 +37,19 @@ export function PickField({ options, value, onChange, label, placeholder, action
   placeholder: string;
   /** A last row that is not a choice, e.g. "New asset". */
   action?: { label: string; icon?: ReactNode; run: () => void };
+  /** A search box above the list (0.37.0), with these words in it. */
+  search?: string;
 }) {
+  const { t } = useSettings();
+  const [q, setQ] = useState('');
+  const typed = !!search && !!q.trim();
+  const options = typed ? all.filter((o) => nameRank(o.name, q) !== undefined || (nameRank(o.under, q) ?? 2) < 2) : all;
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(-1);
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const id = useId();
-  const picked = options.find((o) => o.id === value);
+  const picked = all.find((o) => o.id === value);
   const count = options.length + (action ? 1 : 0);
   useBackClose(open, () => setOpen(false));
 
@@ -65,7 +75,8 @@ export function PickField({ options, value, onChange, label, placeholder, action
   }, [open, at]);
 
   const show = () => {
-    setAt(options.findIndex((o) => o.id === value));
+    setQ('');
+    setAt(all.findIndex((o) => o.id === value));
     setOpen(true);
   };
   const choose = (i: number) => {
@@ -78,10 +89,10 @@ export function PickField({ options, value, onChange, label, placeholder, action
       e.preventDefault();
       if (!open) return show();
       setAt((i) => Math.min(count - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1))));
-    } else if (open && (e.key === 'Enter' || e.key === ' ') && at >= 0) {
+    } else if (open && (e.key === 'Enter' || (e.key === ' ' && e.currentTarget.tagName === 'BUTTON')) && at >= 0) {
       e.preventDefault();
       choose(at);
-    } else if (e.key === 'Tab') setOpen(false);
+    } else if (e.key === 'Tab' && !(search && e.currentTarget.tagName === 'BUTTON')) setOpen(false);
   };
 
   return (
@@ -96,13 +107,14 @@ export function PickField({ options, value, onChange, label, placeholder, action
         {picked?.end}
         <ChevronDown size={18} className="pick-arrow" aria-hidden="true" />
       </button>
-      {open && (
+      {open && search && <div onKeyDown={onKey}><SearchBox value={q} onChange={(v) => { setQ(v); setAt(-1); }} placeholder={search} /></div>}
+      {open && ((options.length || action) ? (
         <ul className="pick-list" id={id} role="listbox" aria-label={label} ref={list}>
           {options.map((o, i) => (
-            <li key={o.id} id={`${id}-${i}`} role="option" aria-selected={o.id === value} data-group={o.group && o.group !== options[i - 1]?.group ? o.group : undefined} className={'pick-opt' + (o.sub ? ' is-sub' : '') + (o.id === value ? ' is-on' : '') + (i === at ? ' is-at' : '')} onClick={() => choose(i)}>
+            <li key={o.id} id={`${id}-${i}`} role="option" aria-selected={o.id === value} data-group={o.group && o.group !== options[i - 1]?.group ? o.group : undefined} className={'pick-opt' + (o.sub && !typed ? ' is-sub' : '') + (o.id === value ? ' is-on' : '') + (i === at ? ' is-at' : '')} onClick={() => choose(i)}>
               {o.mark}
               <span className="pick-name">{o.name}</span>
-              {o.end}
+              {typed && o.under ? <small className="muted">{o.under}</small> : o.end}
               {o.id === value && <Check size={18} className="pick-tick" aria-hidden="true" />}
             </li>
           ))}
@@ -113,7 +125,7 @@ export function PickField({ options, value, onChange, label, placeholder, action
             </li>
           )}
         </ul>
-      )}
+      ) : <p className="muted" role="status">{t('ven.none')}</p>)}
     </div>
   );
 }
