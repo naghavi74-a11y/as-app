@@ -376,16 +376,27 @@ select.input { appearance: auto; }
 .cmb-head { display: flex; justify-content: space-between; align-items: baseline; }
 .cmb-head h3 { margin: 0; }
 .cmb-side.is-from .cmb-head b { color: var(--red); }
-.cmb-row { display: grid; gap: var(--s-2); padding: var(--s-2h); }
-.cmb-row-top { display: flex; gap: var(--s-1h); align-items: center; }
-.cmb-row-top .segmented { flex: 1; }
-.cmb-row-top .segmented button.is-on { box-shadow: none; }
-.cmb-row .input, .cmb-row .picker-btn { background: var(--surface); }
 .cmb-foot { display: grid; gap: var(--s-2h); }
-.cmb-balance { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-1h) var(--s-3); font-size: var(--fs-sm); color: var(--muted); }
-.cmb-balance b { color: var(--ink); }
-.cmb-balance.is-ok span:last-child { color: var(--mint); font-weight: 700; }
-.cmb-balance.is-off span:last-child, .cmb-balance.is-off span:last-child b { color: var(--red); font-weight: 700; }
+.cmb-balance { display: grid; gap: var(--s-1h); }
+.cmb-balance b { display: flex; align-items: center; gap: var(--s-1h); }
+.cmb-balance.is-ok b { color: var(--mint); }
+.cmb-balance.is-off b { color: var(--red); }
+.cmb-bar { height: var(--s-1h); border-radius: var(--r-pill); background: var(--track); overflow: hidden; }
+.cmb-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--red); transition: width var(--d-base) var(--ease); }
+.cmb-balance.is-ok .cmb-bar > span { background: var(--mint); }
+@media (prefers-reduced-motion: reduce) { .cmb-bar > span { transition: none; } }
+/* The four kinds of a row (0.39.0): on an empty card, and on top of a row's window. */
+.cmb-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-1h); }
+.cmb-kinds .kind-opt { flex-direction: column; min-height: calc(68 * var(--u)); border-radius: var(--tile-r); font-size: var(--fs-xs); line-height: 1.35; text-align: center; }
+.kind-opt.is-wallet.is-on { border-color: var(--brand); background: var(--brand-soft); }
+.cmb-lines { display: grid; }
+.cmb-lines .list-row { width: 100%; font: inherit; color: inherit; cursor: pointer; }
+.cmb-lines .list-main b, .cmb-lines .list-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmb-lines .list-amount.is-buy { color: var(--transfer); }
+/* The button stands on the card's own edge: no line under the last row, and room for its words. */
+.cmb-lines > .list-row:last-child, .cmb-lines > .list-row:last-child::after { border-bottom: 0; }
+.foot-row > .cmb-next { flex: none; width: auto; padding-inline: var(--s-3h); }
+.cmb-rest { justify-self: start; color: var(--brand); background: var(--brand-soft); border-color: transparent; font-weight: 600; }
 
 .op-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
 .op-tile { gap: var(--s-0h); text-align: start; border: 1px solid var(--line); background: var(--surface); }
@@ -2060,17 +2071,7 @@ button.act-row:active, label.act-row:active { background: var(--surface-2); }
 .sms-pick-sum { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); margin: 0; white-space: nowrap; font-size: var(--fs-sm); color: var(--muted); }
 .sms-pick-sum b { font-size: var(--fs-lg); }
 .sms-pick-sum small { color: var(--muted); font-weight: 400; font-size: var(--fs-2xs); }
-.cmb-sms { display: flex; align-items: center; gap: var(--s-2h); }
-.cmb-sms-main { flex: 1; min-width: 0; display: grid; gap: var(--s-0h); }
-.cmb-sms-main p { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); margin: 0; }
-.cmb-sms-main p > b:first-child { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cmb-sms-sum { flex: none; white-space: nowrap; }
-.cmb-sms.is-out .cmb-sms-sum { color: var(--red); }
-.cmb-sms.is-in .cmb-sms-sum { color: var(--mint); }
-.cmb-sms-main small { color: var(--muted); font-size: var(--fs-xs); }
-.cmb-sms-main small svg { vertical-align: -2px; }
 .cmb-sms-tag { flex: 1; display: inline-flex; align-items: center; gap: var(--s-1h); color: var(--muted); font-size: var(--fs-sm); }
-.cmb-sms-acts { display: flex; flex: none; margin-inline-end: calc(-1 * var(--s-1h)); }
 @media (prefers-reduced-motion: reduce) { .sms-pick { transition: none; } }
 
 /* ---------- Debts and credits (0.27.0, Shahab): the list of people and one person's account ---------- */
@@ -2238,10 +2239,10 @@ h2, .card > h2, .card-head h2, .section-head h2, .onboard-card h2, .confirm h2 {
 .chip { min-height: var(--ctl-h-sm); padding-block: var(--s-1); }
 
 /* One switch between options: a groove and a white thumb, on any ground. A colour is only in the word (money out, money in). */
-.segmented, .cmb-row-top .segmented { background: var(--track); border-radius: var(--ctl-r); padding: 4px; }
+.segmented { background: var(--track); border-radius: var(--ctl-r); padding: 4px; }
 .segmented::before { background: var(--thumb); border-radius: var(--r-sm); box-shadow: 0 1px 3px rgb(var(--shadow) / 0.16); }
 .segmented button { min-height: 40px; border-radius: var(--r-sm); font-weight: 600; font-size: var(--fs-sm); line-height: 1.35; }
-.segmented button.is-on, .cmb-row-top .segmented button.is-on { font-weight: 700; background: transparent; }
+.segmented button.is-on { font-weight: 700; background: transparent; }
 .segmented.is-toned button.is-on.tone-expense { color: var(--red); }
 .segmented.is-toned button.is-on.tone-income { color: var(--mint); }
 .segmented.is-toned button.is-on.tone-transfer { color: var(--transfer); }
@@ -2299,7 +2300,6 @@ h2, .card > h2, .card-head h2, .section-head h2, .onboard-card h2, .confirm h2 {
 .cmb-head { padding-inline: var(--s-1); }
 .cmb-head h3::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-inline-end: var(--s-2); border-radius: 50%; background: var(--transfer); vertical-align: 1px; }
 .cmb-side.is-from .cmb-head h3::before { background: var(--red); }
-.cmb-row { border-radius: var(--tile-r); }
 .card:has(> .tx-list:last-child), .card:has(> .list:last-child), .card:has(> .stmt-list:last-child), .card:has(> .asset-group:last-child) { padding-bottom: var(--s-2); }
 
 /* A box to pick: the tile beside the name; three in a row stand in the middle. The picked one has a line and a soft ground in its own colour, here and in chips. */
@@ -2320,8 +2320,6 @@ h2, .card > h2, .card-head h2, .section-head h2, .onboard-card h2, .confirm h2 {
 .sheet.is-full .cat-rows:not(.is-sub) { padding: var(--s-1) var(--card-pad); border: 1px solid var(--line); border-radius: var(--card-r); background: var(--surface); }
 .act-list, .sms-source { background: var(--surface); }
 .sheet:not(.is-full) .sms-source { background: var(--surface-2); }
-.cmb-side > .chip { min-height: var(--ctl-h-sm); border-radius: var(--ctl-r); justify-content: center; }
-.cmb-row { border: 0; background: var(--surface-2); }
 .sms-input { display: block; }
 .card > .field + .foot-row { margin-top: var(--s-3); }
 .more-tile { align-content: start; padding-block: var(--s-3h) var(--s-2h); }

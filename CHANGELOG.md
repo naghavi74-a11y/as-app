@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
+## 2026-12-30 · Ali · 0.39.0 — Combined transaction: a new, simpler form
+- **Two cards:** "Where from?" («پول از کجا آمد؟») and "Where to?" («پول کجا رفت؟»). Every item is one line: name, details, amount. Before, every field of every row was open, about 2.4 screens before typing anything.
+- **One small window for one item:** a tap on a kind, on "Add" or on a line opens only that item. Bank fee, tag, note and "for a purchase" open when they are needed. "Add and next" goes straight to the next one.
+  Closing the window (X or Back) changes nothing.
+- **What is left** is said at the bottom with a bar ("2,000,000 Toman: where did it go?"), and one tap in the window fills in all that is left.
+- The six kinds of "+" show on top until the first item is added. "Choose from bank SMS" shows when there are SMS to choose.
+- Nothing is removed: accounts, people, income, expense, buying and selling assets, fees, tags, notes, bank SMS.
+- **For Shahab:** no data changes, no new database version, no server change. Only `components/CombinedSheet.tsx` (rows are still changed in place; `box` = the open one, `box.before` = what closing puts back), styles `.cmb-*`,
+  texts `cmb.*`. A new field of a row goes in `rowSheet()`, and on its line in `line()`. The words "sources / destinations" are gone.
+
 ## 2026-12-30 · Shahab · 0.38.0 — New logos, and a clearer Security and backup page
 - Published together with 0.35.1, 0.35.2, 0.35.3, 0.36.0 and 0.37.0 below, as one version.
 - **New logo everywhere** (Shahab's set, kept in `docs/brand/logo`): the icon on the home screen of phones (web version and Android), the browser's tab, the start-up motion (white symbol on dark blue), the lock screen, the login page,

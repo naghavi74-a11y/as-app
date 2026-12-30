@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { MessageSquareText, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Check, Landmark, MessageSquareText, Minus, Plus, Trash2, TrendingUp, UserRound, X } from 'lucide-react';
 import type { Entry, Leg } from '../lib/db';
 import { isCash, isVenue, newId } from '../lib/db';
-import { formatNumber, fromRials, localDigits, parseDecimal, toRials } from '../lib/money';
+import { formatNumber, fromRials, whole, localDigits, parseDecimal, toRials } from '../lib/money';
 import { costOf, qtyText, roundQty } from '../lib/assets';
 import { accountTotals, walletBalances } from '../lib/ledger';
 import { fits, lastKind, loadSum, newSum, sumForNet, tradePlan, type TradeAt, type TradePlan, type TradeSum } from '../lib/trade';
@@ -11,10 +11,12 @@ import { coinSale, coinSideOf, isCoinId } from '../lib/crypto/holdings';
 import { formatMoney } from '../lib/format';
 import { AssetField, readyAsset, useInvestables } from './AssetField';
 import { useSettings } from '../lib/settings';
-import { walletName, categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useEntries, usePeople, useWallets } from '../lib/store';
+import { walletName, catName, categoryPath, deleteEntry, restoreEntry, saveEntry, useCategories, useEntries, usePeople, useTags, useWallets } from '../lib/store';
 import { FieldError, need, useForm } from './Form';
 import { AmountInput, CategoryField, formatJalali, PersonField } from './Inputs';
-import { WalletMark } from './Bank';
+import { AssetMark, WalletMark } from './Bank';
+import { CatBadge } from './CatIcon';
+import { catColor } from '../lib/cat-color';
 import { WalletField } from './PickField';
 import { FeeField, useWhen, WhenField } from './When';
 import { feePlan, loadFee, newFee, type FeeState } from '../lib/bank-fees';
@@ -23,7 +25,7 @@ import { KindPicker, type AddKind } from './KindPicker';
 import { SmsKindRow, SmsSource } from './SmsKindSheet';
 import { SmsPicker } from './SmsPicker';
 import { legsOf, partsOf, saveGroup, smsPicks, splitGroup, whenOf, type SmsPick } from '../lib/sms-group';
-import { ActRow, ConfirmPopup, Segmented, Sheet, useSavedToast, useToast } from './ui';
+import { ActRow, ConfirmPopup, Sheet, useSavedToast, useToast } from './ui';
 
 /** A leg as edited on screen: amount (and a source account's bank fee) in the display unit (Toman or Rial). */
 /** 'asset' (0.10.2, Ali): an asset bought (destination) or sold (source); saved as a wallet leg with a quantity. */
@@ -37,8 +39,6 @@ type Row = Omit<Leg, 'amount' | 'fee' | 'feeType' | 'type' | 'q' | 'cost' | 'ope
   sum?: TradeSum;
   /** The row that takes what the chosen SMS leave open: its amount follows them until the user types one (0.21.0). */
   auto?: boolean;
-  /** A row from an SMS is shown short; opened with its pencil. */
-  opened?: boolean;
 };
 
 const blank = (side: Leg['side'], type: RowType = 'wallet', ref = ''): Row => ({ id: newId(), side, type, ref, value: 0, fee: newFee(), ...(type === 'asset' ? { qty: '', sum: newSum() } : {}) });
@@ -48,6 +48,10 @@ const canTag = (l: { type: RowType; side: Leg['side']; forCategory?: string }) =
 /**
  * One operation with many sources and many destinations, e.g. a 100M purchase paid from three accounts to two sellers.
  * Saved only when the sources and destinations add up to exactly the same total.
+ *
+ * The form (0.39.0, Ali: "complicated and hard to work"): two cards, each row one line; a tap opens that row alone in a small
+ * window (`rowSheet`), where a new row first asks what it is. Rows are changed in place, so prices, fees and what is left always
+ * count the open row too; closing the window without its button puts back `box.before`.
  */
 /** Opened from the Investment form: start with money → asset (buy) or asset → money (sell). */
 export interface CombinedStart { mode: 'buy' | 'sell'; assetId?: string }
@@ -74,11 +78,17 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
   const [picks, setPicks] = useState<SmsPick[]>([]);
   const [picking, setPicking] = useState(false);
   const [asking, setAsking] = useState(false);
+  /** The row open in the small window. `asks`: a new row whose kind isn't picked yet. `more`: the optional fields that were opened. */
+  const [box, setBox] = useState<{ id: string; isNew?: boolean; asks?: boolean; before: Row[]; more: string[] } | undefined>();
+  const [noteOpen, setNoteOpen] = useState(false);
+  const tags = useTags();
 
   useEffect(() => {
     if (!open) return;
     setPicking(false);
     setAsking(false);
+    setBox(undefined);
+    setNoteOpen(!!edit?.note);
     const held = partsOf(edit);
     setPicks(held.map((part) => ({ part })));
     if (edit && edit.meta.form === 'combined') {
@@ -115,13 +125,10 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
       when.reset(edit);
       setNote(edit.note ?? '');
     } else {
-      setRows(
-        start?.mode === 'buy'
-          ? [blank('from'), blank('to', 'asset', start.assetId)]
-          : start?.mode === 'sell'
-            ? [blank('from', 'asset', start.assetId), blank('to')]
-            : [blank('from'), blank('from'), blank('to', 'person')],
-      );
+      // Nothing chosen and no empty rows (0.39.0). From the Investment form: its asset row is asked for first.
+      const first = start && blank(start.mode === 'buy' ? 'to' : 'from', 'asset', start.assetId);
+      setRows(first ? [first] : []);
+      if (first) setBox({ id: first.id, isNew: true, before: [], more: [] });
       setLegacyFee(undefined);
       when.reset();
       setNote('');
@@ -203,7 +210,6 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
     const open = tidy(sum('from', base) - sum('to', base));
     const side = open > 0 ? 'to' : 'from';
     if (open) base.push({ ...(old && old.side === side ? old : blank(side, 'category')), value: Math.abs(open), auto: true });
-    for (const s of ['from', 'to'] as const) if (!base.some((r) => r.side === s)) base.push(blank(s));
     setRows(base);
     setPicks(next);
     form.reset();
@@ -212,8 +218,10 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
     if (!edit && last) when.change(last.date, last.time);
   };
   const all = useMemo(() => (open ? smsPicks(entries, edit) : []), [open, entries, edit]);
+  /** What this row should be for the two sides to be equal. */
+  const restOf = (r: Row) => tidy(r.side === 'from' ? totalTo - (totalFrom - planOf(r).sent) : totalFrom - (totalTo - planOf(r).sent));
   const fillRest = (r: Row) => {
-    const other = tidy(r.side === 'from' ? totalTo - (totalFrom - planOf(r).sent) : totalFrom - (totalTo - planOf(r).sent));
+    const other = restOf(r);
     if (other > 0 && r.type === 'asset') return update(r.id, { sum: sumForNet(r.sum ?? newSum(), toRials(other, unit), unit, tradeOf(r)) });
     // The rest is the money itself: a fee goes on top of it.
     if (other > 0) update(r.id, { value: other, ...(r.fee.on ? { fee: { ...r.fee, inside: false } } : {}) });
@@ -222,14 +230,9 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
   const n = (v: number) => formatNumber(v, lang);
   const unitName = t(unit === 'toman' ? 'unit.toman' : 'unit.rial');
 
-  // Rows that count (0.15.0, Ali): every row with something in it, so a half-filled row is asked for and never dropped
-  // in silence. A side with nothing yet is asked for in its first row; other empty rows are left out.
+  // Rows that count (0.15.0, Ali): every row with something in it, so a half-filled row is asked for and never dropped in silence.
   const touched = (r: Row) => valueOf(r) > 0 || !!r.ref || !!r.qty || !!r.forCategory || !!r.note?.trim() || !!r.tags?.length;
-  const used = (['from', 'to'] as const).flatMap((side) => {
-    const mine = rows.filter((r) => r.side === side);
-    const some = mine.filter(touched);
-    return some.length ? some : mine.slice(0, 1);
-  });
+  const used = (['from', 'to'] as const).flatMap((side) => rows.filter((r) => r.side === side && touched(r)));
   const spotOf = (r: Row) => `${r.ref} ${r.at ?? ''}`;
   /** Selling: how many are left for this row after the rows above it (undefined: an address, no limit). */
   const restFor = (r: Row) => {
@@ -245,32 +248,38 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
     const venues = other.map((o) => (o.type === 'wallet' ? wallets.find((w) => w.id === o.ref) : undefined));
     return venues.every((w) => w && !fits(w, group)) ? venues[0] : undefined;
   };
-  const problemsOf = (r: Row) => {
-    const bad = wrongVenue(r);
-    const x = r.type === 'asset' && r.ref ? inv.get(r.ref) : undefined;
-    const q = parseDecimal(r.qty ?? '');
-    const rest = x && r.side === 'from' ? restFor(r) : undefined;
+  /** Who or what a row still has to say. */
+  const pickText = (r: Row) => {
     const pick: Record<RowType, string> = {
       wallet: t(r.side === 'from' ? 'tx.needWallet' : 'tx.needToWalletIn'),
       person: t('op.needPerson'),
       category: t('tx.needCategory'),
       asset: t(r.side === 'to' ? 'as.needAsset' : inv.options('sell', '').length ? 'inv.needSold' : 'inv.nothingToSell'),
     };
+    return pick[r.type];
+  };
+  const problemsOf = (r: Row) => {
+    const bad = wrongVenue(r);
+    const x = r.type === 'asset' && r.ref ? inv.get(r.ref) : undefined;
+    const q = parseDecimal(r.qty ?? '');
+    const rest = x && r.side === 'from' ? restFor(r) : undefined;
     return [
-      need(!r.ref, r.id + '.ref', pick[r.type]),
+      need(!r.ref, r.id + '.ref', pickText(r)),
       need(bad, r.id + '.ref', bad ? t(bad.type === 'exchange' ? 'ven.onlyCoins' : 'ven.onlyStocks').replace('{name}', walletName(bad, lang)) : ''),
       need(x && isCoinId(r.ref) && !r.at, r.id + '.at', t(r.side === 'to' ? 'coin.needKeep' : 'coin.needFrom')),
       need(x && !(q > 0), r.id + '.qty', t('as.needQty')),
       need(x && rest !== undefined && q > rest + 1e-9, r.id + '.qty', x ? t('as.tooMuch').replace('{q}', qtyText(rest ?? 0, x.unit, t, lang)) : ''),
-      need(!valueOf(r), r.id + '.value', t(rows.filter((o) => o.side === r.side).length > 1 ? 'form.needRow' : 'form.needSide')),
+      need(!valueOf(r), r.id + '.value', t('form.needSide')),
       need(r.value && canFee(r) && r.fee.on && !planOf(r).fee, r.id + '.fee', t('fee.need')),
       need(r.type !== 'asset' && r.value && planOf(r).sent <= 0, r.id + '.fee', t('fee.tooBig')),
       need(r.type === 'asset' && dealOf(r).gross && dealOf(r).net <= 0, r.id + '.fee', t('tr.feeTooBig')),
     ];
   };
   const form = useForm([open, edit, start], () => [
+    need(!used.some((r) => r.side === 'from'), 'from', t('cmb.needFrom')),
+    need(!used.some((r) => r.side === 'to'), 'to', t('cmb.needTo')),
     ...used.flatMap(problemsOf),
-    need(diff !== 0 && used.every((r) => valueOf(r) > 0), 'balance', t('form.balance').replace('{v}', `${n(Math.max(1, Math.abs(diff)))} ${unitName}`)),
+    need(diff !== 0 && totalFrom > 0 && totalTo > 0 && used.every((r) => valueOf(r) > 0), 'balance', t('form.balance').replace('{v}', `${n(Math.max(1, Math.abs(diff)))} ${unitName}`)),
   ]);
 
   const submit = form.save(async () => {
@@ -287,7 +296,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
       left.set(r.ref, { qty: h.qty - q, book: Math.max(0, h.book - q + s.openQ), cost: h.cost - s.cost });
     }
     const legs: Leg[] = used.map((row) => {
-      const { value: _v, fee: rf, qty, type, sum: _s, auto: _a, opened: _op, ...r } = row;
+      const { value: _v, fee: rf, qty, type, sum: _s, auto: _a, ...r } = row;
       const deal = type === 'asset' ? dealOf(row) : undefined;
       const venue = deal?.hasFee ? tradeOf(row).venue : undefined;
       const plan = planOf(row);
@@ -300,7 +309,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
       leg.note = r.note?.trim() || undefined;
       return leg;
     });
-    const tags = [...new Set(legs.flatMap((l) => l.tags ?? []))];
+    const allTags = [...new Set(legs.flatMap((l) => l.tags ?? []))];
     const { date, time } = when.commit();
     for (const r of used) if (r.type === 'asset') await readyAsset(r.ref);
     const input: Parameters<typeof saveEntry>[0] = {
@@ -309,7 +318,7 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
       date,
       time,
       note: note.trim(),
-      tags,
+      tags: allTags,
       meta: { form: 'combined', legs, fee: legacyFee?.fee, feeWalletId: legacyFee?.walletId },
     };
     const res = grouped ? await saveGroup(input, picks, edit) : await saveEntry(input);
@@ -332,67 +341,133 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
     toast({ text: t('sms.grp.splitDone'), action: { label: t('undo'), run: undo } });
   };
 
-  /** A row made from an SMS, short: whose account, when, how much. The pencil opens its fields. */
-  const smsRow = (r: Row) => {
-    const w = everyWallet.find((x) => x.id === r.ref);
+  /** The account an SMS spoke of (not the other side of an SMS the user had already sorted): it stays an account, its money moved there. */
+  const isSmsAccount = (r: Row) => r.type === 'wallet' && picks.some((x) => x.part.id === r.sms && r.side === (x.part.dir === 'out' ? 'from' : 'to'));
+
+  // ---------------- the small window of one row
+  const openRow = (r: Row) => {
+    rowForm.reset();
+    setBox({ id: r.id, before: rows, more: [r.forCategory && 'for', r.tags?.length && 'tags', r.note !== undefined && 'note'].filter((x): x is string => !!x) });
+  };
+  /** `type`: the kind picked on the card's own tiles; without it the window asks first. */
+  const addRow = (side: Leg['side'], type?: RowType) => {
+    const r = blank(side, type);
+    rowForm.reset();
+    setBox({ id: r.id, isNew: true, asks: !type, before: rows, more: [] });
+    setRows([...rows, r]);
+  };
+  const cancelRow = () => {
+    if (box) setRows(box.before);
+    setBox(undefined);
+  };
+  const cur = box && rows.find((r) => r.id === box.id);
+  const rowForm = useForm([box?.id], () => (!cur ? [] : box?.asks ? [need(true, 'kind', t('cmb.needKind'))] : problemsOf(cur)));
+  const setKind = (r: Row, v: RowType) => {
+    setBox((b) => b && { ...b, asks: false, more: v === r.type ? b.more : b.more.filter((x) => x === 'note') });
+    if (v !== r.type) update(r.id, { type: v, auto: v === 'asset' ? undefined : r.auto, ref: '', at: undefined, forCategory: undefined, tags: undefined, fee: newFee(), qty: v === 'asset' ? '' : undefined, sum: v === 'asset' ? newSum() : undefined });
+  };
+  const kindsOf = (side: Leg['side']): { v: RowType; look: string; label: string; icon: ReactNode }[] => {
+    const wallet = { v: 'wallet' as const, look: 'wallet', label: t('cmb.typeWallet'), icon: <Landmark size={20} /> };
+    const person = { v: 'person' as const, look: 'person', label: t('cmb.typePerson'), icon: <UserRound size={20} /> };
+    return side === 'from'
+      ? [wallet, person, { v: 'category', look: 'income', label: t('cmb.typeIncome'), icon: <Plus size={20} /> }, { v: 'asset', look: 'invest', label: t('cmb.sellAsset'), icon: <TrendingUp size={20} /> }]
+      : [{ v: 'category', look: 'expense', label: t('cmb.typeExpense'), icon: <Minus size={20} /> }, person, wallet, { v: 'asset', look: 'invest', label: t('cmb.buyAsset'), icon: <TrendingUp size={20} /> }];
+  };
+
+  const money = (v: number) => formatMoney(toRials(v, unit), unit, lang);
+  /** A row on its card: one line, its details small under the name. */
+  const line = (r: Row) => {
+    const w = r.type === 'wallet' ? everyWallet.find((x) => x.id === r.ref) : undefined;
+    const x = r.type === 'asset' && r.ref ? inv.get(r.ref) : undefined;
+    const who = everyone.find((x) => x.id === r.ref);
+    const cat = cats.find((c) => c.id === r.ref);
     const p = picks.find((x) => x.part.id === r.sms)?.part;
     const plan = planOf(r);
+    const deal = r.type === 'asset' ? dealOf(r) : undefined;
+    const kind = kindsOf(r.side).find((k) => k.v === r.type)!;
+    const name = r.type === 'wallet' ? w && walletName(w, lang) : r.type === 'person' ? who?.name : r.type === 'category' ? catName(cat, lang) : x && walletName(x.w, lang);
+    const small = [
+      isSmsAccount(r) && (p ? `${t('sms.grp.row')} ${formatJalali(p.date, lang, false, false)}${p.time ? ` ${localDigits(p.time, lang)}` : ''}` : t('sms.fromSms')),
+      !isSmsAccount(r) && r.type !== 'wallet' && name && (r.forCategory ? categoryPath(cats, r.forCategory, lang) : kind.label),
+      x && parseDecimal(r.qty ?? '') > 0 && qtyText(parseDecimal(r.qty ?? ''), x.unit, t, lang),
+      plan.fee > 0 && `${t('tx.fee')} ${money(plan.fee)}`,
+      deal && deal.fee > 0 && `${t('tx.fee')} ${formatMoney(deal.fee, unit, lang)}`,
+      ...(r.tags ?? []).map((id) => tags.find((g) => g.id === id)?.name),
+      r.note?.trim(),
+    ].filter(Boolean);
+    const tone = r.type === 'asset' ? 'is-buy' : (r.side === 'from') === (r.type === 'category') ? 'is-in' : r.type === 'category' || r.side === 'from' ? 'is-out' : 'is-in';
+    const err = form.list.find((e) => e.at.startsWith(r.id + '.'))?.text;
     return (
-      <div key={r.id} className={'cmb-row cmb-sms is-' + (r.side === 'from' ? 'out' : 'in')}>
-        {w && <WalletMark w={w} size={40} />}
-        <div className="cmb-sms-main">
-          <p><b>{walletName(w, lang)}</b><b className="cmb-sms-sum"><span className="num">{formatMoney(toRials(plan.sent, unit), unit, lang)}</span></b></p>
-          <small><MessageSquareText size={14} aria-hidden="true" /> {p ? `${formatJalali(p.date, lang, false, false)}${p.time ? ` · ${localDigits(p.time, lang)}` : ''}` : t('sms.grp.row')}{plan.fee ? ` · ${t('tx.fee')} ${formatMoney(toRials(plan.fee, unit), unit, lang)}` : ''}{r.note ? ` · ${r.note}` : ''}</small>
-        </div>
-        <div className="cmb-sms-acts">
-          <button type="button" className="icon-btn is-quiet" onClick={() => update(r.id, { opened: true })} aria-label={t('sms.grp.edit')} title={t('sms.grp.edit')}><Pencil size={16} /></button>
-          <button type="button" className="icon-btn is-quiet" onClick={() => remove(r.id)} aria-label={t('cmb.remove')} title={t('cmb.remove')}><X size={18} /></button>
-        </div>
+      <div key={r.id} className="cmb-line">
+        <button type="button" className="list-row" onClick={() => openRow(r)}>
+          {w ? <WalletMark w={w} size={40} /> : who && r.type === 'person' ? <span className="avatar" aria-hidden="true">{who.name.trim().slice(0, 1)}</span> : cat && r.type === 'category' ? <CatBadge name={cat.icon} color={catColor(cats, cat.id)} /> : x ? <AssetMark w={x.w} size={40} /> : <span className="cat-icon" aria-hidden="true">{kind.icon}</span>}
+          <span className="list-main">
+            <b>{name || kind.label}</b>
+            {name ? small.length > 0 && <small>{small.join(' · ')}</small> : <small className="is-warn">{pickText(r)}</small>}
+          </span>
+          <b className={'list-amount num ' + tone}>{plan.sent > 0 ? money(plan.sent) : '—'}</b>
+        </button>
+        <FieldError text={err} />
       </div>
     );
   };
-  /** The account an SMS spoke of (not the other side of an SMS the user had already sorted): it stays an account, its money moved there. */
-  const isSmsAccount = (r: Row) => r.type === 'wallet' && picks.some((x) => x.part.id === r.sms && r.side === (x.part.dir === 'out' ? 'from' : 'to'));
-  const isShort = (r: Row) => isSmsAccount(r) && !r.opened && !['ref', 'value', 'fee'].some((k) => form.err(`${r.id}.${k}`));
 
   const section = (side: Leg['side']) => {
-    const list = rows.filter((r) => r.side === side);
-    const typeOptions =
-      side === 'from'
-        ? [
-            { value: 'wallet' as const, label: t('cmb.typeWallet') },
-            { value: 'person' as const, label: t('cmb.typePerson') },
-            { value: 'category' as const, label: t('cmb.typeIncome') },
-            { value: 'asset' as const, label: t('cmb.typeAsset') },
-          ]
-        : [
-            { value: 'wallet' as const, label: t('cmb.typeWallet') },
-            { value: 'person' as const, label: t('cmb.typePerson') },
-            { value: 'category' as const, label: t('cmb.typeExpense') },
-            { value: 'asset' as const, label: t('cmb.typeAsset') },
-          ];
+    const list = rows.filter((r) => r.side === side && !(box?.isNew && r.id === box.id));
+    const total = side === 'from' ? totalFrom : totalTo;
     return (
-      <section className={'cmb-side is-' + side}>
+      <section className={'card cmb-side is-' + side}>
         <div className="cmb-head">
-          <h3>{side === 'from' ? t('cmb.from') : t('cmb.to')}</h3>
-          <b className="num">{n(side === 'from' ? totalFrom : totalTo)}</b>
+          <h3>{t(side === 'from' ? 'cmb.askFrom' : 'cmb.askTo')}</h3>
+          {total > 0 && <b className="num">{n(total)}</b>}
         </div>
-        {list.map((r) => isShort(r) ? smsRow(r) : (
-          <div key={r.id} className="cmb-row">
-            <div className="cmb-row-top">
-              {isSmsAccount(r) ? <span className="cmb-sms-tag"><MessageSquareText size={16} aria-hidden="true" /> {t('sms.fromSms')}</span> : <Segmented<RowType> label={t('cmb.typeWallet')} value={r.type} onChange={(v) => update(r.id, { type: v, auto: v === 'asset' ? undefined : r.auto, ref: '', at: undefined, forCategory: undefined, tags: undefined, fee: newFee(), qty: v === 'asset' ? '' : undefined, sum: v === 'asset' ? newSum() : undefined })} options={typeOptions} />}
-              {(list.length > 1 || r.sms) && (
-                <button type="button" className="icon-btn is-quiet" onClick={() => remove(r.id)} aria-label={t('cmb.remove')} title={t('cmb.remove')}>
-                  <X size={18} />
-                </button>
-              )}
+        {list.length ? (
+          <div className="cmb-lines">
+            {list.map(line)}
+            <button type="button" className="list-row is-add" onClick={() => addRow(side)}><span className="cat-icon" aria-hidden="true"><Plus size={20} /></span><b>{t('cmb.add')}</b></button>
+          </div>
+        ) : (
+          <div className="cmb-kinds" role="group" aria-label={t(side === 'from' ? 'cmb.askFrom' : 'cmb.askTo')}>
+            {kindsOf(side).map((k) => <button key={k.v} type="button" className={'kind-opt is-' + k.look} onClick={() => addRow(side, k.v)}><span className="kind-ico" aria-hidden="true">{k.icon}</span><span>{k.label}</span></button>)}
+          </div>
+        )}
+        <FieldError text={side === 'from' ? form.err('from') : form.err('to')} />
+      </section>
+    );
+  };
+
+  const rowSheet = () => {
+    const r = cur;
+    if (!r || !box) return null;
+    const side = r.side;
+    const rest = restOf(r);
+    const more = (k: string) => box.more.includes(k);
+    const openMore = (k: string) => setBox({ ...box, more: [...box.more, k] });
+    const chips = [
+      side === 'to' && r.type === 'person' && !more('for') && { k: 'for', label: t('cmb.forWhat') },
+      canTag(r) && !more('tags') && { k: 'tags', label: t('cmb.addTag') },
+      !more('note') && { k: 'note', label: t('cmb.addNote') },
+    ].filter((c): c is { k: string; label: string } => !!c);
+    return (
+      <>
+        {isSmsAccount(r) ? (
+          <span className="cmb-sms-tag"><MessageSquareText size={16} aria-hidden="true" /> {t('sms.fromSms')}</span>
+        ) : (
+          <div className="field">
+            <div className="cmb-kinds" role="radiogroup" aria-label={t(side === 'from' ? 'cmb.askFrom' : 'cmb.askTo')}>
+              {kindsOf(side).map((k) => { const on = !box.asks && r.type === k.v; return <button key={k.v} type="button" role="radio" aria-checked={on} className={'kind-opt is-' + k.look + (on ? ' is-on' : '')} onClick={() => setKind(r, k.v)}><span className="kind-ico" aria-hidden="true">{k.icon}</span><span>{k.label}</span></button>; })}
             </div>
+            <FieldError text={rowForm.err('kind')} />
+          </div>
+        )}
+        {!box.asks && (
+          <>
             {r.type === 'wallet' && <WalletField wallets={wallets} value={r.ref} onChange={(v) => update(r.id, { ref: v })} label={t('cmb.typeWallet')} cash={cash} />}
             {r.type === 'person' && <PersonField people={people} value={r.ref} onChange={(v) => update(r.id, { ref: v })} />}
             {r.type === 'category' && (
               <CategoryField cats={cats} kind={side === 'from' ? 'income' : 'expense'} value={r.ref || undefined} onChange={(v) => update(r.id, { ref: v })} path={categoryPath(cats, r.ref, lang)} />
             )}
-            {r.type !== 'asset' && <FieldError text={form.err(r.id + '.ref')} />}
+            {r.type !== 'asset' && <FieldError text={rowForm.err(r.id + '.ref')} />}
             {r.type === 'asset' && (() => {
               const x = r.ref ? inv.get(r.ref) : undefined;
               const q = parseDecimal(r.qty ?? '');
@@ -417,10 +492,10 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
                     onQty={(v) => update(r.id, { qty: v })}
                     was={wasOf(r)}
                     size={22}
-                    err={(k) => form.err(`${r.id}.${k === 'asset' ? 'ref' : k}`)}
+                    err={(k) => rowForm.err(`${r.id}.${k === 'asset' ? 'ref' : k}`)}
                   />
-                  <PriceFields sum={r.sum ?? newSum()} setSum={setSum} plan={deal} q={q} live={live} unitKey={x?.unit ?? 'unit'} side={at.side} error={form.err(r.id + '.value')} />
-                  <TradeFeeField sum={r.sum ?? newSum()} setSum={setSum} plan={deal} at={at} q={q} live={live} error={form.err(r.id + '.fee')} />
+                  <PriceFields sum={r.sum ?? newSum()} setSum={setSum} plan={deal} q={q} live={live} unitKey={x?.unit ?? 'unit'} side={at.side} error={rowForm.err(r.id + '.value')} />
+                  <TradeFeeField sum={r.sum ?? newSum()} setSum={setSum} plan={deal} at={at} q={q} live={live} error={rowForm.err(r.id + '.fee')} />
                   {s && (
                     <p className={'hint ' + (g > 0 ? 'is-in' : g < 0 ? 'is-out' : '')}>
                       {t('as.costOfSold').replace('{v}', formatMoney(s.cost, unit, lang))} · {g >= 0 ? t('as.profit') : t('as.loss')}: {formatMoney(Math.abs(g), unit, lang)}
@@ -430,13 +505,13 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
                 </>
               );
             })()}
-            {r.type !== 'asset' && <AmountInput value={r.value} onChange={(v) => update(r.id, { value: v, auto: undefined })} tone={side === 'from' ? 'expense' : undefined} label={t('tx.amount')} big={false} error={form.err(r.id + '.value')} />}
+            {r.type !== 'asset' && <AmountInput value={r.value} onChange={(v) => update(r.id, { value: v, auto: undefined })} tone={side === 'from' ? 'expense' : undefined} label={t('tx.amount')} big={false} error={rowForm.err(r.id + '.value')} />}
             {r.type === 'wallet' && side === 'from' && <CashLeft wallet={wallets.find((w) => w.id === r.ref && isVenue(w))} cash={cash.get(r.ref) ?? 0} needs={toRials(planOf(r).total, unit)} />}
-            {diff !== 0 && (
-              <button type="button" className="link-btn is-tiny" onClick={() => fillRest(r)}>{t('cmb.fill')}</button>
+            {diff !== 0 && rest > 0 && rest !== tidy(planOf(r).sent) && (
+              <button type="button" className="chip cmb-rest" onClick={() => fillRest(r)}>{t('cmb.allRest').replace('{v}', n(whole(rest)))}</button>
             )}
-            {canFee(r) && <FeeField fee={r.fee} setFee={(p) => updateFee(r.id, p)} amount={r.value} date={when.date} sameBank={sameBank(r)} error={form.err(r.id + '.fee')} />}
-            {side === 'to' && r.type === 'person' && (
+            {canFee(r) && <FeeField fee={r.fee} setFee={(p) => updateFee(r.id, p)} amount={r.value} date={when.date} sameBank={sameBank(r)} error={rowForm.err(r.id + '.fee')} />}
+            {side === 'to' && r.type === 'person' && more('for') && (
               <div className="field">
                 <span className="field-label">{t('cmb.forCategory')}</span>
                 <div className="select-row">
@@ -447,27 +522,28 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
                 </div>
               </div>
             )}
-            {canTag(r) && <TagFields value={r.tags ?? []} onChange={(v) => update(r.id, { tags: v })} date={when.date} label={t('tag.rowLabel')} />}
-            {/* This row's own note (a tester, 20 Dec): hidden until asked for. */}
-            {r.note === undefined ? (
-              <button type="button" className="link-btn is-tiny" onClick={() => update(r.id, { note: '' })}><Plus size={14} /> {t('cmb.addNote')}</button>
-            ) : (
+            {canTag(r) && more('tags') && <TagFields value={r.tags ?? []} onChange={(v) => update(r.id, { tags: v })} date={when.date} label={t('tag.rowLabel')} />}
+            {more('note') && (
               <label className="field">
                 <span className="field-label">{t('cmb.rowNote')}</span>
-                <span className="select-row">
-                  <input className="input" value={r.note} onChange={(e) => update(r.id, { note: e.target.value })} />
-                  <button type="button" className="icon-btn is-quiet" onClick={() => update(r.id, { note: undefined })} aria-label={t('delete')} title={t('delete')}><X size={16} /></button>
-                </span>
+                <input className="input" value={r.note ?? ''} onChange={(e) => update(r.id, { note: e.target.value })} />
               </label>
             )}
-          </div>
-        ))}
-        <button type="button" className="chip" onClick={() => setRows((rs) => [...rs, blank(side)])}><Plus size={16} /> {t('cmb.add')}</button>
-      </section>
+            {chips.length > 0 && <div className="chips">{chips.map((c) => <button key={c.k} type="button" className="chip" onClick={() => openMore(c.k)}><Plus size={16} aria-hidden="true" /> {c.label}</button>)}</div>}
+          </>
+        )}
+      </>
     );
   };
+  const doneRow = rowForm.save(() => setBox(undefined));
+  const nextRow = rowForm.save(() => cur && addRow(cur.side));
+  const dropRow = () => {
+    if (box) remove(box.id);
+    setBox(undefined);
+  };
 
-  const balanceState = useMemo(() => (diff === 0 && totalFrom > 0 ? 'ok' : 'off'), [diff, totalFrom]);
+  const balanced = diff === 0 && totalFrom > 0;
+  const part = Math.max(totalFrom, totalTo) > 0 ? Math.min(totalFrom, totalTo) / Math.max(totalFrom, totalTo) : 0;
 
   return (
     <>
@@ -479,11 +555,12 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
       form={form}
       footer={
         <div className="cmb-foot">
-          <div className={'cmb-balance is-' + balanceState}>
-            <span>{t('cmb.totalFrom')} <b className="num">{n(totalFrom)}</b></span>
-            <span>{t('cmb.totalTo')} <b className="num">{n(totalTo)}</b></span>
-            <span>{balanceState === 'ok' ? t('cmb.balanced') : <>{t('cmb.diff')} <b className="num">{n(diff ? Math.max(1, Math.abs(diff)) : 0)}</b> <small>{unitName}</small></>}</span>
-          </div>
+          {(totalFrom > 0 || totalTo > 0) && (
+            <div className={'cmb-balance is-' + (balanced ? 'ok' : 'off')}>
+              <b role="status">{balanced ? <><Check size={18} aria-hidden="true" /> {t('cmb.balanced')}</> : t(diff > 0 ? 'cmb.whereTo' : 'cmb.whereFrom').replace('{v}', `${n(Math.max(1, whole(Math.abs(diff))))} ${unitName}`)}</b>
+              <span className="cmb-bar" aria-hidden="true"><span style={{ width: `${part * 100}%` }} /></span>
+            </div>
+          )}
           <div className="foot-row">
             {edit && (
               <button type="button" className="btn-ghost is-danger" onClick={() => (group > 1 ? setAsking(true) : del())} aria-label={t('delete')} title={t('delete')}><Trash2 size={20} /></button>
@@ -493,15 +570,14 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
         </div>
       }
     >
-      {!edit && <KindPicker value="combined" onPick={onKind} />}
+      {!edit && !rows.length && <KindPicker value="combined" onPick={onKind} />}
       <SmsKindRow entry={edit} onKind={onSmsKind} />
-      {(!edit?.src || partsOf(edit).length > 0) && (
+      {(!edit?.src || partsOf(edit).length > 0) && (all.length > 0 || picks.length > 0) && (
         <div className="act-list sms-grp">
           <ActRow
             icon={<MessageSquareText size={20} />}
             label={picks.length ? t('sms.grp.picked').replace('{n}', formatNumber(picks.length, lang)) : t('sms.grp.pick')}
-            sub={picks.length ? undefined : all.length ? t('sms.grp.ready').replace('{n}', formatNumber(all.length, lang)) : t('sms.grp.none')}
-            off={!all.length}
+            sub={picks.length ? undefined : t('sms.grp.ready').replace('{n}', formatNumber(all.length, lang))}
             end={picks.length ? <span className="sms-grp-end">{t('sms.grp.change')}</span> : undefined}
             onClick={() => setPicking(true)}
           />
@@ -512,10 +588,31 @@ export function CombinedSheet({ open, edit, start, onClose, onKind, onSmsKind }:
       {section('from')}
       {section('to')}
 
-      <label className="field">
-        <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
-        <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />
-      </label>
+      {noteOpen ? (
+        <label className="field">
+          <span className="field-label">{t('tx.note')} <small>({t('optional')})</small></span>
+          <input className="input" value={note} placeholder={t('tx.notePh')} onChange={(e) => setNote(e.target.value)} />
+        </label>
+      ) : (
+        <div className="chips"><button type="button" className="chip" onClick={() => setNoteOpen(true)}><Plus size={16} aria-hidden="true" /> {t('cmb.addNote')}</button></div>
+      )}
+    </Sheet>
+    <Sheet
+      open={open && !!cur}
+      onClose={cancelRow}
+      title={cur?.side === 'to' ? t('cmb.askTo') : t('cmb.askFrom')}
+      form={rowForm}
+      footer={
+        box?.asks ? undefined : (
+          <div className="foot-row">
+            {box && !box.isNew && <button type="button" className="btn-ghost is-danger" onClick={dropRow} aria-label={t('cmb.remove')} title={t('cmb.remove')}><Trash2 size={20} /></button>}
+            <button type="button" className="btn-primary is-block" onClick={doneRow}>{t(box?.isNew ? 'cmb.put' : 'cmb.done')}</button>
+            {box?.isNew && <button type="button" className="btn-ghost cmb-next" onClick={nextRow}>{t('cmb.putNext')}</button>}
+          </div>
+        )
+      }
+    >
+      {rowSheet()}
     </Sheet>
     <SmsPicker open={open && picking} list={all} value={picks} onClose={() => setPicking(false)} onPick={(next) => { takePicks(next); setPicking(false); }} />
     <ConfirmPopup

@@ -4,7 +4,6 @@ Claim a task here **before** starting it, and push straight away (see `CLAUDE.md
 Format: `- [Name, date] task — short note`
 
 ## In progress
-- [Ali, 2026-12-30] Combined transaction: new form (design A): short rows, one small window per row, a bar that shows what is left. No change to the data.
 - [Shahab, 2026-12-27] **trawealth.ir**: the domain and https work, the server runs 0.25.0 there. Left: Google Cloud (web address `https://trawealth.ir`, name TraWealth), so Google login works at the new address.
 - [Shahab, 2026-12-15] Part 4 "Bank SMS" — **debugging** (0.7.0 is on main: paste SMS, Android test app,
   Home account row, today's dues). Stays here until the SMS reading works on real phones with real bank SMS.
@@ -17,6 +16,7 @@ Format: `- [Name, date] task — short note`
   0.30.2 (release build, APK check) doesn't stop the warning. No way around it chosen yet.
 
 ## Waiting for test
+- [Ali, 2026-12-30] 0.39.0 New form for combined transactions (short rows, one small window). To test on a real phone: the window with the keyboard open, Back, and a combined transaction from bank SMS.
 - [Shahab, 2026-12-30] 0.38.0 New logos everywhere, new Security and backup page with one Log out. Published on 30 Dec with 0.35.1 to 0.37.0. To test on a real Android phone: the icon, the start-up (no jump between Android's own picture and the
   motion), the notification sign; a real Google backup and restore from the new windows; Log out, then log in again.
 - [Shahab, 2026-12-29] 0.35.1 Private signing key for the Android app. Ali saved the two secrets on 30 Dec and GitHub signs with the new key; published the same day inside 0.38.0. To test: the update installs over the app that is

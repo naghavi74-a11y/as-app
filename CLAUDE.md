@@ -229,6 +229,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.37.0 (Shahab): **a category can always be deleted**: `deleteCategory()` (`store.ts`) really deletes what nothing needs and marks the rest `gone` (in no list, its name stays on past entries). **A ready-made category the app gives up** goes in `RETIRED`
   (`data/categories.ts`) with the one that stands for it, never out of the trees: `useCategories()` gives the folded list, anything that adds up entries by category goes through `foldEntries()` (`lib/retired.ts`). Finding by typing = `lib/find-category.ts`;
   every list of categories has the search box. Icons = `IconField` / `IconSheet`. Test `npx tsx tests/categories.test.mts`.
+- 0.39.0 (Ali): **combined form** (`CombinedSheet.tsx`) = two cards of one-line rows (`line()`) and one small window for the open row (`rowSheet()`, `box`); never fields on the cards again. No empty rows: a side without rows shows the four kinds. Rows are
+  changed in place while the window is open, closing it puts `box.before` back. A new field of a row: in `rowSheet()` (optional ones behind a chip) and on its line. Shared purchase with friends (equal split) was suggested, not decided.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
