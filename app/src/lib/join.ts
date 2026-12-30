@@ -215,7 +215,7 @@ export function join(o: JoinInput): Joined {
       if (!isSeed(c) && (isSeed(mine) || theirsAt('categories', c) > oursAt('categories', mine))) put('categories', row);
       continue;
     }
-    const to = wasId('categories', c.id) ?? (c.builtin ? undefined : list('categories').find((x) => !x.builtin && x.kind === c.kind && (x.parentId ?? null) === (row.parentId ?? null) && norm(x.name) === norm(c.name))?.id);
+    const to = wasId('categories', c.id) ?? (c.builtin ? undefined : list('categories').find((x) => !x.builtin && x.kind === c.kind && (x.parentId ?? null) === (row.parentId ?? null) && !!x.gone === !!c.gone && norm(x.name) === norm(c.name))?.id);
     if (to && find('categories', to)) {
       m.categories.set(c.id, to);
       if (!wasId('categories', c.id)) put('categories', noteWas('categories', find('categories', to)!, c.id));

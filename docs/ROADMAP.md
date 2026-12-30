@@ -313,3 +313,7 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 
 ## Fully sold assets (0.35.3, 2026-12-30, Shahab)
 Not shown in Assets or on Home. All their transactions stay in the reports. Added or bought again, the same record is used, so its page has the earlier purchases, sales and opening balance.
+
+## Shahab's changes of 30 December: categories (0.37.0)
+- "Loss on selling assets" and "Repaying a personal loan" are no categories any more. Assumption, told to Shahab: what is recorded there counts under "Other expenses" and "Loans & installments".
+- Every category can be deleted, also one with transactions or one the app records under; the past stays as it was.

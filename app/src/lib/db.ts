@@ -221,6 +221,10 @@ export interface Category {
   order: number;
   archived: boolean;
   builtin: boolean;
+  /** Deleted by the user, but something still needs its name (past entries, a repeating item, the app itself): in no list any more (0.37.0). */
+  gone?: boolean;
+  /** Never saved: a category the app no longer has, shown as this one (lib/retired.ts). */
+  into?: string;
 }
 
 /** A person (or business) the user has a running account with: customer, supplier, friend, family. */

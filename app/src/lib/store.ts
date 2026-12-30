@@ -1,7 +1,7 @@
 import { venueByCode } from '../data/venues';
 import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { seedName, TRANSFER_FEE_CATEGORY } from '../data/categories';
+import { isAppCategory, seedName, TRANSFER_FEE_CATEGORY } from '../data/categories';
 import { presetById } from '../data/assets';
 import { db, newId, type Budget, type Category, type Cheque, type Entry, type EntryKind, type EntryMeta, type EntrySource, type Person, type Plan, type Tag, type Wallet } from './db';
 import { budgetStatus, monthOf } from './reports';
@@ -12,11 +12,12 @@ import type { PriceMap } from './prices';
 import { digitalTotal } from './crypto/portfolio';
 import { coinName } from './crypto/coins';
 import { recostAfter } from './recost';
+import { foldCats } from './retired';
 
 // ---------------- names ----------------
 export function catName(c: Category | undefined, lang: Lang): string {
   if (!c) return '';
-  return c.name || (c.builtin && seedName(c.id, lang)) || (lang === 'fa' ? c.fa : c.en) || c.fa || c.en || '';
+  return c.name || (c.builtin && seedName(c.into ?? c.id, lang)) || (lang === 'fa' ? c.fa : c.en) || c.fa || c.en || '';
 }
 
 /** An exchange's or broker's name in the app's language; '' when the code is unknown. */
@@ -48,7 +49,8 @@ export const useWallets = (includeArchived = false) =>
     return includeArchived ? all : all.filter((w) => !w.archived);
   }, [includeArchived]) ?? [];
 
-export const useCategories = () => useLiveQuery(() => db.categories.orderBy('order').toArray(), []) ?? [];
+/** As they are shown (retired.ts); what changes one always goes by its id. */
+export const useCategories = () => useLiveQuery(async () => foldCats(await db.categories.orderBy('order').toArray()), []) ?? [];
 
 export const usePeople = (includeArchived = false) =>
   useLiveQuery(async () => {
@@ -73,9 +75,10 @@ export function digitalValue(w: Wallet, prices: PriceMap, entries: Entry[]): { r
 }
 
 // ---------------- category tree helpers ----------------
+/** The categories of one level, for lists to pick from: never a deleted one. */
 export function childrenOf(cats: Category[], parentId: string | null, kind?: Category['kind'], includeArchived = false) {
   return cats
-    .filter((c) => c.parentId === parentId && (!kind || c.kind === kind) && (includeArchived || !c.archived))
+    .filter((c) => c.parentId === parentId && (!kind || c.kind === kind) && !c.gone && (includeArchived || !c.archived))
     .sort((a, b) => a.order - b.order);
 }
 
@@ -181,33 +184,29 @@ export function subtreeIds(all: Category[], id: string): string[] {
   return out;
 }
 
-/** Ids of categories that appear in at least one entry (live). Such categories can only be hidden. */
-export function useUsedCategoryIds(): Set<string> {
-  return (
-    useLiveQuery(async () => {
-      const used = new Set<string>();
-      await db.entries.each((e) => {
-        for (const a of e.accts) if (a.startsWith('c:')) used.add(a.slice(2));
-      });
-      return used;
-    }) ?? new Set<string>()
-  );
-}
+/** How many entries stand under these categories. */
+export const categoryUses = (ids: string[]) => db.entries.where('accts').anyOf(ids.map((x) => 'c:' + x)).distinct().count();
 
 /**
- * Deletes a category with its sub-categories — only if none of them is used by an entry (checked again here).
- * Their budgets go too. Returns what was removed, so it can be put back (undo).
+ * Deletes a category with its sub-categories, always (0.37.0, Shahab; before, one with entries could only be hidden). What nothing needs is really
+ * deleted. One that past entries, a repeating item, a plan, a cheque or the app itself uses only leaves every list (`gone`), like a deleted account:
+ * no entry changes and its name still stands there and in the reports. Their budgets go too. Returns what puts everything back (undo).
  */
 export async function deleteCategory(id: string) {
-  return db.transaction('rw', db.categories, db.entries, db.budgets, async () => {
+  return db.transaction('rw', [db.categories, db.entries, db.budgets, db.recurring, db.plans, db.cheques], async () => {
     const all = await db.categories.toArray();
     const ids = subtreeIds(all, id);
-    if (ids.includes(TRANSFER_FEE_CATEGORY)) throw new Error('category needed by the app');
-    const inUse = await db.entries.where('accts').anyOf(ids.map((x) => 'c:' + x)).count();
-    if (inUse) throw new Error('category in use');
     const cats = all.filter((c) => ids.includes(c.id));
+    const needed = new Set(ids.filter(isAppCategory));
+    for (const x of ids) if (await db.entries.where('accts').equals('c:' + x).count()) needed.add(x);
+    for (const r of await db.recurring.toArray()) needed.add(r.categoryId ?? '');
+    for (const p of await db.plans.toArray()) needed.add(p.categoryId ?? '').add(p.interestCategory ?? '');
+    for (const c of await db.cheques.toArray()) needed.add(c.categoryId ?? '').add(c.passedCategory ?? '');
+    // The one above a kept one is kept too: it is part of its name.
+    for (const c of [...cats].reverse()) if (subtreeIds(cats, c.id).some((x) => needed.has(x))) needed.add(c.id);
     const budgets = await db.budgets.bulkGet(ids.map((x) => 'c:' + x));
-    await db.categories.bulkDelete(ids);
+    await db.categories.bulkDelete(ids.filter((x) => !needed.has(x)));
+    await db.categories.bulkPut(cats.filter((c) => needed.has(c.id)).map((c) => ({ ...c, archived: true, gone: true })));
     await db.budgets.bulkDelete(ids.map((x) => 'c:' + x));
     return { cats, budgets: budgets.filter((b): b is Budget => !!b) };
   });
@@ -227,7 +226,7 @@ export const setCategoryHidden = (id: string, archived: boolean) => db.categorie
  */
 export async function orderCategories(ids: string[]) {
   await db.transaction('rw', db.categories, async () => {
-    const all = await db.categories.toArray();
+    const all = foldCats(await db.categories.toArray());
     const first = all.find((c) => c.id === ids[0]);
     if (!first) return;
     const moved = new Set(ids);

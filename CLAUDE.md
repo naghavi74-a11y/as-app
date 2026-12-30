@@ -226,6 +226,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   Test `npx tsx tests/design-system.test.mts`; run it after touching the styles.
 - 0.35.3 (Shahab): **a fully sold asset is in no list** (Assets, Home): lists use `held` / `heldCoins` of `useAssetData()` (`isHeld()`, `coinHeld()`); `assets` / `coins` have all of them, so its page still opens. Its record is never deleted or archived: reports need it, and
   adding or buying it again finds the same record with its history. A lot's place among trades = `lotKey()` (`lots.ts`). Test `npx tsx tests/sold-out.test.mts`.
+- 0.37.0 (Shahab): **a category can always be deleted**: `deleteCategory()` (`store.ts`) really deletes what nothing needs and marks the rest `gone` (in no list, its name stays on past entries). **A ready-made category the app gives up** goes in `RETIRED`
+  (`data/categories.ts`) with the one that stands for it, never out of the trees: `useCategories()` gives the folded list, anything that adds up entries by category goes through `foldEntries()` (`lib/retired.ts`). Finding by typing = `lib/find-category.ts`;
+  every list of categories has the search box. Icons = `IconField` / `IconSheet`. Test `npx tsx tests/categories.test.mts`.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
@@ -253,7 +256,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **Every new feature must also work in combined transactions** (Ali, 20 Dec): a new kind of row, field or check that
   exists in a simple form must exist for the rows of `CombinedSheet` too.
 - **Investment is its own section, never an expense** (Ali, 0.10.2): buys / sales go through `InvestSheet` or asset rows
-  of a combined transaction; read quantities with `assetMoves(e)`; the categories the app records under are `isAppCategory()`: they can't be deleted.
+  of a combined transaction; read quantities with `assetMoves(e)`; the categories the app records under are `isAppCategory()`: deleted, they leave the lists but keep their record (0.37.0).
 - **Every category in the settings can be picked in every form** (Shahab, 0.28.0; replaces `notPickable()`): the picker leaves out only hidden ones. A ready-made category's name
   comes from `seedName()` (data/categories.ts), so renaming it there changes it for everybody; no Dexie upgrade.
 - **Every expense / withdrawal / debt increase is RED everywhere.** Income and money owed to you green,

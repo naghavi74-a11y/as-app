@@ -23,6 +23,7 @@ import {
   prevPeriod, rangeOf, rollup, stepPeriod, topExpenses, walletFlows, type Period,
 } from '../lib/reports';
 import { useKept } from '../lib/back';
+import { foldEntries } from '../lib/retired';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { catName, useCategories, useEntries, usePeople, useWallets, walletName, useTags } from '../lib/store';
 
@@ -32,8 +33,9 @@ const OUT = 'var(--chart-out)';
 
 export function Reports({ onOpen, onPeople, onPerson }: { onOpen: (e: Entry) => void; onPeople: () => void; onPerson: (id: string) => void }) {
   const { t, lang, unit, dir, hideBalances } = useSettings();
-  const entries = useEntries();
+  const allEntries = useEntries();
   const cats = useCategories();
+  const entries = useMemo(() => foldEntries(allEntries, cats), [allEntries, cats]);
   const wallets = useWallets();
   const everyone = usePeople(true);
   const people = useMemo(() => everyone.filter((p) => !p.archived), [everyone]);
