@@ -90,6 +90,8 @@ export interface OwnedLot {
   /** The day (and time) it was added to an asset that was there already; missing = owned before everything else. */
   date?: string;
   time?: string;
+  /** When it was written down (ms): its place among the trades of the same minute (0.35.3). */
+  createdAt?: number;
   /** The name it had as an asset of its own, before the same assets became one. */
   note?: string;
   /** No cost given: the first price found becomes it. */

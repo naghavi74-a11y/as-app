@@ -306,3 +306,6 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - One look for every checkbox; every person in Debts and credits has the same page, without the balance under each line; Home shows only bank SMS that still need their details, and no SMS card otherwise.
 - The heat map has the same colours everywhere and is only in Reports → Summary; the Analysis tab is gone (its findings stay in the list of reports as "Smart analysis").
 - Reports → Summary: the four boxes on top, the accounts and the debts were redesigned from Shahab's screenshots.
+
+## Fully sold assets (0.35.3, 2026-12-30, Shahab)
+Not shown in Assets or on Home. All their transactions stay in the reports. Added or bought again, the same record is used, so its page has the earlier purchases, sales and opening balance.

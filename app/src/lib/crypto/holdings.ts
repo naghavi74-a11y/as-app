@@ -110,6 +110,9 @@ export interface CoinRow {
   change24?: number;
 }
 
+/** Still there, or bought and not seen anywhere: in the lists. A fully sold coin isn't (see `isHeld()` in assets.ts). */
+export const coinHeld = (c: Pick<CoinRow, 'qty' | 'unseen'>) => c.qty > 0 || c.unseen > 0;
+
 /** Quantity whose cost is known, after every trade. */
 export function coinBook(w: Wallet, entries: Entry[]): number {
   let q = w.asset?.qty0 ?? 0;

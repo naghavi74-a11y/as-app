@@ -16,7 +16,7 @@ const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
 const home = read('../src/screens/Home.tsx');
 ok(/useAssetData\(\)/.test(home) && !/assetValue|digitalValue|assetRow/.test(home), 'Home takes its values from the Assets page and works out none itself');
 ok(/t\('as\.total'\)/.test(home) && /money\(Math\.abs\(owned\.total\)\)/.test(home), 'the box on Home: the name and the amount on top of the Assets page');
-ok(/<HomeAssets rows=\{owned\.assets\}/.test(home), 'so do the boxes of the assets');
+ok(/<HomeAssets rows=\{owned\.held\}/.test(home), 'so do the boxes of the assets');
 
 // ---------------- the spending colours
 const tokens = read('../src/styles/tokens.css');
