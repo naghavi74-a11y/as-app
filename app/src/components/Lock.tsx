@@ -290,7 +290,7 @@ function LockFlow({ flow, canBio, onClose }: { flow: Flow; canBio: boolean; onCl
   );
 }
 
-/** Security screen: the lock is a switch; its two settings are there only while it is on (0.36.0). */
+/** Security screen: the lock is a switch; its two settings are there only while it is on (0.38.0). */
 export function LockCard() {
   const { t } = useSettings();
   const toast = useToast();

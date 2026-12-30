@@ -1,5 +1,5 @@
 /**
- * 0.36.0 (Shahab): the Security and backup page has one "Log out", and every logo comes from Shahab's set (docs/brand/logo).
+ * 0.38.0 (Shahab): the Security and backup page has one "Log out", and every logo comes from Shahab's set (docs/brand/logo).
  * Run: npx tsx tests/security-logos.test.mts
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

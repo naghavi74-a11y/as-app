@@ -62,7 +62,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
   const doLogout = async (erase: boolean) => {
     setOut(false);
     if (user) await logout(erase);
-    disconnectDrive(); // one "Log out" for everything (0.36.0, Shahab)
+    disconnectDrive(); // one "Log out" for everything (0.38.0, Shahab)
     toast(t('acc2.loggedOut'));
   };
   const b = info();
@@ -168,7 +168,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
   const waiting = pendingCount();
   const syncText = [sync.last ? t('acc2.synced').replace('{d}', whenText(sync.last, lang)) : t('acc2.never'), waiting > 0 && t('acc2.pending').replace('{n}', localDigits(String(waiting), lang))].filter(Boolean).join(' · ');
 
-  /* Four groups, each about one thing (0.36.0, Shahab): the account, the lock of this phone, backups, the app; then the only "Log out" of the page. */
+  /* Four groups, each about one thing (0.38.0, Shahab): the account, the lock of this phone, backups, the app; then the only "Log out" of the page. */
   return (
     <SubScreen title={t('sec.title')} onBack={onBack}>
       {/* What is still to do: log in, main password, recovery code. */}

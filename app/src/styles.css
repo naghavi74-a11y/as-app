@@ -1382,7 +1382,7 @@ html[dir='ltr'] .sheet.is-full { animation-name: screen-in-ltr; }
 
 /* Brand */
 .logo-mark { display: block; flex: none; }
-/* Our logo (0.36.0): the tile has square corners like the app's icon, they are cut here. The name comes in two colours; the theme shows one. */
+/* Our logo (0.38.0): the tile has square corners like the app's icon, they are cut here. The name comes in two colours; the theme shows one. */
 .logo-mark { border-radius: 22%; }
 .logo-h { display: block; }
 .logo-h.is-for-dark { display: none; }

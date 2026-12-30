@@ -1,5 +1,5 @@
 /**
- * The TraWealth brand: Shahab's logo set of 30 Dec 2026 (0.36.0), kept in docs/brand/logo and put in public/brand by docs/brand/make_brand.py;
+ * The TraWealth brand: Shahab's logo set of 30 Dec 2026 (0.38.0), kept in docs/brand/logo and put in public/brand by docs/brand/make_brand.py;
  * see docs/DESIGN.md for when to use which one.
  */
 const src = (f: string) => `${import.meta.env.BASE_URL}brand/${f}`;

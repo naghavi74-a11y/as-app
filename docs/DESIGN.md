@@ -94,9 +94,9 @@ or something about money or safety that the user can't see from the screen.
 - Setting it up is one full screen (`LockFlow` in `components/Lock.tsx`), one question at a time: choose a PIN, type it again, turn on the fingerprint
   (only when the phone has one), done. The same screen changes the PIN or turns the lock off.
 - The number pad sits in the lower part of the screen, under the thumb. On a phone on its side it goes beside the dots.
-- On the Security screen the lock is a switch; the fingerprint switch and "Change PIN" stand under it only while it is on (0.36.0).
+- On the Security screen the lock is a switch; the fingerprint switch and "Change PIN" stand under it only while it is on (0.38.0).
 
-## Security and backup (0.36.0, Shahab)
+## Security and backup (0.38.0, Shahab)
 - What is still to do (log in, main password, recovery code) is the card on top. Then four groups with a small heading, each one `.act-list`: Account, App lock, Backup, The app. Never a list inside a card.
 - A row says one thing and its state under it ("Last backup: …"). A problem is said in red in the row it belongs to.
 - Drive or a file is asked in a small window after "Back up now" / "Restore a backup"; never one row for each on the page.
@@ -115,7 +115,7 @@ Motion answers the user, with one moment on load (the vault's sheen and the tota
 - All of it is off under `prefers-reduced-motion`. No animation blocks a tap.
 
 ## Brand
-The logo is Shahab's own set of files (30 Dec 2026, 0.36.0), kept as it came in `docs/brand/logo`: **a white T and W with two arrows** running in opposite directions on a blue ground, and the name in script. Its blues are only for
+The logo is Shahab's own set of files (30 Dec 2026, 0.38.0), kept as it came in `docs/brand/logo`: **a white T and W with two arrows** running in opposite directions on a blue ground, and the name in script. Its blues are only for
 the logo: the app's own colours stay. Never redraw it. Where the name would be too small to read (icons, tabs) only the symbol is used. `docs/brand/make_brand.py` puts the files in place and makes the few the set doesn't have; `docs/brand/render.cjs` draws the PNGs.
 | File in `app/public` | From the set | Use |
 |---|---|---|

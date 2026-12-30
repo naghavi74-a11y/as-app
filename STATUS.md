@@ -16,7 +16,7 @@ Format: `- [Name, date] task — short note`
   0.30.2 (release build, APK check) doesn't stop the warning. No way around it chosen yet.
 
 ## Waiting for test
-- [Shahab, 2026-12-30] 0.36.0 New logos everywhere, new Security and backup page with one Log out. Not published yet: waits for Shahab's review. To test on a real Android phone: the icon, the start-up (no jump between Android's own picture and the
+- [Shahab, 2026-12-30] 0.38.0 New logos everywhere, new Security and backup page with one Log out. Not published yet: waits for Shahab's review. To test on a real Android phone: the icon, the start-up (no jump between Android's own picture and the
   motion), the notification sign; a real Google backup and restore from the new windows; Log out, then log in again.
 - [Shahab, 2026-12-29] 0.35.0 One design for the whole app (look only). Reviewed by Shahab from pictures and published on 30 Dec, together with 0.34.1. To test: every page on a real phone, light and dark.
 - [Shahab, 2026-12-29] 0.34.1 The long press on a name in Debts and credits is gone; Settle stays on the person's page and in a line's window. The Settle button is turquoise, only the word, centred.

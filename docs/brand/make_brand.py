@@ -1,4 +1,4 @@
-"""TraWealth brand assets (0.36.0). The logo is Shahab's own set of files, kept as they came in docs/brand/logo (30 Dec 2026): never redraw them.
+"""TraWealth brand assets (0.38.0). The logo is Shahab's own set of files, kept as they came in docs/brand/logo (30 Dec 2026): never redraw them.
 This puts each file in its place in the app and makes from them the few that the set doesn't have: the icon Android cuts to any shape (web app), the older
 Android icons, the notification icon and the start-up pictures. The start-up motion in app/index.html has the same shapes, one by one: change both.
 Run from the repo: python3 docs/brand/make_brand.py; node docs/brand/render.cjs"""

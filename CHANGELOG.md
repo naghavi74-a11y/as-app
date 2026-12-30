@@ -2,7 +2,7 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
-## 2026-12-30 · Shahab · 0.36.0 — New logos, and a clearer Security and backup page
+## 2026-12-30 · Shahab · 0.38.0 — New logos, and a clearer Security and backup page
 - **New logo everywhere** (Shahab's set, kept in `docs/brand/logo`): the icon on the home screen of phones (web version and Android), the browser's tab, the start-up motion (white symbol on dark blue), the lock screen, the login page,
   the small sign of notifications, and the about / privacy / terms pages. New places: More → About, and the picture that shows when somebody shares the link. The colours of the app itself stay.
 - **Security and backup is four short groups:** Account, App lock, Backup, The app. One row says one thing, with its state right under it. The lock is a switch; fingerprint and "Change PIN" show only while it is on.
