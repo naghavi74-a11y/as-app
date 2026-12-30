@@ -152,7 +152,7 @@ export function Sheet({
         {ask ? null : full ? (
           <div className="sheet-head is-screen">
             <button type="button" className="icon-btn" onClick={onClose} aria-label={t('back')} title={t('back')}>
-              {dir === 'rtl' ? <ChevronRight size={22} /> : <ChevronLeft size={22} />}
+              {dir === 'rtl' ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
             </button>
             <h2>{title}</h2>
             {action}
@@ -178,6 +178,17 @@ export function Sheet({
 /** The delete button of a page (Shahab, 24 Dec): the last thing on it, full width, says what it deletes. Never a lone icon. */
 export function DeleteButton({ label, onClick }: { label: string; onClick: () => void }) {
   return <button type="button" className="btn-ghost is-danger is-block page-delete" onClick={onClick}><Trash2 size={18} aria-hidden="true" /> {label}</button>;
+}
+
+/**
+ * The things a page lets you start (0.35.0): two or three equal buttons side by side, each its icon in the colour of what it does and one or two words.
+ * Never filled: the one filled button of a page is the one that finishes something. `tone`: 'out' = pay (red), 'in' = receive or sell (green), 'buy' (violet).
+ */
+export function Acts({ children }: { children: ReactNode }) {
+  return <div className="acts">{children}</div>;
+}
+export function ActBtn({ icon, label, tone, disabled, onClick }: { icon: ReactNode; label: string; tone?: 'in' | 'out' | 'buy'; disabled?: boolean; onClick: () => void }) {
+  return <button type="button" className={'act-btn' + (tone ? ' is-' + tone : '')} disabled={disabled} onClick={onClick}><span aria-hidden="true">{icon}</span><b>{label}</b></button>;
 }
 
 /**
@@ -370,7 +381,7 @@ export function SubScreen({ title, onBack, children, action }: { title: string; 
     <div className="screen">
       <header className="sub-head">
         <button type="button" className="icon-btn" onClick={onBack} aria-label={t('back')} title={t('back')}>
-          {dir === 'rtl' ? <ChevronRight size={22} /> : <ChevronLeft size={22} />}
+          {dir === 'rtl' ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
         </button>
         <h1 className="screen-title">{title}</h1>
         <div className="sub-action">{action}</div>

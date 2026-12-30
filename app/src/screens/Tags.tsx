@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CircleCheck, Download, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Briefcase, CircleCheck, Download, PartyPopper, Pencil, Plus, RotateCcw, Trash2, UserRound } from 'lucide-react';
 import { AmountInput, DateField, IconChooser } from '../components/Inputs';
 import { TagMark, TAG_COLORS, TAG_DEFAULT_ICON, tagColor } from '../components/TagFields';
 import { FieldError, need, useForm } from '../components/Form';
@@ -28,6 +28,7 @@ export function TagsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id
   const ctx = useReportCtx();
   const [kind, setKind] = useKept<TagKind>('tag.kind', 'project');
   const [editing, setEditing] = useState<Partial<Tag> | null>(null);
+  const KindMark = { project: Briefcase, event: PartyPopper, member: UserRound }[kind];
   const list = tags.filter((x) => x.kind === kind);
   const open = list.filter((x) => !x.done);
   const done = list.filter((x) => x.done);
@@ -40,7 +41,7 @@ export function TagsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id
     return (
       <li key={x.id}>
         <button type="button" className="list-row tag-row-item" onClick={() => onOpen(x.id)}>
-          <TagMark tag={x} />
+          <TagMark tag={x} size={20} />
           <span className="list-main">
             <b>{x.name}</b>
             <small>{[dates, `${tot.count ? t('rep.expense') + ' ' + money(tot.expense) : t('tag.noEntries')}`].filter(Boolean).join(' · ')}</small>
@@ -60,8 +61,8 @@ export function TagsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id
       title={t('tag.title')}
       onBack={onBack}
       action={
-        <button type="button" className="icon-btn" onClick={() => setEditing({ kind })} aria-label={t(KIND_KEYS[kind].add)} title={t(KIND_KEYS[kind].add)}>
-          <Plus size={22} />
+        <button type="button" className="btn-primary is-small" onClick={() => setEditing({ kind })} aria-label={t(KIND_KEYS[kind].add)} title={t(KIND_KEYS[kind].add)}>
+          <Plus size={18} /> {t('add')}
         </button>
       }
     >
@@ -77,6 +78,7 @@ export function TagsScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id
       />
       {list.length === 0 ? (
         <div className="empty">
+          <KindMark size={28} className="muted" />
           <p>{t(KIND_KEYS[kind].empty)}</p>
           <button type="button" className="btn-primary" onClick={() => setEditing({ kind })}><Plus size={18} /> {t(KIND_KEYS[kind].add)}</button>
         </div>
@@ -238,7 +240,7 @@ export function TagDetail({ id, onBack, onOpenEntry }: { id: string; onBack: () 
       action={<button type="button" className="icon-btn" onClick={() => setEditing(true)} aria-label={t('edit')} title={t('edit')}><Pencil size={20} /></button>}
     >
       <div className="tag-head">
-        <TagMark tag={tag} size={24} />
+        <TagMark tag={tag} size={20} />
         <div>
           <p className="muted small">{t(KIND_KEYS[tag.kind].one)}{tag.kind !== 'member' ? ` · ${tag.done ? t('tag.done') : t('tag.open')}` : ''}</p>
           {(tag.from || tag.to) && <p className="small">{tag.from ? jalaliText(tag.from, lang) : '…'} – {tag.to ? jalaliText(tag.to, lang) : '…'}</p>}
@@ -253,7 +255,7 @@ export function TagDetail({ id, onBack, onOpenEntry }: { id: string; onBack: () 
         <div className="card budget-card">
           <div className="budget-line">
             <span>{tag.kind === 'member' ? t('tag.budgetThisMonth') : t('tag.budget')}</span>
-            <b className={'num' + (use.spent > use.limit ? ' is-out' : '')}>{formatMoney(use.spent, unit, lang)} / {formatMoney(use.limit, unit, lang)} {unitLabel(unit, lang)}</b>
+            <b className={use.spent > use.limit ? 'is-out' : undefined}><span className="num">{formatMoney(use.spent, unit, lang)} / {formatMoney(use.limit, unit, lang)}</span> {unitLabel(unit, lang)}</b>
           </div>
           <span className="mini-bar is-big"><span className={use.spent > use.limit ? 'is-over' : ''} style={{ width: `${Math.min(100, (use.spent / use.limit) * 100)}%`, ['--tag' as string]: tagColor(tag) }} /></span>
           {use.spent > use.limit && <p className="hint is-out">{t('tag.overBudget')}</p>}

@@ -41,7 +41,7 @@ export function CoinPicker({ value, onChange, coinsOnly = false, fixed = false, 
       ) : (
         <>
           <SearchBox value={q} onChange={setQ} placeholder={t(coinsOnly ? 'coin.search' : 'dwa.coinSearch')} />
-          <HitList label={t('dwa.coin')} hits={shown.map((o) => ({ key: o.key, mark: <CoinBadge coin={o.key} sym={o.sym} size={36} />, name: o.name, sub: o.name === o.sym ? undefined : o.sym, pick: () => { onChange(o.key); setQ(''); } }))} />
+          <HitList label={t('dwa.coin')} hits={shown.map((o) => ({ key: o.key, mark: <CoinBadge coin={o.key} sym={o.sym} size={40} />, name: o.name, sub: o.name === o.sym ? undefined : o.sym, pick: () => { onChange(o.key); setQ(''); } }))} />
           <FieldError text={error} />
           {ql && !shown.length && <p className="hint">{t('dwa.noCoin')}</p>}
         </>

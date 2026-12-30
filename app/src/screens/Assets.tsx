@@ -5,11 +5,11 @@
  * Buying moves money from an account into the asset; selling moves it back with the profit or loss (lib/assets.ts).
  */
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Minus, Plus, RefreshCw } from 'lucide-react';
+import { Gem, Minus, Plus, RefreshCw } from 'lucide-react';
 import { AssetForm } from '../components/AssetForm';
 import { WalletMark } from '../components/Bank';
 import { formatJalali } from '../components/Inputs';
-import { BigAmount, SubScreen, SwipeRow, useToast } from '../components/ui';
+import { ActBtn, Acts, BigAmount, SubScreen, SwipeRow, useToast } from '../components/ui';
 import { ASSET_GROUPS, FUND_KINDS } from '../data/assets';
 import { assetRow, type AssetRow, fundKind, isOwnAsset, lastPriceReport, priceChange, priceKey, qtyText, refreshAssetPrices } from '../lib/assets';
 import { coinRows, coinWalletId } from '../lib/crypto/holdings';
@@ -93,7 +93,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
         <div className="asset-group-head"><h2 className="list-title">{title}</h2><b className="num">{money(rows.reduce((s, r) => s + r.value, 0))}</b></div>
         {rows.map(({ w, value }) => (
           <button key={w.id} type="button" className="list-row" onClick={() => onOpenWallet(w.id)}>
-            <WalletMark w={w} size={36} />
+            <WalletMark w={w} size={40} />
             <span className="list-main"><b>{walletName(w, lang)}</b></span>
             <b className={'num' + (value < 0 && !hideBalances ? ' is-out' : '')}>{money(value)}</b>
           </button>
@@ -133,10 +133,10 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
       </section>
 
       {/* Investment (0.10.2, Ali): buy / sell from here too. Its reports are in Reports (Shahab, 0.18.0). */}
-      <div className="range-row">
-        <button type="button" className="btn-primary tone-transfer" onClick={() => onInvest('buy')}><Plus size={18} /> {t('inv.newBuy')}</button>
-        <button type="button" className="btn-ghost" onClick={() => onInvest('sell')} disabled={!d.assets.some((a) => a.qty > 0) && !d.coins.some((c) => c.qty > 0)}><Minus size={18} /> {t('inv.newSell')}</button>
-      </div>
+      <Acts>
+        <ActBtn tone="buy" icon={<Plus size={18} />} label={t('inv.newBuy')} onClick={() => onInvest('buy')} />
+        <ActBtn tone="in" icon={<Minus size={18} />} label={t('inv.newSell')} onClick={() => onInvest('sell')} disabled={!d.assets.some((a) => a.qty > 0) && !d.coins.some((c) => c.qty > 0)} />
+      </Acts>
       {unlinked.length > 0 && (
         <section className="card list">
           <h2 className="list-title">{t('inv.notLinked')}</h2>
@@ -156,7 +156,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
           <div className="asset-group-head"><h2 className="list-title">{t('as.g.crypto')}</h2><b className="num">{money(d.crypto.reduce((s, r) => s + r.value, 0))}</b></div>
           {d.coins.filter((c) => c.qty > 0 || c.unseen > 0).map((c) => (
             <button key={c.key} type="button" className="list-row" onClick={() => onOpenAsset(coinWalletId(c.key))}>
-              <WalletMark w={c.w} size={36} />
+              <WalletMark w={c.w} size={40} />
               <span className="list-main">
                 <b>{c.name}</b>
                 <small>{amount(c.qty, `sym:${c.sym}`)}</small>
@@ -171,7 +171,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
           <h3 className="coin-places-title">{t('coin.places')}</h3>
           {d.crypto.map(({ w, value }) => (
             <button key={w.id} type="button" className="list-row coin-place" onClick={() => onOpenWallet(w.id)}>
-              <WalletMark w={w} size={28} />
+              <WalletMark w={w} size={40} />
               <span className="list-main"><b>{walletName(w, lang)}</b></span>
               <span className="num muted">{money(value)}</span>
             </button>
@@ -187,7 +187,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
               {p.title && <h3 className="asset-part"><span>{p.title}</span><b className="num">{sumOf(p.rows)}</b></h3>}
               {p.rows.map((a) => (
                 <button key={a.w.id} type="button" className="list-row" onClick={() => onOpenAsset(a.w.id)}>
-                  <WalletMark w={a.w} size={36} />
+                  <WalletMark w={a.w} size={40} />
                   {/* The name and how much, nothing more (Shahab, 24 Dec); the full name and the price are on its page. */}
                   <span className="list-main">
                     <b>{walletName(a.w, lang)}</b>
@@ -205,6 +205,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
       ))}
       {!d.assets.length && !d.coins.length && (
         <div className="empty">
+          <Gem size={28} className="muted" />
           <p>{t('as.empty')}</p>
           <button type="button" className="btn-primary" onClick={() => setAdding(true)}><Plus size={18} /> {t('as.addOwned')}</button>
         </div>

@@ -190,7 +190,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   then the exchange's name, then the form asks. `rightKind()` (run by `unify()`) puts saved ones right; a newer list = a newer `LISTED`. The trading fee follows the kind: `feeKindOf()` in `trade-fees.ts`. The 13 kinds, sources, which fees are
   estimates, how to update: `docs/FUNDS.md`. Test `npx tsx tests/fund-kinds.test.mts`.
 - 0.27.0 (Shahab): **Debts and credits** (`screens/People.tsx`): balance = paid − received: above 0 "You are the creditor" (green), below 0 "You are the debtor" (red); a line says only Received / Paid, the balance stands
-  once on top. **Settle** = `lib/settle.ts` (`settleAll()`, `settleRow()`), only fills in `PersonOpSheet` (`settle`, rials); a tap on a line = window with Edit / Settle; long press = `lib/long-press.ts`. Every line has a
+  once on top. **Settle** = `lib/settle.ts` (`settleAll()`, `settleRow()`), only fills in `PersonOpSheet` (`settle`, rials); a tap on a line = window with Edit / Settle; no long press on a name (removed in 0.34.1, Shahab). Every line has a
   title (`cmb.title` when `personShare()` has none). `isOpening(e)` entries stay out of Home's recent list. `SumCard` = two totals and the rest (also Transactions). Test `npx tsx tests/settle.test.mts`.
 - 0.29.0 (Shahab): **Home shows the values of the Assets page**: everything through `useAssetData()` (`screens/Assets.tsx`), never worked out again on Home; the box under the total = `as.total`, cash and banks included.
   The dock's curve = `.nav-shape` (a mask, `--nav-cut`). **A transaction row is two lines, never three** (`TxRow`, `.tx-two`). The heat map of spending = `--hot-1`…`--hot-5` (one set for both themes, 0.32.0), no list under it. Coin = `Mascot.tsx`.
@@ -206,7 +206,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - 0.31.0 (Shahab): **a plan's rows are changed only by `editRows()`** (`lib/plan-edit.ts`): the next due date stays, what is paid = the months before it, never a future one; recorded instalments keep their entry
   (`updatePlan(…, moved)` renumbers). `straightRows()` repairs plans damaged before. **Snapp Pay / DigiPay** = `data/bnpl.ts` (`PROVIDERS`, `wayDates()`, `wayParts()`; a changed rule is changed there), picked only inside Instalment purchase, never next to Loan, `Plan.provider` / `way` / `boughtOn` /
   `feePct`; `Plan.noTotal` = only instalment and number left: never show or add up its principal or interest. Form `components/PlanForm.tsx`, pages `screens/Plans.tsx`. Tests `plan-edit`, `bnpl`, `exact-instalments`, `due`.
-- 0.34.0 (Shahab): **What's due**: the add buttons of every tab = `ActBar` (`screens/Due.tsx`, `.act-bar` stays on top while scrolling), below the sums and above any filter. **Cheque form** (`ChequeSheet`) = basic fields, all needed
+- 0.34.0 (Shahab): **What's due**: the add buttons of every tab = `ActBar` (Upcoming: only while there is no repeating item, plan or cheque at all, 0.35.0) (`screens/Due.tsx`, `.act-bar` stays on top while scrolling), below the sums and above any filter. **Cheque form** (`ChequeSheet`) = basic fields, all needed
   (never the word "required"), and a closed "Advanced options" part. `unregistered()` (`due.ts`) = waiting and not ticked in Sayad = yellow everywhere (`--amber*`, the only yellow). `Way.old` (`data/bnpl.ts`) = a way that is no longer offered but
   still works in saved plans. **Categories** = rows, opened in place; colour of an icon = `catColor()` (10 colours, `--cat-*`) through `CatBadge`. **Login code** = `components/CodeBoxes.tsx` (one real field over five drawn boxes: never five fields, or
   autofill and paste break), straight from the SMS = `lib/otp.ts` ↔ `OtpPlugin.java` (Google's SMS User Consent, no SMS permission; only an SMS that names us). **Question for notifications** = `components/NotifyPrompt.tsx` + `lib/notify-ask.ts`
@@ -215,6 +215,9 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed
   bars, no big vector logos; Home's parts are memoised and only `HomeTotal` counts up.
+- 0.35.0 (Shahab): **one design system for every page** (`docs/DESIGN.md`, "One system for every page"): sizes = "The parts of the app" in `tokens.css`, rules = Part 8 of `styles.css`. A new screen or part uses the classes that exist and brings no radius,
+  height, shadow, heading size or `strokeWidth` of its own. Things to start = `Acts` / `ActBtn` (`ui.tsx`), never two loose buttons; "+ Add" stands in the page's head; one filled button finishes. A new theme token goes in light and in both dark sets.
+  Test `npx tsx tests/design-system.test.mts`; run it after touching the styles.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken

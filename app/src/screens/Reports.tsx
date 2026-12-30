@@ -129,7 +129,7 @@ export function Reports({ onOpen, onPeople, onPerson }: { onOpen: (e: Entry) => 
     <div className="screen">
       <div className="rp-title">
         <h1 className="screen-title">{t('reports.title')}</h1>
-        {docFor && <button type="button" className="icon-btn" onClick={() => setExporting(true)} aria-label={t('exp.summary')} title={t('exp.summary')}><Download size={22} /></button>}
+        {docFor && <button type="button" className="icon-btn" onClick={() => setExporting(true)} aria-label={t('exp.summary')} title={t('exp.summary')}><Download size={20} /></button>}
       </div>
       {/* No "Analysis" tab any more (Shahab, 0.32.0): its findings are the report "Smart analysis". */}
       <Segmented<'overview' | 'reports'>
@@ -274,7 +274,7 @@ export function Reports({ onOpen, onPeople, onPerson }: { onOpen: (e: Entry) => 
                 const text = money(Math.abs(balance));
                 return (
                   <li key={p.id}>
-                    <button type="button" className="tx-row person-row" onClick={() => onPerson(p.id)}>
+                    <button type="button" className="tx-row" onClick={() => onPerson(p.id)}>
                       <span className={'avatar is-' + s} aria-hidden="true">{p.name.trim().charAt(0)}</span>
                       <span className="tx-main"><b>{p.name}</b><small>{t(s === 'in' ? 'people.receivable' : 'people.payable')}</small></span>
                       <span className={'tx-amount person-sum is-' + s} style={{ '--n': text.length } as CSSProperties}><span className="num">{text}</span></span>
@@ -323,7 +323,7 @@ function FlowRow({ f, onOpen }: { f: { wallet: Wallet; inn: number; out: number;
   return (
     <li>
       <button type="button" className="flow-row" onClick={onOpen} style={{ '--n': end.length } as CSSProperties}>
-        <WalletMark w={f.wallet} size={36} />
+        <WalletMark w={f.wallet} size={40} />
         <span className="flow-name"><b>{walletName(f.wallet, lang)}</b> <CardTail w={f.wallet} /></span>
         <b className={'flow-end num' + (f.end < 0 && !hideBalances ? ' is-out' : '')}>{end}</b>
         {most > 0 && <span className="flow-lines">{line('in', f.inn)}{line('out', f.out)}</span>}

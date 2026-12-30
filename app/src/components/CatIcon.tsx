@@ -40,5 +40,5 @@ export const CatBadge = ({ name, color, small }: { name?: string; color: string;
 
 export function CatIcon({ name, size = 20 }: { name?: string; size?: number }) {
   const Icon = (name && ICONS[name]) || Tag;
-  return <Icon size={size} strokeWidth={1.8} aria-hidden="true" />;
+  return <Icon size={size} aria-hidden="true" />;
 }

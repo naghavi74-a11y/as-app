@@ -185,7 +185,7 @@ export function SecurityScreen({ onBack }: { onBack: () => void }) {
       {/* ---------- backup (Shahab, Part 6: only for a logged-in user) ---------- */}
       <section className={'card lock-card' + (canBackup && saved ? ' is-on' : '')}>
         <div className="lock-state">
-          <span className="lock-badge" aria-hidden="true">{canBackup && saved ? <CloudCheck size={26} /> : <CloudUpload size={26} />}</span>
+          <span className="lock-badge" aria-hidden="true">{canBackup && saved ? <CloudCheck size={24} /> : <CloudUpload size={24} />}</span>
           <div>
             <h2>{t('bk.title')}</h2>
             <p className="muted small">{!canBackup ? t('bk.needLogin') : saved ? t('bk.last').replace('{d}', whenText(saved, lang)) : t('bk.never')}</p>
@@ -293,7 +293,7 @@ function UpdateCard() {
   return (
     <section className="card lock-card">
       <div className="lock-state">
-        <span className="lock-badge" aria-hidden="true"><Smartphone size={26} /></span>
+        <span className="lock-badge" aria-hidden="true"><Smartphone size={24} /></span>
         <div>
           <h2>{t('upd.title')}</h2>
           <p className="muted small">{t('more.version')}</p>

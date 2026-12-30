@@ -74,7 +74,7 @@ export function BudgetWatcher({ onOpen }: { onOpen: () => void }) {
   return createPortal(
     <div className={'budget-pop' + (full ? ' is-full' : '')} role="alert">
       <button type="button" className="budget-pop-main" onClick={() => { setPop(null); onOpen(); }}>
-        <span className="budget-pop-icon" aria-hidden="true">{full ? <CircleAlert size={22} /> : <Gauge size={22} />}</span>
+        <span className="budget-pop-icon" aria-hidden="true">{full ? <CircleAlert size={20} /> : <Gauge size={20} />}</span>
         <span className="budget-pop-text">
           <b>{titleOf(pop)}</b>
           {one

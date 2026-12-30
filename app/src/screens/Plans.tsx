@@ -93,7 +93,7 @@ export function PlanList({ list, entries, onOpen, actions }: { list: Plan[]; ent
         </section>
       )}
       {actions}
-      {!all.length && <div className="empty"><Landmark size={36} className="muted" /><p>{t('due.planEmpty')}</p></div>}
+      {!all.length && <div className="empty"><Landmark size={28} className="muted" /><p>{t('due.planEmpty')}</p></div>}
       {group('due.loans', open.filter((x) => x.p.kind === 'loan'))}
       {group('due.purchases', open.filter((x) => x.p.kind === 'purchase'))}
       {done.length > 0 && (
@@ -186,7 +186,7 @@ export function PlanDetail({ id, look, onClose, onPay, onEdit, onOpenEntry }: { 
           <p><b>{kind}</b>{who && <small>{who}</small>}</p>
           {late > 0 && <span className="plan-late"><TriangleAlert size={14} /> {t('due.lateN').replace('{n}', formatNumber(late, lang))}</span>}
         </div>
-        {st.finished ? <p className="plan-over"><CheckCircle2 size={22} /> {t('due.planDone')}</p> : <><p className="muted small">{t('due.leftToPay')}</p><BigAmount value={fmt(st.leftTotal)} unit={u} tone="is-out" /></>}
+        {st.finished ? <p className="plan-over"><CheckCircle2 size={20} /> {t('due.planDone')}</p> : <><p className="muted small">{t('due.leftToPay')}</p><BigAmount value={fmt(st.leftTotal)} unit={u} tone="is-out" /></>}
         <PlanBar p={p} st={st} today={today} />
         <p className="muted small">{t('due.paidOf').replace('{n}', formatNumber(st.done, lang)).replace('{of}', formatNumber(total, lang))}</p>
       </section>

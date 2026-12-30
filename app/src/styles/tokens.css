@@ -43,6 +43,14 @@
   --s-7: calc(28 * var(--u)); --s-8: calc(32 * var(--u)); --s-10: calc(40 * var(--u));
   /* radius: grows with the size of the thing — chips < controls < tiles < cards < hero, sheets, dock */
   --r-xs: 6px; --r-tick: 8px; --r-sm: 10px; --r-md: 14px; --r-lg: 18px; --r-xl: 22px; --r-2xl: 28px; --r-pill: 999px;
+  /* The parts of the app (0.35.0, one system for every page; docs/DESIGN.md). A part takes its size from here, never from a number of its own. */
+  --card-r: var(--r-xl); --card-pad: var(--s-4h);                     /* every card, the hero and the vault too */
+  --tile-r: var(--r-lg);                                              /* a box inside a page or card that holds an icon, a name and more */
+  --ctl-r: var(--r-md); --ctl-h: calc(50 * var(--u)); --ctl-h-sm: 40px; /* everything pressed or typed into: buttons, fields, pickers, switches between options */
+  --row-h: calc(60 * var(--u)); --row-pad: var(--s-2h);               /* a line of a list */
+  --mark: 40px; --mark-r: var(--r-md); --mark-sm: 32px; --mark-sm-r: var(--r-sm); /* the tile behind an icon in a row; the smaller one in headings and dense lists */
+  --disc: calc(64 * var(--u));                                        /* a picture that stands alone in the middle: always a circle */
+  --icon-w: 1.85;                                                     /* the line of every icon */
   /* elevation: flat by default; only floating things (dock, sheets, toasts, the vault) are lifted */
   --shadow: 16 24 27;
   --e-1: 0 1px 2px rgb(var(--shadow) / 0.08);
@@ -81,7 +89,9 @@
   --mint-soft: #e3f5e8;
   --red: #cb2323;
   --red-soft: #fdeaea;
-  --on-red: #ffffff;
+  --on-red: #ffffff; --on-mint: #ffffff; --on-transfer: #ffffff;
+  /* The groove of a switch between options, and quiet buttons: made of the ink itself, so it shows on any ground; --thumb = the picked one. */
+  --track: color-mix(in srgb, var(--ink) 7%, transparent); --thumb: #ffffff;
   --brand: #0a7672;
   --on-brand: #ffffff;
   --brand-soft: #daf3f0;
@@ -130,7 +140,7 @@
   --c1: #14a89c; --c2: #e8743a; --c3: #9273ee; --c4: #7ba82a; --c5: #e2579c; --c6: #b27336; --c-rest: #5d696d;
   color-scheme: dark;
   --bg: #0d1011; --surface: #161b1d; --surface-2: #212829; --ink: #edf2f1; --muted: #9ba8aa; --line: #293133; --title: #edf2f1;
-  --mint: #58d98a; --mint-soft: #14301f; --red: #ff7070; --red-soft: #3a1c1e; --on-red: #2a0a0b;
+  --mint: #58d98a; --mint-soft: #14301f; --red: #ff7070; --red-soft: #3a1c1e; --on-red: #2a0a0b; --on-mint: #06240f; --on-transfer: #160a33; --track: color-mix(in srgb, var(--ink) 9%, transparent); --thumb: #39454a;
   --brand: #4fdccd; --on-brand: #04211f; --brand-soft: #143735; --brand-deep: #1b2224;
   --accent-soft: #12332f; --btn: #2fdccc; --btn-ink: #04211f;
   --transfer: #b49cff; --transfer-soft: #2b2446;
@@ -146,7 +156,7 @@
     --c1: #14a89c; --c2: #e8743a; --c3: #9273ee; --c4: #7ba82a; --c5: #e2579c; --c6: #b27336; --c-rest: #5d696d;
   color-scheme: dark;
     --bg: #0d1011; --surface: #161b1d; --surface-2: #212829; --ink: #edf2f1; --muted: #9ba8aa; --line: #293133; --title: #edf2f1;
-    --mint: #58d98a; --mint-soft: #14301f; --red: #ff7070; --red-soft: #3a1c1e; --on-red: #2a0a0b;
+    --mint: #58d98a; --mint-soft: #14301f; --red: #ff7070; --red-soft: #3a1c1e; --on-red: #2a0a0b; --on-mint: #06240f; --on-transfer: #160a33; --track: color-mix(in srgb, var(--ink) 9%, transparent); --thumb: #39454a;
     --brand: #4fdccd; --on-brand: #04211f; --brand-soft: #143735; --brand-deep: #1b2224;
     --accent-soft: #12332f; --btn: #2fdccc; --btn-ink: #04211f;
     --transfer: #b49cff; --transfer-soft: #2b2446;

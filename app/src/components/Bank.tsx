@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Banknote, ChartLine, Coins, FileText, Gem, Layers, Shapes, Wallet as WalletIcon } from 'lucide-react';
 import { presetById } from '../data/assets';
 import { bankByCode } from '../data/banks';
@@ -86,14 +86,14 @@ export function CoinBadge({ coin, sym, size = 36 }: { coin?: string; sym: string
 
 const ASSET_ICON = { metal: Gem, coin: Coins, crypto: Coins, stock: ChartLine, fund: Layers, bond: FileText, other: Shapes, currency: Banknote };
 
-/** Icon for an asset (0.9.7): the currency sign, or the group's icon, on a gold badge. */
+/** Icon for an asset (0.9.7): the currency sign, or the group's icon, on a soft bronze tile. */
 export function AssetMark({ w, size = 36 }: { w: Wallet; size?: number }) {
   const g = w.asset?.group ?? 'other';
   if (w.asset?.src.kind === 'coin') return <CoinBadge coin={w.asset.src.key} sym={coinSym(w.asset.src.key)} size={size} />;
   const sign = g === 'currency' ? presetById(w.asset?.preset ?? '')?.badge : undefined;
   const Icon = ASSET_ICON[g];
   return (
-    <span className="bank-badge" style={{ width: size, height: size, background: 'var(--warn)', fontSize: Math.max(9, size * (sign && sign.length > 2 ? 0.26 : 0.42)) }} aria-hidden="true">
+    <span className="bank-badge is-soft" style={{ width: size, height: size, '--hue': 'var(--invest)', fontSize: Math.max(9, size * (sign && sign.length > 2 ? 0.26 : 0.42)) } as CSSProperties} aria-hidden="true">
       {sign ?? <Icon size={size * 0.5} />}
     </span>
   );
@@ -105,7 +105,7 @@ export function WalletMark({ w, size = 36 }: { w: Wallet; size?: number }) {
   if (w.type === 'asset') return <AssetMark w={w} size={size} />;
   if (isVenue(w)) return <VenueBadge code={w.venue} name={w.name} size={size} />;
   return (
-    <span className="bank-badge" style={{ width: size, height: size, background: w.type === 'digital' ? 'var(--brand)' : 'var(--mint)' }} aria-hidden="true">
+    <span className="bank-badge is-soft" style={{ width: size, height: size, '--hue': w.type === 'digital' ? 'var(--brand)' : 'var(--mint)' } as CSSProperties} aria-hidden="true">
       {w.type === 'digital' ? <WalletIcon size={size * 0.5} /> : <Banknote size={size * 0.5} />}
     </span>
   );
