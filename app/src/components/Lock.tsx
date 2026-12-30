@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronLeft, ChevronRight, Delete, Fingerprint, KeyRound, ShieldCheck, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Delete, Fingerprint, Hash, LockKeyhole, X } from 'lucide-react';
 import { LogoHorizontal } from './Logo';
 import { db } from '../lib/db';
 import { formatNumber, localDigits } from '../lib/money';
@@ -9,7 +9,7 @@ import { introOver } from '../lib/intro';
 import { useSettings } from '../lib/settings';
 import { awayTooLong, bioAvailable, bioOn, checkPin, clearAway, disableBio, enableBio, lockOn, markAway, PIN_LENGTH, removeLock, setPin as savePin, verifyBio, waitSeconds } from '../lib/lock';
 import { FieldError, FormAlert, need, useForm } from './Form';
-import { Sheet, Switch, useToast } from './ui';
+import { ActRow, Sheet, Switch, useToast } from './ui';
 
 /**
  * Title, six dots and a number pad that fills the lower part of the screen, under the thumb. Calls onDone with the full
@@ -290,9 +290,9 @@ function LockFlow({ flow, canBio, onClose }: { flow: Flow; canBio: boolean; onCl
   );
 }
 
-/** Security screen: the state of the lock, one button to turn it on, then its few settings. */
+/** Security screen: the lock is a switch; its two settings are there only while it is on (0.36.0). */
 export function LockCard() {
-  const { t, dir } = useSettings();
+  const { t } = useSettings();
   const toast = useToast();
   const [flow, setFlow] = useState<Flow | null>(null);
   const [canBio, setCanBio] = useState(false);
@@ -312,28 +312,20 @@ export function LockCard() {
     setBusy(false);
     if (!ok) toast({ text: t('sec.bioFailed'), tone: 'warn' });
   };
-  const Go = dir === 'rtl' ? ChevronLeft : ChevronRight;
   return (
-    <section className={'card lock-card' + (on ? ' is-on' : '')}>
-      <div className="lock-state">
-        <span className="lock-badge"><ShieldCheck size={26} aria-hidden="true" /></span>
-        <div>
-          <h2>{on ? t('sec.lockIs') : t('sec.lockTitle')}</h2>
-        </div>
+    <section className="more-group">
+      <h2>{t('sec.lockTitle')}</h2>
+      <div className="act-list">
+        {/* The switch moves only when the steps it opens are finished. */}
+        <ActRow icon={<LockKeyhole size={20} />} label={t('sec.lockRow')} end={<Switch on={on} label={t('sec.lockRow')} onChange={(v) => setFlow(v ? 'on' : 'off')} />} />
+        {on && (
+          <>
+            <ActRow icon={<Fingerprint size={20} />} label={t('sec.bioRow')} sub={canBio ? undefined : t('sec.bioNone')}
+              end={<Switch on={bioOn()} label={t('sec.bioRow')} disabled={busy || (!canBio && !bioOn())} onChange={setBio} />} />
+            <ActRow icon={<Hash size={20} />} label={t('sec.changePin')} onClick={() => setFlow('change')} />
+          </>
+        )}
       </div>
-      {!on ? (
-        <button type="button" className="btn-primary is-block" onClick={() => setFlow('on')}>{t('sec.lockTurnOn')}</button>
-      ) : (
-        <div className="lock-rows">
-          <div className="lock-row">
-            <Fingerprint size={20} aria-hidden="true" />
-            <span className="lock-row-text">{t('sec.bioRow')}{!canBio && <small>{t('sec.bioNone')}</small>}</span>
-            <Switch on={bioOn()} label={t('sec.bioRow')} disabled={busy || (!canBio && !bioOn())} onChange={setBio} />
-          </div>
-          <button type="button" className="lock-row" onClick={() => setFlow('change')}><KeyRound size={20} aria-hidden="true" /><span className="lock-row-text">{t('sec.changePin')}</span><Go size={18} className="muted" aria-hidden="true" /></button>
-          <button type="button" className="lock-row is-danger" onClick={() => setFlow('off')}><X size={20} aria-hidden="true" /><span className="lock-row-text">{t('sec.lockTurnOff')}</span></button>
-        </div>
-      )}
       {flow && <LockFlow flow={flow} canBio={canBio} onClose={() => setFlow(null)} />}
     </section>
   );

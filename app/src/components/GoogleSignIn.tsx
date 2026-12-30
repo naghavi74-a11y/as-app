@@ -6,7 +6,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { dataOwner, sameAccount, setDataOwner } from '../lib/account';
-import { disconnectDrive, googleAvailable, googleError, prepareGoogle, signInGoogle } from '../lib/google-drive';
+import { backToDrive, disconnectDrive, driveAccount, googleAvailable, googleError, prepareGoogle, signInGoogle } from '../lib/google-drive';
 import { useSettings } from '../lib/settings';
 import { Sheet, useToast } from './ui';
 
@@ -14,12 +14,13 @@ export function useGoogleSignIn(onDone?: (email: string) => void): { signIn: () 
   const { t } = useSettings();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [other, setOther] = useState<null | { owner: string; email: string }>(null);
+  const [other, setOther] = useState<null | { owner: string; email: string; before?: string }>(null);
   useEffect(prepareGoogle, []);
 
   const signIn = async () => {
     if (!googleAvailable()) return toast(t('acc.notReady'));
     setBusy(true);
+    const before = driveAccount();
     const email = await signInGoogle();
     setBusy(false);
     if (email === null) {
@@ -28,7 +29,7 @@ export function useGoogleSignIn(onDone?: (email: string) => void): { signIn: () 
       return;
     }
     const owner = dataOwner();
-    if (owner && email && !sameAccount(owner, email)) return setOther({ owner, email });
+    if (owner && email && !sameAccount(owner, email)) return setOther({ owner, email, before });
     if (email && !owner) setDataOwner(email);
     toast(t('acc.signedIn'));
     onDone?.(email);
@@ -42,7 +43,8 @@ export function useGoogleSignIn(onDone?: (email: string) => void): { signIn: () 
     onDone?.(other.email);
   };
   const cancel = () => {
-    disconnectDrive();
+    if (other?.before) backToDrive(other.before);
+    else disconnectDrive();
     setOther(null);
   };
 

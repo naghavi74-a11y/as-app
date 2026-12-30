@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TraWealth symbol. Made by docs/brand/make_brand.py (see docs/DESIGN.md). -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#002930" android:pathData="M33.56 34.69A50.49 50.49 0 0 0 64.66 37.40L63.42 32.48L74.45 38.46A54.43 54.43 0 0 1 32.05 38.35ZM31.00 42.04A58.22 58.22 0 0 0 75.41 42.06L77.00 45.65A62.14 62.14 0 0 1 55.22 50.34V60.37Q53.15 60.24 51.31 60.83V50.34A62.14 62.14 0 0 1 39.45 48.82L38.21 53.78ZM36.69 59.13H41.06L46.84 71.10L50.24 64.05C50.95 62.59 52.43 62.02 55.31 62.29L59.70 71.06L66.57 56.62L72.24 54.04L61.84 75.52H57.52L53.25 66.75L48.98 75.52H44.67Z"/>
+<!-- TraWealth logo. Made by docs/brand/make_brand.py from docs/brand/logo (see docs/DESIGN.md). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <group android:scaleX="0.62225" android:scaleY="0.62225" android:translateX="95.429" android:translateY="91.633">
+        <path android:pathData="M104.81 112.98C180.81 139.58 262.35 147.94 341.69 132.79L322.4 95.75L418.9 128.99C315.03 166.76 203.25 165.44 99.19 129.02A8.50 8.50 0 0 1 104.81 112.98Z" android:strokeWidth="21" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#2F3F4D" android:strokeColor="#2F3F4D"/>
+        <path android:pathData="M416.87 185C336.39 213.81 249.86 222.32 165.71 206.2L169.97 247.75L94.9 169.01C197.74 206.29 308.24 205.84 411.13 169A8.50 8.50 0 0 1 416.87 185Z" android:strokeWidth="21" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#2F3F4D" android:strokeColor="#2F3F4D"/>
+        <path android:pathData="M254 208V262" android:strokeWidth="42" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeColor="#2F3F4D"/>
+        <path android:pathData="M140 316L198 420L254 326L310 420L388 262" android:strokeWidth="46" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeColor="#2F3F4D"/>
+    </group>
 </vector>

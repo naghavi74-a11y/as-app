@@ -191,6 +191,12 @@ export function disconnectDrive() {
   write(null);
 }
 
+/** Another account was picked and then refused: the one from before stays connected. */
+export function backToDrive(email: string) {
+  disconnectDrive();
+  write({ email });
+}
+
 export interface DriveFile {
   id: string;
   name: string;

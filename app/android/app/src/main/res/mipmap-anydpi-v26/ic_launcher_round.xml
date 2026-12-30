@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TraWealth launcher icon (0.24.0): the T and W with two arrows, from Shahab's logo; monochrome layer for Android 13 themed icons. -->
+<!-- TraWealth launcher icon (0.36.0, from docs/brand/logo): white symbol on the blue ground; monochrome layer for Android 13 themed icons. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/ic_launcher_background"/>
+    <background android:drawable="@drawable/ic_launcher_ground"/>
     <foreground android:drawable="@drawable/ic_launcher_foreground"/>
     <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>
 </adaptive-icon>

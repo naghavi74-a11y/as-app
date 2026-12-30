@@ -87,7 +87,7 @@ self.addEventListener('push', (e) => {
     /* not readable: only the name is shown */
   }
   const { title, navigate, ...rest } = n;
-  e.waitUntil(self.registration.showNotification(title || 'TraWealth', { badge: `${BASE}icon-192.png`, ...rest, data: { navigate } }));
+  e.waitUntil(self.registration.showNotification(title || 'TraWealth', { badge: `${BASE}brand/badge.png`, ...rest, data: { navigate } }));
 });
 // With a worker, the browser gives it the taps on our notifications (also due.ts `webNote`): show the app, at the right page.
 self.addEventListener('notificationclick', (e) => {

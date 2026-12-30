@@ -215,6 +215,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed
   bars, no big vector logos; Home's parts are memoised and only `HomeTotal` counts up.
+- 0.36.0 (Shahab): **Security and backup** (`screens/Security.tsx`) = groups of `ActRow`s (Account, App lock, Backup, The app), never a list inside a card; what has two places (Drive or a file) is one row that asks where. **One "Log out" on the page**, last:
+  it leaves the account and Google Drive together; never a second one. Test `npx tsx tests/security-logos.test.mts`.
 - 0.35.0 (Shahab): **one design system for every page** (`docs/DESIGN.md`, "One system for every page"): sizes = "The parts of the app" in `tokens.css`, rules = Part 8 of `styles.css`. A new screen or part uses the classes that exist and brings no radius,
   height, shadow, heading size or `strokeWidth` of its own. Things to start = `Acts` / `ActBtn` (`ui.tsx`), never two loose buttons; "+ Add" stands in the page's head; one filled button finishes. A new theme token goes in light and in both dark sets.
   Test `npx tsx tests/design-system.test.mts`; run it after touching the styles.
@@ -255,7 +257,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `--brand-deep`, `--btn`) / turquoise (`--accent`: add button and markers; `--brand`: links, picked items). Transfers use `--transfer` (violet).
   **One font, Vazirmatn, for every text and number** (Shahab, 0.28.0): no `font-family` in styles.css; titles and big amounts `--fw-title` with `--fs-h1` / `--fs-h2`. Motion respects reduced-motion.
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
-  Logo (0.24.0, Shahab's final picture `docs/brand/trawealth-logo.jpeg`) = T and W with two arrows + the name in script, `#00f2ec` on `#00020b` (`components/Logo.tsx`, `public/brand/`, start-up motion in `index.html`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
+  Logo (0.36.0) = Shahab's own set of files in `docs/brand/logo`, never redrawn: white T and W with two arrows on blue, name in script (`components/Logo.tsx`, `public/brand/`, start-up motion in `index.html` on `#071a2b`); put in place by `docs/brand/make_brand.py` + `render.cjs`. Its blue is only for the logo.
 - **Calculated to the rial, shown in whole tomans, cut and never rounded** (Shahab, 0.20.0: 132,428,759 rials = 13,242,875 Toman; `whole()`): never round a stored amount, never show a decimal in Toman
   (`formatMoney()`; only a unit price under 1 Toman keeps decimals, `formatUnitPrice()`).
 - **Nothing due is recorded by itself** (Shahab, 0.19.0): reminders only; the account is asked when it is paid, never a default for instalments.
