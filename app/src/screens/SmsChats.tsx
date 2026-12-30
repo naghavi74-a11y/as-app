@@ -64,7 +64,7 @@ export function SmsChatsScreen({ onBack, onOpen }: { onBack: () => void; onOpen:
       )}
       {failed ? (
         <div className="empty">
-          <MessageSquareText size={40} className="muted" />
+          <MessageSquareText size={28} className="muted" />
           <p>{t('sms.chats.failed')}</p>
           <button type="button" className="btn-primary" onClick={() => turnOn().then(load)}>{t('sms.chats.again')}</button>
         </div>
@@ -84,7 +84,7 @@ export function SmsChatsScreen({ onBack, onOpen }: { onBack: () => void; onOpen:
                       {bankByCode(code) ? <BankBadge code={code} size={40} /> : <span className="avatar">{c.personal ? <UserRound size={18} /> : <MessageSquareText size={18} />}</span>}
                       <span className="list-main">
                         <b><bdi dir="ltr">{localDigits(c.from, lang)}</bdi></b>
-                        {mine.length > 0 ? <small className="is-in chat-linked"><Link2 size={13} /> {mine.map((w) => walletName(w, lang)).join('، ')}</small> : <small dir="auto">{c.personal ? t('sms.chats.person') : c.last}</small>}
+                        {mine.length > 0 ? <small className="is-in chat-linked"><Link2 size={14} /> {mine.map((w) => walletName(w, lang)).join('، ')}</small> : <small dir="auto">{c.personal ? t('sms.chats.person') : c.last}</small>}
                       </span>
                       <span className="chat-side">
                         <small className="muted">{formatJalali(stamp(c.at).date, lang, false, false)}</small>
@@ -139,7 +139,7 @@ export function SmsChatScreen({ id, forWallet, onBack, onAccounts }: { id: strin
         {linked.length > 0 ? (
           <>
             <h2>{t('sms.link.linkedTo')}</h2>
-            <ul className="chat-accounts">{linked.map((w) => <li key={w.id}><WalletMark w={w} size={32} /> <b>{walletName(w, lang)}</b></li>)}</ul>
+            <ul className="chat-accounts">{linked.map((w) => <li key={w.id}><WalletMark w={w} size={40} /> <b>{walletName(w, lang)}</b></li>)}</ul>
             {last?.balanceDiff !== undefined && <BalanceLine rec={last} />}
             <div className="foot-row">
               <button type="button" className="btn-ghost" onClick={() => setLinking(true)}>{t('sms.link.change')}</button>
@@ -219,7 +219,7 @@ function LinkSheet({ open, id, from, wallets, now, start, onClose, onAccounts }:
             return (
               <button key={w.id} type="button" className={'link-account' + (on ? ' is-on' : '')} role="checkbox" aria-checked={on} onClick={() => flip(w.id)}>
                 <span className="tick" aria-hidden="true" />
-                <WalletMark w={w} size={36} />
+                <WalletMark w={w} size={40} />
                 <span className="list-main"><b>{walletName(w, lang)}</b>{w.cardNumber ? <small dir="ltr" className="num">{'•••• ' + localDigits(w.cardNumber.slice(-4), lang)}</small> : bank && <small>{defaultBankName(bank, lang)}</small>}</span>
               </button>
             );

@@ -342,10 +342,10 @@ export function DocView({ doc, look, onOpenEntry, limit = 200 }: { doc: ReportDo
 // Export: PDF, Excel, CSV, picture
 // =====================================================================================
 const FORMATS: { f: ExportFormat; icon: ReactNode; key: Key }[] = [
-  { f: 'pdf', icon: <FileText size={22} />, key: 'exp.pdf' },
-  { f: 'xlsx', icon: <FileSpreadsheet size={22} />, key: 'exp.xlsx' },
-  { f: 'csv', icon: <SheetIcon size={22} />, key: 'exp.csv' },
-  { f: 'png', icon: <ImageIcon size={22} />, key: 'exp.png' },
+  { f: 'pdf', icon: <FileText size={20} />, key: 'exp.pdf' },
+  { f: 'xlsx', icon: <FileSpreadsheet size={20} />, key: 'exp.xlsx' },
+  { f: 'csv', icon: <SheetIcon size={20} />, key: 'exp.csv' },
+  { f: 'png', icon: <ImageIcon size={20} />, key: 'exp.png' },
 ];
 
 export function ExportSheet({ doc, span, open, onClose }: { doc: ReportDoc; span?: Span; open: boolean; onClose: () => void }) {
@@ -430,54 +430,54 @@ export const CATALOG: { group: Key; items: { id: ReportId; icon: ReactNode; name
   {
     group: 'rp.groupStatements',
     items: [
-      { id: 'pl', icon: <TrendingUp size={22} />, name: 'rp.pl.title' },
-      { id: 'balance', icon: <Scale size={22} />, name: 'rp.bs.title' },
-      { id: 'cashflow', icon: <Wallet size={22} />, name: 'rp.cash.title' },
+      { id: 'pl', icon: <TrendingUp size={20} />, name: 'rp.pl.title' },
+      { id: 'balance', icon: <Scale size={20} />, name: 'rp.bs.title' },
+      { id: 'cashflow', icon: <Wallet size={20} />, name: 'rp.cash.title' },
     ],
   },
   {
     group: 'rp.groupAnalysis',
     items: [
-      { id: 'analysis', icon: <Brain size={22} />, name: 'ins.title' },
-      { id: 'category', icon: <ListTree size={22} />, name: 'rp.category.title' },
-      { id: 'budget', icon: <Gauge size={22} />, name: 'rp.budget.title' },
-      { id: 'matrixExpense', icon: <Grid3x3 size={22} />, name: 'rp.matrixExpense' },
-      { id: 'matrixIncome', icon: <Grid3x3 size={22} />, name: 'rp.matrixIncome' },
-      { id: 'txs', icon: <Filter size={22} />, name: 'rp.txs.title' },
+      { id: 'analysis', icon: <Brain size={20} />, name: 'ins.title' },
+      { id: 'category', icon: <ListTree size={20} />, name: 'rp.category.title' },
+      { id: 'budget', icon: <Gauge size={20} />, name: 'rp.budget.title' },
+      { id: 'matrixExpense', icon: <Grid3x3 size={20} />, name: 'rp.matrixExpense' },
+      { id: 'matrixIncome', icon: <Grid3x3 size={20} />, name: 'rp.matrixIncome' },
+      { id: 'txs', icon: <Filter size={20} />, name: 'rp.txs.title' },
     ],
   },
   {
     group: 'rp.groupAccounts',
     items: [
-      { id: 'account', icon: <ReceiptText size={22} />, name: 'rp.account.title' },
-      { id: 'person', icon: <Users size={22} />, name: 'rp.person.title' },
-      { id: 'debts', icon: <HandCoins size={22} />, name: 'rp.debts.title' },
-      { id: 'trial', icon: <Landmark size={22} />, name: 'rp.trial.title' },
-      { id: 'journal', icon: <BookOpen size={22} />, name: 'rp.journal.title' },
+      { id: 'account', icon: <ReceiptText size={20} />, name: 'rp.account.title' },
+      { id: 'person', icon: <Users size={20} />, name: 'rp.person.title' },
+      { id: 'debts', icon: <HandCoins size={20} />, name: 'rp.debts.title' },
+      { id: 'trial', icon: <Landmark size={20} />, name: 'rp.trial.title' },
+      { id: 'journal', icon: <BookOpen size={20} />, name: 'rp.journal.title' },
     ],
   },
   {
     group: 'rp.groupInvest',
     items: [
-      { id: 'portfolio', icon: <Coins size={22} />, name: 'rp.inv.portfolio' },
-      { id: 'invTrades', icon: <ArrowLeftRight size={22} />, name: 'rp.inv.trades' },
-      { id: 'invSummary', icon: <TrendingUp size={22} />, name: 'rp.inv.summary' },
+      { id: 'portfolio', icon: <Coins size={20} />, name: 'rp.inv.portfolio' },
+      { id: 'invTrades', icon: <ArrowLeftRight size={20} />, name: 'rp.inv.trades' },
+      { id: 'invSummary', icon: <TrendingUp size={20} />, name: 'rp.inv.summary' },
     ],
   },
   {
     group: 'rp.groupTags',
     items: [
-      { id: 'projects', icon: <Briefcase size={22} />, name: 'rp.tags.projects' },
-      { id: 'events', icon: <PartyPopper size={22} />, name: 'rp.tags.events' },
-      { id: 'members', icon: <UserRound size={22} />, name: 'rp.tags.members' },
+      { id: 'projects', icon: <Briefcase size={20} />, name: 'rp.tags.projects' },
+      { id: 'events', icon: <PartyPopper size={20} />, name: 'rp.tags.events' },
+      { id: 'members', icon: <UserRound size={20} />, name: 'rp.tags.members' },
     ],
   },
   {
     group: 'rp.groupDue',
     items: [
-      { id: 'dueList', icon: <CalendarClock size={22} />, name: 'rp.due.list.title' },
-      { id: 'instalments', icon: <Landmark size={22} />, name: 'rp.due.plans.title' },
-      { id: 'cheques', icon: <FileText size={22} />, name: 'rp.due.chq.title' },
+      { id: 'dueList', icon: <CalendarClock size={20} />, name: 'rp.due.list.title' },
+      { id: 'instalments', icon: <Landmark size={20} />, name: 'rp.due.plans.title' },
+      { id: 'cheques', icon: <FileText size={20} />, name: 'rp.due.chq.title' },
     ],
   },
 ];
@@ -488,13 +488,13 @@ export function ReportList({ onPick }: { onPick: (id: ReportId) => void }) {
   return (
     <>
       {CATALOG.map((g) => (
-        <section key={g.group} className="card rp-group">
-          <h2 className="list-title">{t(g.group)}</h2>
-          <div className="rp-grid">
+        <section key={g.group} className="more-group">
+          <h2>{t(g.group)}</h2>
+          <div className="more-grid">
             {g.items.map((it) => (
-              <button key={it.id} type="button" className="rp-tile" onClick={() => onPick(it.id)}>
+              <button key={it.id} type="button" className="more-tile rp-tile" onClick={() => onPick(it.id)}>
                 <span className="list-icon">{it.icon}</span>
-                <b>{t(it.name)}</b>
+                {t(it.name)}
               </button>
             ))}
           </div>
@@ -602,7 +602,7 @@ export function ReportScreen({
       onClose={onClose}
       title={title}
       full
-      action={doc ? <button type="button" className="icon-btn" onClick={() => setExporting(true)} aria-label={t('exp.button')} title={t('exp.button')}><Download size={22} /></button> : undefined}
+      action={doc ? <button type="button" className="icon-btn" onClick={() => setExporting(true)} aria-label={t('exp.button')} title={t('exp.button')}><Download size={20} /></button> : undefined}
     >
       <PeriodPicker value={period} onChange={setPeriod} />
       {id === 'account' && (

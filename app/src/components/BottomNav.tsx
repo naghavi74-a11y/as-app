@@ -30,16 +30,16 @@ export function BottomNav({ tab, onTab, onAdd, badge }: { tab: Tab; onTab: (t: T
       <span className="nav-shape" aria-hidden="true" />
       {/* Part 7: the marker that slides under the active tab. */}
       <span className="nav-mark" aria-hidden="true" />
-      {item('home', t('nav.home'), <House size={22} strokeWidth={1.8} />)}
-      {item('transactions', t('nav.transactions'), <List size={22} strokeWidth={1.8} />)}
+      {item('home', t('nav.home'), <House size={22} />)}
+      {item('transactions', t('nav.transactions'), <List size={22} />)}
       <button type="button" className="nav-add" onClick={onAdd} aria-label={t('nav.add')}>
         <span className="nav-add-circle">
           <Plus size={26} />
         </span>
         <span className="nav-label">{t('nav.add')}</span>
       </button>
-      {item('reports', t('nav.reports'), <ChartPie size={22} strokeWidth={1.8} />)}
-      {item('more', t('nav.more'), <Ellipsis size={22} strokeWidth={1.8} />)}
+      {item('reports', t('nav.reports'), <ChartPie size={22} />)}
+      {item('more', t('nav.more'), <Ellipsis size={22} />)}
     </nav>
   );
 }

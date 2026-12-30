@@ -3,9 +3,9 @@
  * Also the small pieces used elsewhere: the Home card, the watcher that brings in a loan on its day and
  * shows notifications, and the sheets that record a due item.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CheckCircle2, CalendarClock, Check, CircleDot, FileText, Landmark, Pencil, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, TriangleAlert, Undo2, X,
+  ArrowLeftRight, CheckCircle2, CalendarClock, Check, CircleDot, FileText, Landmark, Pencil, Plus, Repeat as RepeatIcon, ShoppingBag, SkipForward, TriangleAlert, Undo2, X,
 } from 'lucide-react';
 import { BankBadge, WalletMark } from '../components/Bank';
 import { CatIcon } from '../components/CatIcon';
@@ -14,7 +14,8 @@ import { FieldError, FormAlert, need, useForm } from '../components/Form';
 import { AmountInput, CategoryField, formatJalali, JalaliCalendar, PersonField } from '../components/Inputs';
 import { WalletField } from '../components/PickField';
 import { PlanSheet, type PlanSheetState, type PlanKind } from '../components/PlanForm';
-import { BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
+import { SumCard, SumLines } from '../components/SumCard';
+import { ActBtn, BigAmount, ConfirmPopup, DeleteButton, Segmented, Sheet, SubScreen, useToast } from '../components/ui';
 import { bankByCode, defaultBankName } from '../data/banks';
 import { db, isMoney, type Cheque, type ChequeStatus, type Entry, type Recurring } from '../lib/db';
 import {
@@ -69,7 +70,7 @@ const ToneIcon = ({ i, look }: { i: DueItem; look: DueLook }) => {
 /** A cheque whose Sayad box isn't ticked says so in words too, not only by its yellow (0.34.0, Shahab). */
 const NotRegistered = ({ c }: { c: Cheque }) => {
   const { t } = useSettings();
-  return <span className="chq-flag"><TriangleAlert size={13} aria-hidden="true" /> {t(c.dir === 'out' ? 'due.notRegistered' : 'due.notConfirmed')}</span>;
+  return <span className="chq-flag"><TriangleAlert size={14} aria-hidden="true" /> {t(c.dir === 'out' ? 'due.notRegistered' : 'due.notConfirmed')}</span>;
 };
 
 function DueRow({ i, look, onOpen, withAccount, plain }: { i: DueItem; look: DueLook; onOpen: (i: DueItem) => void; withAccount?: boolean; plain?: boolean }) {
@@ -339,7 +340,7 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
       {/* The cheque itself, laid out like the paper one: bank and status, amount and words, who and when, Sayad ID. */}
       <section className={'chq-paper ' + (status === 'bounced' ? 'is-returned' : (out ? 'is-out' : 'is-in') + (yellow ? ' is-unregistered' : ''))}>
         <div className="chq-top">
-          {wallet && out ? <WalletMark w={wallet} size={36} /> : bank ? <BankBadge code={bank.code} size={36} /> : <span className={'tx-icon ' + (out ? 'kind-expense' : 'kind-income')}><FileText size={20} /></span>}
+          {wallet && out ? <WalletMark w={wallet} size={40} /> : bank ? <BankBadge code={bank.code} size={40} /> : <span className={'tx-icon ' + (out ? 'kind-expense' : 'kind-income')}><FileText size={20} /></span>}
           <span className="chq-bank">
             <small>{t(out ? 'due.chqOut' : 'due.chqIn')}</small>
             <b>{(out && acc) || (bank ? defaultBankName(bank, lang) : t('due.addCheque'))}</b>
@@ -417,9 +418,13 @@ function ChequeDetail({ id, look, onClose, onEdit }: { id: string | null; look: 
         </div>
       )}
 
-      <dl className="facts chq-facts">
-        {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-      </dl>
+      {facts.length > 0 && (
+        <section className="card">
+          <dl className="facts">
+            {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+        </section>
+      )}
 
       {(c.history?.length ?? 0) > 0 && (
         <section>
@@ -579,9 +584,6 @@ type Act = ReturnType<typeof useDueActions>;
 function ActBar({ children, three }: { children: ReactNode; three?: boolean }) {
   return <div className={'act-bar' + (three ? ' is-three' : '')}>{children}</div>;
 }
-const ActBtn = ({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) => (
-  <button type="button" className="act-btn" onClick={onClick}><span aria-hidden="true">{icon}</span><b>{label}</b></button>
-);
 
 const PlanActs = ({ act }: { act: Act }) => {
   const { t } = useSettings();
@@ -593,36 +595,19 @@ const PlanActs = ({ act }: { act: Act }) => {
   );
 };
 
-/** What there is to pay (red) and to receive (green): each on its own row, words and amount on one line at any size. */
-function SumRows({ out, in: into }: Record<'out' | 'in', [label: string, amount: number]>) {
-  const { lang, unit } = useSettings();
-  const u = unitLabel(unit, lang);
-  // One size for both rows: the longer one decides (--n = its number of characters).
-  const n = Math.max(...[out, into].map(([label, amount]) => label.length + formatMoney(amount, unit, lang).length + u.length));
-  const row = (dir: Cheque['dir'], [label, amount]: [string, number]) => (
-    <div className={'sum-row is-' + dir}>
-      <span className="stat-icon" aria-hidden="true">{dir === 'out' ? <ArrowUpFromLine size={16} /> : <ArrowDownToLine size={16} />}</span>
-      <span className="sum-line"><span>{label}</span><b className="num">{formatMoney(amount, unit, lang)} <small>{u}</small></b></span>
-    </div>
-  );
-  return <div className="sum-rows" style={{ '--n': n } as CSSProperties}>{row('out', out)}{row('in', into)}</div>;
-}
-
 function Upcoming({ items, returned, look, act, empty }: { items: DueItem[]; returned: DueItem[]; look: DueLook; act: Act; empty: boolean }) {
   const { t } = useSettings();
-  const acts = (
-    <ActBar three>
-      <ActBtn icon={<RepeatIcon size={18} />} label={t('due.addRecurring')} onClick={act.newRecurring} />
-      <ActBtn icon={<ShoppingBag size={18} />} label={t('due.addPlan')} onClick={() => act.newPlan()} />
-      <ActBtn icon={<FileText size={18} />} label={t('due.addCheque')} onClick={() => act.newCheque()} />
-    </ActBar>
-  );
+  // The three add buttons are here only until something is entered (0.35.0, Shahab); after that each kind is added in its own tab.
   if (empty) {
     return (
       <>
-        {acts}
+        <ActBar three>
+          <ActBtn icon={<RepeatIcon size={18} />} label={t('due.addRecurring')} onClick={act.newRecurring} />
+          <ActBtn icon={<ShoppingBag size={18} />} label={t('due.addPlan')} onClick={() => act.newPlan()} />
+          <ActBtn icon={<FileText size={18} />} label={t('due.addCheque')} onClick={() => act.newCheque()} />
+        </ActBar>
         <div className="empty">
-          <CalendarClock size={40} className="muted" />
+          <CalendarClock size={28} className="muted" />
           <h2>{t('due.emptyTitle')}</h2>
           <p>{t('due.emptyText')}</p>
         </div>
@@ -642,10 +627,9 @@ function Upcoming({ items, returned, look, act, empty }: { items: DueItem[]; ret
     <>
       <section className="card due-top">
         <h2 className="list-title">{t('due.next30')}</h2>
-        <SumRows out={[t('rp.due.list.pay'), sum('out')]} in={[t('rp.due.list.get'), sum('in')]} />
+        <SumLines into={{ label: t('rp.due.list.get'), value: sum('in') }} out={{ label: t('rp.due.list.pay'), value: sum('out') }} />
         <NotifyCard />
       </section>
-      {acts}
       {items.length === 0 && <p className="muted center">{t('due.nothing60')}</p>}
       {groups.filter((g) => g.list.length).map((g) => (
         <section key={g.key} className="card">
@@ -664,7 +648,7 @@ function RecurringList({ list, look, act }: { list: Recurring[]; look: DueLook; 
     <>
       <ActBar><ActBtn icon={<Plus size={18} />} label={t('due.addRecurring')} onClick={act.newRecurring} /></ActBar>
       {sorted.length ? (
-        <ul className="card tx-list">
+        <ul className="card tx-list rec-list">
           {sorted.map((r) => {
             const kind = r.kind === 'expense' ? 'kind-expense' : r.kind === 'income' ? 'kind-income' : 'kind-transfer';
             const tone = r.kind === 'expense' ? 'out' : r.kind === 'income' ? 'in' : 'move';
@@ -684,7 +668,7 @@ function RecurringList({ list, look, act }: { list: Recurring[]; look: DueLook; 
           })}
         </ul>
       ) : (
-        <div className="empty"><RepeatIcon size={36} className="muted" /><p>{t('due.recEmpty')}</p></div>
+        <div className="empty"><RepeatIcon size={28} className="muted" /><p>{t('due.recEmpty')}</p></div>
       )}
     </>
   );
@@ -731,10 +715,10 @@ function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Ent
   ].filter((g) => g.of.length);
   return (
     <>
-      <SumRows out={[t('due.chqOutWaiting'), waiting('out')]} in={[t('due.chqInWaiting'), waiting('in')]} />
+      <SumCard into={{ label: t('due.chqInWaiting'), value: waiting('in') }} out={{ label: t('due.chqOutWaiting'), value: waiting('out') }} />
       <ActBar>
-        {kind !== 'in' && <button type="button" className="btn-primary tone-expense" onClick={() => act.newCheque('out')}><Plus size={18} aria-hidden="true" /> {t('due.chqOut')}</button>}
-        {kind !== 'out' && <button type="button" className="btn-primary tone-income" onClick={() => act.newCheque('in')}><Plus size={18} aria-hidden="true" /> {t('due.chqIn')}</button>}
+        {kind !== 'in' && <ActBtn tone="out" icon={<Plus size={18} />} label={t('due.chqOut')} onClick={() => act.newCheque('out')} />}
+        {kind !== 'out' && <ActBtn tone="in" icon={<Plus size={18} />} label={t('due.chqIn')} onClick={() => act.newCheque('in')} />}
       </ActBar>
       <div className="seg-tight">
         <Segmented<'all' | Cheque['dir']>
@@ -751,7 +735,7 @@ function ChequeList({ list, entries, look, act }: { list: Cheque[]; entries: Ent
           {g.key === 'settled' && settled.length > g.of.length && <button type="button" className="link-btn" onClick={() => setAllSettled(true)}>{t('due.more').replace('{n}', formatNumber(settled.length - g.of.length, lang))}</button>}
         </section>
       ))}
-      {!groups.length && <div className="empty"><FileText size={36} className="muted" /><p>{list.length ? t('due.chqNoneHere') : t('due.chqEmpty')}</p></div>}
+      {!groups.length && <div className="empty"><FileText size={28} className="muted" /><p>{list.length ? t('due.chqNoneHere') : t('due.chqEmpty')}</p></div>}
     </>
   );
 }

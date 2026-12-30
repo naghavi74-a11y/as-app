@@ -19,7 +19,7 @@ android {
         }
     }
     // The old key: public in this repo, so it proves nothing. Gradle signs with it only so that the APK is complete;
-    // what users get is signed again with our private key by ../sign-apk.sh (0.34.2, docs/ANDROID-KEY.md).
+    // what users get is signed again with our private key by ../sign-apk.sh (0.35.1, docs/ANDROID-KEY.md).
     signingConfigs {
         test {
             storeFile file('test-signing.keystore')

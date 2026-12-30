@@ -43,6 +43,11 @@ const cats = [...Array.from({ length: 12 }, (_, i) => cat(`c${i}`, i)), cat('sub
 ok(new Set(cats.slice(0, 10).map((c) => catColor(cats, c.id))).size === 10, 'ten colours', cats.map((c) => catColor(cats, c.id)));
 ok(catColor(cats, 'sub') === catColor(cats, 'c3'), 'a sub-category has the colour of its category');
 
+// ---------------- Upcoming has its add buttons only until something is entered (0.35.0)
+const dueTsx = readFileSync(new URL('../src/screens/Due.tsx', import.meta.url), 'utf8');
+const upcoming = dueTsx.slice(dueTsx.indexOf('function Upcoming('), dueTsx.indexOf('function RecurringList('));
+ok(upcoming.split('<ActBar').length === 2 && /if \(empty\) \{\s*return \(\s*<>\s*<ActBar three>/.test(upcoming), 'the three boxes stand only on the empty Upcoming tab');
+
 // ---------------- no calendar export anywhere
 const files = (dir: URL): URL[] => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(new URL(`${f.name}/`, dir)) : /\.tsx?$/.test(f.name) ? [new URL(f.name, dir)] : []));
 const left = files(new URL('../src/', import.meta.url)).filter((f) => /VCALENDAR|text\/calendar|buildIcs|addCalendar/.test(readFileSync(f, 'utf8')));

@@ -8,7 +8,7 @@ import { Minus, Pencil, Plus } from 'lucide-react';
 import { AssetForm, kindName } from '../components/AssetForm';
 import { CoinBadge, WalletMark } from '../components/Bank';
 import { TradeList, historyOf } from '../components/TradeList';
-import { BigAmount, ConfirmPopup, DeleteButton, SubScreen, useToast } from '../components/ui';
+import { ActBtn, Acts, BigAmount, ConfirmPopup, DeleteButton, SubScreen, useToast } from '../components/ui';
 import { deleteAsset } from '../lib/asset-edit';
 import { whenText } from '../components/Account';
 import { avgCost, priceChange, priceKey, qtyText, refreshAssetPrices, unitOne } from '../lib/assets';
@@ -139,17 +139,17 @@ export function AssetDetail({ id: opened, onBack, onInvest, onOpenEntry, onOpenW
         {view.notes.map((n) => <p key={n} className="hint is-warn">{n}</p>)}
       </section>
 
-      <div className="range-row">
-        <button type="button" className="btn-primary tone-transfer" onClick={() => onInvest('buy', id)}><Plus size={18} /> {t('as.buy')}</button>
-        <button type="button" className="btn-ghost" onClick={() => onInvest('sell', id)} disabled={!view.canSell}><Minus size={18} /> {t('as.sell')}</button>
-      </div>
+      <Acts>
+        <ActBtn tone="buy" icon={<Plus size={18} />} label={t('as.buy')} onClick={() => onInvest('buy', id)} />
+        <ActBtn tone="in" icon={<Minus size={18} />} label={t('as.sell')} onClick={() => onInvest('sell', id)} disabled={!view.canSell} />
+      </Acts>
 
       {view.places.length > 0 && (
         <section className="card list">
           <h2 className="list-title">{view.placeTitle}</h2>
           {view.places.map((p) => (
             <button key={p.w.id} type="button" className="list-row" onClick={() => onOpenWallet(p.w.id)}>
-              <WalletMark w={p.w} size={32} />
+              <WalletMark w={p.w} size={40} />
               <span className="list-main"><b>{walletName(p.w, lang)}</b></span>
               {view.places.length > 1 && <span>{qty(p.qty)}</span>}
             </button>

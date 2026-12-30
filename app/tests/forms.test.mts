@@ -35,7 +35,8 @@ for (const f of files) {
   const src = readFileSync(f, 'utf8');
   for (const m of src.matchAll(/<button[^>]*?className=(?:"|\{')btn-primary[\s\S]*?>/g)) {
     const off = m[0].match(/disabled=\{([^}]*)\}/)?.[1];
-    ok(!off || /^(busy|login\.busy|bio === 'wait')$/.test(off), `${f}: Save is never off (${off ?? 'always on'})`, off);
+    // '!all' = Settle on a person's page: it saves no form, and an even account has nothing to settle.
+    ok(!off || /^(busy|login\.busy|bio === 'wait'|!all)$/.test(off), `${f}: Save is never off (${off ?? 'always on'})`, off);
   }
   // Lock.tsx: the PIN pad shows its own message.
   ok(!/\bsetError\(/.test(src) || f.endsWith('Lock.tsx'), `${f}: errors go through useForm`);

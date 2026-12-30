@@ -2,11 +2,27 @@
 
 Newest first. Each entry: date · who · version — what changed, and notes for the other side.
 
-## 2026-12-29 · Shahab · 0.34.2 — The Android app gets a private signing key
+## 2026-12-30 · Shahab · 0.35.1 — The Android app gets a private signing key
 - **Nobody else can make an update of our app any more.** The key that proves an update comes from us was public in this repo, with its password. New versions are signed with a private key.
 - **Nothing to do for users:** Android 9 and newer moves to the new key with the next normal update and keeps all data. Android 7 and 8 can't change keys: they still update, but keep trusting the old one.
 - **For Ali:** before this can go to `main` you save two secrets on GitHub, four steps in `docs/ANDROID-KEY.md`. Without them the Android build on `main` stops on purpose. Keep the two files: you hold the second copy.
   `app/android/sign-apk.sh` signs and checks, `release-key.txt` is the key's public fingerprint. Don't delete `test-signing.keystore`: the hand-over is proven with it. No data changes.
+
+## 2026-12-29 · Shahab · 0.35.0 — One design for the whole app
+- **Every page and window follows one design system** (docs/DESIGN.md, "One system for every page"). Colours, font, logo and all rules of before stay. Nothing was removed and nothing is calculated or saved differently.
+- **What looks different:** same corners, heights and inner space for all cards, buttons and fields; flat buttons; the same soft square behind every icon (cash, gold and stocks had full-coloured circles); one size of name, small line and amount
+  in every list; one size for headings; one line weight for icons. Buy / Sell and Pay / Receive are the same pair of buttons everywhere. The switch between options looks the same everywhere (it was filled red or green in some forms).
+  **What's due → Upcoming: the three add boxes show only until the first repeating item, plan or cheque is entered** (Shahab's review; the other tabs keep their buttons).
+  Full-screen forms look like pages. The sums in "What's due" are the card of Transactions. The list of reports is made of the tiles of "More". "+ Add" of Budgets moved to the top of the page, as everywhere else.
+- **Fixed on the way:** Home was wider than the phone (hidden texts in the swiped rows); the currency stood before the number in some Persian rows; long names of categories were cut inside a word on small phones; amounts and percentages ran into each
+  other in Reports on 320px phones in English; the English name of one kind of "+" was too long ("Debts & credits" now, as on its page).
+- **For the other side:** no new data fields, no new Dexie version, no server change. New: "The parts of the app" in `tokens.css`, Part 8 in `styles.css` (about 330 older rules that were overridden or unused are gone), `Acts` / `ActBtn` in `ui.tsx`,
+  test `design-system`. `tests/forms.test.mts` failed since 0.34.1 because Settle is grey when nothing is owed; that button saves no form and is allowed now.
+
+## 2026-12-29 · Shahab · 0.34.1 — Debts and credits: simpler Settle
+- **Debts and credits:** pressing and holding a name does nothing special any more (Shahab: "just erase this feature"). A tap opens the person as before; "Settle" stays on the person's page and in the window of one line.
+- **The Settle button** on a person's page is turquoise in both themes, with only the word in the middle: no amount, icon or arrow. Grey when nothing is left.
+- For the other side: `lib/long-press.ts` is deleted. No data changes.
 
 ## 2026-12-29 · Shahab · 0.34.0 — Due dates and cheques, categories in rows, bank SMS page, login code in five boxes
 - **What's due:** the add buttons are under the sums of every tab and stay at the top while scrolling. Adding to a calendar is gone everywhere, with its icons. The line "notifications aren't possible here" is gone.

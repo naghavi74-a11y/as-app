@@ -90,10 +90,10 @@ function AddWalletSheet({ open, onClose, onCreated }: { open: boolean; onClose: 
   return (
     <Sheet open={open} onClose={onClose} title={t('wallets.add')}>
       <div className="choices">
-        {opt('bank', <Landmark size={22} />, t('wallets.typeBank'), 'is-income')}
-        {opt('digital', <WalletIcon size={22} />, t('wallets.typeDigital'), 'is-transfer')}
-        {opt('exchange', <ChartCandlestick size={22} />, t('ven.type'), 'is-transfer')}
-        {opt('cash', <Banknote size={22} />, t('wallets.typeCash'), 'is-neutral')}
+        {opt('bank', <Landmark size={20} />, t('wallets.typeBank'), 'is-income')}
+        {opt('digital', <WalletIcon size={20} />, t('wallets.typeDigital'), 'is-transfer')}
+        {opt('exchange', <ChartCandlestick size={20} />, t('ven.type'), 'is-transfer')}
+        {opt('cash', <Banknote size={20} />, t('wallets.typeCash'), 'is-neutral')}
       </div>
     </Sheet>
   );
@@ -297,7 +297,7 @@ export function WalletDetail({ id, onBack, onOpenEntry, onInvest, onOpenAsset, o
           <section className="card">
             <div className="card-head">
               <h2>{t('wallets.statement')}</h2>
-              <button type="button" className="chip" onClick={() => setReport(true)}><FileDown size={16} /> {t('rp.statementBtn')}</button>
+              <button type="button" className="link-btn" onClick={() => setReport(true)}><FileDown size={16} /> {t('rp.statementBtn')}</button>
             </div>
             {rows.length === 0 ? (
               <p className="muted">{t('people.noRows')}</p>

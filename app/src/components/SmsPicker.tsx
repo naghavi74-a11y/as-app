@@ -96,7 +96,7 @@ export function SmsPicker({ open, list, value, onClose, onPick }: { open: boolea
               return (
                 <button key={p.id} type="button" role="checkbox" aria-checked={on} className={'sms-pick' + (on ? ' is-on' : '')} onClick={() => toggle(p.id)}>
                   <span className="tick" aria-hidden="true" />
-                  {w && <WalletMark w={w} size={36} />}
+                  {w && <WalletMark w={w} size={40} />}
                   <span className="sms-pick-main">
                     <b>{walletName(w, lang)}</b>
                     <small>{[p.time ? localDigits(p.time, lang) : '', said(x), p.note ?? ''].filter(Boolean).join(' · ')}</small>

@@ -16,8 +16,10 @@ Format: `- [Name, date] task — short note`
   0.30.2 (release build, APK check) doesn't stop the warning. No way around it chosen yet.
 
 ## Waiting for test
-- [Shahab, 2026-12-29] 0.34.2 Private signing key for the Android app. **Waiting for Ali:** the two secrets on GitHub (`docs/ANDROID-KEY.md`), then it goes to `main`. To test: the update installs over the app that is
+- [Shahab, 2026-12-29] 0.35.1 Private signing key for the Android app. **Waiting for Ali:** the two secrets on GitHub (`docs/ANDROID-KEY.md`), then it goes to `main`. To test: the update installs over the app that is
   already on the phone, the data is still there, and Google login works in it.
+- [Shahab, 2026-12-29] 0.35.0 One design for the whole app (look only). Reviewed by Shahab from pictures and published on 30 Dec, together with 0.34.1. To test: every page on a real phone, light and dark.
+- [Shahab, 2026-12-29] 0.34.1 The long press on a name in Debts and credits is gone; Settle stays on the person's page and in a line's window. The Settle button is turquoise, only the word, centred.
 - [Shahab, 2026-12-29] 0.34.0 Due dates and cheques, categories in rows, bank SMS page, login code in five boxes, question for notifications. To test on a real Android phone: a login by phone (Google's question
   for the code), and the window for notifications.
 - [Shahab, 2026-12-29] 0.33.2 Limits for login SMS, so nobody can use up the credit. To test: a normal login by phone still works.
@@ -32,7 +34,7 @@ Format: `- [Name, date] task — short note`
 - [Shahab, 2026-12-28] 0.29.0 Same values on Home and Assets, curved menu, new Coin, transactions in two lines, new heat map. To test on a real phone: the curve of the menu, and scrolling behind it.
 - [Shahab, 2026-12-28] 0.28.0 One font, the phone's app on computers, last 4 SMS on Home, cash only for exchanges and brokers, every category in the forms, «ولت». To test: the web version on a
   laptop, and on an iPhone or Android phone that long amounts stay on one line.
-- [Shahab, 2026-12-28] 0.27.0 Debts and credits: Settle (long press, button, from one line), Received / Paid, titles for combined transactions, new look. To test on a real phone: the long press on a name.
+- [Shahab, 2026-12-28] 0.27.0 Debts and credits: Settle (button, from one line), Received / Paid, titles for combined transactions, new look.
 - [Shahab, 2026-12-26] 0.26.0 Official fund kinds (13, from FIPIRAN) found by themselves, and the trading fee of that kind. To test: a real purchase of a fund against a broker's statement.
 - [Shahab, 2026-12-26] 0.25.1 The first screen loads, then the logo motion; Home's due card = today, late items and the next 7 days; loan calendar opens on today; "You already had this". To test on a real phone.
 - [Shahab, 2026-12-26] 0.24.2 Logos stay on the device in the web version. To test on a real phone, also Safari: open the app, wait half a minute, close it, open it again: every logo is there at once.

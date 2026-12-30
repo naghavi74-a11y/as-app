@@ -366,7 +366,7 @@ function NumbersCard({ onChats, onChat }: { onChats: () => void; onChat: (key: s
         return (
           <div key={w.id} className="nums-bank" role="group" aria-label={walletName(w, lang)}>
             <div className="nums-head">
-              <WalletMark w={w} size={36} />
+              <WalletMark w={w} size={40} />
               <b>{walletName(w, lang)}</b>
               <small>{t('sms.nums.count').replace('{n}', formatNumber(keys.length, lang))}</small>
             </div>

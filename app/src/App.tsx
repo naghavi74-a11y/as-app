@@ -281,7 +281,7 @@ export function App() {
         {route === 'budgets' && <BudgetsScreen onBack={back} add={newBudget} onAddOpened={() => setNewBudget(false)} />}
         {route === 'wallets' && <WalletsScreen onBack={back} onOpen={(id) => go(`wallet:${id}`)} />}
         {route === 'categories' && <CategoriesScreen onBack={back} />}
-        {route === 'people' && <PeopleScreen onBack={back} onOpen={(id) => go(`person:${id}`)} onRecord={recordPerson} />}
+        {route === 'people' && <PeopleScreen onBack={back} onOpen={(id) => go(`person:${id}`)} />}
         {route.startsWith('wallet:') && <WalletDetail id={route.slice(7)} onBack={back} onOpenEntry={openEntry} onInvest={openInvest} onOpenAsset={(id) => go(`asset:${id}`)} onSmsNumbers={openChats} />}
         {route.startsWith('person:') && (
           <PersonDetail id={route.slice(7)} onBack={back} onRecord={recordPerson} onOpenEntry={openEntry} />

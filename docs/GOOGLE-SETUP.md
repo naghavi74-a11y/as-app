@@ -13,7 +13,7 @@ phone.
 
 ## Status: done by Shahab on 24 Dec 2026
 Web client `745932995522-8f55c6qhnk36u2d5st62j6pbr487qlfu`, Android client `745932995522-buthuga8049pfdkqhu4k0t66ptl261ru` (old public key),
-Android client `745932995522-q5npsovdo8ejaekj7l3aedtc43t8ed8c` (private key, since 0.34.2; all end in `.apps.googleusercontent.com`). They are in the code (`app/src/lib/google-config.ts`, `server/src/main.ts`), so the GitHub variable and the
+Android client `745932995522-q5npsovdo8ejaekj7l3aedtc43t8ed8c` (private key, since 0.35.1; all end in `.apps.googleusercontent.com`). They are in the code (`app/src/lib/google-config.ts`, `server/src/main.ts`), so the GitHub variable and the
 Liara setting in steps 4 and 6 are only needed to use other ones. Registered web addresses: `https://naghavi74-a11y.github.io` and
 `https://trawealth.ir`. A new address (localhost, another domain) must be added to the Web client **and** to `google-config.ts`.
 
@@ -35,7 +35,7 @@ Liara setting in steps 4 and 6 are only needed to use other ones. Registered web
    - Package name: `ir.asapp.money`
    - SHA-1 certificate fingerprint of the test key: `1D:40:C6:37:01:36:46:B1:FB:8E:8A:4A:36:2A:5D:26:54:66:9F:36`
    - Create, and copy this client's **Client ID** too.
-   - A second Android client for the private key (0.34.2, `ANDROID-KEY.md`): same package name, SHA-1 `84:FE:75:6D:6D:32:A6:D2:8C:26:A9:2E:44:DB:66:3B:42:E0:F2:B4`.
+   - A second Android client for the private key (0.35.1, `ANDROID-KEY.md`): same package name, SHA-1 `84:FE:75:6D:6D:32:A6:D2:8C:26:A9:2E:44:DB:66:3B:42:E0:F2:B4`.
      Made on 29 Dec 2026. Its client ID also goes into `GOOGLE_CLIENTS` in `server/src/main.ts`. Keep the first one: Android 7 and 8 stay on the old key.
 
 6. **Google login on our server (Part 6):** Liara → the app → Settings → environment variables →
