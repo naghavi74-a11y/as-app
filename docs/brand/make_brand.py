@@ -13,7 +13,7 @@ def write(f,t): open(f,'w',encoding='utf8').write(t)
 
 # ---------- as they came ----------
 # New names in brand/ (not mark.svg, favicon.svg …): phones that keep the old logos then show the new ones at the first opening (0.24.2).
-for to,src in {'brand/tile.svg':'3-app-icon/app-icon.svg','brand/tab-icon.svg':'4-web/favicon.svg','brand/name-on-dark.svg':'1-logo/horizontal-on-dark.svg','brand/name-on-light.svg':'1-logo/horizontal-on-light.svg',
+for to,src in {'brand/tile.svg':'3-app-icon/app-icon.svg','brand/tab-icon.svg':'4-web/favicon.svg','brand/name-on-dark.svg':'1-logo/horizontal-on-dark.svg',
                'icon.svg':'3-app-icon/app-icon.svg','favicon.ico':'4-web/favicon.ico','apple-touch-icon.png':'4-web/apple-touch-icon-180.png','icon-192.png':'4-web/web-app-192.png','icon-512.png':'4-web/web-app-512.png'}.items():
     shutil.copyfile(KIT+src,APP+to)
 

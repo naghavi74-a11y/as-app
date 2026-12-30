@@ -120,7 +120,7 @@ the logo: the app's own colours stay. Never redraw it. Where the name would be t
 | File in `app/public` | From the set | Use |
 |---|---|---|
 | `brand/tile.svg` (= `icon.svg`) | `3-app-icon/app-icon` | The symbol on its ground, on any background (`<LogoMark>`: login page) |
-| `brand/name-on-dark.svg`, `name-on-light.svg` | `1-logo/horizontal-…` | Symbol and name (`<LogoHorizontal>`: lock screen, More → About; follows the theme) |
+| `brand/name-on-dark.svg` | `1-logo/horizontal-on-dark` | Symbol and name (`<LogoHorizontal>`: lock screen). No logo in More → About, only the name as text (Shahab) |
 | `brand/tab-icon.svg`, `favicon.ico` | `4-web/favicon` | The browser's tab |
 | `icon-192/512.png`, `apple-touch-icon.png` | `4-web` | Home screen of the web version |
 | `icon-maskable-512.png`, `brand/badge.png` | made from the set | The icon a phone cuts to its own shape; the sign on a notification |

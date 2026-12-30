@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { CalendarClock, Tags, Gauge, Gem, ListTree, MessageSquareText, ShieldCheck, Sparkles, Users, Wallet } from 'lucide-react';
 import { LoginCard } from '../components/Account';
-import { LogoHorizontal } from '../components/Logo';
 import { Segmented, useToast } from '../components/ui';
 import { PickField } from '../components/PickField';
 import { PushSetting, usePush } from '../components/Push';
@@ -119,7 +118,7 @@ export function More({ onWallets, onCategories, onPeople, onBudgets, onTags, onD
 
       <section className="card">
         <h2>{t('more.about')}</h2>
-        <LogoHorizontal height={44} />
+        <strong>{t('appName')}</strong>
         <p className="muted">{t('more.version')}</p>
         <button type="button" className="link-btn more-guide" onClick={onGuide}><Sparkles size={16} /> {t('guide.open')}</button>
       </section>

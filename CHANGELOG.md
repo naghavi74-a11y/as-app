@@ -4,12 +4,12 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 
 ## 2026-12-30 · Shahab · 0.38.0 — New logos, and a clearer Security and backup page
 - **New logo everywhere** (Shahab's set, kept in `docs/brand/logo`): the icon on the home screen of phones (web version and Android), the browser's tab, the start-up motion (white symbol on dark blue), the lock screen, the login page,
-  the small sign of notifications, and the about / privacy / terms pages. New places: More → About, and the picture that shows when somebody shares the link. The colours of the app itself stay.
+  the small sign of notifications, and the about / privacy / terms pages. New: the picture that shows when somebody shares the link. More → About has no logo, only the name TraWealth as text above the version (Shahab). The colours of the app itself stay.
 - **Security and backup is four short groups:** Account, App lock, Backup, The app. One row says one thing, with its state right under it. The lock is a switch; fingerprint and "Change PIN" show only while it is on.
   "Back up now" and "Restore a backup" ask where (Google Drive or a file), so there are no longer two of each on the page.
 - **One "Log out"**, the last thing on the page. It leaves the account and also disconnects Google Drive on this device; backups in Drive stay, and the window says so. "Google account for backups" picks another Google account.
 - Who isn't logged in sees the backup rows too; a tap asks to log in first.
-- **For Ali:** no new data fields, no new Dexie version. The server only learnt what a `.jpg` is. Logo files have new names (`tile`, `tab-icon`, `name-on-dark`, `name-on-light`, `badge`), so phones that keep the old ones show the new ones at once.
+- **For Ali:** no new data fields, no new Dexie version. The server only learnt what a `.jpg` is. Logo files have new names (`tile`, `tab-icon`, `name-on-dark`, `badge`), so phones that keep the old ones show the new ones at once.
   Never redraw a logo: `docs/brand/make_brand.py` copies them from the set. Phones that already have the web version on their home screen may keep the old icon until it is added again. Test `security-logos`.
 
 ## 2026-12-29 · Shahab · 0.35.0 — One design for the whole app

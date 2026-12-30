@@ -24,9 +24,10 @@ const same = (a: string, b: string) => readFileSync(at(a)).equals(readFileSync(a
 const KIT = '../../docs/brand/logo/';
 for (const [f, from] of Object.entries({
   'brand/tile.svg': '3-app-icon/app-icon.svg', 'icon.svg': '3-app-icon/app-icon.svg', 'brand/tab-icon.svg': '4-web/favicon.svg', 'favicon.ico': '4-web/favicon.ico',
-  'brand/name-on-dark.svg': '1-logo/horizontal-on-dark.svg', 'brand/name-on-light.svg': '1-logo/horizontal-on-light.svg',
+  'brand/name-on-dark.svg': '1-logo/horizontal-on-dark.svg',
   'apple-touch-icon.png': '4-web/apple-touch-icon-180.png', 'icon-192.png': '4-web/web-app-192.png', 'icon-512.png': '4-web/web-app-512.png',
 })) ok(same(`../public/${f}`, KIT + from), `${f} is ${from}`);
+ok(!/Logo/.test(read('../src/screens/More.tsx')), 'More, About shows the name as text, no logo (Shahab)');
 const html = read('../index.html');
 const shapes = [...read(`${KIT}1-logo/logo-on-dark.svg`).matchAll(/ d="([^"]+)"/g)].map((m) => m[1]);
 ok(shapes.length === 5 && shapes.every((d) => html.includes(d)), 'the start-up motion draws the same shapes');

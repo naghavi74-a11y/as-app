@@ -9,9 +9,7 @@ export function LogoMark({ size = 40, className }: { size?: number; className?: 
   return <img className={'logo-mark' + (className ? ' ' + className : '')} src={src('tile.svg')} width={size} height={size} alt="" aria-hidden="true" />;
 }
 
-/** The symbol + the name in script. `tone` = the background it sits on; `theme` = the app's own, light or dark. */
-export function LogoHorizontal({ height = 36, tone = 'theme' }: { height?: number; tone?: 'light' | 'dark' | 'theme' }) {
-  const img = (on: 'light' | 'dark', cls = '') => <img className={'logo-h' + cls} src={src(`name-on-${on}.svg`)} height={height} alt="TraWealth" />;
-  // Both are in the page and the theme shows one (styles.css): the theme can also be the phone's own.
-  return tone === 'theme' ? <>{img('light', ' is-for-light')}{img('dark', ' is-for-dark')}</> : img(tone);
+/** The symbol + the name in script, for dark grounds only (the lock screen). */
+export function LogoHorizontal({ height = 36 }: { height?: number }) {
+  return <img className="logo-h" src={src('name-on-dark.svg')} height={height} alt="TraWealth" />;
 }

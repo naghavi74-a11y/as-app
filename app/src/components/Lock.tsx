@@ -148,7 +148,7 @@ function LockScreen({ onOpen }: { onOpen: () => void }) {
 
   return (
     <div className="lock-screen">
-      <div className="lock-top"><LogoHorizontal height={40} tone="dark" /></div>
+      <div className="lock-top"><LogoHorizontal height={40} /></div>
       <PinPad
         title={t('sec.enterPin')}
         error={check.error}
