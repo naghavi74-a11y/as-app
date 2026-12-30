@@ -201,6 +201,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   new setting goes there, never in a localStorage key of its own; only what belongs to one device stays out (lock, permissions, tokens). **Notifications of the web version**: `lib/push.ts` (on / off, plans for every device of
   the account), `push-plan.ts` (pure: what and when), `push-lock.ts` (locks a text for one device), `components/Push.tsx`, `server/src/push.ts` (sends at the time; never a readable text there). `sw.js` shows them: every push
   must show something, or an iPhone takes the permission away. Tests `npx tsx tests/settings-sync.test.mts`, `npx tsx tests/push.test.mts`.
+- 0.35.1 (Shahab): **the Android app is signed with a private key** by `app/android/sign-apk.sh` (secrets `ANDROID_KEY_B64`, `ANDROID_KEY_PASSWORD`; fingerprint `release-key.txt`; `docs/ANDROID-KEY.md`). The key never goes into
+  this public repo, a chat or a shared folder. `test-signing.keystore` stays: it proves the hand-over and Android 7 and 8 still check it.
 - 0.33.2 (Shahab): **nobody can use up the credit for login SMS**: every SMS the server sends goes through the limits in `smsLimits()` (`server/src/sms.ts`; per phone, address, hour, day; one knob `SMS_WASTE_DAY`), counted in
   the table `codesms` (phones scrambled, 24 hours). A visitor's address comes only from `visitorOf()` (`api.ts`): the END of X-Forwarded-For, the front can be made up. Test `cd server && npm test`.
 - 0.31.0 (Shahab): **a plan's rows are changed only by `editRows()`** (`lib/plan-edit.ts`): the next due date stays, what is paid = the months before it, never a future one; recorded instalments keep their entry

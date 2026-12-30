@@ -18,8 +18,8 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // Test builds are signed with a fixed TEST key kept in the repo (not secret, never for a store release), so a new
-    // test build installs over the old one and keeps the app's data. A release key comes in Part 8.
+    // The old key: public in this repo, so it proves nothing. Gradle signs with it only so that the APK is complete;
+    // what users get is signed again with our private key by ../sign-apk.sh (0.35.1, docs/ANDROID-KEY.md).
     signingConfigs {
         test {
             storeFile file('test-signing.keystore')
@@ -42,7 +42,7 @@ android {
         debug {
             signingConfig System.getenv("AS_SIGN") == "check" ? signingConfigs.check : signingConfigs.test
         }
-        // What users get since 0.30.2: not debuggable. Same test key as before, so it installs over the older ones.
+        // What users get since 0.30.2: not debuggable. The private key comes after this, in ../sign-apk.sh.
         release {
             signingConfig System.getenv("AS_SIGN") == "check" ? signingConfigs.check : signingConfigs.test
             minifyEnabled false

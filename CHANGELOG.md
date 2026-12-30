@@ -12,6 +12,12 @@ Newest first. Each entry: date · who · version — what changed, and notes for
 - **For Ali:** no new data fields, no new Dexie version. The server only learnt what a `.jpg` is. Logo files have new names (`tile`, `tab-icon`, `name-on-dark`, `badge`), so phones that keep the old ones show the new ones at once.
   Never redraw a logo: `docs/brand/make_brand.py` copies them from the set. Phones that already have the web version on their home screen may keep the old icon until it is added again. Test `security-logos`.
 
+## 2026-12-30 · Shahab · 0.35.1 — The Android app gets a private signing key
+- **Nobody else can make an update of our app any more.** The key that proves an update comes from us was public in this repo, with its password. New versions are signed with a private key.
+- **Nothing to do for users:** Android 9 and newer moves to the new key with the next normal update and keeps all data. Android 7 and 8 can't change keys: they still update, but keep trusting the old one.
+- **For Ali:** the two secrets you saved on GitHub (`docs/ANDROID-KEY.md`) must stay there: without them the Android build on `main` stops on purpose. Keep the two files: you hold the second copy.
+  `app/android/sign-apk.sh` signs and checks, `release-key.txt` is the key's public fingerprint. Don't delete `test-signing.keystore`: the hand-over is proven with it. No data changes.
+
 ## 2026-12-29 · Shahab · 0.35.0 — One design for the whole app
 - **Every page and window follows one design system** (docs/DESIGN.md, "One system for every page"). Colours, font, logo and all rules of before stay. Nothing was removed and nothing is calculated or saved differently.
 - **What looks different:** same corners, heights and inner space for all cards, buttons and fields; flat buttons; the same soft square behind every icon (cash, gold and stocks had full-coloured circles); one size of name, small line and amount
