@@ -73,7 +73,7 @@ Parts 0–3 confirmed done by Shahab on 2026-12-15 (after the 0.6.2 fixes).
 - Claude builds and tests (type-check, build, Playwright incl. old-data upgrades), then pushes to GitHub.
 
 ## Ali's own tasks later (legal/accounts)
-Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad, trademark, lawyer review, keep Android signing key in 2 safe places.
+Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad, trademark, lawyer review, keep Android signing key in 2 safe places (made 29 Dec 2026, `ANDROID-KEY.md`).
 
 ## Reports centre and projects/events/members (0.5.0, 2026-12-13)
 - Ali asked for a comprehensive reports section like Iranian accounting apps (Parmis Hamrah etc.): balances with
@@ -279,6 +279,10 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - Home's box under the total shows everything the user owns, exactly the amount on top of the Assets page (before: without cash and bank accounts, so the two differed).
 - The dock dips around the add button, a new Coin, transactions in two lines, a heat map in five colours without a list under it.
 
+## Snapp Pay and DigiPay as one instalment (0.36.0, 2026-12-30, Shahab)
+- Several purchases of one provider = one amount for each due day; the month-end purchases apart from the 4 and 6 instalments, each provider apart.
+- The provider's own due dates decide what is added up, not the number of instalments left. A month-end purchase asks only for its purchase date.
+
 ## One design for the whole app (0.35.0, 2026-12-29, Shahab)
 - One design system for every page and window; only the look, no feature or calculation. The system: `docs/DESIGN.md`, "One system for every page". On `main` since 30 Dec, after Shahab's review.
 
@@ -306,3 +310,10 @@ Tax file + economic code, Bazaar & Myket developer accounts, .ir domain, eNamad,
 - One look for every checkbox; every person in Debts and credits has the same page, without the balance under each line; Home shows only bank SMS that still need their details, and no SMS card otherwise.
 - The heat map has the same colours everywhere and is only in Reports → Summary; the Analysis tab is gone (its findings stay in the list of reports as "Smart analysis").
 - Reports → Summary: the four boxes on top, the accounts and the debts were redesigned from Shahab's screenshots.
+
+## Fully sold assets (0.35.3, 2026-12-30, Shahab)
+Not shown in Assets or on Home. All their transactions stay in the reports. Added or bought again, the same record is used, so its page has the earlier purchases, sales and opening balance.
+
+## Shahab's changes of 30 December: categories (0.37.0)
+- "Loss on selling assets" and "Repaying a personal loan" are no categories any more. Assumption, told to Shahab: what is recorded there counts under "Other expenses" and "Loans & installments".
+- Every category can be deleted, also one with transactions or one the app records under; the past stays as it was.

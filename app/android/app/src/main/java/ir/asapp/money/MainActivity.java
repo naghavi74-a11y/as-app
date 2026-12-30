@@ -22,7 +22,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(OtpPlugin.class);
         super.onCreate(savedInstanceState);
         // The start-up motion is on the logo's own dark; PhonePlugin.introDone() gives the bars the app's graphite back.
-        bars(0xFF00020B);
+        bars(0xFF071A2B);
         keyboardFirst();
     }
 

@@ -94,7 +94,13 @@ or something about money or safety that the user can't see from the screen.
 - Setting it up is one full screen (`LockFlow` in `components/Lock.tsx`), one question at a time: choose a PIN, type it again, turn on the fingerprint
   (only when the phone has one), done. The same screen changes the PIN or turns the lock off.
 - The number pad sits in the lower part of the screen, under the thumb. On a phone on its side it goes beside the dots.
-- The Security screen shows the state, one button to turn the lock on, and then three rows: fingerprint switch, change PIN, turn off.
+- On the Security screen the lock is a switch; the fingerprint switch and "Change PIN" stand under it only while it is on (0.38.0).
+
+## Security and backup (0.38.0, Shahab)
+- What is still to do (log in, main password, recovery code) is the card on top. Then four groups with a small heading, each one `.act-list`: Account, App lock, Backup, The app. Never a list inside a card.
+- A row says one thing and its state under it ("Last backup: …"). A problem is said in red in the row it belongs to.
+- Drive or a file is asked in a small window after "Back up now" / "Restore a backup"; never one row for each on the page.
+- One "Log out", the last thing on the page, for the account and Google Drive together.
 
 ## Motion
 Motion answers the user, with one moment on load (the vault's sheen and the total counting up).
@@ -109,16 +115,19 @@ Motion answers the user, with one moment on load (the vault's sheen and the tota
 - All of it is off under `prefers-reduced-motion`. No animation blocks a tap.
 
 ## Brand
-The logo is Shahab's final one (25 Dec 2026, 0.24.0; the picture: `docs/brand/trawealth-logo.jpeg`): **a T and a W with two arrows** running in opposite directions, and the name in script. Colours `#00f2ec` on `#00020b`, only for the logo:
-the app's own colours stay. Where the name would be too small to read (icons, tabs) only the symbol is used. Files are in `app/public/brand`, made by `docs/brand/make_brand.py`, and the PNGs come from `docs/brand/render.cjs`.
-| File | Use |
-|---|---|
-| `mark.svg` | The mark alone, on any background (`<LogoMark>`) |
-| `logo-horizontal-light.svg` / `-dark.svg` | Mark and wordmark on light or dark (`<LogoHorizontal tone>`) |
-| `logo-horizontal-mono.svg`, `mark-mono-dark.svg`, `mark-mono-light.svg` | One colour, for print and stamps |
-| `app-icon.svg` (= `public/icon.svg`), `favicon.svg` | App icon, and the browser tab icon (simpler, no rim) |
-| `public/icon-192/512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` | PWA and iPhone home screen |
-| Android `mipmap-*/ic_launcher*.png`, `drawable-v24/ic_launcher_foreground.xml`, `drawable/ic_launcher_monochrome.xml`, `drawable*/splash.png` | Launcher icon, adaptive icon (the logo's dark, the symbol, themed-icon layer) and splash screens |
+The logo is Shahab's own set of files (30 Dec 2026, 0.38.0), kept as it came in `docs/brand/logo`: **a white T and W with two arrows** running in opposite directions on a blue ground, and the name in script. Its blues are only for
+the logo: the app's own colours stay. Never redraw it. Where the name would be too small to read (icons, tabs) only the symbol is used. `docs/brand/make_brand.py` puts the files in place and makes the few the set doesn't have; `docs/brand/render.cjs` draws the PNGs.
+| File in `app/public` | From the set | Use |
+|---|---|---|
+| `brand/tile.svg` (= `icon.svg`) | `3-app-icon/app-icon` | The symbol on its ground, on any background (`<LogoMark>`: login page) |
+| `brand/name-on-dark.svg` | `1-logo/horizontal-on-dark` | Symbol and name (`<LogoHorizontal>`: lock screen). No logo in More → About, only the name as text (Shahab) |
+| `brand/tab-icon.svg`, `favicon.ico` | `4-web/favicon` | The browser's tab |
+| `icon-192/512.png`, `apple-touch-icon.png` | `4-web` | Home screen of the web version |
+| `icon-maskable-512.png`, `brand/badge.png` | made from the set | The icon a phone cuts to its own shape; the sign on a notification |
+| `link-preview.jpg` | `5-social/link-preview` | The picture of a shared link |
+| Android `ic_launcher_*`, `ic_stat_as`, `ic_splash`, `splash.png` | made from the set | Launcher icon (ground, symbol, themed-icon layer), notification sign, start-up picture |
+
+`5-social` and the big icons in `3-app-icon` are for the store pages and social media; the app doesn't use them.
 
 ## Accessibility
 - Text contrast is AA or better in both themes. Turquoise always carries dark text.
@@ -137,7 +146,8 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 - 0.25.1 (Shahab): the motion starts only when the app's first screen is complete behind it (data, fonts, pictures; at most 6 seconds); until then the dim symbol waits, breathing softly.
 - The symbol waits dim in the middle (Android's own start-up picture is the same, so nothing jumps); the two arrows run in opposite directions, the T grows down, the W is drawn
   up to its tip, the name writes itself, then it fades into the app (about 2 seconds, once per visit, a tap skips it). With "reduce motion" the logo only stands there for a moment.
-- The bars of the phone and the browser have the logo's dark until then, the app's graphite after (`lib/intro.ts`, `PhonePlugin.introDone()`).
+- The ground is `#071a2b`, the dark the logo set is shown on; the same in `index.html`, the manifest, `styles.xml`, `MainActivity` and `splash.png`.
+- The bars of the phone and the browser have that dark until then, the app's graphite after (`lib/intro.ts`, `PhonePlugin.introDone()`).
 
 ## Reports (0.14.1)
 - A report on the phone is: one big number, its picture, then rows (`components/ReportRows.tsx`: name, a small line under it, the amount at the end).
@@ -190,7 +200,6 @@ the app's own colours stay. Where the name would be too small to read (icons, ta
 ## Actions, budgets and alerts (0.20.0, Shahab)
 - **List of actions** (`.act-list` + `ActRow`): never a pile of outlined buttons. Icon on a soft disc, words, an arrow when it opens something. Red only for deleting and
   leaving, always last. What can't be done now stays there, grey, with the reason in a few words.
-- **A card about a state** (lock, backup): badge + title + state in one line, one main button, then the list of actions.
 - **Overall limit** (`.budget-total`): the only dial in Budgets; categories keep their bars. Turquoise, red from 85%; the mark on the dial is the 85%.
 - **Badge** (`.budget-badge`): a filled red pill with a sign and words, only for "Limit reached".
 - **Message on top** (`.budget-pop`): for something that happened and matters now; over every window, 9 seconds, closes with X, a tap opens the page. Everything else stays a toast.

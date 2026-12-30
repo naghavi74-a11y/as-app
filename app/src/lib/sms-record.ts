@@ -14,7 +14,7 @@
 import { db, type Category, type Entry, type Plan, type Wallet } from './db';
 import { addDaysISO, todayISO } from './jalali';
 import { sortKey } from './ledger';
-import { daysBetween, instalmentFee, openPlan, payInstalment, planStatus, rowAmount, SMS_WEEK } from './due';
+import { daysBetween, instalmentFee, openPlan, paidBills, payInstalment, planStatus, rowAmount, SMS_WEEK } from './due';
 import { saveEntry } from './store';
 import { fitsMask, shebaHasAccount, smsKey, type ParsedSms } from './sms';
 import { bankByCode } from '../data/banks';
@@ -231,7 +231,8 @@ async function linkToPlan(p: ParsedSms, wallet: Wallet, date: string, time: stri
     await db.entries.update(e.id, { src: { ...e.src!, sms: key } });
     return { status: 'duplicate', id: e.id };
   };
-  const planEntries = entries.filter((e) => e.src?.kind === 'plan' && !e.src.sms && e.meta.form === 'simple' && e.meta.walletId === wallet.id && Math.abs(e.meta.amount - p.amount) < 10 && within(e.date, date, SMS_WEEK));
+  const mine = entries.filter((e) => e.src?.kind === 'plan' && !e.src.sms && e.meta.form === 'simple' && e.meta.walletId === wallet.id && within(e.date, date, SMS_WEEK));
+  const planEntries = mine.filter((e) => e.meta.form === 'simple' && Math.abs(e.meta.amount - p.amount) < 10);
   if (p.dir === 'out') {
     // Every instalment this could be: the exact amount, the plan's own account and the nearest due date first.
     const found: { far: number; plan: Plan; n: number; due: string; fee: number; done?: Entry }[] = [];
@@ -262,6 +263,12 @@ async function linkToPlan(p: ParsedSms, wallet: Wallet, date: string, time: stri
       const row = hit.plan.rows.find((r) => r.n === hit.n)!;
       const id = await payInstalment(hit.plan, row, { amount: p.amount - hit.fee, date, time, walletId: wallet.id, fee: hit.fee || p.fee, noteLabel: `${row.n}/${hit.plan.rows.length}`, sms: key });
       if (id) return { status: 'saved', id, kind: 'expense', walletId: wallet.id };
+    }
+    // Several purchases of Snapp Pay or DigiPay paid as one by hand (0.36.0): the bank writes one SMS for all of them.
+    const bill = paidBills(mine).find((l) => Math.abs(l.reduce((s, e) => s + (e.meta.form === 'simple' ? e.meta.amount : 0), 0) - p.amount) < 10);
+    if (bill) {
+      for (const e of bill) await link(e);
+      return { status: 'duplicate', id: bill[0].id };
     }
     // A loan's fee or a down payment already recorded.
     const down = planEntries.find((e) => e.kind === 'expense' && !e.src?.n);

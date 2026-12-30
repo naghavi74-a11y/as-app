@@ -234,8 +234,12 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
     ...(typed && !crypto ? { price: toRials(typed, unit), priceAt: Date.now() } : {}),
   };
   /** The user has this one already: a new one goes into it, a changed one can't become it (0.24.0, Shahab). */
-  const have = crypto ? (now ? undefined : coinRows(wallets, entries, accountTotals(entries), prices, lang).find((r) => r.key === coin && (r.qty > 0 || r.book > 0))?.w)
-    : sameAsset(wallets, info, finalName, now?.w.id);
+  const coinHere = crypto && !now ? coinRows(wallets, entries, accountTotals(entries), prices, lang).find((r) => r.key === coin && (r.qty > 0 || r.book > 0 || movesOf(r.w.id, entries).all.length > 0)) : undefined;
+  const same = crypto ? coinHere?.w : sameAsset(wallets, info, finalName, now?.w.id);
+  /** A record that never held anything (a purchase that was cancelled) isn't something the user has or had. */
+  const have = same && (crypto || lotsOf(same).length > 0 || movesOf(same.id, entries).all.length > 0) ? same : undefined;
+  /** How many there are now; none = it was sold, and what is typed comes into the same history (0.35.3). */
+  const haveQty = have ? coinHere?.qty ?? assetQty(have, entries) : 0;
   // Its only purchase: the exchange or broker it was paid from takes its fee.
   const payer = one?.meta.form === 'simple' ? one.meta.walletId : '';
   const paidAt = wallets.find((w) => w.id === (at && one?.aq?.at && payer === one.aq.at ? at : payer));
@@ -323,7 +327,7 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
     need(exchange && !hit, 'symbol', t('as.needSymbol')),
     need(exchange && hit && !kind, 'kind', t('as.needKind')),
     need(!crypto && !exchange && !finalName, 'name', t('form.needName')),
-    need(now && !crypto && have, exchange ? 'symbol' : presets.length ? 'which' : 'name', t('as.haveThis').replace('{name}', have ? walletName(have, lang) : '')),
+    need(now && !crypto && have, exchange ? 'symbol' : presets.length ? 'which' : 'name', t(haveQty > 0 ? 'as.haveThis' : 'as.hadThis').replaceAll('{name}', have ? walletName(have, lang) : '')),
     need(more && crypto && single && !at, 'at', t('coin.needKeep')),
     need(more && single && !(q > 0) && !now?.moves.some((e) => e !== one), 'qty', t('as.needQty')),
     need(more && soldTooMuch, 'qty', t('as.soldMore').replace('{q}', now ? qtyText(roundQty(now.qty - assetQty(now.w, entries)), unitOf, t, lang) : '')),
@@ -501,7 +505,7 @@ export function AssetForm({ open, onClose, onSaved, onOpenEntry, edit, only, at:
 
       {/* The same asset again: what is typed is added to what is there (Shahab, 0.24.0). */}
       {have && !now && !pickOnly && (
-        <p className="hint">{t('as.addsTo').replace('{q}', qtyText(crypto ? coinRows(wallets, entries, accountTotals(entries), prices, lang).find((r) => r.key === coin)?.qty ?? 0 : assetQty(have, entries), unitOf, t, lang))}</p>
+        <p className="hint">{haveQty > 0 ? t('as.addsTo').replace('{q}', qtyText(haveQty, unitOf, t, lang)) : t('as.hadBefore')}</p>
       )}
 
       {!pickOnly && picked && askBroker && <BrokerField value={at} onChange={setAt} />}

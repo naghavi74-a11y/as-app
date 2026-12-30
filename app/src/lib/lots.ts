@@ -93,5 +93,8 @@ export function ownedOn(w: Wallet, day: string): { qty: number; cost: number } {
   return { qty: r8((w.asset?.qty0 ?? 0) - sum(counted(w, later), (l) => l.q)), cost: (w.initialBalance || 0) - sum(later, (l) => l.cost) };
 }
 
-/** Now, as a lot's day and time. */
-export const nowParts = (d = new Date()): { date?: string; time?: string } => ({ date: todayISO(), time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` });
+/** Now, as a lot's day, time and place in that minute. */
+export const nowParts = (d = new Date()): Pick<OwnedLot, 'date' | 'time' | 'createdAt'> => ({ date: todayISO(), time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, createdAt: d.getTime() });
+
+/** A lot's place among the trades: compares with an entry's `sortKey()`. One added right after a sale comes after it (0.35.3). */
+export const lotKey = (l: Pick<OwnedLot, 'date' | 'time' | 'createdAt'>) => (l.date ? `${l.date} ${l.time ?? '99:99'}${l.createdAt ? ` ${String(l.createdAt).padStart(15, '0')}` : ''}` : '');

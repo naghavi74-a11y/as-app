@@ -7,9 +7,9 @@
  * quantities, accounts and fees never change, only cost and profit, and every entry stays balanced.
  */
 import { costOf, sellLegs } from './assets';
-import { acctsOf, db, type Entry, type Leg, type OwnedLot, type Wallet } from './db';
+import { acctsOf, db, type Entry, type Leg, type Wallet } from './db';
 import { assetMoves, isBalanced, linesFor, sortKey } from './ledger';
-import { lotsOf } from './lots';
+import { lotKey, lotsOf } from './lots';
 
 const EPS = 1e-9;
 const r8 = (q: number) => Math.round(q * 1e8) / 1e8;
@@ -23,7 +23,6 @@ export interface RecostOpts {
   fill?: boolean;
 }
 
-const lotKey = (l: OwnedLot) => `${l.date} ${l.time ?? '99:99'}`;
 interface Sold { cost: number; open: number; openQ: number }
 
 /** The entries of `w` that must change, with their new numbers. */

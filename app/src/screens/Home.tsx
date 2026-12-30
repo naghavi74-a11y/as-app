@@ -76,7 +76,7 @@ export function Home({
   // Digital wallets and the coins on exchanges.
   const digital = useMemo(() => new Map(owned.crypto.map((c) => [c.w.id, c.value])), [owned.crypto]);
   // The box under the total: everything the user owns, the same amount as on top of the Assets page it opens.
-  const hasHoldings = owned.crypto.length > 0 || owned.assets.length > 0;
+  const hasHoldings = owned.crypto.length > 0 || owned.held.length > 0;
   useFreshPrices(hasHoldings);
   // The accounts row: every money account and digital wallet.
   // Cash, banks, exchanges and brokers, then the rest (digital wallets); in each the highest balance first (Shahab, 24 Dec).
@@ -168,7 +168,7 @@ export function Home({
         </SwipeRow>
       </section>
 
-      <HomeAssets rows={owned.assets} onOpen={onAsset} onAll={onAssets} />
+      <HomeAssets rows={owned.held} onOpen={onAsset} onAll={onAssets} />
 
       </div>
       <div className="home-side">

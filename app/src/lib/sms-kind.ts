@@ -10,7 +10,7 @@
  *   same money is not counted twice.
  */
 import { db, newId, type Cheque, type Entry, type EntryMeta, type Plan, type PlanRow, type Recurring } from './db';
-import { adoptSms, cashCheque, daysBetween, instalmentFee, planStatus, recordRecurring, rowAmount, SMS_WEEK } from './due';
+import { adoptBill, adoptSms, billParts, billTotal, cashCheque, daysBetween, dueItems, instalmentFee, paidBills, planStatus, recordRecurring, rowAmount, SMS_WEEK, type BillPart, type DueItem, type RowLabel } from './due';
 import { addDaysISO } from './jalali';
 import { entryFee } from './ledger';
 import { parseSms } from './sms';
@@ -99,6 +99,8 @@ export type SmsMatch =
   | { kind: 'cheque'; cheque: Cheque }
   /** An instalment still to pay, from any account (0.19.0). */
   | { kind: 'plan'; plan: Plan; row: PlanRow }
+  /** Several purchases of Snapp Pay or DigiPay as one amount (0.36.0). `paid`: already paid by hand, these entries. */
+  | { kind: 'bill'; key: string; parts: BillPart[]; paid?: Entry[]; fee: number }
   | { kind: 'recurring'; item: Recurring };
 
 const DAYS = 3;
@@ -131,6 +133,20 @@ export async function smsMatches(e: Entry): Promise<SmsMatch[]> {
       .filter((x) => x.fee !== undefined && x.far <= SMS_WEEK)
       .sort((a, b) => a.fee! - b.fee! || a.far - b.far)[0];
     if (mine) out.push({ kind: 'plan', plan: mine.plan, row: mine.row });
+    const byId = new Map(plans.map((p) => [p.id, p]));
+    const bills: Extract<SmsMatch, { kind: 'bill' }>[] = [];
+    for (const i of dueItems({ recurring: [], cheques: [], plans, entries: paid }, e.date, SMS_WEEK)) {
+      if (!i.parts || Math.abs(i.days) > SMS_WEEK) continue;
+      const parts = billParts(i, byId);
+      const fee = instalmentFee(c.amount, billTotal(parts));
+      if (fee !== undefined) bills.push({ kind: 'bill', key: i.key, parts, fee });
+    }
+    for (const list of paidBills(near)) {
+      const parts = list.flatMap((x) => billParts({ type: 'plan', id: x.src!.id, n: x.src!.n } as DueItem, byId));
+      const fee = instalmentFee(c.amount, list.reduce((s, x) => s + (x.meta.form === 'simple' ? x.meta.amount : 0), 0));
+      if (fee !== undefined && parts.length && list.every((x) => x.accts.includes(key))) bills.push({ kind: 'bill', key: list[0].src!.bill!, parts, paid: list, fee });
+    }
+    out.push(...bills.sort((a, b) => a.fee - b.fee).slice(0, 1));
   }
   for (const r of await db.recurring.toArray()) {
     if (r.paused || r.amount !== c.amount || !dueNear(r.next)) continue;
@@ -156,9 +172,9 @@ async function attach(targetId: string, sms: Entry) {
 
 /**
  * "That's the one": the SMS is this entry / cheque / instalment / repeating payment. Returns the entry it now belongs to.
- * `note`: the cheque's note, or the instalment's label.
+ * `note`: the cheque's note, or the instalment's label; `label`: that of each purchase of a joined one.
  */
-export async function acceptMatch(sms: Entry, m: SmsMatch, note: string): Promise<string | undefined> {
+export async function acceptMatch(sms: Entry, m: SmsMatch, note: string, label: RowLabel = () => note): Promise<string | undefined> {
   const c = smsCore(sms);
   if (!c) return undefined;
   if (m.kind === 'entry') {
@@ -170,6 +186,17 @@ export async function acceptMatch(sms: Entry, m: SmsMatch, note: string): Promis
   if (m.kind === 'plan') {
     await adoptSms(m.plan, m.row, sms, note);
     return sms.id;
+  }
+  if (m.kind === 'bill') {
+    if (!m.paid) {
+      await adoptBill(m.key, m.parts, sms, label);
+      return sms.id;
+    }
+    const [x, ...rest] = m.paid;
+    if (m.fee && x.meta.form === 'simple') await saveEntry({ id: x.id, kind: x.kind, date: x.date, time: x.time, note: x.note, tags: x.tags, src: x.src, meta: { ...x.meta, fee: m.fee, feeType: c.feeType ?? 'card' } });
+    await attach(x.id, sms);
+    for (const e of rest) await db.entries.update(e.id, { src: { ...e.src!, sms: sms.src!.id }, updatedAt: Date.now() });
+    return x.id;
   }
   let made: Entry | undefined;
   if (m.kind === 'cheque') {

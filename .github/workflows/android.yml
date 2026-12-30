@@ -3,7 +3,8 @@
 # From main, the newest APK is put on the repo's Releases page (0.11.4, Ali), always at the same address:
 #   https://github.com/naghavi74-a11y/as-app/releases/download/android-latest/TraWealth.apk
 # Every run also keeps its APKs (with the "check" and "nosms" ones) in "Artifacts" (TraWealth-android) for 30 days.
-# Test builds share one fixed test key (app/android/app/test-signing.keystore), so each installs over the last.
+# Signing (0.35.1): app/android/sign-apk.sh, our private key from the secrets ANDROID_KEY_B64 / ANDROID_KEY_PASSWORD
+# (docs/ANDROID-KEY.md). On main a missing or wrong key stops the run, so nothing is ever published with the old public key.
 name: Android test app (APK)
 
 on:
@@ -60,9 +61,16 @@ jobs:
           # Kept outside the build folder: the builds below empty it.
           mkdir -p apk-out
           mv android/app/build/outputs/apk/release/app-release.apk "apk-out/TraWealth-$AS_VERSION_CODE.apk"
+          if [ "$GITHUB_REF" = refs/heads/main ] || [ -n "$ANDROID_KEY_B64" ]; then
+            bash android/sign-apk.sh "apk-out/TraWealth-$AS_VERSION_CODE.apk"
+          else
+            bash android/sign-apk.sh --selftest "apk-out/TraWealth-$AS_VERSION_CODE.apk"
+          fi
           bash android/check-apk.sh "apk-out/TraWealth-$AS_VERSION_CODE.apk" ir.asapp.money "$version" sms
         env:
           AS_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_KEY_B64: ${{ secrets.ANDROID_KEY_B64 }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       # Play Protect tests (Shahab, 18 and 28 Dec), never published: they install next to the normal app.
       # "check" = the same app with another app id and test key. "nosms" = as "check", but without the SMS permissions.
       # check passes and the normal one doesn't: Google judges our key / app id. Only nosms passes: it is the SMS permissions.

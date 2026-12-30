@@ -117,7 +117,7 @@ export const EXPENSE_TREE: CatSeed[] = [
   { id: 'fun', fa: 'تفریح و سرگرمی', en: 'Entertainment', icon: 'Ticket', children: [
     { id: 'fun.cinema', fa: 'سینما و تئاتر', en: 'Cinema & theatre', icon: 'Popcorn' },
     { id: 'fun.concert', fa: 'کنسرت', en: 'Concerts', icon: 'Music' },
-    { id: 'fun.hangout', fa: 'دورهمی و بیرون رفتن', en: 'Going out with friends', icon: 'Users' },
+    { id: 'fun.hangout', fa: 'دورهمی', en: 'Social gatherings', icon: 'Users' },
     { id: 'fun.gamenet', fa: 'گیم‌نت و بازی', en: 'Games & arcade', icon: 'Dices' },
     { id: 'fun.hobby', fa: 'سرگرمی و علاقه‌مندی', en: 'Hobbies', icon: 'Palette' },
     { id: 'fun.nature', fa: 'طبیعت‌گردی و کوه', en: 'Nature & hiking', icon: 'Mountain' },
@@ -131,10 +131,10 @@ export const EXPENSE_TREE: CatSeed[] = [
   ]},
   { id: 'gifts', fa: 'هدیه و مناسبت‌ها', en: 'Gifts & occasions', icon: 'Gift', children: [
     { id: 'gifts.birthday', fa: 'هدیه تولد', en: 'Birthday gifts', icon: 'Cake' },
-    { id: 'gifts.eidi', fa: 'عیدی دادن', en: 'Nowruz gifts (eidi)' },
+    { id: 'gifts.eidi', fa: 'عیدی', en: 'Eidi' },
     { id: 'gifts.wedding', fa: 'عروسی و مراسم', en: 'Weddings & ceremonies', icon: 'PartyPopper' },
     { id: 'gifts.flowers', fa: 'گل', en: 'Flowers', icon: 'Flower2' },
-    { id: 'gifts.mourning', fa: 'ختم و تسلیت', en: 'Funerals & condolences' },
+    { id: 'gifts.mourning', fa: 'ختم', en: 'Funeral' },
   ]},
   { id: 'charity', fa: 'خیریه و نذورات', en: 'Charity & giving', icon: 'HandHeart', children: [
     { id: 'charity.donation', fa: 'کمک به خیریه', en: 'Charity donations', icon: 'HeartHandshake' },
@@ -188,7 +188,7 @@ export const EXPENSE_TREE: CatSeed[] = [
     { id: 'work.coworking', fa: 'فضای کار اشتراکی', en: 'Co-working space', icon: 'Building' },
   ]},
   // 0.10.3 (Ali): Investment is its own section, not an expense (the Dexie v14 upgrade removes the old branch).
-  // A loss on selling an asset is a real expense: a top-level category the app fills in by itself.
+  // A loss on selling an asset is a real expense, recorded by the app. No longer shown as a category (RETIRED below).
   { id: 'investing.loss', fa: 'زیان فروش دارایی', en: 'Loss on selling assets', icon: 'TrendingDown' },
   { id: 'expense.other', fa: 'سایر هزینه‌ها', en: 'Other expenses', icon: 'CircleEllipsis' },
 ];
@@ -218,7 +218,7 @@ export const INCOME_TREE: CatSeed[] = [
   ]},
   { id: 'gift_in', fa: 'هدیه و کمک', en: 'Gifts & help', icon: 'Gift', children: [
     { id: 'gift_in.gift', fa: 'هدیه', en: 'Gifts received' },
-    { id: 'gift_in.eidi', fa: 'عیدی گرفتن', en: 'Nowruz gifts received' },
+    { id: 'gift_in.eidi', fa: 'عیدی', en: 'Eidi' },
     { id: 'gift_in.family', fa: 'کمک خانواده', en: 'Help from family', icon: 'Users' },
     { id: 'gift_in.allowance', fa: 'پول‌توجیبی', en: 'Pocket money' },
   ]},
@@ -234,8 +234,15 @@ export const INCOME_TREE: CatSeed[] = [
 /** Category used automatically for the fee of a transfer. */
 export const TRANSFER_FEE_CATEGORY = 'bankfees.transfer';
 
-/** A category the app itself records under (profit and loss on selling assets, old Investment expenses): it can't be deleted. */
-export const isAppCategory = (id: string) => id === 'investing' || id.startsWith('investing.') || id === 'investment.sale';
+/**
+ * Categories the app no longer has (0.37.0, Shahab) → the one that stands for them. They stay in the lists above and in the user's data, because
+ * past entries hang on them and the place in the list is the colour; `foldCats()` / `foldEntries()` (lib/retired.ts) keep them out of sight.
+ */
+export const RETIRED: Record<string, string> = { 'investing.loss': 'expense.other', 'loans.personal': 'loans' };
+
+/** A category the app itself records under. Deleting it takes it out of the lists; its record stays, so that no amount is lost (0.37.0). */
+const APP = new Set(['investing', 'investment.sale', 'loan_in', 'loans.bank', 'loans.bnpl', 'expense.other', TRANSFER_FEE_CATEGORY]);
+export const isAppCategory = (id: string) => APP.has(id) || id.startsWith('investing.') || id.startsWith('unsorted.');
 
 const SEEDS = new Map<string, CatSeed>();
 const collect = (list: CatSeed[]) => list.forEach((c) => { SEEDS.set(c.id, c); collect(c.children ?? []); });

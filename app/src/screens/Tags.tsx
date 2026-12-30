@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Briefcase, CircleCheck, Download, PartyPopper, Pencil, Plus, RotateCcw, Trash2, UserRound } from 'lucide-react';
-import { AmountInput, DateField, IconChooser } from '../components/Inputs';
+import { AmountInput, DateField, IconSheet } from '../components/Inputs';
 import { TagMark, TAG_COLORS, TAG_DEFAULT_ICON, tagColor } from '../components/TagFields';
 import { FieldError, need, useForm } from '../components/Form';
 import { Segmented, Sheet, SubScreen, useToast } from '../components/ui';
@@ -175,7 +175,7 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
       <div className="field">
         <span className="field-label">{t('tag.look')} <small>({t('optional')})</small></span>
         <div className="tag-look">
-          <button type="button" className="tag-icon-btn" onClick={() => setShowIcons(!showIcons)} aria-label={t('cats.icon')} aria-expanded={showIcons}>
+          <button type="button" className="tag-icon-btn" onClick={() => setShowIcons(true)} aria-label={t('cats.icon')} aria-haspopup="dialog">
             <TagMark tag={{ id: '', kind, name, icon: icon || TAG_DEFAULT_ICON[kind], color, order: 0, createdAt: 0 }} size={20} />
           </button>
           <div className="swatches" role="radiogroup" aria-label={t('tag.color')}>
@@ -184,7 +184,7 @@ export function TagSheet({ tag, onClose, onDeleted }: { tag: Partial<Tag> | null
             ))}
           </div>
         </div>
-        {showIcons && <IconChooser value={icon || TAG_DEFAULT_ICON[kind]} onChange={(v) => { setIcon(v); setShowIcons(false); }} />}
+        <IconSheet open={showIcons} value={icon || TAG_DEFAULT_ICON[kind]} onPick={setIcon} onClose={() => setShowIcons(false)} />
       </div>
       {kind !== 'member' && (
         <div className="field">

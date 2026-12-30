@@ -165,7 +165,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   a pile of buttons. Test `npx tsx tests/budget-people.test.mts`.
 - 0.21.0 (Shahab): **several bank SMS in one combined entry**: `lib/sms-group.ts` (`smsPicks()`, `legsOf()`, `saveGroup()`, `splitGroup()`; every SMS kept in `src.parts`, its row has `Leg.sms`),
   `components/SmsPicker.tsx`, short rows in `CombinedSheet`. A chosen SMS loses its own entry in the same save and gets it back when taken out: never delete or save a group any other way.
-  Transactions' month card = `SumCard`. Test `npx tsx tests/sms-group.test.mts`.
+  Transactions has no sums at all, only the month with its arrows (0.35.2, Shahab: they belong to Reports). Test `npx tsx tests/sms-group.test.mts`.
 - 0.22.0 (Shahab): **two sets of data are never mixed without asking**: `lib/join.ts` (`join()`, pure: same id = newer wins, same content = one, look-alike accounts = a question,
   the balance picked = the balance after), `lib/sync.ts` (`waitingMerge()`, `finishMerge()`, `joinAccount()`), `components/MergeData.tsx` (`useMerge()`), `lib/before-merge.ts` (both sides kept 30
   days). A new synced table or a new field that points to another record must also be handled in `join.ts`. Test `npx tsx tests/merge.test.mts` (real server); run it with `vault.test.mts`.
@@ -191,7 +191,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   estimates, how to update: `docs/FUNDS.md`. Test `npx tsx tests/fund-kinds.test.mts`.
 - 0.27.0 (Shahab): **Debts and credits** (`screens/People.tsx`): balance = paid − received: above 0 "You are the creditor" (green), below 0 "You are the debtor" (red); a line says only Received / Paid, the balance stands
   once on top. **Settle** = `lib/settle.ts` (`settleAll()`, `settleRow()`), only fills in `PersonOpSheet` (`settle`, rials); a tap on a line = window with Edit / Settle; no long press on a name (removed in 0.34.1, Shahab). Every line has a
-  title (`cmb.title` when `personShare()` has none). `isOpening(e)` entries stay out of Home's recent list. `SumCard` = two totals and the rest (also Transactions). Test `npx tsx tests/settle.test.mts`.
+  title (`cmb.title` when `personShare()` has none). `isOpening(e)` entries stay out of Home's recent list. `SumCard` = two totals and the rest. Test `npx tsx tests/settle.test.mts`.
 - 0.29.0 (Shahab): **Home shows the values of the Assets page**: everything through `useAssetData()` (`screens/Assets.tsx`), never worked out again on Home; the box under the total = `as.total`, cash and banks included.
   The dock's curve = `.nav-shape` (a mask, `--nav-cut`). **A transaction row is two lines, never three** (`TxRow`, `.tx-two`). The heat map of spending = `--hot-1`…`--hot-5` (one set for both themes, 0.32.0), no list under it. Coin = `Mascot.tsx`.
   Test `npx tsx tests/look-29.test.mts`.
@@ -201,6 +201,8 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   new setting goes there, never in a localStorage key of its own; only what belongs to one device stays out (lock, permissions, tokens). **Notifications of the web version**: `lib/push.ts` (on / off, plans for every device of
   the account), `push-plan.ts` (pure: what and when), `push-lock.ts` (locks a text for one device), `components/Push.tsx`, `server/src/push.ts` (sends at the time; never a readable text there). `sw.js` shows them: every push
   must show something, or an iPhone takes the permission away. Tests `npx tsx tests/settings-sync.test.mts`, `npx tsx tests/push.test.mts`.
+- 0.35.1 (Shahab): **the Android app is signed with a private key** by `app/android/sign-apk.sh` (secrets `ANDROID_KEY_B64`, `ANDROID_KEY_PASSWORD`; fingerprint `release-key.txt`; `docs/ANDROID-KEY.md`). The key never goes into
+  this public repo, a chat or a shared folder. `test-signing.keystore` stays: it proves the hand-over and Android 7 and 8 still check it.
 - 0.33.2 (Shahab): **nobody can use up the credit for login SMS**: every SMS the server sends goes through the limits in `smsLimits()` (`server/src/sms.ts`; per phone, address, hour, day; one knob `SMS_WASTE_DAY`), counted in
   the table `codesms` (phones scrambled, 24 hours). A visitor's address comes only from `visitorOf()` (`api.ts`): the END of X-Forwarded-For, the front can be made up. Test `cd server && npm test`.
 - 0.31.0 (Shahab): **a plan's rows are changed only by `editRows()`** (`lib/plan-edit.ts`): the next due date stays, what is paid = the months before it, never a future one; recorded instalments keep their entry
@@ -211,13 +213,22 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   still works in saved plans. **Categories** = rows, opened in place; colour of an icon = `catColor()` (10 colours, `--cat-*`) through `CatBadge`. **Login code** = `components/CodeBoxes.tsx` (one real field over five drawn boxes: never five fields, or
   autofill and paste break), straight from the SMS = `lib/otp.ts` ↔ `OtpPlugin.java` (Google's SMS User Consent, no SMS permission; only an SMS that names us). **Question for notifications** = `components/NotifyPrompt.tsx` + `lib/notify-ask.ts`
   (after 3 days, twice at most; it promises only what that device really gets). Test `npx tsx tests/look-34.test.mts`.
+- 0.36.0 (Shahab): **several purchases of Snapp Pay / DigiPay = one instalment**: `billKey()` (`data/bnpl.ts`: provider + month-end or parts), `joinBills()` in `dueItems()` (same key, same day → one `DueItem` with `parts`; `id` / `n` = the first one's).
+  Whoever uses a `DueItem` of a plan must handle `parts`. Paid only through `payBill()` / `adoptBill()`: an entry for each purchase, tied by `src.bill`, all with the same `src.sms`. Page `BillDetail` (`screens/Plans.tsx`). Test `npx tsx tests/bnpl.test.mts`.
 - 0.18.5 (Shahab): Home's total = `inHomeTotal()` (cash + banks, no exchange / broker cash; net worth still counts it). A loan needs its bank, its name is optional:
   `planName()` / `namedByLender()` (`due-text.ts`). Instalments are drawn only by `ScheduleTable` (`DueForms.tsx`; paid = green, only "Paid"), a long form is split with
   `FormPart`, buys and sales = `TradeList.tsx`. **Scrolling**: never a `touchstart` / `touchmove` listener with `passive: false` on the page, no blur behind fixed
   bars, no big vector logos; Home's parts are memoised and only `HomeTotal` counts up.
+- 0.38.0 (Shahab): **Security and backup** (`screens/Security.tsx`) = groups of `ActRow`s (Account, App lock, Backup, The app), never a list inside a card; what has two places (Drive or a file) is one row that asks where. **One "Log out" on the page**, last:
+  it leaves the account and Google Drive together; never a second one. Test `npx tsx tests/security-logos.test.mts`.
 - 0.35.0 (Shahab): **one design system for every page** (`docs/DESIGN.md`, "One system for every page"): sizes = "The parts of the app" in `tokens.css`, rules = Part 8 of `styles.css`. A new screen or part uses the classes that exist and brings no radius,
   height, shadow, heading size or `strokeWidth` of its own. Things to start = `Acts` / `ActBtn` (`ui.tsx`), never two loose buttons; "+ Add" stands in the page's head; one filled button finishes. A new theme token goes in light and in both dark sets.
   Test `npx tsx tests/design-system.test.mts`; run it after touching the styles.
+- 0.35.3 (Shahab): **a fully sold asset is in no list** (Assets, Home): lists use `held` / `heldCoins` of `useAssetData()` (`isHeld()`, `coinHeld()`); `assets` / `coins` have all of them, so its page still opens. Its record is never deleted or archived: reports need it, and
+  adding or buying it again finds the same record with its history. A lot's place among trades = `lotKey()` (`lots.ts`). Test `npx tsx tests/sold-out.test.mts`.
+- 0.37.0 (Shahab): **a category can always be deleted**: `deleteCategory()` (`store.ts`) really deletes what nothing needs and marks the rest `gone` (in no list, its name stays on past entries). **A ready-made category the app gives up** goes in `RETIRED`
+  (`data/categories.ts`) with the one that stands for it, never out of the trees: `useCategories()` gives the folded list, anything that adds up entries by category goes through `foldEntries()` (`lib/retired.ts`). Finding by typing = `lib/find-category.ts`;
+  every list of categories has the search box. Icons = `IconField` / `IconSheet`. Test `npx tsx tests/categories.test.mts`.
 - `app/src/screens/` — the screens (`Digital.tsx` = the digital wallet). `app/public/banks/` — bank logos (official files from Ali).
 
 ## Rules that must not be broken
@@ -245,7 +256,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
 - **Every new feature must also work in combined transactions** (Ali, 20 Dec): a new kind of row, field or check that
   exists in a simple form must exist for the rows of `CombinedSheet` too.
 - **Investment is its own section, never an expense** (Ali, 0.10.2): buys / sales go through `InvestSheet` or asset rows
-  of a combined transaction; read quantities with `assetMoves(e)`; the categories the app records under are `isAppCategory()`: they can't be deleted.
+  of a combined transaction; read quantities with `assetMoves(e)`; the categories the app records under are `isAppCategory()`: deleted, they leave the lists but keep their record (0.37.0).
 - **Every category in the settings can be picked in every form** (Shahab, 0.28.0; replaces `notPickable()`): the picker leaves out only hidden ones. A ready-made category's name
   comes from `seedName()` (data/categories.ts), so renaming it there changes it for everybody; no Dexie upgrade.
 - **Every expense / withdrawal / debt increase is RED everywhere.** Income and money owed to you green,
@@ -255,7 +266,7 @@ short step-by-step lists for anything they must do themselves (testing, accounts
   `--brand-deep`, `--btn`) / turquoise (`--accent`: add button and markers; `--brand`: links, picked items). Transfers use `--transfer` (violet).
   **One font, Vazirmatn, for every text and number** (Shahab, 0.28.0): no `font-family` in styles.css; titles and big amounts `--fw-title` with `--fs-h1` / `--fs-h2`. Motion respects reduced-motion.
   All values come from `app/src/styles/tokens.css` (no new px/hex in styles.css); the system is in `docs/DESIGN.md`.
-  Logo (0.24.0, Shahab's final picture `docs/brand/trawealth-logo.jpeg`) = T and W with two arrows + the name in script, `#00f2ec` on `#00020b` (`components/Logo.tsx`, `public/brand/`, start-up motion in `index.html`); remake icons with `docs/brand/make_brand.py` + `render.cjs`.
+  Logo (0.38.0) = Shahab's own set of files in `docs/brand/logo`, never redrawn: white T and W with two arrows on blue, name in script (`components/Logo.tsx`, `public/brand/`, start-up motion in `index.html` on `#071a2b`); put in place by `docs/brand/make_brand.py` + `render.cjs`. Its blue is only for the logo.
 - **Calculated to the rial, shown in whole tomans, cut and never rounded** (Shahab, 0.20.0: 132,428,759 rials = 13,242,875 Toman; `whole()`): never round a stored amount, never show a decimal in Toman
   (`formatMoney()`; only a unit price under 1 Toman keeps decimals, `formatUnitPrice()`).
 - **Nothing due is recorded by itself** (Shahab, 0.19.0): reminders only; the account is asked when it is paid, never a default for instalments.

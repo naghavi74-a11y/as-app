@@ -19,7 +19,7 @@ import { unitPrice as coinPrice, type Force } from './prices';
 import { fetchJson, setFetcher, type Fetched, type FetchFail } from './price-fetch';
 import { saveEntry } from './store';
 import { assetMoves, pricePer } from './ledger';
-import { lotsOf, nowParts, priceLots, withLots } from './lots';
+import { lotKey, lotsOf, nowParts, priceLots, withLots } from './lots';
 import { recost } from './recost';
 import { sameAsset } from './same-asset';
 import { presetById, type AssetPreset, type FundKind } from '../data/assets';
@@ -118,6 +118,12 @@ export function assetRow(w: Wallet, entries: Entry[], totals: Map<string, number
   return { w, qty, cost, price, value, gain: price.rials && cost > 0 ? value - cost : 0 };
 }
 
+/**
+ * Is it still there (Shahab, 0.35.3)? What is fully sold is in no list of assets; its record and trades stay, for the reports and for
+ * the day it is bought or added again (`addAsset()` finds the same record). Sold more than there was: stays in sight, to be put right.
+ */
+export const isHeld = (a: Pick<AssetRow, 'qty' | 'value'>) => Math.abs(a.qty) > EPS || a.value !== 0;
+
 /** Market value of an asset wallet (for Home, the balance sheet). */
 export const assetValue = (w: Wallet, entries: Entry[], totals: Map<string, number>, prices: PriceMap) => assetRow(w, entries, totals, prices).value;
 
@@ -203,7 +209,7 @@ export async function addAsset(o: { name: string; info: Omit<AssetInfo, 'qty0'>;
     const base: Wallet = { ...have, asset: known };
     const next = qty > 0 ? withLots(base, [...lotsOf(have), ...lot(now)]) : base;
     await db.wallets.put(next);
-    if (qty > 0) await recost([have.id], { from: `${now.date} ${now.time}` });
+    if (qty > 0) await recost([have.id], { from: lotKey(now) });
     return next;
   }
   const last = await db.wallets.orderBy('order').last();

@@ -13,7 +13,7 @@ import { addOwned, coinWallet, coinRows, coinWalletId, ensureCoinWallet, placeMo
 import { acctsOf, db, newId, type AssetInfo, type Entry, type Holding, type OwnedLot, type Wallet } from './db';
 import type { Lang } from './i18n';
 import { accountTotals, assetMoves, linesFor } from './ledger';
-import { coinLots, firstLotId, lotsOf, nowParts, typedAt, withLots } from './lots';
+import { coinLots, firstLotId, lotKey, lotsOf, nowParts, typedAt, withLots } from './lots';
 import { recost } from './recost';
 import { saveEntry } from './store';
 
@@ -133,7 +133,7 @@ export async function addCoins(key: string, o: Lot & { at: string; typed: boolea
     const now = more ? nowParts() : {};
     const next = withLots(w, [...lots, { id: newId(), q: roundQty(o.qty), cost, ...(cost && o.price ? { price: o.price } : {}), at: o.at, ...now }]);
     await db.wallets.put(next);
-    if (cost && now.date) await recost([w.id], { from: `${now.date} ${now.time}` });
+    if (cost && now.date) await recost([w.id], { from: lotKey(now) });
     return next;
   });
 }
@@ -170,7 +170,7 @@ export const saveOwned = (w: Wallet, id: string, next?: Lot & { at?: string }): 
     }
     const rest = lots.flatMap((l) => (l !== old ? [l] : now ? [now] : []));
     await db.wallets.put(withLots(fresh, rest));
-    await recost([w.id], old.date ? { from: `${old.date} ${old.time ?? '00:00'}` } : key ? { fill: rest.every((l) => l.cost > 0) } : {});
+    await recost([w.id], old.date ? { from: lotKey({ ...old, time: old.time ?? '00:00' }) } : key ? { fill: rest.every((l) => l.cost > 0) } : {});
   });
 
 /** Sets how many of a coin are typed in each wallet; a wallet that isn't named has none. Coins moved between wallets stay. */

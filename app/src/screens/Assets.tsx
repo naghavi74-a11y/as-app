@@ -11,8 +11,8 @@ import { WalletMark } from '../components/Bank';
 import { formatJalali } from '../components/Inputs';
 import { ActBtn, Acts, BigAmount, SubScreen, SwipeRow, useToast } from '../components/ui';
 import { ASSET_GROUPS, FUND_KINDS } from '../data/assets';
-import { assetRow, type AssetRow, fundKind, isOwnAsset, lastPriceReport, priceChange, priceKey, qtyText, refreshAssetPrices } from '../lib/assets';
-import { coinRows, coinWalletId } from '../lib/crypto/holdings';
+import { assetRow, type AssetRow, fundKind, isHeld, isOwnAsset, lastPriceReport, priceChange, priceKey, qtyText, refreshAssetPrices } from '../lib/assets';
+import { coinHeld, coinRows, coinWalletId } from '../lib/crypto/holdings';
 import { whenText } from '../components/Account';
 import { oldPriceAt, refreshPrices, type Force } from '../lib/prices';
 import { holdsCoins, isMoney, type Entry, type Wallet } from '../lib/db';
@@ -22,7 +22,7 @@ import { changeText, formatMoney, unitLabel } from '../lib/format';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { digitalValue, useEntries, usePrices, useWallets, walletName } from '../lib/store';
 
-/** Every asset row with its value, and the money / crypto totals. */
+/** Every asset row with its value, and the money / crypto totals. `held` / `heldCoins`: without what is fully sold, for every list (Shahab, 0.35.3). */
 export function useAssetData() {
   const { lang } = useSettings();
   const wallets = useWallets();
@@ -38,7 +38,7 @@ export function useAssetData() {
     // The same coins by coin (0.13.0): how many, what they cost, their profit. Their value is inside `crypto`.
     const coins = coinRows(wallets, entries, totals, prices, lang);
     const total = assets.reduce((s, a) => s + a.value, 0) + money.reduce((s, m) => s + m.value, 0) + crypto.reduce((s, c) => s + c.value, 0);
-    return { assets, money, crypto, coins, total, entries, prices };
+    return { assets, held: assets.filter(isHeld), money, crypto, coins, heldCoins: coins.filter(coinHeld), total, entries, prices };
   }, [wallets, entries, prices, lang]);
 }
 
@@ -103,13 +103,13 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
 
   // Funds: one card with its total, and inside it the kinds the user has, each with its own sum (Shahab, 0.24.0).
   const sections = ASSET_GROUPS.filter((g) => g !== 'crypto').map((g) => {
-    const rows = d.assets.filter((a) => a.w.asset!.group === g);
+    const rows = d.held.filter((a) => a.w.asset!.group === g);
     const parts = g === 'fund' ? FUND_KINDS.map((k) => ({ key: k as string, title: t(`as.fund.${k}Title`), rows: rows.filter((a) => fundKind(a.w) === k) })).filter((x) => x.rows.length) : [{ key: g as string, title: '', rows }];
     return { key: g, title: t(g === 'fund' ? 'as.funds' : (`as.g.${g}` as Key)), rows, parts };
   }).filter((x) => x.rows.length);
   const sumOf = (rows: { value: number }[]) => money(rows.reduce((s, r) => s + r.value, 0));
   const report = lastPriceReport();
-  const oldAt = loading ? 0 : oldPriceAt([...d.assets.filter((a) => a.price.from === 'live').map((a) => priceKey(a.w.asset!.src)), ...d.coins.filter((c) => c.qty > 0).map((c) => c.key)], d.prices);
+  const oldAt = loading ? 0 : oldPriceAt([...d.held.filter((a) => a.price.from === 'live').map((a) => priceKey(a.w.asset!.src)), ...d.coins.filter((c) => c.qty > 0).map((c) => c.key)], d.prices);
   const priceNote = [report?.market, report?.exchange].includes('server-old') ? t('as.fail.server-old') : report?.market === 'approx' ? t('as.note.approx') : oldAt ? t('as.note.from').replace('{when}', whenText(oldAt, lang)) : report?.market === 'unreachable' || report?.exchange === 'unreachable' ? t('as.note.unreachable') : '';
 
   return (
@@ -151,10 +151,10 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
 
       {simple(t('as.money'), d.money)}
       {/* Crypto (0.13.0, Ali): each coin is an asset with its own cost and profit; under them, where they are kept. */}
-      {(d.crypto.length > 0 || d.coins.length > 0) && (
+      {(d.crypto.length > 0 || d.heldCoins.length > 0) && (
         <section className="card list asset-group">
           <div className="asset-group-head"><h2 className="list-title">{t('as.g.crypto')}</h2><b className="num">{money(d.crypto.reduce((s, r) => s + r.value, 0))}</b></div>
-          {d.coins.filter((c) => c.qty > 0 || c.unseen > 0).map((c) => (
+          {d.heldCoins.map((c) => (
             <button key={c.key} type="button" className="list-row" onClick={() => onOpenAsset(coinWalletId(c.key))}>
               <WalletMark w={c.w} size={40} />
               <span className="list-main">
@@ -167,7 +167,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
               </span>
             </button>
           ))}
-          {!d.coins.some((c) => c.qty > 0 || c.unseen > 0) && <p className="hint">{t('coin.none')}</p>}
+          {!d.heldCoins.length && <p className="hint">{t('coin.none')}</p>}
           <h3 className="coin-places-title">{t('coin.places')}</h3>
           {d.crypto.map(({ w, value }) => (
             <button key={w.id} type="button" className="list-row coin-place" onClick={() => onOpenWallet(w.id)}>
@@ -178,7 +178,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
           ))}
         </section>
       )}
-      {priceNote && (d.assets.length > 0 || oldAt > 0) && <p className="hint is-warn">{priceNote}</p>}
+      {priceNote && (d.held.length > 0 || oldAt > 0) && <p className="hint is-warn">{priceNote}</p>}
       {sections.map(({ key, title, rows, parts }) => (
         <section key={key} className="card list asset-group">
           <div className="asset-group-head"><h2 className="list-title">{title}</h2><b className="num">{sumOf(rows)}</b></div>
@@ -203,7 +203,7 @@ export function AssetsScreen({ onBack, onOpenWallet, onOpenAsset, onInvest, onOp
           ))}
         </section>
       ))}
-      {!d.assets.length && !d.coins.length && (
+      {!d.held.length && !d.heldCoins.length && (
         <div className="empty">
           <Gem size={28} className="muted" />
           <p>{t('as.empty')}</p>

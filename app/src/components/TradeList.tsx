@@ -10,8 +10,8 @@ import { coinLots } from '../lib/asset-edit';
 import { coinKeyOf, qtyText, unitOne } from '../lib/assets';
 import type { Entry, OwnedLot, Wallet } from '../lib/db';
 import { formatMoney, formatUnitPrice, unitLabel } from '../lib/format';
-import { assetMoves, type AssetMove } from '../lib/ledger';
-import { lotsOf } from '../lib/lots';
+import { assetMoves, sortKey, type AssetMove } from '../lib/ledger';
+import { lotKey, lotsOf } from '../lib/lots';
 import { formatNumber } from '../lib/money';
 import { HIDDEN, useSettings } from '../lib/settings';
 import { useWallets, walletName } from '../lib/store';
@@ -24,8 +24,8 @@ export type HistoryLine = { k: string; when: string } & (TradeLine | { lot: Owne
 
 /** The whole history of an asset, newest first; what was owned from the start is the last. */
 export function historyOf(w: Wallet, entries: Entry[], wallets: Wallet[]): HistoryLine[] {
-  const trades = entries.flatMap((e) => assetMoves(e).filter((m) => m.w === w.id).map((mv, i) => ({ e, mv, k: `${e.id}:${i}`, when: e.date + (e.time ?? '') })));
-  const lots = (coinKeyOf(w) ? coinLots(w, wallets) : lotsOf(w)).map((lot) => ({ lot, k: lot.id, when: lot.date ? lot.date + (lot.time ?? '') : '' }));
+  const trades = entries.flatMap((e) => assetMoves(e).filter((m) => m.w === w.id).map((mv, i) => ({ e, mv, k: `${e.id}:${i}`, when: sortKey(e) })));
+  const lots = (coinKeyOf(w) ? coinLots(w, wallets) : lotsOf(w)).map((lot) => ({ lot, k: lot.id, when: lotKey(lot) }));
   return [...trades, ...lots].sort((x, y) => y.when.localeCompare(x.when));
 }
 

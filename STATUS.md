@@ -16,6 +16,14 @@ Format: `- [Name, date] task — short note`
   0.30.2 (release build, APK check) doesn't stop the warning. No way around it chosen yet.
 
 ## Waiting for test
+- [Shahab, 2026-12-30] 0.38.0 New logos everywhere, new Security and backup page with one Log out. Published on 30 Dec with 0.35.1 to 0.37.0. To test on a real Android phone: the icon, the start-up (no jump between Android's own picture and the
+  motion), the notification sign; a real Google backup and restore from the new windows; Log out, then log in again.
+- [Shahab, 2026-12-29] 0.35.1 Private signing key for the Android app. Ali saved the two secrets on 30 Dec and GitHub signs with the new key; published the same day inside 0.38.0. To test: the update installs over the app that is
+  already on the phone, the data is still there, and Google login works in it.
+- [Shahab, 2026-12-30] 0.35.2 Transactions without the card of income, expense and net; the month and its arrows stay. Published on 30 Dec inside 0.38.0.
+- [Shahab, 2026-12-30] 0.35.3 Fully sold assets leave Assets and Home, their history comes back when they are added or bought again. Published on 30 Dec inside 0.38.0.
+- [Shahab, 2026-12-30] 0.36.0 Snapp Pay and DigiPay: several purchases = one instalment per provider and due day. Published on 30 Dec inside 0.38.0.
+- [Shahab, 2026-12-30] 0.37.0 Categories: new names, two removed, search above every list, Delete works for every category, Edit category window. Published on 30 Dec inside 0.38.0.
 - [Shahab, 2026-12-29] 0.35.0 One design for the whole app (look only). Reviewed by Shahab from pictures and published on 30 Dec, together with 0.34.1. To test: every page on a real phone, light and dark.
 - [Shahab, 2026-12-29] 0.34.1 The long press on a name in Debts and credits is gone; Settle stays on the person's page and in a line's window. The Settle button is turquoise, only the word, centred.
 - [Shahab, 2026-12-29] 0.34.0 Due dates and cheques, categories in rows, bank SMS page, login code in five boxes, question for notifications. To test on a real Android phone: a login by phone (Google's question

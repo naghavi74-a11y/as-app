@@ -90,6 +90,8 @@ export interface OwnedLot {
   /** The day (and time) it was added to an asset that was there already; missing = owned before everything else. */
   date?: string;
   time?: string;
+  /** When it was written down (ms): its place among the trades of the same minute (0.35.3). */
+  createdAt?: number;
   /** The name it had as an asset of its own, before the same assets became one. */
   note?: string;
   /** No cost given: the first price found becomes it. */
@@ -219,6 +221,10 @@ export interface Category {
   order: number;
   archived: boolean;
   builtin: boolean;
+  /** Deleted by the user, but something still needs its name (past entries, a repeating item, the app itself): in no list any more (0.37.0). */
+  gone?: boolean;
+  /** Never saved: a category the app no longer has, shown as this one (lib/retired.ts). */
+  into?: string;
 }
 
 /** A person (or business) the user has a running account with: customer, supplier, friend, family. */
@@ -366,6 +372,8 @@ export interface EntrySource {
   auto?: boolean;
   /** 0.8.3: fingerprint of the bank SMS that confirmed this entry (e.g. an instalment), so the SMS isn't recorded again. */
   sms?: string;
+  /** 0.36.0: instalments of several Snapp Pay or DigiPay purchases paid as one (`DueItem.key` in due.ts): each purchase keeps an entry of its own. */
+  bill?: string;
   /** 0.21.0: every bank SMS grouped in this combined entry, when there is more than one (sms-group.ts). `id` / `text` are the first one's. */
   parts?: SmsPart[];
 }

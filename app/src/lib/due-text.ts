@@ -1,7 +1,7 @@
 /** Words for the due list: names of items, how often things repeat, "in 3 days". Used by the screens and the reports. */
 import type { Category, Cheque, ChequeStatus, Person, Plan, Recurring, Repeat, Wallet } from './db';
 import { BANKS, bankByCode, defaultBankName } from '../data/banks';
-import { providerByCode } from '../data/bnpl';
+import { billKey, providerByCode } from '../data/bnpl';
 import type { DueItem } from './due';
 import type { Key, Lang } from './i18n';
 import { isoToJalali, JALALI_MONTHS_EN, JALALI_MONTHS_FA, todayISO, weekdayOf } from './jalali';
@@ -52,6 +52,12 @@ export function bankNamed(name: string): string | undefined {
   return x ? BANKS.find((b) => [b.fa, b.short, b.en].some((n) => bare(n) === x))?.code : undefined;
 }
 
+/** Several purchases asked for as one amount (0.36.0): "Snapp Pay", "DigiPay · month-end"; with `n` also how many: "Snapp Pay · 2 purchases". */
+export function billName(p: Plan, L: Pick<DueLook, 't' | 'lang' | 'people'>, n?: number): string {
+  return [lenderName(p, L), billKey(p)?.endsWith(':month') ? L.t('due.billMonth') : '', n ? billCount(n, L) : ''].filter(Boolean).join(' · ');
+}
+export const billCount = (n: number, L: Pick<DueLook, 't' | 'lang'>) => fill(L.t('due.billOf'), { n }, L.lang);
+
 export const instalmentLabel = (n: number, of: number, t: (k: Key) => string, lang: Lang) => fill(t('due.instN'), { n, of }, lang);
 
 export function itemTitle(i: DueItem, L: DueLook): string {
@@ -61,6 +67,7 @@ export function itemTitle(i: DueItem, L: DueLook): string {
   }
   if (i.type === 'plan') {
     const p = L.plans.get(i.id);
+    if (p && i.parts) return billName(p, L, i.parts.length);
     if (p && i.n === 0) return `${p.name} · ${L.t('due.loanArrives')}`;
     return p ? `${p.name} · ${instalmentLabel(i.n ?? 0, p.rows.length, L.t, L.lang)}` : '';
   }

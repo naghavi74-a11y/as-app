@@ -1,5 +1,6 @@
 import type { Budget, Category, Entry, Person, Wallet } from './db';
 import { isMoney } from './db';
+import { foldCats, foldEntries } from './retired';
 import { addDaysISO, finMonthOf, finMonthRange, finYearRange } from './jalali';
 
 // ---------------- periods ----------------
@@ -189,12 +190,15 @@ export const NEAR_LIMIT = 85;
 export const budgetPct = (spent: number, limit: number) => (limit <= 0 ? 100 : spent >= limit ? Math.floor((spent / limit) * 100) : Math.min(99, Math.max(0, Math.round((spent / limit) * 100))));
 
 /** Spending against every budget for one financial month. */
-export function budgetStatus(budgets: Budget[], entries: Entry[], cats: Category[], y: number, m: number): BudgetStatus[] {
+export function budgetStatus(budgets: Budget[], allEntries: Entry[], allCats: Category[], y: number, m: number): BudgetStatus[] {
+  const cats = foldCats(allCats);
+  const entries = foldEntries(allEntries, cats);
   const [from, to] = finMonthRange(y, m);
   const map = new Map(cats.map((c) => [c.id, c]));
   const totals = categoryTotals(entries, map, from, to);
   const totalExpense = [...totals].reduce((s, [id, v]) => (map.get(id)?.kind === 'expense' ? s + v : s), 0);
-  return budgets.map((b) => {
+  // A limit on a category the app no longer has is not a limit any more.
+  return budgets.filter((b) => !map.get(b.id.slice(2))?.into).map((b) => {
     const spent = b.id === 'total' ? totalExpense : [...descendants(cats, b.id.slice(2))].reduce((s, id) => s + (totals.get(id) ?? 0), 0);
     return { budget: b, spent, over: spent > b.amount, level: spent >= b.amount ? 2 : budgetPct(spent, b.amount) >= NEAR_LIMIT ? 1 : 0 };
   });
